@@ -402,7 +402,7 @@ export default function ClientDetailPage() {
         <article className="panel">
           <div className="panel-head"><h3>Sedes</h3><div className="panel-actions"><button className="button button-primary" type="button" onClick={addSite}>Nueva sede</button></div></div>
           <div className="table-like">
-            <div className="table-row table-head table-row-wide"><span>Nombre</span><span>Direcci?n</span><span>Ciudad</span><span>Estado</span></div>
+            <div className="table-row table-head table-row-wide"><span>Nombre</span><span>Dirección</span><span>Ciudad</span><span>Estado</span></div>
             {activeSites.map((site) => (
               <div className="table-row table-row-wide" key={site.id}>
                 <input value={site.name} onChange={(e) => setSites((current) => current.map((item) => item.id === site.id ? { ...item, name: e.target.value } : item))} />
@@ -419,7 +419,7 @@ export default function ClientDetailPage() {
         <article className="panel">
           <div className="panel-head"><h3>Contactos</h3><div className="panel-actions"><button className="button button-primary" type="button" onClick={addContact}>Nuevo contacto</button></div></div>
           <div className="table-like">
-            <div className="table-row table-head table-row-wide"><span>Nombre</span><span>Email</span><span>Tel?fono</span><span>Rol</span></div>
+            <div className="table-row table-head table-row-wide"><span>Nombre</span><span>Email</span><span>Teléfono</span><span>Rol</span></div>
             {activeContacts.map((contact) => (
               <div className="table-row table-row-wide" key={contact.id}>
                 <input value={contact.name} onChange={(e) => setContacts((current) => current.map((item) => item.id === contact.id ? { ...item, name: e.target.value } : item))} />
