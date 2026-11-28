@@ -49,7 +49,7 @@ export function DashboardGuard({ children }: { children: ReactNode }) {
         // Sesión caducada: el aviso ya lleva a /login?expired=1; no lo pisamos.
         if (err instanceof SessionExpiredError) return;
         clearSession();
-        setMessage("Sesion invalida. Redirigiendo...");
+        setMessage("Sesión inválida. Redirigiendo...");
         router.replace("/login");
       }
     }
