@@ -377,7 +377,7 @@ export default function ProjectDetailPage() {
           <div className="panel-head">
             <div>
               <p className="eyebrow">Overview</p>
-              <h3>Informacion general</h3>
+              <h3>Informaci?n general</h3>
             </div>
             <div className="panel-actions">
               <button className="button button-ghost" type="button" onClick={() => setEditMode((current) => !current)}>
@@ -428,7 +428,7 @@ export default function ProjectDetailPage() {
                   </option>
                 ))}
               </select>
-              <textarea placeholder="Descripcion" rows={4} {...registerEdit("description")} />
+              <textarea placeholder="Descripci?n" rows={4} {...registerEdit("description")} />
               <div className="table-row table-row-wide">
                 <input type="date" {...registerEdit("startDate")} />
                 <input type="date" {...registerEdit("endDate")} />
@@ -446,7 +446,7 @@ export default function ProjectDetailPage() {
           ) : project.description ? (
             <p className="card-subtitle">{project.description}</p>
           ) : (
-            <p className="card-subtitle">Sin descripcion</p>
+            <p className="card-subtitle">Sin descripci?n</p>
           )}
         </article>
       ) : null}

@@ -277,7 +277,7 @@ export default function DashboardProjectsPage() {
                       )}
                     </div>
                   )}
-                  <p className="card-subtitle">{item.description || "Sin descripcion"}</p>
+                  <p className="card-subtitle">{item.description || "Sin descripci?n"}</p>
                   <div className="card-tags">
                     <ChipLinea linea={lineaDeProyecto(item, areasPorId)} />
                     {item.project_type_id ? <span className="tag">{typeMap.get(item.project_type_id) || `Tipo #${item.project_type_id}`}</span> : null}
@@ -477,8 +477,8 @@ export default function DashboardProjectsPage() {
                 <span>{viewProject.end_date || "-"}</span>
               </div>
               <div>
-                <span className="card-label">Descripcion</span>
-                <span>{viewProject.description || "Sin descripcion"}</span>
+                <span className="card-label">Descripci?n</span>
+                <span>{viewProject.description || "Sin descripci?n"}</span>
               </div>
             </div>
           ) : null}
