@@ -19,7 +19,7 @@ export function ReportForm({ onCreated }: ReportFormProps) {
     event.preventDefault();
     const token = getStoredToken();
     if (!token) {
-      setStatus("Sesion no disponible");
+      setStatus("Sesi?n no disponible");
       return;
     }
 
