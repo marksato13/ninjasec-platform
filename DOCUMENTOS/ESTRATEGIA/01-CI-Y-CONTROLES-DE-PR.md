@@ -65,7 +65,7 @@ Todos quedan en la raiz del repositorio Git, no dentro de `PY-MK/`.
    PYTHONPATH=. pytest -q
    ```
 
-7. En el job de frontend usar Node 20, ejecutar desde `PY-MK/frontend`:
+7. En el job de frontend usar Node 24 LTS, ejecutar desde `PY-MK/frontend`:
 
    ```bash
    npm ci
