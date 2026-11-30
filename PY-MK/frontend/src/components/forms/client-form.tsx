@@ -75,7 +75,7 @@ export function ClientForm({ onCreated }: ClientFormProps) {
         <input placeholder="Ciudad" {...register("city")} />
         <input placeholder="País" {...register("country")} />
       </div>
-      <select {...register("status")}>
+      <select aria-label="Estado comercial" {...register("status")}>
         <option value="prospect">Prospecto</option>
         <option value="active">Activo</option>
         <option value="paused">Pausado</option>

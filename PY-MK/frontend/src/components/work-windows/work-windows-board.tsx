@@ -421,7 +421,7 @@ export function WorkWindowsBoard({ mode, projectId }: Props) {
             placeholder="Plan de vuelta atrás: cómo se deja todo como estaba si algo falla *"
             rows={3}
           />
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+          <div className="form-grid form-grid--2">
             <label className="muted-small">
               Inicio *
               <input type="datetime-local" value={form.starts_at} onChange={(e) => setForm((f) => ({ ...f, starts_at: e.target.value }))} />

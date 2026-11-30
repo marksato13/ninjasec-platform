@@ -76,7 +76,7 @@ export function UserForm({ onCreated }: UserFormProps) {
       <input placeholder="Nombre completo" {...register("fullName")} required />
       <input placeholder="Correo" type="email" {...register("email")} required />
       <input placeholder="Contrasena temporal" type="password" {...register("password")} required />
-      <select {...register("jobTitle")}>
+      <select aria-label="Cargo" {...register("jobTitle")}>
         <option value="">Selecciona un cargo</option>
         {JOB_TITLE_OPTIONS.map((option) => (
           <option key={option} value={option}>
@@ -85,7 +85,7 @@ export function UserForm({ onCreated }: UserFormProps) {
         ))}
       </select>
       {jobTitleValue === "Otro" ? <input placeholder="Especifica el cargo" {...register("customJobTitle")} /> : null}
-      <select {...register("role")}>
+      <select aria-label="Rol" {...register("role")}>
         <option value="admin">Admin</option>
         <option value="collaborator">Collaborator</option>
         <option value="client">Client</option>

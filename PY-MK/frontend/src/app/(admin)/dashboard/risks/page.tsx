@@ -246,7 +246,7 @@ export default function RisksPage() {
           <p>{totalRisks === 0 ? "Aún no hay riesgos registrados para esta vista." : `${totalRisks} riesgo${totalRisks === 1 ? "" : "s"}. Cambia probabilidad o impacto desde cada tarjeta para moverlo.`}</p>
         </header>
         {loadingHeatmap ? <p className="muted-small">Cargando el mapa…</p> : (
-          <div className="heatmap" role="table" aria-label="Riesgos por probabilidad e impacto">
+          <div className="heatmap" tabIndex={0} role="table" aria-label="Riesgos por probabilidad e impacto">
             <span className="heatmap__axis heatmap__axis--y" aria-hidden="true">Probabilidad</span>
             <div className="heatmap__grid" role="rowgroup">
               {LEVELS.slice().reverse().map((likelihood) => (
