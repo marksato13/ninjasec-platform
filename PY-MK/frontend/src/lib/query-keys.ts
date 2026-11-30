@@ -18,6 +18,9 @@ export const QK = {
   clientContacts:  (clientId: number)          => ["clients", clientId, "contacts"]   as const,
   clientServices:  (clientId: number)          => ["clients", clientId, "services"]   as const,
   clientAccess:    (clientId: number)          => ["clients", clientId, "access"]     as const,
+  // Prefijo propio: quien entra o sale de una empresa cambia la lista de todas.
+  clientAccessCandidatesAll: ()                => ["client-access-candidates"]  as const,
+  clientAccessCandidates: (clientId: number)   => ["client-access-candidates", clientId] as const,
 
   // Collaborators
   collaborators:   ()                          => ["collaborators"]              as const,

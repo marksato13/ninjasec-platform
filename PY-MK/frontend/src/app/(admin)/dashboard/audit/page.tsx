@@ -13,6 +13,8 @@ const ACTION_BADGE: Record<string, string> = {
   "client.created":       "badge-active",
   "client.updated":       "badge-pending",
   "client.deleted":       "badge-rejected",
+  "client.access_granted": "badge-active",
+  "client.access_revoked": "badge-rejected",
   "user.created":         "badge-active",
   "user.updated":         "badge-pending",
   "user.deleted":         "badge-rejected",

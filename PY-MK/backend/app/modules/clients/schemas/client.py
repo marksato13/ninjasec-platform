@@ -1,3 +1,5 @@
+from pydantic import Field
+
 from app.common.schemas.base import ORMModel
 
 
@@ -23,6 +25,17 @@ class ClientAccessRead(ORMModel):
     position_title: str | None = None
     access_level: str | None = None
     phone: str | None = None
+
+
+class ClientAccessCandidate(ORMModel):
+    user_id: int
+    full_name: str
+    email: str
+
+
+class ClientAccessCreate(ORMModel):
+    user_id: int
+    position_title: str | None = Field(default=None, max_length=120)
 
 
 class ClientCreate(ORMModel):
