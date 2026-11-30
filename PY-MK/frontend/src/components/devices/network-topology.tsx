@@ -282,7 +282,7 @@ export function NetworkTopology({ clientId }: { clientId?: number }) {
         }
       >
         {pendingConnection && (
-          <div className="form-grid">
+          <div className="entity-form">
             <label>
               Origen
               <select value={pendingConnection.source} onChange={(e) => setPendingConnection((p) => p && { ...p, source: e.target.value })}>
