@@ -91,7 +91,8 @@ def test_arbol_guiado_python_es_consistente(db):
 
 def test_la_limpieza_de_datos_demo_conserva_el_catalogo():
     """Sin catálogo, el modo guiado llega a una hoja y no muestra nada."""
-    from scripts.limpiar_datos_demo import SE_CONSERVAN, TABLAS_A_VACIAR
+    from scripts.limpiar_datos_demo import SE_CONSERVAN, TABLAS_A_VACIAR, TABLAS_INTOCABLES
 
     assert "netdoctor_issues" not in TABLAS_A_VACIAR
     assert "netdoctor_issues" in SE_CONSERVAN
+    assert "netdoctor_issues" in TABLAS_INTOCABLES

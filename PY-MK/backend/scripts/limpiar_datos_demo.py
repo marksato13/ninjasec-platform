@@ -137,7 +137,7 @@ TABLAS_INTOCABLES = {
     "users", "organizations", "roles", "alembic_version",
     "study_plans", "study_modules", "study_enrollments", "study_progress",
     "compliance_frameworks", "compliance_controls", "hardening_rules",
-    "threats", "vulnerabilities", "catalog_devices", "skills",
+    "threats", "vulnerabilities", "catalog_devices", "netdoctor_issues", "skills",
     "doc_types", "project_types", "areas", "products",
 }
 
