@@ -1,5 +1,6 @@
 from datetime import date, datetime, timedelta
 
+from app.common.alcance import limitar
 from app.core.time_utils import utcnow
 
 from fastapi import APIRouter, Depends
@@ -43,13 +44,11 @@ def get_dashboard_summary(
     ),
     db: Session = Depends(get_db),
 ) -> DashboardSummary:
-    org_id = current_user.organization_id
-
     return DashboardSummary(
-        reviews=_build_review_summary(db, org_id, client_id, date_from, date_to),
-        findings=_build_finding_summary(db, org_id, client_id, date_from, date_to),
-        tickets=_build_ticket_summary(db, org_id, client_id, date_from, date_to),
-        inventory=_build_inventory_summary(db, org_id, client_id),
+        reviews=_build_review_summary(db, current_user, client_id, date_from, date_to),
+        findings=_build_finding_summary(db, current_user, client_id, date_from, date_to),
+        tickets=_build_ticket_summary(db, current_user, client_id, date_from, date_to),
+        inventory=_build_inventory_summary(db, current_user, client_id),
         generated_at=utcnow(),
     )
 
@@ -60,12 +59,13 @@ def get_dashboard_summary(
 
 def _build_review_summary(
     db: Session,
-    org_id: int,
+    user: CurrentUser,
     client_id: int | None,
     date_from: datetime | None,
     date_to: datetime | None,
 ) -> ReviewSummary:
-    stmt = select(SecurityReview).where(SecurityReview.organization_id == org_id)
+    stmt = select(SecurityReview).where(SecurityReview.organization_id == user.organization_id)
+    stmt = limitar(stmt, user, SecurityReview.client_id)
     if client_id:
         stmt = stmt.where(SecurityReview.client_id == client_id)
     if date_from:
@@ -93,7 +93,7 @@ def _build_review_summary(
 
 def _build_finding_summary(
     db: Session,
-    org_id: int,
+    user: CurrentUser,
     client_id: int | None,
     date_from: datetime | None,
     date_to: datetime | None,
@@ -102,8 +102,9 @@ def _build_finding_summary(
     stmt = (
         select(ReviewFinding)
         .join(SecurityReview, ReviewFinding.review_id == SecurityReview.id)
-        .where(SecurityReview.organization_id == org_id)
+        .where(SecurityReview.organization_id == user.organization_id)
     )
+    stmt = limitar(stmt, user, SecurityReview.client_id)
     if client_id:
         stmt = stmt.where(SecurityReview.client_id == client_id)
     if date_from:
@@ -136,12 +137,13 @@ def _build_finding_summary(
 
 def _build_ticket_summary(
     db: Session,
-    org_id: int,
+    user: CurrentUser,
     client_id: int | None,
     date_from: datetime | None,
     date_to: datetime | None,
 ) -> TicketSummaryDash:
-    stmt = select(SupportTicket).where(SupportTicket.organization_id == org_id)
+    stmt = select(SupportTicket).where(SupportTicket.organization_id == user.organization_id)
+    stmt = limitar(stmt, user, SupportTicket.client_id)
     if client_id:
         stmt = stmt.where(SupportTicket.client_id == client_id)
     if date_from:
@@ -186,15 +188,16 @@ def _build_ticket_summary(
 
 def _build_inventory_summary(
     db: Session,
-    org_id: int,
+    user: CurrentUser,
     client_id: int | None,
 ) -> InventorySummary:
     # Dispositivos — filtrando por org vía integración
     dev_stmt = (
         select(Device)
         .join(Integration, Device.integration_id == Integration.id)
-        .where(Integration.organization_id == org_id)
+        .where(Integration.organization_id == user.organization_id)
     )
+    dev_stmt = limitar(dev_stmt, user, Integration.client_id)
     if client_id:
         dev_stmt = dev_stmt.where(Integration.client_id == client_id)
 
@@ -206,7 +209,8 @@ def _build_inventory_summary(
         by_status[s] = by_status.get(s, 0) + 1
 
     # Consolas — estado y licencias
-    int_stmt = select(Integration).where(Integration.organization_id == org_id)
+    int_stmt = select(Integration).where(Integration.organization_id == user.organization_id)
+    int_stmt = limitar(int_stmt, user, Integration.client_id)
     if client_id:
         int_stmt = int_stmt.where(Integration.client_id == client_id)
 

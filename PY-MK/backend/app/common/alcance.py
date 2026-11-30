@@ -53,6 +53,16 @@ def ve_cliente(db: Session, user, client_id: int | None) -> bool:
     return db.scalar(clientes_visibles(user).where(Client.id == client_id)) is not None
 
 
+def limitar(stmt: Select, user, columna) -> Select:
+    """Añade el filtro por cliente a una consulta que ya filtra por organización.
+
+    A los admins no les cambia nada: siguen viendo también lo que no tiene cliente.
+    """
+    if user.role in _ADMINS:
+        return stmt
+    return stmt.where(columna.in_(clientes_visibles(user)))
+
+
 def condicion_equipos(user):
     """Condición sobre `Device`, con Integration y ClientSite ya unidas por outer join."""
     if user.role in _ADMINS:
