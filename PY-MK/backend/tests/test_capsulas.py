@@ -13,8 +13,8 @@ from __future__ import annotations
 import importlib
 import os
 
+import fastapi.routing
 import pytest
-from fastapi.routing import iter_route_contexts
 
 from app.core import features
 from app.core.features import (
@@ -25,6 +25,15 @@ from app.core.features import (
     inventario,
     rutas_apagadas,
 )
+
+# FastAPI 0.16x guarda los routers incluidos como envoltorios y expone esta
+# API para aplanarlos con su prefijo efectivo. Las versiones anteriores ya
+# copian las rutas con el prefijo aplicado.
+if hasattr(fastapi.routing, "iter_route_contexts"):
+    iter_route_contexts = fastapi.routing.iter_route_contexts
+else:
+    def iter_route_contexts(routes):
+        return routes
 
 
 PREFIJOS_TELEMETRIA = (
