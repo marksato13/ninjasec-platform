@@ -15,6 +15,7 @@
  */
 
 import { useQuery } from "@tanstack/react-query";
+import dynamic from "next/dynamic";
 
 import {
   type AlertItem,
@@ -60,6 +61,8 @@ import { VistaDev, VistaSec } from "./inicio/vista-linea";
 const TICKET_ABIERTO = new Set(["open", "in_progress", "pending"]);
 const PROYECTO_VIVO = new Set(["planning", "active", "paused"]);
 const LEAD_CERRADO = new Set(["WON", "LOST", "CONVERTED"]);
+// Recharts pesa: se descarga aparte, sin retrasar el resto del inicio.
+const Panorama = dynamic(() => import("./inicio/panorama"), { ssr: false });
 const TELEMETRIA = capsulaActiva("telemetria");
 
 export function DashboardShell() {
@@ -226,6 +229,13 @@ export function DashboardShell() {
       {faltaAlgo ? <PrimerosPasos pasos={pasos} /> : null}
 
       <Embudo etapas={etapas} />
+
+      <Panorama
+        leads={leads}
+        proyectos={{ data: proyectos.data && proyectosDelModo, isLoading: proyectos.isLoading || areas.isLoading, isError: proyectos.isError }}
+        tickets={{ data: tickets.data && abiertos, isLoading: tickets.isLoading, isError: tickets.isError }}
+        conProyectos={modo !== "dev"}
+      />
 
       {modo === "dev" ? (
         <VistaDev

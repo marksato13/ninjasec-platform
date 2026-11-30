@@ -13,7 +13,7 @@
 // vocabulario (critical/high/medium/low[/info]) y la misma traducción
 // natural -- un solo diccionario cubre los tres.
 const SEVERITY_LABEL: Record<string, string> = {
-  critical: "Critica",
+  critical: "Crítica",
   high: "Alta",
   medium: "Media",
   low: "Baja",
