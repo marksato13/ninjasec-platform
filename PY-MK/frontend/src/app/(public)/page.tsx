@@ -67,7 +67,7 @@ export default function HomePage() {
               </>
             )}
             <div className="hero-actions">
-              <Link className="button button-primary" href="/agenda-demo">
+              <Link className="button button-primary" href="/contacto">
                 {conApi ? "Agenda una demo" : "Agenda una reunión"}
               </Link>
               {conApi ? (
@@ -242,7 +242,7 @@ export default function HomePage() {
       <section className="marketing-grid marketing-grid--two">
         <article className="panel">
           <p className="eyebrow">Portafolio</p>
-          <h3>Capacidad real de ejecucion</h3>
+          <h3>Capacidad real de ejecución</h3>
           <p>
             {conApi
               ? "Ninja Tech demuestra integraciones API, modelado de datos, UX operacional y reporting automatizado aplicado a infraestructura y ciberseguridad."
@@ -251,7 +251,7 @@ export default function HomePage() {
         </article>
         <article className="panel">
           <p className="eyebrow">Comercial</p>
-          <h3>{conApi ? "Proyecto, consultoria o MVP" : "Proyecto o consultoria"}</h3>
+          <h3>{conApi ? "Proyecto, consultoría o MVP" : "Proyecto o consultoría"}</h3>
           <p>
             {conApi
               ? "Si necesitas un sistema a medida, dashboards o automatizacion de reportes, podemos definir alcance, tiempos y entregables desde este mismo producto."

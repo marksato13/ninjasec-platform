@@ -1,5 +1,8 @@
+import { notFound } from "next/navigation";
+
 import { JobApplicationForm } from "@/components/public/job-application-form";
 import { PublicPageShell } from "@/components/public/public-page-shell";
+import { capsulaActiva } from "@/lib/capsulas";
 import { metadatosDePagina } from "@/lib/sitio";
 
 export const metadata = {
@@ -11,6 +14,8 @@ export const metadata = {
 };
 
 export default function ColaboraPage() {
+  if (!capsulaActiva("colabora")) notFound();
+
   return (
     <PublicPageShell>
       <section className="content-hero">
