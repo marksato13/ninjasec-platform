@@ -4,10 +4,9 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.db.models.client_site import ClientSite
+from app.common.alcance import ve_equipo
 from app.db.models.device import Device
 from app.db.models.device_config import DeviceConfig
-from app.db.models.integration import Integration
 from app.modules.audit.services.audit_service import AuditService
 from app.modules.devices.schemas import DeviceConfigCreate
 
@@ -24,16 +23,7 @@ class DeviceConfigService:
         device = self.db.get(Device, device_id)
         if not device:
             raise HTTPException(status_code=404, detail=f"Device {device_id} not found")
-        integration = (
-            self.db.get(Integration, device.integration_id) if device.integration_id else None
-        )
-        site = self.db.get(ClientSite, device.site_id) if device.site_id else None
-        org_allowed = False
-        if integration and integration.organization_id == self.current_user.organization_id:
-            org_allowed = True
-        elif site and site.client and site.client.organization_id == self.current_user.organization_id:
-            org_allowed = True
-        if not org_allowed:
+        if not ve_equipo(self.db, self.current_user, device_id):
             raise HTTPException(status_code=404, detail=f"Device {device_id} not found")
         return device
 
