@@ -3,6 +3,7 @@
 import {
   AppWindow,
   CalendarClock,
+  ClipboardList,
   FileText,
   FolderKanban,
   HelpCircle,
@@ -35,6 +36,7 @@ const clientNavItems: NavItem[] = [
   { label: "Documentos", href: "/portal/documents", icon: IC(FileText) },
   { label: "Tickets",    href: "/portal/tickets",   icon: IC(HelpCircle) },
   { label: "Servicios",  href: "/portal/services",  icon: IC(Package) },
+  { label: "Trabajos y cotizaciones", href: "/portal/work-orders", icon: IC(ClipboardList) },
   { label: "Ventanas de trabajo", href: "/portal/work-windows", icon: IC(CalendarClock) },
   { label: "Perfil",     href: "/portal/profile",   icon: IC(User) },
 ];

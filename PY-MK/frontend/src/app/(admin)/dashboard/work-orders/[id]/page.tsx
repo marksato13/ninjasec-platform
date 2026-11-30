@@ -1,0 +1,77 @@
+"use client";
+
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+
+import { getWorkOrder, moveWorkOrder, type OrdenDetalle } from "@/lib/api";
+import { askReason, confirmAction, notifyError, notifySuccess } from "@/lib/alerts";
+import { QK } from "@/lib/query-keys";
+import { AsignarOrden } from "@/components/ordenes/asignar-orden";
+import { ORDEN } from "@/components/ordenes/etiquetas";
+import { DatosDeOrden, Historial, Insignia } from "@/components/ordenes/piezas";
+import { mensajeError } from "@/components/ninja-dev/etiquetas";
+import s from "@/components/ordenes/ordenes.module.css";
+
+export default function OrdenPage() {
+  const id = Number(useParams<{ id: string }>().id);
+  const qc = useQueryClient();
+  const { data: o, isLoading, error } = useQuery({
+    queryKey: QK.workOrder(id), queryFn: () => getWorkOrder(id), enabled: Number.isInteger(id) && id > 0,
+    // Releer al volver a la ventana no debe pisar la asignación a medias.
+    refetchOnWindowFocus: false,
+  });
+  const guardar = (v: OrdenDetalle) => {
+    qc.setQueryData(QK.workOrder(v.id), v);
+    void qc.invalidateQueries({ queryKey: QK.workOrders() });
+  };
+  const mover = useMutation({
+    mutationFn: (v: { a: "accepted" | "closed" | "cancelled"; note?: string }) => moveWorkOrder(id, v.a, v.note),
+    onSuccess: (v) => { notifySuccess("Orden actualizada"); guardar(v); },
+    onError: (e: unknown) => {
+      notifyError("No se pudo cambiar la orden", mensajeError(e));
+      void qc.invalidateQueries({ queryKey: QK.workOrder(id) });
+    },
+  });
+
+  async function cancelar() {
+    const note = await askReason({ title: "¿Por qué se cancela?", text: "El cliente verá este motivo.", confirmText: "Cancelar la orden", cancelText: "Volver" });
+    if (note !== null) mover.mutate({ a: "cancelled", note });
+  }
+  async function aceptar() {
+    const note = await askReason({
+      title: "El cliente dio su conformidad por otro medio", text: "Anota quién la dio, cuándo y cómo.", confirmText: "Registrar conformidad",
+    });
+    if (note !== null) mover.mutate({ a: "accepted", note });
+  }
+  async function cerrar() {
+    if (await confirmAction({ title: "¿Cerrar la orden?", text: "Una orden cerrada ya no cambia.", confirmText: "Cerrar orden" })) mover.mutate({ a: "closed" });
+  }
+
+  if (isLoading) return <div className="empty-state">Cargando orden…</div>;
+  if (error || !o) return <p className="form-error" role="alert">No se pudo cargar la orden: {mensajeError(error) ?? "no existe"}</p>;
+
+  return (
+    <section className="page-stack">
+      <div className="section-heading">
+        <div>
+          <Link className="link-inline" href="/dashboard/work-orders">Órdenes de trabajo</Link>
+          <h2>{o.number}: {o.title}</h2>
+        </div>
+        <Insignia estado={o.status} de={ORDEN} />
+      </div>
+      <article className="panel" style={{ display: "grid", gap: 16 }}>
+        <DatosDeOrden o={o} />
+        {o.status === "pending_assignment" || o.status === "assigned" ? <AsignarOrden key={`${o.id}-${o.assigned_to}`} o={o} onCambio={guardar} /> : null}
+        <div className={s.fila}>
+          {o.status === "completed" ? <button className="button button-primary button-sm" type="button" disabled={mover.isPending} onClick={aceptar}>Registrar conformidad</button> : null}
+          {o.status === "accepted" ? <button className="button button-primary button-sm" type="button" disabled={mover.isPending} onClick={cerrar}>Cerrar orden</button> : null}
+          {o.status === "pending_assignment" || o.status === "assigned" ? (
+            <button className="button button-ghost button-sm" type="button" disabled={mover.isPending} onClick={cancelar}>Cancelar orden</button>
+          ) : null}
+        </div>
+      </article>
+      <Historial eventos={o.events} de={ORDEN} />
+    </section>
+  );
+}

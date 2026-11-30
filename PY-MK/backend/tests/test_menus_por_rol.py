@@ -158,7 +158,7 @@ def test_sin_ediciones_el_cliente_solo_tiene_portal(http_client, client_tok):
     assert datos["staff"] is None
     assert set(datos["portal"]) == {"/portal", "/portal/projects", "/portal/inventory", "/portal/documents",
                                     "/portal/tickets", "/portal/services", "/portal/profile", "/portal/work-windows",
-                                    "/portal/sistemas"}
+                                    "/portal/sistemas", "/portal/work-orders"}
 
 
 def test_la_tabla_esta_vacia_si_nadie_edita(db):
