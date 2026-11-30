@@ -1,4 +1,4 @@
-import type { EstadoSistema, PlanSoporte, ResultadoDespliegue, TipoEntorno } from "@/lib/api";
+import type { EstadoSistema, FlujoRamas, Metodologia, PlanSoporte, ResultadoDespliegue, TipoEntorno } from "@/lib/api";
 
 /** Etiquetas compartidas por las pantallas de Ninja Dev (plan 35). */
 
@@ -16,6 +16,26 @@ export const PLAN_SOPORTE: Record<PlanSoporte, string> = {
   profesional: "Profesional",
   a_medida: "A medida",
 };
+
+export const METODOLOGIA: Record<Metodologia, string> = {
+  kanban: "Kanban",
+  scrum: "Scrum",
+  por_fases: "Por fases",
+};
+
+export const FLUJO_RAMAS: Record<FlujoRamas, string> = {
+  gitflow: "GitFlow (main, develop y ramas)",
+  trunk: "Rama única con PR cortos",
+};
+
+/** Punto de partida por tipo de proyecto. El porqué está en la Guía Ninja Dev. */
+export const STACK_SUGERIDO: { tipo: string; stack: string }[] = [
+  { tipo: "Sistema a medida", stack: "Next.js + TypeScript + FastAPI + PostgreSQL + Docker Compose" },
+  { tipo: "Web corporativa", stack: "Astro o Next.js estático + CDN" },
+  { tipo: "API e integraciones", stack: "FastAPI + PostgreSQL + OpenAPI" },
+  { tipo: "Automatización", stack: "Python + programador de tareas" },
+  { tipo: "App móvil", stack: "PWA primero; React Native con Expo si hace falta instalarla" },
+];
 
 export const ENTORNO: Record<TipoEntorno, { label: string; cls: string }> = {
   dev:     { label: "Desarrollo", cls: "badge-draft" },

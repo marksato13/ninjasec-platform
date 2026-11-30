@@ -228,3 +228,27 @@ def test_solo_se_quita_en_construccion_y_todo_queda_auditado(db, http_client, se
             "client_system_environment.deleted"} <= entornos
     # La ubicación de las claves no se copia en la auditoría.
     assert not db.query(AuditLog).filter(AuditLog.metadata_json.contains("Gestor de la empresa")).count()
+
+
+def test_ficha_tecnica_interna(db, http_client, seed_data, admin_token):
+    token, proyecto = _cliente_y_proyecto(db, http_client, seed_data)
+    ficha = {"methodology": "kanban", "branch_flow": "gitflow", "decision_url": "https://example.com/adr/0001"}
+    r = _crear(http_client, admin_token, proyecto, **ficha)
+    assert r.status_code == 201, r.text
+    sid = r.json()["id"]
+    assert {k: r.json()[k] for k in ficha} == ficha
+
+    # El cliente no la recibe, ni en la lista ni en el detalle.
+    for url in (URL, f"{URL}/{sid}"):
+        cuerpo = http_client.get(url, headers=_auth(token))
+        assert cuerpo.status_code == 200
+        assert not any(k in cuerpo.text for k in (*ficha, "adr/0001"))
+
+    for malo in ({"methodology": "otra"}, {"branch_flow": "otro"}, {"decision_url": "javascript:alert(1)"},
+                 {"decision_url": "https://u:p@example.com"}):
+        assert http_client.put(f"{URL}/{sid}", json=malo, headers=_auth(admin_token)).status_code == 422, malo
+    # Editar otra cosa no la toca; vaciarla sí se puede.
+    assert http_client.put(f"{URL}/{sid}", json={"name": "Otro nombre"}, headers=_auth(admin_token)).json()[
+        "methodology"] == "kanban"
+    r = http_client.put(f"{URL}/{sid}", json=dict.fromkeys(ficha), headers=_auth(admin_token))
+    assert all(r.json()[k] is None for k in ficha)

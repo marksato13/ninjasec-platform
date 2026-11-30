@@ -10,6 +10,8 @@ import { request } from "./client";
  */
 export type EstadoSistema = "en_construccion" | "en_produccion" | "en_mantenimiento" | "retirado";
 export type PlanSoporte = "ninguno" | "basico" | "profesional" | "a_medida";
+export type Metodologia = "kanban" | "scrum" | "por_fases";
+export type FlujoRamas = "gitflow" | "trunk";
 export type TipoEntorno = "dev" | "staging" | "prod";
 
 export type EntornoSistema = {
@@ -44,6 +46,12 @@ export type SistemaCliente = {
   /** Solo equipo. */
   repository_url?: string | null;
   /** Solo equipo. */
+  methodology?: Metodologia | null;
+  /** Solo equipo. */
+  branch_flow?: FlujoRamas | null;
+  /** Solo equipo. Dónde se explica la elección del stack. */
+  decision_url?: string | null;
+  /** Solo equipo. */
   origin_project_id?: number | null;
 };
 
@@ -56,6 +64,9 @@ export type SistemaIn = {
   description?: string | null;
   stack?: string | null;
   repository_url?: string | null;
+  methodology?: Metodologia | null;
+  branch_flow?: FlujoRamas | null;
+  decision_url?: string | null;
   status?: EstadoSistema;
   warranty_until?: string | null;
   support_plan?: PlanSoporte;
