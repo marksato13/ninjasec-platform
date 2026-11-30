@@ -7,7 +7,6 @@ import { AlertTriangle, FileBarChart2, Server, Shield, Ticket, TrendingUp } from
 import { useQuery } from "@tanstack/react-query";
 
 import {
-  ClientAccessItem,
   ClientContactItem,
   ClientServiceItem,
   ClientSiteItem,
@@ -15,7 +14,6 @@ import {
   DeviceItem,
   exportConsolidatedReportPdf,
   getClient,
-  getClientAccess,
   getClientContacts,
   getClientServices,
   getClientSites,
@@ -46,6 +44,7 @@ import { confirmDelete, notifyError, notifySuccess } from "@/lib/alerts";
 import { formatClientStatus, getStatusBadgeClass } from "@/lib/role-utils";
 import { getDeviceStatusLabel, getReviewStatusLabel, getSeverityLabel, getTicketStatusLabel } from "@/lib/labels";
 import { QK } from "@/lib/query-keys";
+import { AccesoCliente } from "@/components/dashboard/acceso-cliente";
 import { SistemasLista } from "@/components/ninja-dev/sistemas-lista";
 
 // Las consolas (integrations) y la puntuacion por host son de la capsula de
@@ -104,12 +103,6 @@ export default function ClientDetailPage() {
     queryKey: QK.clientServices(clientId),
     queryFn: () => getClientServices(clientId),
     enabled: !!clientId,
-  });
-
-  const { data: access = [], isError: accessError } = useQuery<ClientAccessItem[]>({
-    queryKey: QK.clientAccess(clientId),
-    queryFn: () => getClientAccess(clientId),
-    enabled: !!clientId && puedeEditar,
   });
 
   const { data: integrations = [], isError: integrationsError } = useQuery<IntegrationItem[]>({
@@ -488,20 +481,7 @@ export default function ClientDetailPage() {
         </article>
       ) : null}
 
-      {activeTab === "access" ? (
-        <article className="panel">
-          <div className="table-like">
-            <div className="table-row table-head table-row-wide"><span>Usuario</span><span>Email</span><span>Cargo</span><span>Acceso</span></div>
-            {accessError ? <p className="form-error" role="alert">No se pudo cargar el acceso de este cliente.</p> : access.length === 0 ? <div className="empty-state">Nadie de este cliente tiene acceso.</div> : null}
-            {access.map((item) => (
-              <div className="table-row table-row-wide" key={item.user_id}>
-                <span>{item.full_name}</span><span>{item.email}</span>
-                <span>{item.position_title || "—"}</span><span>{item.access_level || "—"}</span>
-              </div>
-            ))}
-          </div>
-        </article>
-      ) : null}
+      {activeTab === "access" && puedeEditar ? <AccesoCliente clientId={clientId} /> : null}
 
       {TELEMETRIA && activeTab === "integrations" ? (
         <article className="panel page-stack">

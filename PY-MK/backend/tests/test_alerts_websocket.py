@@ -75,9 +75,11 @@ def test_usuario_con_estado_no_activo_es_rechazado(db, http_client, seed_data):
 
 
 def test_el_rol_cliente_es_rechazado(db, http_client, seed_data):
-    role = Role(code=RoleCode.CLIENT.value, name="Cliente")
-    db.add(role)
-    db.flush()
+    role = db.query(Role).filter(Role.code == RoleCode.CLIENT.value).first()
+    if role is None:
+        role = Role(code=RoleCode.CLIENT.value, name="Cliente")
+        db.add(role)
+        db.flush()
     user = User(
         organization_id=seed_data["org"].id, role_id=role.id,
         full_name="Cliente ws", email="cliente-ws@ninjasec.local",

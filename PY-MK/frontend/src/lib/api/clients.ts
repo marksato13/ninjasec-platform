@@ -90,6 +90,21 @@ export async function getClientAccess(clientId: number): Promise<ClientAccessIte
   return request<ClientAccessItem[]>(`/clients/${clientId}/access`);
 }
 
+export type ClientAccessCandidate = { user_id: number; full_name: string; email: string };
+
+/** Usuarios activos con rol cliente que todavía no pertenecen a ninguna empresa. */
+export async function getClientAccessCandidates(clientId: number): Promise<ClientAccessCandidate[]> {
+  return request<ClientAccessCandidate[]>(`/clients/${clientId}/access/candidates`);
+}
+
+export async function grantClientAccess(clientId: number, payload: { user_id: number; position_title?: string | null }): Promise<ClientAccessItem> {
+  return request<ClientAccessItem>(`/clients/${clientId}/access`, { method: "POST", body: JSON.stringify(payload) });
+}
+
+export async function revokeClientAccess(clientId: number, userId: number): Promise<{ message: string }> {
+  return request<{ message: string }>(`/clients/${clientId}/access/${userId}`, { method: "DELETE" });
+}
+
 // ── Client Sites ──────────────────────────────────────────────────────────────
 export async function getClientSites(clientId: number): Promise<ClientSiteItem[]> {
   return request<ClientSiteItem[]>(`/client-sites?client_id=${clientId}`);
