@@ -221,9 +221,9 @@ export default function DashboardReportsPage() {
       {/* Global filters panel */}
       <article className="panel" style={{ padding: "16px 20px" }}>
         <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 6, flex: "1 1 200px" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 6, flex: "1 1 200px", minWidth: 0 }}>
             <label style={{ color: "var(--muted)", fontSize: "0.78rem", whiteSpace: "nowrap" }}>Cliente</label>
-            <select aria-label="Cliente" value={clientId} onChange={(e) => setClientId(e.target.value)} style={{ flex: 1 }}>
+            <select aria-label="Cliente" value={clientId} onChange={(e) => setClientId(e.target.value)} style={{ flex: 1, minWidth: 0 }}>
               <option value="">Todos los clientes</option>
               {clients.map((c) => <option key={c.id} value={c.id}>{c.company_name}</option>)}
             </select>
@@ -264,7 +264,7 @@ export default function DashboardReportsPage() {
       )}
 
       {/* Report cards grid */}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))", gap: 16 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 300px), 1fr))", gap: 16 }}>
 
         <ReportCard
           icon={<FileBarChart2 size={22} />}
@@ -358,7 +358,7 @@ export default function DashboardReportsPage() {
             </div>
           </div>
 
-          <label style={{ display: "grid", gap: 4, fontSize: "0.72rem", color: "var(--muted)" }}>
+          <label style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 4, fontSize: "0.72rem", color: "var(--muted)" }}>
             Revisión
             <select value={selectedReviewId} onChange={(e) => setSelectedReviewId(e.target.value)}>
               <option value="">— Selecciona una revisión —</option>

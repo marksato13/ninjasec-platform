@@ -34,6 +34,13 @@ import { QK } from "@/lib/query-keys";
 // muestra lo que depende de ellas.
 const TELEMETRIA = capsulaActiva("telemetria");
 
+const KPIS = [
+  { valor: "scheduled", titulo: "Programadas", icono: Clock, color: "var(--warning)" },
+  { valor: "in_progress", titulo: "En progreso", icono: ShieldAlert, color: "var(--primary)" },
+  { valor: "closed", titulo: "Cerradas", icono: CheckCircle, color: "var(--success)" },
+  { valor: "", titulo: "Total", icono: CalendarCheck, color: "var(--security)" },
+];
+
 export default function SecurityReviewsPage() {
   const currentUser  = getStoredUser();
   const isSuperAdmin = currentUser?.role === "super_admin";
@@ -61,11 +68,14 @@ export default function SecurityReviewsPage() {
     queryFn: () => getUsers(),
   });
 
-  const reviewFilters = { client_id: clientId ? Number(clientId) : undefined, status: status || undefined };
-  const { data: reviews = [], isLoading: loading } = useQuery<SecurityReviewItem[]>({
+  // El estado se filtra aqui y no en el servidor: si no, al elegir uno las demas cifras caen a 0.
+  const reviewFilters = { client_id: clientId ? Number(clientId) : undefined };
+  const { data: todas = [], isLoading: loading, error } = useQuery<SecurityReviewItem[]>({
     queryKey: QK.reviews(reviewFilters),
     queryFn: () => getSecurityReviews(reviewFilters),
   });
+  const reviews = todas.filter((r) => !status || r.status === status);
+  const sinDatos = loading || !!error;
 
   function load() {
     queryClient.invalidateQueries({ queryKey: QK.reviews(reviewFilters) });
@@ -113,10 +123,6 @@ export default function SecurityReviewsPage() {
     }
   }
 
-  const scheduled   = reviews.filter((r) => r.status === "scheduled").length;
-  const inProgress  = reviews.filter((r) => r.status === "in_progress").length;
-  const closed      = reviews.filter((r) => r.status === "closed").length;
-
   return (
     <section className="page-stack">
       <div className="section-heading">
@@ -148,44 +154,33 @@ export default function SecurityReviewsPage() {
 
       {/* KPI strip */}
       <div className="metrics-grid">
-        <article className="metric-card panel" style={{ cursor: "pointer" }} onClick={() => setStatus("scheduled")}>
-          <div className="row-center">
-            <Clock size={16} style={{ color: "var(--warning)", opacity: 0.7 }} />
-            <span className="eyebrow m-0">Programadas</span>
-          </div>
-          <strong style={{ fontSize: "2rem", color: scheduled > 0 ? "var(--warning)" : "var(--muted)" }}>{scheduled}</strong>
-        </article>
-        <article className="metric-card panel" style={{ cursor: "pointer" }} onClick={() => setStatus("in_progress")}>
-          <div className="row-center">
-            <ShieldAlert size={16} style={{ color: "var(--primary)", opacity: 0.7 }} />
-            <span className="eyebrow m-0">En progreso</span>
-          </div>
-          <strong style={{ fontSize: "2rem", color: inProgress > 0 ? "var(--primary)" : "var(--muted)" }}>{inProgress}</strong>
-        </article>
-        <article className="metric-card panel" style={{ cursor: "pointer" }} onClick={() => setStatus("closed")}>
-          <div className="row-center">
-            <CheckCircle size={16} style={{ color: "var(--success)", opacity: 0.7 }} />
-            <span className="eyebrow m-0">Cerradas</span>
-          </div>
-          <strong style={{ fontSize: "2rem", color: "var(--success)" }}>{closed}</strong>
-        </article>
-        <article className="metric-card panel" style={{ cursor: "pointer" }} onClick={() => setStatus("")}>
-          <div className="row-center">
-            <CalendarCheck size={16} style={{ color: "var(--security)", opacity: 0.7 }} />
-            <span className="eyebrow m-0">Total</span>
-          </div>
-          <strong style={{ fontSize: "2rem" }}>{reviews.length}</strong>
-        </article>
+        {KPIS.map(({ valor, titulo, icono: Icono, color }) => (
+          <button
+            key={titulo}
+            type="button"
+            aria-pressed={status === valor}
+            className="metric-card panel cursor-pointer text-left aria-pressed:!border-[color:var(--primary)] text-[color:var(--text)] [font:inherit]"
+            onClick={() => setStatus(valor)}
+          >
+            <span className="row-center">
+              <Icono size={16} aria-hidden="true" style={{ color }} />
+              <span className="eyebrow m-0">{titulo}</span>
+            </span>
+            <strong style={{ fontSize: "2rem" }}>
+              {sinDatos ? "—" : valor ? todas.filter((r) => r.status === valor).length : todas.length}
+            </strong>
+          </button>
+        ))}
       </div>
 
       {/* Filters */}
       <article className="panel filters-panel">
         <div className="filters-grid">
-          <select value={clientId} onChange={(e) => setClientId(e.target.value)}>
+          <select aria-label="Filtrar por cliente" value={clientId} onChange={(e) => setClientId(e.target.value)}>
             <option value="">Todos los clientes</option>
             {clients.map((c) => <option key={c.id} value={c.id}>{c.company_name}</option>)}
           </select>
-          <select value={status} onChange={(e) => setStatus(e.target.value)}>
+          <select aria-label="Filtrar por estado" value={status} onChange={(e) => setStatus(e.target.value)}>
             <option value="">Todos los estados</option>
             <option value="scheduled">{getReviewStatusLabel("scheduled")}</option>
             <option value="in_progress">{getReviewStatusLabel("in_progress")}</option>
@@ -197,7 +192,9 @@ export default function SecurityReviewsPage() {
       {/* Reviews list */}
       <article className="panel">
         {loading ? (
-          <div className="empty-state">Cargando revisiones...</div>
+          <div className="empty-state">Cargando revisiones…</div>
+        ) : error ? (
+          <p className="form-error" role="alert">No se pudieron cargar las revisiones: {error.message}</p>
         ) : reviews.length === 0 ? (
           <EmptyState
             icon={ShieldCheck}
@@ -268,19 +265,19 @@ export default function SecurityReviewsPage() {
           </p>
         ) : (
         <div className="entity-form">
-          <select value={form.client_id} onChange={(e) => setForm((f) => ({ ...f, client_id: e.target.value, integration_id: "" }))}>
+          <select aria-label="Cliente" value={form.client_id} onChange={(e) => setForm((f) => ({ ...f, client_id: e.target.value, integration_id: "" }))}>
             <option value="">Selecciona cliente *</option>
             {clients.map((c) => <option key={c.id} value={c.id}>{c.company_name}</option>)}
           </select>
-          <select value={form.integration_id} onChange={(e) => setForm((f) => ({ ...f, integration_id: e.target.value }))}>
+          <select aria-label="Consola" value={form.integration_id} onChange={(e) => setForm((f) => ({ ...f, integration_id: e.target.value }))}>
             <option value="">Selecciona consola *</option>
             {integrations.filter((i) => !form.client_id || i.client_id === Number(form.client_id)).map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}
           </select>
           <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-            <label className="muted-small">Fecha programada</label>
-            <input type="datetime-local" value={form.scheduled_at} onChange={(e) => setForm((f) => ({ ...f, scheduled_at: e.target.value }))} />
+            <label className="muted-small" htmlFor="revision-fecha">Fecha programada</label>
+            <input id="revision-fecha" type="datetime-local" value={form.scheduled_at} onChange={(e) => setForm((f) => ({ ...f, scheduled_at: e.target.value }))} />
           </div>
-          <select value={form.reviewer_user_id} onChange={(e) => setForm((f) => ({ ...f, reviewer_user_id: e.target.value }))}>
+          <select aria-label="Revisor" value={form.reviewer_user_id} onChange={(e) => setForm((f) => ({ ...f, reviewer_user_id: e.target.value }))}>
             <option value="">Asignar revisor</option>
             {users.map((u) => <option key={u.id} value={u.id}>{u.full_name}</option>)}
           </select>

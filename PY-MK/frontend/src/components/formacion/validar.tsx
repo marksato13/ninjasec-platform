@@ -143,6 +143,7 @@ export function Validar({ puedeValidar }: { puedeValidar: boolean }) {
   }
 
   if (certs.isLoading || skills.isLoading) return <div className="empty-state">Cargando pendientes…</div>;
+  if (certs.error || skills.error) return <p className="form-error" role="alert">No se pudieron cargar los pendientes de validar.</p>;
 
   return (
     <div className="page-stack">

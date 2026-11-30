@@ -33,9 +33,9 @@ const defaultFilters: FilterState = {
 };
 
 const statusOptions = [
-  { value: "", label: "Todos" },
+  { value: "", label: "Todos los estados" },
   { value: "new", label: "Nuevo" },
-  { value: "screening", label: "Screening" },
+  { value: "screening", label: "Revisión inicial" },
   { value: "interview", label: "Entrevista" },
   { value: "offer", label: "Oferta" },
   { value: "hired", label: "Contratado" },
@@ -71,6 +71,7 @@ export default function DashboardApplicationsPage() {
   const [error, setError] = useState("");
 
   const sessionUser = useMemo(() => getStoredUser(), []);
+  const hayFiltros = Object.values(appliedFilters).some(Boolean);
   const isAdmin = sessionUser ? isAdminRole(sessionUser.role) : false;
   const reviewerOptions = useMemo(
     () => users.filter((user) => user.role_code !== "client"),
@@ -90,6 +91,7 @@ export default function DashboardApplicationsPage() {
   useEffect(() => {
     setLoading(true);
     setError("");
+    setItems([]);
     const query: JobApplicationFilters = {};
     if (appliedFilters.status) query.status = appliedFilters.status;
     if (appliedFilters.desiredRole) query.desired_role = appliedFilters.desiredRole.trim();
@@ -128,7 +130,7 @@ export default function DashboardApplicationsPage() {
         <div className="panel-head">
           <div>
             <p className="eyebrow">Filtros</p>
-            <h3>Filtra por estado, rol o revisor</h3>
+            <h3>{isAdmin ? "Filtra por estado, rol o revisor" : "Filtra por estado o rol"}</h3>
           </div>
           <div className="panel-actions">
             <button className="button button-secondary" type="button" onClick={handleApplyFilters}>
@@ -141,11 +143,13 @@ export default function DashboardApplicationsPage() {
         </div>
         <div className="filters-grid">
           <input
+            aria-label="Rol deseado"
             placeholder="Rol deseado"
             value={filters.desiredRole}
             onChange={(event) => setFilters((current) => ({ ...current, desiredRole: event.target.value }))}
           />
           <select
+            aria-label="Estado"
             value={filters.status}
             onChange={(event) => setFilters((current) => ({ ...current, status: event.target.value }))}
           >
@@ -157,6 +161,7 @@ export default function DashboardApplicationsPage() {
           </select>
           {isAdmin ? (
             <select
+              aria-label="Revisor"
               value={filters.reviewerId}
               onChange={(event) => setFilters((current) => ({ ...current, reviewerId: event.target.value }))}
             >
@@ -167,9 +172,7 @@ export default function DashboardApplicationsPage() {
                 </option>
               ))}
             </select>
-          ) : (
-            <div className="empty-state">Asignaciones solo visibles para admin.</div>
-          )}
+          ) : null}
         </div>
         <div className="filters-dates">
           <label>
@@ -191,16 +194,16 @@ export default function DashboardApplicationsPage() {
         </div>
       </article>
 
-      {error ? <p className="form-error">{error}</p> : null}
+      {error ? <p className="form-error" role="alert">{error}</p> : null}
 
       <article className="panel">
-        {loading ? <div className="empty-state">Cargando postulaciones...</div> : null}
-        {!loading && items.length === 0 ? (
+        {loading ? <div className="empty-state">Cargando postulaciones…</div> : null}
+        {!loading && !error && items.length === 0 ? (
           <EmptyState
             icon={UserSearch}
-            title="Ninguna postulación con estos filtros"
-            description="Las postulaciones llegan desde el formulario público de colaboradores."
-            action={{ label: "Limpiar filtros", onClick: handleClearFilters }}
+            title={hayFiltros ? "Ninguna postulación con estos filtros" : "Aún no hay postulaciones"}
+            description={hayFiltros ? "Prueba con otro estado, rol o rango de fechas." : "Cuando alguien se postule, aparecerá aquí."}
+            action={hayFiltros ? { label: "Limpiar filtros", onClick: handleClearFilters } : undefined}
           />
         ) : null}
         {!loading && items.length > 0 ? (
@@ -210,7 +213,7 @@ export default function DashboardApplicationsPage() {
                 <div className="card-header">
                   <div className="card-title">
                     <strong>{item.full_name}</strong>
-                    <span className="card-subtitle">{item.email}</span>
+                    <span className="card-subtitle [overflow-wrap:anywhere]">{item.email}</span>
                   </div>
                   <div className="card-badges">
                     <span className={`badge ${getStatusBadgeClass(item.status)}`}>

@@ -91,12 +91,13 @@ export function WorkWindowsBoard({ mode, projectId }: Props) {
   const filtros = useMemo(
     () => ({
       project_id: projectId ?? (filterProject ? Number(filterProject) : undefined),
-      window_status: filterStatus || undefined,
     }),
-    [projectId, filterProject, filterStatus],
+    [projectId, filterProject],
   );
 
-  const { data: windows = [], isLoading } = useQuery<WorkWindowItem[]>({
+  // El estado se filtra aqui: si lo hiciera el servidor, el aviso de pendientes
+  // desapareceria al mirar otro estado.
+  const { data: todas = [], isLoading, error } = useQuery<WorkWindowItem[]>({
     queryKey: QK.workWindows(filtros),
     queryFn: () => getWorkWindows(filtros),
   });
@@ -112,7 +113,8 @@ export function WorkWindowsBoard({ mode, projectId }: Props) {
     return m;
   }, [projects]);
 
-  const pendientes = windows.filter((w) => w.status === "requested").length;
+  const windows = todas.filter((w) => !filterStatus || w.status === filterStatus);
+  const pendientes = todas.filter((w) => w.status === "requested").length;
 
   function refrescar(actualizada: WorkWindowItem) {
     queryClient.invalidateQueries({ queryKey: QK.workWindowsAll() });
@@ -202,21 +204,22 @@ export function WorkWindowsBoard({ mode, projectId }: Props) {
       <div className="panel-head">
         <div>
           <p className="eyebrow">{mode === "client" ? "Autorizaciones" : "Gestión de cambios"}</p>
-          <h3>Ventanas de trabajo</h3>
+          <h3>{projectId ? "Ventanas de trabajo" : mode === "client" ? "Por autorizar y anteriores" : "Registro de ventanas"}</h3>
         </div>
-        <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+        <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", minWidth: 0, maxWidth: "100%" }}>
           {pendientes > 0 && (
             <span className="badge badge-pending">
               {pendientes} {mode === "client" ? "por autorizar" : "esperando al cliente"}
             </span>
           )}
           {!projectId && (
-            <select value={filterProject} onChange={(e) => setFilterProject(e.target.value)} style={{ fontSize: "0.82rem" }}>
+            <select aria-label="Filtrar por proyecto" value={filterProject} onChange={(e) => setFilterProject(e.target.value)} style={{ fontSize: "0.82rem", maxWidth: "min(100%, 220px)" }}>
               <option value="">Todos los proyectos</option>
               {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select>
           )}
           <select
+            aria-label="Filtrar por estado"
             value={filterStatus}
             onChange={(e) => setFilterStatus(e.target.value as WorkWindowStatus | "")}
             style={{ fontSize: "0.82rem" }}
@@ -243,13 +246,17 @@ export function WorkWindowsBoard({ mode, projectId }: Props) {
 
       {isLoading ? (
         <div className="empty-state">Cargando…</div>
+      ) : error ? (
+        <p className="form-error" role="alert">No se pudieron cargar las ventanas de trabajo: {error.message}</p>
       ) : windows.length === 0 ? (
         <div className="empty-state">
-          {mode === "client" ? "No hay ventanas de trabajo en tus proyectos." : "No hay ventanas de trabajo registradas."}
+          {filterStatus || filterProject
+            ? "Ninguna ventana con estos filtros."
+            : mode === "client" ? "No hay ventanas de trabajo en tus proyectos." : "No hay ventanas de trabajo registradas."}
         </div>
       ) : (
         <div className="table-like">
-          <div className="table-row table-head" style={{ gridTemplateColumns: "1.4fr 1fr 1.2fr auto auto" }}>
+          <div className="table-row table-head !grid-cols-[1.4fr_1fr_1.2fr_112px_172px] max-[1100px]:!grid-cols-[minmax(0,1fr)] max-[1100px]:!hidden">
             <span>Cambio</span>
             <span>Proyecto</span>
             <span>Cuándo</span>
@@ -260,13 +267,13 @@ export function WorkWindowsBoard({ mode, projectId }: Props) {
             <button
               type="button"
               key={w.id}
-              className="table-row"
+              className="table-row !grid-cols-[1.4fr_1fr_1.2fr_112px_172px] max-[1100px]:!grid-cols-[minmax(0,1fr)] text-[color:var(--text)] [font:inherit] [overflow-wrap:anywhere]"
               onClick={() => { setSelected(w); setNote(""); setComment(""); }}
-              style={{ gridTemplateColumns: "1.4fr 1fr 1.2fr auto auto", alignItems: "center", textAlign: "left", cursor: "pointer", background: "transparent", border: "none", width: "100%" }}
+              style={{ alignItems: "center", textAlign: "left", cursor: "pointer", background: "transparent", border: "none", width: "100%" }}
             >
               <span>
                 <div style={{ fontWeight: 600, fontSize: "0.85rem" }}>
-                  {w.is_emergency && <AlertTriangle size={12} style={{ color: "var(--danger)", marginRight: 4 }} />}
+                  {w.is_emergency && <AlertTriangle size={12} role="img" aria-label="Emergencia" style={{ color: "var(--danger)", marginRight: 4 }} />}
                   {w.title}
                 </div>
                 <div className="muted-small">{w.systems_affected || "—"}</div>
@@ -289,7 +296,7 @@ export function WorkWindowsBoard({ mode, projectId }: Props) {
               <span className={`badge ${WW_IMPACT[selected.impact]?.cls}`}>{WW_IMPACT[selected.impact]?.label}</span>
               {selected.is_emergency && <span className="badge badge-rejected">Emergencia</span>}
             </div>
-            <dl style={{ display: "grid", gridTemplateColumns: "160px 1fr", gap: "6px 12px", fontSize: "0.85rem", margin: 0 }}>
+            <dl style={{ display: "grid", gridTemplateColumns: "minmax(90px, 160px) minmax(0, 1fr)", overflowWrap: "anywhere", gap: "6px 12px", fontSize: "0.85rem", margin: 0 }}>
               <dt className="muted-small">Proyecto</dt><dd style={{ margin: 0 }}>{projectName[selected.project_id] ?? `#${selected.project_id}`}</dd>
               <dt className="muted-small">Inicio</dt><dd style={{ margin: 0 }}>{fecha(selected.starts_at)}</dd>
               <dt className="muted-small">Fin (hora límite)</dt><dd style={{ margin: 0 }}>{fecha(selected.ends_at)}</dd>
@@ -311,6 +318,7 @@ export function WorkWindowsBoard({ mode, projectId }: Props) {
             {mode === "client" && selected.status === "requested" && (
               <>
                 <textarea
+                  aria-label="Comentario"
                   value={comment}
                   onChange={(e) => setComment(e.target.value)}
                   placeholder="Comentario (obligatorio si rechazas: motivo o fecha alternativa)"
@@ -332,6 +340,7 @@ export function WorkWindowsBoard({ mode, projectId }: Props) {
               <>
                 {selected.status === "in_progress" && (
                   <textarea
+                    aria-label="Nota de ejecución"
                     value={note}
                     onChange={(e) => setNote(e.target.value)}
                     placeholder="Nota de ejecución (obligatoria si vuelves atrás: qué falló y cómo quedó)"
@@ -377,30 +386,33 @@ export function WorkWindowsBoard({ mode, projectId }: Props) {
             autorización no se puede iniciar.
           </p>
           {!projectId && (
-            <select value={form.project_id} onChange={(e) => setForm((f) => ({ ...f, project_id: e.target.value }))}>
+            <select aria-label="Proyecto" value={form.project_id} onChange={(e) => setForm((f) => ({ ...f, project_id: e.target.value }))}>
               <option value="">Proyecto *</option>
               {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select>
           )}
-          <input value={form.title} onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))} placeholder="Título del cambio *" maxLength={160} />
+          <input aria-label="Título del cambio" value={form.title} onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))} placeholder="Título del cambio *" maxLength={160} />
           <textarea
+            aria-label="Qué se va a hacer"
             value={form.change_description}
             onChange={(e) => setForm((f) => ({ ...f, change_description: e.target.value }))}
             placeholder="Qué se va a hacer, paso a paso *"
             rows={3}
           />
           <input
+            aria-label="Sistemas afectados"
             value={form.systems_affected}
             onChange={(e) => setForm((f) => ({ ...f, systems_affected: e.target.value }))}
             placeholder="Sistemas afectados (ej. FortiGate principal, VPN de sucursales)"
             maxLength={500}
           />
-          <select value={form.impact} onChange={(e) => setForm((f) => ({ ...f, impact: e.target.value as WorkWindowImpact }))}>
+          <select aria-label="Impacto" value={form.impact} onChange={(e) => setForm((f) => ({ ...f, impact: e.target.value as WorkWindowImpact }))}>
             <option value="low">Impacto bajo: sin corte esperado</option>
             <option value="medium">Impacto medio: cortes breves posibles</option>
             <option value="high">Impacto alto: corte del servicio durante la ventana</option>
           </select>
           <textarea
+            aria-label="Plan de vuelta atrás"
             value={form.rollback_plan}
             onChange={(e) => setForm((f) => ({ ...f, rollback_plan: e.target.value }))}
             placeholder="Plan de vuelta atrás: cómo se deja todo como estaba si algo falla *"

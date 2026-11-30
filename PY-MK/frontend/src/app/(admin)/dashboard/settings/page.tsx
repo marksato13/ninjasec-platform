@@ -49,6 +49,9 @@ const CATALOG_API = {
   "project-types": { create: createProjectType, update: updateProjectType, usage: getProjectTypeUsage },
 } as const;
 
+const FILA = "!grid-cols-[minmax(0,1fr)_100px_110px] max-[640px]:!grid-cols-[minmax(0,1fr)]";
+const FILA_AREA = "!grid-cols-[minmax(0,1fr)_200px_100px_110px] max-[900px]:!grid-cols-[minmax(0,1fr)]";
+
 const TAB_KEY: Record<Tab, readonly unknown[]> = {
   "project-types": QK.projectTypes(),
   areas: QK.areas(),
@@ -81,17 +84,17 @@ export default function DashboardSettingsPage() {
     defaultValues: { name: "" },
   });
 
-  const { data: projectTypes = [], isLoading: ptLoading } = useQuery<ProjectTypeItem[]>({
+  const { data: projectTypes = [], isLoading: ptLoading, error: ptError } = useQuery<ProjectTypeItem[]>({
     queryKey: QK.projectTypes(),
     queryFn:  () => getProjectTypes(),
   });
 
-  const { data: areas = [], isLoading: arLoading } = useQuery<AreaItem[]>({
+  const { data: areas = [], isLoading: arLoading, error: arError } = useQuery<AreaItem[]>({
     queryKey: QK.areas(),
     queryFn:  () => getAreas(),
   });
 
-  const { data: docTypes = [], isLoading: dtLoading } = useQuery<DocTypeItem[]>({
+  const { data: docTypes = [], isLoading: dtLoading, error: dtError } = useQuery<DocTypeItem[]>({
     queryKey: QK.docTypes(),
     queryFn:  () => getDocTypes(),
   });
@@ -155,7 +158,14 @@ export default function DashboardSettingsPage() {
   });
 
   async function handleDeactivate(catalogTab: CatalogTab, id: number, name: string) {
-    const { in_use_by: inUseBy } = await CATALOG_API[catalogTab].usage(id).catch(() => ({ in_use_by: 0 }));
+    // Si no se sabe cuántos registros lo usan, no se puede afirmar que no está en uso.
+    let inUseBy: number;
+    try {
+      ({ in_use_by: inUseBy } = await CATALOG_API[catalogTab].usage(id));
+    } catch (err) {
+      notifyError("No se pudo comprobar si está en uso", err instanceof Error ? err.message : undefined);
+      return;
+    }
     const confirmed = await confirmDelete({
       title: `¿Desactivar "${name}"?`,
       text: inUseBy > 0
@@ -173,7 +183,8 @@ export default function DashboardSettingsPage() {
     "doc-types":     "Tipos de documento",
   };
 
-  const isLoading = ptLoading || arLoading || dtLoading;
+  const isLoading = { "project-types": ptLoading, areas: arLoading, "doc-types": dtLoading }[tab];
+  const error = { "project-types": ptError, areas: arError, "doc-types": dtError }[tab];
 
   if (!isAdmin) {
     return (
@@ -197,9 +208,10 @@ export default function DashboardSettingsPage() {
         {(Object.keys(TAB_LABELS) as Tab[]).map((t) => (
           <button
             key={t}
+            aria-pressed={tab === t}
             className={`tab ${tab === t ? "tab-active" : ""}`}
             type="button"
-            onClick={() => { setTab(t); setShowCreate(false); reset(); }}
+            onClick={() => { setTab(t); setShowCreate(false); setEditingId(null); reset(); catalogForm.reset(); }}
           >
             {TAB_LABELS[t]}
           </button>
@@ -229,7 +241,7 @@ export default function DashboardSettingsPage() {
             onSubmit={catalogForm.handleSubmit((v) => createCatalogMutation.mutate(v))}
             style={{ borderTop: "1px solid var(--line)", paddingTop: 14, marginBottom: 14 }}
           >
-            <div style={{ display: "grid", gridTemplateColumns: tab === "areas" ? "1fr 200px auto" : "1fr auto", gap: 10, alignItems: "start" }}>
+            <div className={`grid items-start gap-2.5 max-[640px]:grid-cols-1 ${tab === "areas" ? "grid-cols-[minmax(0,1fr)_200px_auto]" : "grid-cols-[minmax(0,1fr)_auto]"}`}>
               <div>
                 <input
                   type="text"
@@ -261,12 +273,12 @@ export default function DashboardSettingsPage() {
             onSubmit={handleSubmit((v) => createDocTypeMutation.mutate(v))}
             style={{ borderTop: "1px solid var(--line)", paddingTop: 14, marginBottom: 14 }}
           >
-            <div style={{ display: "grid", gridTemplateColumns: "1fr auto auto", gap: 10, alignItems: "start" }}>
+            <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-start gap-2.5 max-[640px]:grid-cols-1">
               <div>
-                <input type="text" placeholder="Nombre del tipo de documento" {...register("name")} />
+                <input type="text" aria-label="Nombre del tipo de documento" placeholder="Nombre del tipo de documento" {...register("name")} />
                 {errors.name && <p className="form-error">{errors.name.message}</p>}
               </div>
-              <select {...register("scope")} style={{ height: 42 }}>
+              <select aria-label="Alcance" {...register("scope")} style={{ height: 42 }}>
                 <option value="public">Público</option>
                 <option value="private">Privado</option>
                 <option value="both">Ambos</option>
@@ -280,12 +292,14 @@ export default function DashboardSettingsPage() {
 
         {isLoading ? (
           <div className="empty-state">Cargando…</div>
+        ) : error ? (
+          <p className="form-error" role="alert">No se pudo cargar el catálogo: {error.message}</p>
         ) : (
           <div className="table-like">
             {tab === "project-types" && (
               <>
-                <div className="table-row table-head" style={{ gridTemplateColumns: "1fr auto auto" }}>
-                  <span>Nombre</span><span>Estado</span><span></span>
+                <div className={`table-row table-head max-[640px]:!hidden ${FILA}`}>
+                  <span>Nombre</span><span>Estado</span><span>Acciones</span>
                 </div>
                 {projectTypes.map((item) => (
                   <CatalogRow
@@ -314,8 +328,8 @@ export default function DashboardSettingsPage() {
                   La línea de negocio decide en qué modo del panel (Ninja Sec o Ninja Dev) aparecen los proyectos y
                   servicios del área. Un área de las dos líneas aparece en ambos.
                 </p>
-                <div className="table-row table-head" style={{ gridTemplateColumns: "1fr 200px auto auto" }}>
-                  <span>Área</span><span>Línea de negocio</span><span>Estado</span><span></span>
+                <div className={`table-row table-head max-[900px]:!hidden ${FILA_AREA}`}>
+                  <span>Área</span><span>Línea de negocio</span><span>Estado</span><span>Acciones</span>
                 </div>
                 {areas.map((item) => (
                   <CatalogRow
@@ -347,14 +361,14 @@ export default function DashboardSettingsPage() {
 
             {tab === "doc-types" && (
               <>
-                <div className="table-row table-head" style={{ gridTemplateColumns: "1fr auto auto" }}>
+                <div className={`table-row table-head max-[640px]:!hidden ${FILA}`}>
                   <span>Nombre</span><span>Alcance</span><span>Estado</span>
                 </div>
                 {docTypes.map((item) => (
-                  <div className="table-row" key={item.id} style={{ gridTemplateColumns: "1fr auto auto" }}>
+                  <div className={`table-row ${FILA}`} key={item.id}>
                     <span>{item.name}</span>
                     <span className="muted-small">{getDocScopeLabel(item.scope)}</span>
-                    <span className={`badge ${item.is_active ? "badge-active" : "badge-archived"}`}>
+                    <span className={`badge justify-self-start ${item.is_active ? "badge-active" : "badge-archived"}`}>
                       {item.is_active ? "Activo" : "Inactivo"}
                     </span>
                   </div>
@@ -394,7 +408,7 @@ export default function DashboardSettingsPage() {
               { key: "API_PREFIX",  value: "/api/v1" },
               { key: "PORTS",       value: "8024 backend · 3018 frontend · 5433 postgres" },
             ].map((item) => (
-              <div className="table-row" key={item.key} style={{ gridTemplateColumns: "1fr 2fr" }}>
+              <div className="table-row" key={item.key} style={{ gridTemplateColumns: "minmax(0, 1fr) minmax(0, 2fr)" }}>
                 <code style={{ fontSize: "0.82rem", color: "var(--primary)" }}>{item.key}</code>
                 <span className="muted-small">{item.value}</span>
               </div>
@@ -428,26 +442,25 @@ function CatalogRow({
   extra?: ReactNode;
 }) {
   const isEditing = editingId === item.id;
-  const columnas = extra ? "1fr 200px auto auto" : "1fr auto auto";
+  const columnas = extra ? FILA_AREA : FILA;
 
   if (isEditing) {
     return (
       <form
-        className="table-row"
-        style={{ gridTemplateColumns: columnas, alignItems: "center" }}
+        className={`table-row items-center ${columnas}`}
         onSubmit={editForm.handleSubmit((v) => onRename(item.id, v.name))}
       >
         <div>
-          <input type="text" autoFocus {...editForm.register("name")} />
+          <input type="text" aria-label="Nombre" autoFocus {...editForm.register("name")} />
           {editForm.formState.errors.name && (
             <p className="form-error">{editForm.formState.errors.name.message}</p>
           )}
         </div>
         {extra}
-        <span className={`badge ${item.is_active ? "badge-active" : "badge-archived"}`}>
+        <span className={`badge justify-self-start ${item.is_active ? "badge-active" : "badge-archived"}`}>
           {item.is_active ? "Activo" : "Inactivo"}
         </span>
-        <div style={{ display: "flex", gap: 6 }}>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
           <button className="button button-success button-sm" type="submit">Guardar</button>
           <button
             className="button button-ghost button-sm"
@@ -462,10 +475,10 @@ function CatalogRow({
   }
 
   return (
-    <div className="table-row" style={{ gridTemplateColumns: columnas, alignItems: "center" }}>
-      <span>{item.name}</span>
+    <div className={`table-row items-center ${columnas}`}>
+      <span className="[overflow-wrap:anywhere]">{item.name}</span>
       {extra}
-      <span className={`badge ${item.is_active ? "badge-active" : "badge-archived"}`}>
+      <span className={`badge justify-self-start ${item.is_active ? "badge-active" : "badge-archived"}`}>
         {item.is_active ? "Activo" : "Inactivo"}
       </span>
       {isAdmin ? (
@@ -474,6 +487,7 @@ function CatalogRow({
             className="button button-ghost button-sm"
             type="button"
             title="Editar nombre"
+            aria-label={`Editar nombre de ${item.name}`}
             onClick={() => { setEditingId(item.id); editForm.reset({ name: item.name }); }}
           >
             <Pencil size={14} />
@@ -482,6 +496,7 @@ function CatalogRow({
             className={`button button-sm ${item.is_active ? "button-ghost" : "button-success"}`}
             type="button"
             title={item.is_active ? "Desactivar" : "Activar"}
+            aria-label={`${item.is_active ? "Desactivar" : "Activar"} ${item.name}`}
             onClick={() => onToggleActive(item.id)}
           >
             <Power size={14} />

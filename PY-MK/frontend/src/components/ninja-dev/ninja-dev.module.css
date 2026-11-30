@@ -18,18 +18,19 @@
 .lista .despliegues { grid-template-columns: 1.3fr 0.8fr 1.6fr 1fr 0.8fr; }
 .lista .sinClic { cursor: default; }
 
-.nombre { font-weight: 600; font-size: 0.88rem; }
-.celda  { font-size: 0.82rem; }
+.nombre { font-weight: 600; font-size: 0.88rem; overflow-wrap: anywhere; }
+.celda  { font-size: 0.82rem; overflow-wrap: anywhere; }
 .etiquetas { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 
 .barra {
+  min-width: 0;
   display: flex;
   gap: 10px;
   align-items: center;
   flex-wrap: wrap;
 }
 
-.barra select { font-size: 0.82rem; }
+.barra select { font-size: 0.82rem; max-width: min(100%, 220px); }
 
 .dl {
   display: grid;
@@ -101,10 +102,15 @@
 
 .vacio { font-size: 0.85rem; color: var(--muted); padding: 10px 0; }
 
-@media (max-width: 640px) {
+/* El menú lateral deja poco ancho: las columnas se apilan antes que el resto. */
+@media (max-width: 1100px) {
   .lista .sistemas,
-  .lista .despliegues { grid-template-columns: 1fr; gap: 6px; }
+  .lista .despliegues { grid-template-columns: minmax(0, 1fr); gap: 6px; }
   .lista .cabecera { display: none; }
+}
+
+@media (max-width: 640px) {
+  .barra { max-width: 100%; }
   .dl { grid-template-columns: 1fr; gap: 2px; }
   .dl dt { margin-top: 8px; }
   .dosColumnas { grid-template-columns: 1fr; }
