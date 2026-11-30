@@ -1,4 +1,5 @@
 import { request } from "./client";
+import type { ProjectDocItem } from "./docs-api";
 
 /**
  * 35-P-05: pruebas de aceptación (UAT) de un proyecto.
@@ -94,4 +95,9 @@ export async function deleteAcceptanceCase(caseId: number): Promise<VistaAceptac
 /** Solo el cliente del proyecto. */
 export async function decideAcceptanceCase(caseId: number, payload: DecisionCaso): Promise<VistaAceptacion> {
   return request<VistaAceptacion>(`${BASE}/${caseId}/decision`, { method: "POST", body: JSON.stringify(payload) });
+}
+
+/** Prepara el acta en borrador e interna. 409 si falta aprobar algún caso o si ya hay una. */
+export async function prepararActa(projectId: number): Promise<ProjectDocItem> {
+  return request<ProjectDocItem>(`${BASE}/projects/${projectId}/acta`, { method: "POST" });
 }

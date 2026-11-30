@@ -9,6 +9,7 @@ import {
   decideAcceptanceCase,
   deleteAcceptanceCase,
   getAcceptanceCases,
+  prepararActa,
   updateAcceptanceCase,
   type CasoAceptacion,
   type CasoAceptacionInput,
@@ -89,7 +90,7 @@ function Progreso({ vista }: { vista: VistaAceptacion }) {
   );
 }
 
-function AvisoActa({ vista, modo }: { vista: VistaAceptacion; modo: "equipo" | "cliente" }) {
+function AvisoActa({ vista, modo, accion }: { vista: VistaAceptacion; modo: "equipo" | "cliente"; accion?: React.ReactNode }) {
   if (!vista.summary.ready_for_signoff) return null;
   return (
     <div
@@ -98,19 +99,21 @@ function AvisoActa({ vista, modo }: { vista: VistaAceptacion; modo: "equipo" | "
         ...tarjeta,
         borderColor: "var(--success)",
         display: "flex",
+        flexWrap: "wrap",
         gap: 10,
         alignItems: "flex-start",
       }}
     >
       <ClipboardCheck size={18} style={{ color: "var(--success)", flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
-      <div style={{ display: "grid", gap: 2 }}>
+      <div style={{ display: "grid", gap: 2, flex: "1 1 200px", minWidth: 0 }}>
         <strong>Listo para el acta de conformidad</strong>
         <span className="muted-small">
           {modo === "equipo"
-            ? "Todos los casos están aprobados por el cliente. Ya puedes proponer el acta."
+            ? "Todos los casos están aprobados por el cliente. Ya puedes preparar el acta."
             : "Aprobaste todos los casos. El equipo te enviará el acta de conformidad para cerrar."}
         </span>
       </div>
+      {accion}
     </div>
   );
 }
@@ -208,6 +211,15 @@ export function PruebasAceptacion({ projectId, modo }: { projectId: number; modo
     onError: fallo("No se pudo registrar tu decisión"),
   });
 
+  const acta = useMutation({
+    mutationFn: () => prepararActa(projectId),
+    onSuccess: () => {
+      notifySuccess("Acta preparada", "Está en Documentos como borrador interno. Complétala y publícala.");
+      queryClient.invalidateQueries({ queryKey: QK.projectDocs({ project_id: projectId }) });
+    },
+    onError: fallo("No se pudo preparar el acta"),
+  });
+
   function abrirNuevo() {
     setEditando(null);
     setForm(VACIO);
@@ -273,7 +285,11 @@ export function PruebasAceptacion({ projectId, modo }: { projectId: number; modo
       </div>
 
       {vista.cases.length > 0 ? <Progreso vista={vista} /> : null}
-      <AvisoActa vista={vista} modo={modo} />
+      <AvisoActa vista={vista} modo={modo} accion={vista.can_manage ? (
+        <button className="button button-secondary button-sm" type="button" disabled={acta.isPending} onClick={() => acta.mutate()}>
+          {acta.isPending ? "Preparando…" : "Preparar acta"}
+        </button>
+      ) : null} />
 
       {modo === "cliente" && vista.can_decide && !vista.summary.ready_for_signoff ? (
         <p className="muted-small" style={{ margin: 0 }}>
