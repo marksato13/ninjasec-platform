@@ -28,7 +28,7 @@ export default function PortalServicesPage() {
     queryFn: getServices,
   });
 
-  const { data: myRequests = [] } = useQuery<ServiceRequestItem[]>({
+  const { data: myRequests = [], error: errorSolicitudes } = useQuery<ServiceRequestItem[]>({
     queryKey: QK.serviceRequests(),
     queryFn: getServiceRequests,
   });
@@ -69,10 +69,16 @@ export default function PortalServicesPage() {
         <div>
           <h2>Servicios</h2>
         </div>
-        <span style={{ color: "var(--muted)", fontSize: "0.88rem" }}>
-          {services.length} servicio{services.length !== 1 ? "s" : ""} disponible{services.length !== 1 ? "s" : ""}
-        </span>
+        {isLoading || error ? null : (
+          <span style={{ color: "var(--muted)", fontSize: "0.88rem" }}>
+            {services.length} servicio{services.length !== 1 ? "s" : ""} disponible{services.length !== 1 ? "s" : ""}
+          </span>
+        )}
       </div>
+
+      {errorSolicitudes ? (
+        <p className="form-error" role="alert">No se pudieron cargar tus solicitudes.</p>
+      ) : null}
 
       {myRequests.length > 0 && (
         <article className="panel">
@@ -81,13 +87,13 @@ export default function PortalServicesPage() {
             <span style={{ color: "var(--muted)", fontSize: "0.8rem" }}>{myRequests.length} solicitud{myRequests.length !== 1 ? "es" : ""}</span>
           </div>
           <div className="table-like">
-            <div className="table-row table-head">
+            <div className="table-row table-head !grid-cols-[minmax(0,1fr)_200px_140px] max-[700px]:!grid-cols-[minmax(0,1fr)] max-[700px]:!hidden">
               <span>Servicio</span>
               <span>Estado</span>
               <span>Fecha</span>
             </div>
             {myRequests.map((req) => (
-              <div className="table-row" key={req.id}>
+              <div className="table-row !grid-cols-[minmax(0,1fr)_200px_140px] max-[700px]:!grid-cols-[minmax(0,1fr)] [overflow-wrap:anywhere]" key={req.id}>
                 <span>{serviceMap.get(req.service_id) || `Servicio #${req.service_id}`}</span>
                 <span><span className={`badge ${claseSolicitud(req.status, req.project_id)}`}>{estadoSolicitud(req.status, req.project_id)}</span></span>
                 <span style={{ color: "var(--muted)", fontSize: "0.78rem" }}>{fecha(req.created_at)}</span>
@@ -98,9 +104,9 @@ export default function PortalServicesPage() {
       )}
 
       {error ? (
-        <div className="empty-state state-error">No se pudo cargar el catálogo de servicios.</div>
+        <div className="empty-state state-error" role="alert">No se pudo cargar el catálogo de servicios.</div>
       ) : isLoading ? (
-        <div className="empty-state">Cargando servicios...</div>
+        <div className="empty-state">Cargando servicios…</div>
       ) : services.length === 0 ? (
         <div className="empty-state">No hay servicios disponibles en este momento.</div>
       ) : (
@@ -158,6 +164,7 @@ export default function PortalServicesPage() {
             {selectedService?.summary || selectedService?.description || "Completa los datos para solicitar este servicio."}
           </p>
           <textarea
+            aria-label="Describe tu necesidad o proyecto"
             placeholder="Describe tu necesidad o proyecto (opcional)"
             value={formMessage}
             onChange={(e) => setFormMessage(e.target.value)}

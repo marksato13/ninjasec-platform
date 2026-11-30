@@ -57,9 +57,11 @@ export function getReviewStatusLabel(value: string): string {
 const DEVICE_STATUS_LABEL: Record<string, string> = {
   active: "Activo",
   maintenance: "En mantenimiento",
-  pending_review: "Pendiente de revision",
-  offline: "Fuera de linea",
+  pending_review: "Pendiente de revisión",
+  offline: "Fuera de línea",
   decommissioned: "Dado de baja",
+  // Lo pone el backend al eliminar un equipo (device_service).
+  retired: "Retirado",
   unknown: "Desconocido",
 };
 
