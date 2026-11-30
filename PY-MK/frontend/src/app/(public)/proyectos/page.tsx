@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { Activity, BrickWall, KeyRound, Network, Server, Workflow, type LucideIcon } from "lucide-react";
 
 import { DiagramaProyecto } from "@/components/public/diagrama-proyecto";
 import { PublicPageShell } from "@/components/public/public-page-shell";
@@ -7,6 +8,7 @@ import {
   AREAS_EN_PREPARACION,
   EVIDENCIA_ETIQUETA,
   proyectosVisibles,
+  type IconoDocumento,
   type Linea,
   type ProyectoPublico,
 } from "@/lib/portafolio";
@@ -30,7 +32,7 @@ const RAMAS: {
     id: "sec",
     ancla: "ninja-sec",
     nombre: "Ninja Sec",
-    texto: "Ciberseguridad e infraestructura segura: redes que resisten, y análisis para detectar lo anómalo.",
+    texto: "Ciberseguridad e infraestructura segura: redes que resisten una caída y que se pueden mantener.",
     avatar: "/brand/avatar-ninja-sec.webp",
     pose: "/brand/poses/sec-escudo-red.webp",
   },
@@ -56,10 +58,19 @@ function porSubarea(items: ProyectoPublico[]) {
   return grupos;
 }
 
+const ICONO_DOC: Record<IconoDocumento, LucideIcon> = {
+  firewall: BrickWall,
+  switch: Network,
+  servidor: Server,
+  monitoreo: Activity,
+  identidad: KeyRound,
+  automatizacion: Workflow,
+};
+
 function Tarjeta({ p }: { p: ProyectoPublico }) {
   const ev = EVIDENCIA_ETIQUETA[p.evidencia];
   return (
-    <article className="panel" id={p.id} style={{ display: "grid", gap: 14 }}>
+    <article className="panel proyecto" id={p.id}>
       <header style={{ display: "grid", gap: 6 }}>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
           <span
@@ -77,6 +88,43 @@ function Tarjeta({ p }: { p: ProyectoPublico }) {
         <p className="muted-small" style={{ margin: 0 }}>{ev.ayuda}</p>
       </header>
 
+      {p.video ? (
+        <video className="proyecto__vista" controls preload="none" poster={p.vista?.src} aria-label={p.video.titulo}>
+          <source src={p.video.src} type="video/mp4" />
+          <track kind="captions" src={p.video.subtitulos} srcLang="es" label="Español" default />
+        </video>
+      ) : p.vista ? (
+        <Image className="proyecto__vista" src={p.vista.src} alt={p.vista.alt} width={1280} height={720} />
+      ) : !p.diagrama ? (
+        <p className="proyecto__sinvista">La captura aparecerá aquí cuando el sistema se pueda abrir.</p>
+      ) : null}
+
+      <ul style={{ margin: 0, paddingLeft: 18, display: "grid", gap: 6 }}>
+        {p.detalle.map((d) => (
+          <li key={d}>{d}</li>
+        ))}
+      </ul>
+
+      {p.documentos && (
+        <section aria-label="Documentación producida">
+          <h4 style={{ margin: "0 0 10px" }}>Documentación producida</h4>
+          <ul className="proyecto__docs">
+            {p.documentos.map((d) => {
+              const Icono = ICONO_DOC[d.icono];
+              return (
+                <li key={d.tema}>
+                  <Icono size={20} aria-hidden />
+                  <div>
+                    <strong>{d.tema}</strong>
+                    <span>{d.detalle}</span>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
+
       {p.diagrama && (
         <DiagramaProyecto
           titulo={p.diagrama.titulo}
@@ -85,12 +133,6 @@ function Tarjeta({ p }: { p: ProyectoPublico }) {
           alto={p.id === "lab-alta-disponibilidad" ? 480 : 380}
         />
       )}
-
-      <ul style={{ margin: 0, paddingLeft: 18, display: "grid", gap: 6 }}>
-        {p.detalle.map((d) => (
-          <li key={d}>{d}</li>
-        ))}
-      </ul>
 
       {p.limites && (
         <p className="muted-small" style={{ margin: 0 }}>
@@ -127,7 +169,7 @@ export default function ProyectosPage() {
         <h1>Lo que hemos construido, y con qué nivel de evidencia.</h1>
         <p>
           Cada trabajo está en una de nuestras dos ramas activas, Ninja Sec y Ninja Dev, e indica qué es:
-          un producto en línea, un laboratorio propio, una investigación abierta o un caso de cliente.
+          un producto en línea, un laboratorio propio o un trabajo en preparación.
           No mezclamos las cosas: te decimos qué es cada una.
         </p>
         <p className="muted-small" style={{ margin: 0 }}>
@@ -202,7 +244,7 @@ export default function ProyectosPage() {
         <h2>Conversemos.</h2>
         <p>Cuéntanos qué necesitas y te decimos cómo lo abordaríamos, y qué sabemos hacer y qué no.</p>
         <div className="hero-actions">
-          <Link className="button button-primary" href="/agenda-demo?origen=proyectos">Agenda una reunión</Link>
+          <Link className="button button-primary" href="/contacto?origen=proyectos">Agenda una reunión</Link>
           <Link className="button button-secondary" href="/servicios">Ver servicios</Link>
         </div>
       </section>

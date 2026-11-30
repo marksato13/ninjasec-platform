@@ -106,7 +106,7 @@ backend/app/
 
 Para agregar un módulo nuevo: crear carpeta en `modules/`, implementar routers/schemas/services, registrar el router en `api/router.py`.
 
-### Frontend — `frontend/src/` (Next.js 15 App Router + React 19)
+### Frontend — `frontend/src/` (Next.js 16 App Router + React 19)
 
 ```
 src/
@@ -119,7 +119,7 @@ src/
 │   ├── forms/       # client-form, user-form, project-form, collaborator-form
 │   ├── public/      # marketing (lead-form, hero, etc.)
 │   └── ui/          # Modal genérico
-├── features/        # agenda-demo, colabora, etc.
+├── features/        # solo README, sin código
 ├── lib/
 │   ├── api/         # cliente HTTP modular (un archivo por dominio)
 │   ├── alerts.ts    # SweetAlert2 wrappers (confirmDelete, confirmDeleteStrict, etc.)

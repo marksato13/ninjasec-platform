@@ -39,7 +39,7 @@ function IssueCard({ issue, vendor }: { issue: NetdoctorIssue; vendor: string })
 function GuidedWizard({ tree, vendor }: { tree: GuidedTree; vendor: string }) {
   const [nodeId, setNodeId] = useState("start");
   const [history, setHistory] = useState<string[]>([]);
-  const { data: issues = [] } = useQuery({ queryKey: QK.netdoctorIssues(), queryFn: () => getNetdoctorIssues() });
+  const { data: issues = [], isLoading } = useQuery({ queryKey: QK.netdoctorIssues(), queryFn: () => getNetdoctorIssues() });
   const node = tree[nodeId];
   const matchedIssue = node?.issue_code ? issues.find((i) => i.code === node.issue_code) : undefined;
 
@@ -77,6 +77,11 @@ function GuidedWizard({ tree, vendor }: { tree: GuidedTree; vendor: string }) {
         </>
       )}
       {matchedIssue && <IssueCard issue={matchedIssue} vendor={vendor} />}
+      {node.issue_code && !matchedIssue && (
+        <p className="state-panel" role="status">
+          {isLoading ? "Cargando el diagnóstico…" : `La falla ${node.issue_code} no está en el catálogo. Pide al administrador que lo cargue.`}
+        </p>
+      )}
       <div className="hero-actions" style={{ marginTop: 12 }}>
         {history.length > 0 && <button type="button" className="button button-ghost" onClick={back}>← Atrás</button>}
         <button type="button" className="button button-ghost" onClick={restart}>Reiniciar</button>
@@ -90,8 +95,8 @@ export default function NetdoctorPage() {
   const [vendor, setVendor] = useState("cisco_ios");
   const [category, setCategory] = useState("");
 
-  const { data: issues = [] } = useQuery({ queryKey: QK.netdoctorIssues(category), queryFn: () => getNetdoctorIssues({ category: category || undefined }) });
-  const { data: tree } = useQuery({ queryKey: QK.netdoctorTree(), queryFn: getGuidedTree });
+  const { data: issues = [], isLoading, isError } = useQuery({ queryKey: QK.netdoctorIssues(category), queryFn: () => getNetdoctorIssues({ category: category || undefined }) });
+  const { data: tree, isError: errorArbol } = useQuery({ queryKey: QK.netdoctorTree(), queryFn: getGuidedTree });
   const categories = useMemo(() => Array.from(new Set(issues.map((i) => i.category))).sort(), [issues]);
 
   return (
@@ -124,6 +129,13 @@ export default function NetdoctorPage() {
           </p>
         </div>
       </article>
+
+      {(isError || errorArbol) && (
+        <p className="state-panel state-error" role="alert">No se pudo cargar NetDoctor. Revisa tu conexión y recarga la página.</p>
+      )}
+      {mode === "catalog" && !isError && issues.length === 0 && (
+        <p className="state-panel" role="status">{isLoading ? "Cargando el catálogo…" : "El catálogo de fallas está vacío. Pide al administrador que lo cargue."}</p>
+      )}
 
       {mode === "guided" && tree && <GuidedWizard tree={tree} vendor={vendor} />}
 
