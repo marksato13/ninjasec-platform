@@ -45,13 +45,15 @@ import { ControlDocumento } from "@/components/docs/control-documento";
 import { WorkWindowsBoard } from "@/components/work-windows/work-windows-board";
 import { AsignarCliente } from "@/components/dashboard/asignar-cliente";
 import { PruebasAceptacion } from "@/components/uat/pruebas-aceptacion";
+import { Requisitos } from "@/components/requisitos/requisitos";
 import { projectEditFormSchema, type ProjectEditFormValues } from "@/lib/validation";
 import { QK } from "@/lib/query-keys";
 
-type TabKey = "info" | "members" | "docs" | "skills" | "recommendations" | "windows" | "acceptance";
+type TabKey = "info" | "requirements" | "members" | "docs" | "skills" | "recommendations" | "windows" | "acceptance";
 
 const tabs: { key: TabKey; label: string }[] = [
   { key: "info", label: "Información" },
+  { key: "requirements", label: "Requisitos" },
   { key: "members", label: "Miembros" },
   { key: "docs", label: "Documentos" },
   { key: "skills", label: "Habilidades" },
@@ -592,6 +594,8 @@ export default function ProjectDetailPage() {
       ) : null}
 
       {activeTab === "windows" ? <WorkWindowsBoard mode="staff" projectId={projectId} /> : null}
+
+      {activeTab === "requirements" ? <Requisitos projectId={projectId} modo="equipo" /> : null}
 
       {activeTab === "acceptance" ? <PruebasAceptacion projectId={projectId} modo="equipo" /> : null}
 
