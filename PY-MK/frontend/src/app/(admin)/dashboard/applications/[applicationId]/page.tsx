@@ -144,7 +144,7 @@ export default function ApplicationDetailPage() {
   useEffect(() => {
     if (!applicationId || Number.isNaN(applicationId)) {
       setLoading(false);
-      setError("Postulacion no encontrada");
+      setError("Postulación no encontrada");
       return;
     }
     setLoading(true);
@@ -179,7 +179,7 @@ export default function ApplicationDetailPage() {
         },
       )
       .catch((err) => {
-        setError(err instanceof Error ? err.message : "No se pudo cargar la postulacion");
+        setError(err instanceof Error ? err.message : "No se pudo cargar la postulación");
       })
       .finally(() => setLoading(false));
   }, [applicationId, isAdmin]);
@@ -290,7 +290,7 @@ export default function ApplicationDetailPage() {
     }
     const confirmed = await confirmAction({
       title: "Cambiar estado",
-      text: `Mover postulacion a "${formatStatus(statusValue)}"?`,
+      text: `Mover postulación a "${formatStatus(statusValue)}"?`,
       confirmText: "Actualizar",
     });
     if (!confirmed) return;
@@ -384,18 +384,18 @@ export default function ApplicationDetailPage() {
   }
 
   if (loading) {
-    return <div className="state-panel">Cargando postulacion...</div>;
+    return <div className="state-panel">Cargando postulación...</div>;
   }
 
   if (error || !application) {
-    return <div className="state-panel state-error">{error || "Postulacion no encontrada"}</div>;
+    return <div className="state-panel state-error">{error || "Postulación no encontrada"}</div>;
   }
 
   return (
     <section className="page-stack">
       <div className="section-heading">
         <div>
-          <p className="eyebrow">Postulacion</p>
+          <p className="eyebrow">Postulación</p>
           <h2>{application.full_name}</h2>
         </div>
         <div className="panel-actions">
@@ -442,7 +442,7 @@ export default function ApplicationDetailPage() {
               <span>{application.email}</span>
             </div>
             <div>
-              <span className="card-label">Telefono</span>
+              <span className="card-label">Teléfono</span>
               <span>{application.phone || "-"}</span>
             </div>
             <div>
