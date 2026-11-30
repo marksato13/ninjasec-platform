@@ -1,0 +1,86 @@
+"use client";
+
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ClipboardList } from "lucide-react";
+
+import { getWorkOrder, getWorkOrders, moveWorkOrder, type Orden } from "@/lib/api";
+import { askReason, notifyError, notifySuccess } from "@/lib/alerts";
+import { QK } from "@/lib/query-keys";
+import { ORDEN } from "@/components/ordenes/etiquetas";
+import { DatosDeOrden, Historial, Insignia } from "@/components/ordenes/piezas";
+import { fechaCorta, mensajeError } from "@/components/ninja-dev/etiquetas";
+import { Modal } from "@/components/ui/modal";
+import s from "@/components/ordenes/ordenes.module.css";
+
+type Destino = "in_progress" | "on_hold" | "completed";
+
+function Detalle({ id }: { id: number }) {
+  const { data: o, isLoading, error } = useQuery({ queryKey: QK.workOrder(id), queryFn: () => getWorkOrder(id) });
+  if (isLoading) return <div className="empty-state">Cargando orden…</div>;
+  if (error || !o) return <p className="form-error" role="alert">No se pudo cargar la orden: {mensajeError(error)}</p>;
+  return (
+    <div style={{ display: "grid", gap: 14 }}>
+      <DatosDeOrden o={o} />
+      <Historial eventos={o.events} de={ORDEN} />
+    </div>
+  );
+}
+
+export default function MisOrdenesPage() {
+  const qc = useQueryClient();
+  const [abierta, setAbierta] = useState<Orden | null>(null);
+  const { data: ordenes = [], isLoading, error } = useQuery({ queryKey: QK.workOrders(), queryFn: getWorkOrders });
+  const mover = useMutation({
+    mutationFn: (v: { id: number; a: Destino; note?: string }) => moveWorkOrder(v.id, v.a, v.note),
+    onSuccess: () => notifySuccess("Orden actualizada"),
+    onError: (e: unknown) => notifyError("No se pudo cambiar la orden", mensajeError(e)),
+    onSettled: () => qc.invalidateQueries({ queryKey: QK.workOrders() }),
+  });
+
+  async function conNota(id: number, a: Destino, title: string, confirmText: string) {
+    const note = await askReason({ title, text: "El cliente verá esta nota.", confirmText });
+    if (note !== null) mover.mutate({ id, a, note });
+  }
+
+  return (
+    <section className="page-stack">
+      <div className="section-heading"><div><h2>Mis órdenes</h2></div></div>
+      <article className="panel">
+        {isLoading ? <div className="empty-state">Cargando órdenes…</div>
+          : error ? <p className="form-error" role="alert">No se pudieron cargar tus órdenes: {mensajeError(error)}</p>
+          : ordenes.length === 0 ? (
+            <div className="empty-state"><ClipboardList size={24} aria-hidden="true" /> No tienes órdenes asignadas.</div>
+          ) : (
+            <div className={s.tarjetas}>
+              {ordenes.map((o) => (
+                <div className={s.tarjeta} key={o.id}>
+                  <div className={s.cabeza}>
+                    <span className={s.titulo}>{o.number}: {o.title}</span>
+                    <Insignia estado={o.status} de={ORDEN} />
+                  </div>
+                  <span className="muted-small">
+                    {[o.client_name, o.site_name, o.site_address, o.contact_name, o.contact_phone, o.scheduled_for ? fechaCorta(o.scheduled_for) : "Sin fecha"].filter(Boolean).join(", ")}
+                  </span>
+                  <div className={s.fila}>
+                    {o.status === "assigned" ? <button className="button button-primary button-sm" type="button" disabled={mover.isPending} onClick={() => mover.mutate({ id: o.id, a: "in_progress" })}>Iniciar</button> : null}
+                    {o.status === "on_hold" ? <button className="button button-primary button-sm" type="button" disabled={mover.isPending} onClick={() => mover.mutate({ id: o.id, a: "in_progress" })}>Reanudar</button> : null}
+                    {o.status === "in_progress" ? (
+                      <>
+                        <button className="button button-primary button-sm" type="button" disabled={mover.isPending} onClick={() => conNota(o.id, "completed", "¿Qué se hizo?", "Terminar orden")}>Terminar</button>
+                        <button className="button button-secondary button-sm" type="button" disabled={mover.isPending} onClick={() => conNota(o.id, "on_hold", "¿Por qué se pausa?", "Pausar orden")}>Pausar</button>
+                      </>
+                    ) : null}
+                    <button className="button button-ghost button-sm" type="button" onClick={() => setAbierta(o)}>Ver detalle</button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+      </article>
+      <Modal isOpen={abierta !== null} title={abierta?.number} onClose={() => setAbierta(null)}>
+        {abierta ? <Detalle id={abierta.id} /> : null}
+      </Modal>
+    </section>
+  );
+}

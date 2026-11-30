@@ -9,12 +9,14 @@ import {
   Boxes,
   BriefcaseBusiness,
   Building2,
+  ClipboardList,
   Code2,
   ChevronDown,
   ChevronUp,
   FileBarChart2,
   FolderKanban,
   GraduationCap,
+  Inbox,
   Layers,
   LayoutDashboard,
   ListChecks,
@@ -53,6 +55,7 @@ type NavItem = {
   href: string;
   icon: React.ReactNode;
   adminOnly?: boolean; // si true, no visible para collaborator
+  colaborador?: boolean; // si true, solo para collaborator
   // Linea de negocio de la opcion (plan 34). Sin linea = comun a los dos modos.
   line?: Linea;
 };
@@ -87,6 +90,7 @@ const navGroups: NavGroup[] = [
       { label: "Leads",     href: "/dashboard/leads",    icon: IC(Target),    adminOnly: true },
       { label: "Servicios", href: "/dashboard/services", icon: IC(Layers),    adminOnly: true },
       { label: "Clientes",  href: "/dashboard/clients",  icon: IC(Building2) },
+      { label: "Solicitudes y cotizaciones", href: "/dashboard/work-requests", icon: IC(Inbox), adminOnly: true },
     ],
   },
   {
@@ -95,6 +99,8 @@ const navGroups: NavGroup[] = [
     staffAllowed: true,
     items: [
       { label: "Proyectos",           href: "/dashboard/projects",         icon: IC(FolderKanban) },
+      { label: "Órdenes de trabajo",  href: "/dashboard/work-orders",      icon: IC(ClipboardList), adminOnly: true },
+      { label: "Mis órdenes",         href: "/dashboard/mis-ordenes",      icon: IC(ClipboardList), colaborador: true },
       { label: "Mis tareas",          href: "/dashboard/mis-tareas",       icon: IC(ListChecks) },
       { label: "Ventanas de trabajo", href: "/dashboard/work-windows",     icon: IC(CalendarClock) },
       { label: "Tickets",             href: "/dashboard/support-tickets",  icon: IC(Ticket) },
@@ -243,6 +249,7 @@ export function Sidebar({ isOpen = false, isCollapsed = false, onClose }: Sideba
               if (!visiblesDelServidor.includes(item.href)) return false;
             } else {
               if (isCollaborator && item.adminOnly) return false;
+              if (!isCollaborator && item.colaborador) return false;
               if (item.href === "/dashboard/audit" && !isSuperAdmin) return false;
             }
             // Pantallas de una capsula apagada: no se pintan. La pagina
