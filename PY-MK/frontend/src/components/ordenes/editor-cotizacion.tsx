@@ -46,7 +46,7 @@ export function EditorCotizacion({ q, onCambio }: { q: CotizacionDetalle; onCamb
   }
 
   return (
-    <form className="panel" style={{ display: "grid", gap: 14 }}
+    <form className="panel entity-form" style={{ display: "grid", gap: 14 }}
       onSubmit={(e) => {
         e.preventDefault();
         if (ocupado) return;

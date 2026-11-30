@@ -21,7 +21,7 @@ export function AsignarOrden({ o, onCambio }: { o: OrdenDetalle; onCambio: (o: O
     onError: (e: unknown) => notifyError("No se pudo asignar", mensajeError(e)),
   });
   return (
-    <form className={s.fila} style={{ alignItems: "end" }} onSubmit={(e) => { e.preventDefault(); if (!asignar.isPending) asignar.mutate(); }}>
+    <form className={`entity-form ${s.asignar}`} onSubmit={(e) => { e.preventDefault(); if (!asignar.isPending) asignar.mutate(); }}>
       <label className={s.campo}>
         <span className="muted-small">Responsable</span>
         <select value={quien} onChange={(e) => setQuien(e.target.value)} required>
