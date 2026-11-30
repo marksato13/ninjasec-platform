@@ -24,6 +24,27 @@ _CON_DATOS = HTTPException(
 )
 
 
+def _protege_ultimo_super_admin(db: Session, user: User) -> None:
+    """Siempre queda al menos un super_admin que pueda entrar.
+
+    Bloquea las filas de todos ellos: si dos se quitan a la vez, uno espera y
+    vuelve a contar.
+    """
+    activos = db.scalars(
+        select(User.id).where(
+            User.organization_id == user.organization_id,
+            User.role_code == RoleCode.SUPER_ADMIN,
+            User.is_active.is_(True),
+            User.status == UserStatus.ACTIVE,
+        ).order_by(User.id).with_for_update()
+    ).all()
+    if list(activos) == [user.id]:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "Es el único super admin activo. Nombra otro antes de cambiarlo.",
+        )
+
+
 def _tiene_datos(db: Session, user_id: int) -> bool:
     """¿Alguna tabla apunta a este usuario?
 
@@ -133,6 +154,15 @@ def update_user(
 
     data = payload.model_dump(exclude_unset=True)
 
+    # Estos campos no admiten vacío: enviarlos en nulo equivale a no tocarlos.
+    data = {k: v for k, v in data.items() if v is not None or k == "job_title"}
+
+    if user.role_code == RoleCode.SUPER_ADMIN and (
+        data.get("is_active") is False
+        or data.get("role_code", RoleCode.SUPER_ADMIN.value) != RoleCode.SUPER_ADMIN.value
+    ):
+        _protege_ultimo_super_admin(db, user)
+
     # Cambio de rol: solo super_admin puede hacerlo
     if "role_code" in data and data["role_code"] is not None:
         if current_user.role != RoleCode.SUPER_ADMIN.value:
@@ -168,6 +198,8 @@ def delete_user(
     user = Repository(db).get_by_id(User, user_id)
     if not user or user.organization_id != current_user.organization_id:
         raise HTTPException(status_code=404, detail="User not found")
+    if user.role_code == RoleCode.SUPER_ADMIN:
+        _protege_ultimo_super_admin(db, user)
     if _tiene_datos(db, user_id):
         raise _CON_DATOS
     try:

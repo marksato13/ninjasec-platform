@@ -9,6 +9,7 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
+from app.common.alcance import ve_cliente
 from app.common.deps.auth import CurrentUser, require_roles
 from app.common.deps.database import get_db
 from app.db.models.client_profile import ClientProfile
@@ -153,6 +154,8 @@ def create_review(
     ),
     db: Session = Depends(get_db),
 ) -> SecurityReviewRead:
+    if not ve_cliente(db, current_user, payload.client_id):
+        raise HTTPException(status_code=404, detail="Client not found")
     _validar_referencias(
         db,
         current_user.organization_id,
@@ -203,6 +206,9 @@ def export_reviews_xlsx(
     )
     if client_id:
         stmt = stmt.where(SecurityReview.client_id == client_id)
+    if current_user.role == RoleCode.COLLABORATOR.value:
+        # La misma regla que el listado: solo sus revisiones.
+        stmt = stmt.where(SecurityReview.reviewer_user_id == current_user.id)
     if review_status:
         stmt = stmt.where(SecurityReview.status == review_status)
     if date_from:
@@ -332,7 +338,7 @@ def get_review(
         )
     )
     review = db.scalar(stmt)
-    if not review:
+    if not review or not ve_cliente(db, current_user, review.client_id):
         raise HTTPException(status_code=404, detail="Review not found")
     if current_user.role == RoleCode.CLIENT.value:
         profile = db.scalar(
@@ -354,7 +360,8 @@ def delete_review(
     db: Session = Depends(get_db),
 ) -> dict[str, str]:
     review = Repository(db).get_by_id(SecurityReview, review_id)
-    if not review or review.organization_id != current_user.organization_id:
+    if (not review or review.organization_id != current_user.organization_id
+            or not ve_cliente(db, current_user, review.client_id)):
         raise HTTPException(status_code=404, detail="Review not found")
     db.delete(review)
     db.commit()
@@ -374,7 +381,8 @@ def update_review(
     db: Session = Depends(get_db),
 ) -> SecurityReviewRead:
     review = Repository(db).get_by_id(SecurityReview, review_id)
-    if not review or review.organization_id != current_user.organization_id:
+    if (not review or review.organization_id != current_user.organization_id
+            or not ve_cliente(db, current_user, review.client_id)):
         raise HTTPException(status_code=404, detail="Review not found")
     if current_user.role == RoleCode.COLLABORATOR.value and review.reviewer_user_id != current_user.id:
         raise HTTPException(status_code=403, detail="Collaborators can only edit reviews assigned to them")
@@ -410,7 +418,8 @@ def add_checklist_item(
     db: Session = Depends(get_db),
 ) -> ChecklistItemRead:
     review = Repository(db).get_by_id(SecurityReview, review_id)
-    if not review or review.organization_id != current_user.organization_id:
+    if (not review or review.organization_id != current_user.organization_id
+            or not ve_cliente(db, current_user, review.client_id)):
         raise HTTPException(status_code=404, detail="Review not found")
     item = ReviewChecklistItem(review_id=review_id, **payload.model_dump())
     db.add(item)
@@ -431,7 +440,8 @@ def add_finding(
     db: Session = Depends(get_db),
 ) -> FindingRead:
     review = Repository(db).get_by_id(SecurityReview, review_id)
-    if not review or review.organization_id != current_user.organization_id:
+    if (not review or review.organization_id != current_user.organization_id
+            or not ve_cliente(db, current_user, review.client_id)):
         raise HTTPException(status_code=404, detail="Review not found")
     severity = FindingSeverity(payload.severity)
     requires_follow_up = severity in {
@@ -548,7 +558,8 @@ def add_recommendation(
     db: Session = Depends(get_db),
 ) -> RecommendationRead:
     review = Repository(db).get_by_id(SecurityReview, review_id)
-    if not review or review.organization_id != current_user.organization_id:
+    if (not review or review.organization_id != current_user.organization_id
+            or not ve_cliente(db, current_user, review.client_id)):
         raise HTTPException(status_code=404, detail="Review not found")
     rec = ReviewRecommendation(
         review_id=review_id,
@@ -576,7 +587,8 @@ def add_attachment(
     db: Session = Depends(get_db),
 ) -> AttachmentRead:
     review = Repository(db).get_by_id(SecurityReview, review_id)
-    if not review or review.organization_id != current_user.organization_id:
+    if (not review or review.organization_id != current_user.organization_id
+            or not ve_cliente(db, current_user, review.client_id)):
         raise HTTPException(status_code=404, detail="Review not found")
     attachment = ReviewAttachment(
         review_id=review_id,

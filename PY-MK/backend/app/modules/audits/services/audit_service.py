@@ -6,6 +6,7 @@ from fastapi import HTTPException
 from sqlalchemy import extract, func, select
 from sqlalchemy.orm import Session
 
+from app.common.alcance import clientes_visibles, ve_cliente
 from app.db.models.audit import Audit
 from app.db.models.client import Client
 from app.db.models.project import Project
@@ -78,7 +79,10 @@ class AuditManagementService:
         )
 
     def list(self, client_id: int | None = None) -> list[AuditRead]:
-        stmt = select(Audit).where(Audit.organization_id == self.current_user.organization_id)
+        stmt = select(Audit).where(
+            Audit.organization_id == self.current_user.organization_id,
+            Audit.client_id.in_(clientes_visibles(self.current_user)),
+        )
         if client_id:
             stmt = stmt.where(Audit.client_id == client_id)
         stmt = stmt.order_by(Audit.code.desc())
@@ -86,7 +90,8 @@ class AuditManagementService:
 
     def get(self, audit_id: int) -> Audit:
         audit = Repository(self.db).get_by_id(Audit, audit_id)
-        if not audit or audit.organization_id != self.current_user.organization_id:
+        if (not audit or audit.organization_id != self.current_user.organization_id
+                or not ve_cliente(self.db, self.current_user, audit.client_id)):
             raise HTTPException(status_code=404, detail="Audit not found")
         return audit
 
