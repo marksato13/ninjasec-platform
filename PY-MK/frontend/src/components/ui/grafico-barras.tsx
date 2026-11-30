@@ -45,7 +45,7 @@ export function GraficoBarras({ titulo, descripcion, unidad, datos, forma, aviso
                 {filas ? (
                   <>
                     <XAxis type="number" hide allowDecimals={false} />
-                    <YAxis type="category" dataKey="nombre" width={96} axisLine={false} tickLine={false} tick={TEXTO} />
+                    <YAxis type="category" dataKey="nombre" width={128} axisLine={false} tickLine={false} tick={TEXTO} />
                   </>
                 ) : (
                   <>

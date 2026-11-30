@@ -223,18 +223,18 @@ export default function DashboardReportsPage() {
         <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 6, flex: "1 1 200px" }}>
             <label style={{ color: "var(--muted)", fontSize: "0.78rem", whiteSpace: "nowrap" }}>Cliente</label>
-            <select value={clientId} onChange={(e) => setClientId(e.target.value)} style={{ flex: 1 }}>
+            <select aria-label="Cliente" value={clientId} onChange={(e) => setClientId(e.target.value)} style={{ flex: 1 }}>
               <option value="">Todos los clientes</option>
               {clients.map((c) => <option key={c.id} value={c.id}>{c.company_name}</option>)}
             </select>
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
             <label className="muted-small">Desde</label>
-            <input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} style={{ width: 140 }} />
+            <input aria-label="Desde" type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} style={{ width: 140 }} />
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
             <label className="muted-small">Hasta</label>
-            <input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} style={{ width: 140 }} />
+            <input aria-label="Hasta" type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} style={{ width: 140 }} />
           </div>
           {(clientId || dateFrom || dateTo) && (
             <button className="button button-ghost" type="button" onClick={() => { setClientId(""); setDateFrom(""); setDateTo(""); }}>
