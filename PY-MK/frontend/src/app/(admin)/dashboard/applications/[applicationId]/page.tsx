@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import {
   ApplicationAssignmentItem,
@@ -27,6 +28,7 @@ import {
 } from "@/lib/api";
 import { confirmAction, notifyError, notifySuccess } from "@/lib/alerts";
 import { getStoredUser, isAdminRole } from "@/lib/auth";
+import { QK } from "@/lib/query-keys";
 import { getDocVisibilityLabel, getStatusBadgeClass } from "@/lib/role-utils";
 import { Modal } from "@/components/ui/modal";
 
@@ -97,20 +99,36 @@ function parsePayload(payload?: string | null): Record<string, unknown> | null {
   }
 }
 
+type Detalle = {
+  application: JobApplicationItem | null;
+  timeline: ApplicationEventItem[];
+  assignments: ApplicationAssignmentItem[];
+  reviews: ApplicationReviewItem[];
+  notes: ApplicationNoteItem[];
+  attachments: ApplicationAttachmentItem[];
+  users: DashboardUser[];
+};
+
+const VACIO: Detalle = { application: null, timeline: [], assignments: [], reviews: [], notes: [], attachments: [], users: [] };
+
+async function cargarDetalle(id: number, conUsuarios: boolean): Promise<Detalle> {
+  const [application, timeline, assignments, reviews, notes, attachments, users] = await Promise.all([
+    getJobApplication(id),
+    getJobApplicationTimeline(id),
+    getJobApplicationAssignments(id),
+    getJobApplicationReviews(id),
+    getJobApplicationNotes(id),
+    getJobApplicationAttachments(id),
+    conUsuarios ? getUsers() : Promise.resolve<DashboardUser[]>([]),
+  ]);
+  return { application, timeline, assignments, reviews, notes, attachments, users };
+}
+
 export default function ApplicationDetailPage() {
   const params = useParams();
   const applicationId = Number(params?.applicationId);
 
-  const [application, setApplication] = useState<JobApplicationItem | null>(null);
-  const [timeline, setTimeline] = useState<ApplicationEventItem[]>([]);
-  const [assignments, setAssignments] = useState<ApplicationAssignmentItem[]>([]);
-  const [reviews, setReviews] = useState<ApplicationReviewItem[]>([]);
-  const [notes, setNotes] = useState<ApplicationNoteItem[]>([]);
-  const [attachments, setAttachments] = useState<ApplicationAttachmentItem[]>([]);
-  const [users, setUsers] = useState<DashboardUser[]>([]);
   const [activeTab, setActiveTab] = useState<TabKey>("summary");
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
   const [desactualizado, setDesactualizado] = useState(false);
 
   const [assignOpen, setAssignOpen] = useState(false);
@@ -118,7 +136,7 @@ export default function ApplicationDetailPage() {
   const [assignRole, setAssignRole] = useState("reviewer");
   const [assignSaving, setAssignSaving] = useState(false);
 
-  const [statusValue, setStatusValue] = useState("");
+  const [estadoElegido, setStatusValue] = useState<string | null>(null);
   const [statusSaving, setStatusSaving] = useState(false);
 
   const [reviewScore, setReviewScore] = useState("3");
@@ -137,6 +155,24 @@ export default function ApplicationDetailPage() {
   const sessionUser = useMemo(() => getStoredUser(), []);
   const isAdmin = sessionUser ? isAdminRole(sessionUser.role) : false;
 
+  const queryClient = useQueryClient();
+  const valida = Number.isInteger(applicationId) && applicationId > 0;
+  const clave = QK.jobApplication(applicationId);
+  const detalle = useQuery({
+    queryKey: clave,
+    queryFn: () => cargarDetalle(applicationId, isAdmin),
+    enabled: valida,
+  });
+  const { application, timeline, assignments, reviews, notes, attachments, users } = detalle.data ?? VACIO;
+  const loading = detalle.isLoading;
+  // Si falla una recarga se conserva lo que ya estaba en pantalla.
+  const error = !valida
+    ? "Postulación no encontrada"
+    : detalle.error && !detalle.data
+      ? detalle.error instanceof Error ? detalle.error.message : "No se pudo cargar la postulación"
+      : "";
+  const statusValue = estadoElegido ?? (application?.status || "new");
+
   const reviewerOptions = useMemo(
     () => users.filter((user) => user.role_code !== "client"),
     [users],
@@ -147,83 +183,10 @@ export default function ApplicationDetailPage() {
     return map;
   }, [users]);
 
-  useEffect(() => {
-    if (!applicationId || Number.isNaN(applicationId)) {
-      setLoading(false);
-      setError("Postulación no encontrada");
-      return;
-    }
-    setLoading(true);
-    Promise.all([
-      getJobApplication(applicationId),
-      getJobApplicationTimeline(applicationId),
-      getJobApplicationAssignments(applicationId),
-      getJobApplicationReviews(applicationId),
-      getJobApplicationNotes(applicationId),
-      getJobApplicationAttachments(applicationId),
-      isAdmin ? getUsers() : Promise.resolve<DashboardUser[]>([]),
-    ])
-      .then(
-        ([
-          applicationData,
-          timelineData,
-          assignmentData,
-          reviewData,
-          noteData,
-          attachmentData,
-          usersData,
-        ]) => {
-        setApplication(applicationData);
-        setTimeline(timelineData);
-        setAssignments(assignmentData);
-        setReviews(reviewData);
-        setNotes(noteData);
-        setAttachments(attachmentData);
-        setUsers(usersData);
-        setStatusValue(applicationData.status || "new");
-        setError("");
-        },
-      )
-      .catch((err) => {
-        setError(err instanceof Error ? err.message : "No se pudo cargar la postulación");
-      })
-      .finally(() => setLoading(false));
-  }, [applicationId, isAdmin]);
-
-  async function refreshTimeline() {
-    if (!applicationId) return;
-    const updated = await getJobApplicationTimeline(applicationId);
-    setTimeline(updated);
-  }
-
   // El cambio ya se guardó: si falla la recarga se avisa, pero no se da por fallido.
-  async function refrescar(lista?: () => Promise<void>) {
-    const resultados = await Promise.allSettled([refreshTimeline(), ...(lista ? [lista()] : [])]);
-    setDesactualizado(resultados.some((r) => r.status === "rejected"));
-  }
-
-  async function refreshAssignments() {
-    if (!applicationId) return;
-    const updated = await getJobApplicationAssignments(applicationId);
-    setAssignments(updated);
-  }
-
-  async function refreshReviews() {
-    if (!applicationId) return;
-    const updated = await getJobApplicationReviews(applicationId);
-    setReviews(updated);
-  }
-
-  async function refreshNotes() {
-    if (!applicationId) return;
-    const updated = await getJobApplicationNotes(applicationId);
-    setNotes(updated);
-  }
-
-  async function refreshAttachments() {
-    if (!applicationId) return;
-    const updated = await getJobApplicationAttachments(applicationId);
-    setAttachments(updated);
+  async function refrescar() {
+    const r = await detalle.refetch();
+    setDesactualizado(r.isError);
   }
 
   function resolveUserName(raw: unknown) {
@@ -281,7 +244,7 @@ export default function ApplicationDetailPage() {
         reviewer_user_id: parsedReviewer,
         role: assignRole || "reviewer",
       });
-      await refrescar(refreshAssignments);
+      await refrescar();
       setAssignReviewerId("");
       setAssignRole("reviewer");
       setAssignOpen(false);
@@ -308,8 +271,8 @@ export default function ApplicationDetailPage() {
     setStatusSaving(true);
     try {
       const updated = await updateJobApplicationStatus(application.id, statusValue);
-      setApplication(updated);
-      setStatusValue(updated.status || statusValue);
+      queryClient.setQueryData<Detalle>(clave, (d) => (d ? { ...d, application: updated } : d));
+      setStatusValue(null);
       await refrescar();
       notifySuccess("Estado actualizado", "El cambio quedó registrado.");
     } catch (err) {
@@ -334,7 +297,7 @@ export default function ApplicationDetailPage() {
         recommendation: reviewRecommendation,
         notes: reviewNotes || null,
       });
-      await refrescar(refreshReviews);
+      await refrescar();
       setReviewNotes("");
       notifySuccess("Revisión registrada", "Quedó en el historial.");
     } catch (err) {
@@ -357,7 +320,7 @@ export default function ApplicationDetailPage() {
         note: noteText.trim(),
         visibility: noteVisibility,
       });
-      await refrescar(refreshNotes);
+      await refrescar();
       setNoteText("");
       notifySuccess("Nota agregada", "Quedó en el historial.");
     } catch (err) {
@@ -380,7 +343,7 @@ export default function ApplicationDetailPage() {
         file_url: attachmentUrl.trim(),
         file_type: attachmentType.trim() || null,
       });
-      await refrescar(refreshAttachments);
+      await refrescar();
       setAttachmentUrl("");
       setAttachmentType("");
       notifySuccess("Adjunto agregado", "Quedó en el historial.");
