@@ -244,11 +244,12 @@ export default function UsersPage() {
     if (!confirmed) return;
     const results = await Promise.allSettled(ids.map((id) => deleteUser(id)));
     const failed = results.filter((r) => r.status === "rejected").length;
+    const borrados = ids.filter((_, i) => results[i].status === "fulfilled");
     queryClient.setQueryData(QK.users(), (current?: DashboardUser[]) =>
-      current ? current.filter((item) => !ids.includes(item.id)) : []
+      current ? current.filter((item) => !borrados.includes(item.id)) : []
     );
     bulk.clear();
-    if (failed > 0) notifyError("Algunos usuarios no se pudieron eliminar", `${failed} de ${ids.length} fallaron`);
+    if (failed > 0) notifyError("Algunos usuarios no se pudieron eliminar", `${failed} de ${ids.length} siguen en la lista. Si tienen datos asociados, desactívalos.`);
     else notifySuccess("Usuarios eliminados");
   }
 

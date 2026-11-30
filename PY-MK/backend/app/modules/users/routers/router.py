@@ -1,10 +1,12 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.common.deps.auth import CurrentUser, require_roles
 from app.common.deps.database import get_db
 from app.core.security import hash_password
+from app.db.base import Base
 from app.db.models.enums import RoleCode, UserStatus
 from app.db.models.role import Role
 from app.db.models.user import User
@@ -14,6 +16,26 @@ from app.modules.audit.services.audit_service import AuditService
 from app.modules.users.schemas import UserCreate, UserRead, UserUpdate
 
 router = APIRouter(prefix="/users", tags=["users"])
+
+_CON_DATOS = HTTPException(
+    status.HTTP_409_CONFLICT,
+    "Este usuario tiene datos asociados. Desactívalo en lugar de borrarlo.",
+)
+
+
+def _tiene_datos(db: Session, user_id: int) -> bool:
+    """¿Alguna tabla apunta a este usuario?
+
+    No basta con esperar el error de la base: el ORM vacía solo las referencias
+    que admiten nulo (la auditoría perdería quién hizo cada cosa) y otras se
+    borrarían en cascada.
+    """
+    for tabla in Base.metadata.tables.values():
+        for columna in tabla.columns:
+            if any(fk.column.table.name == "users" for fk in columna.foreign_keys):
+                if db.execute(select(columna).where(columna == user_id).limit(1)).first() is not None:
+                    return True
+    return False
 
 
 @router.get("/", response_model=list[UserRead])
@@ -143,8 +165,15 @@ def delete_user(
     user = Repository(db).get_by_id(User, user_id)
     if not user or user.organization_id != current_user.organization_id:
         raise HTTPException(status_code=404, detail="User not found")
-    db.delete(user)
-    db.commit()
+    if _tiene_datos(db, user_id):
+        raise _CON_DATOS
+    try:
+        db.delete(user)
+        db.commit()
+    except IntegrityError:
+        # Alguien lo referenció entre la comprobación y el borrado.
+        db.rollback()
+        raise _CON_DATOS from None
     AuditService(db).record(
         current_user.organization_id,
         "user.deleted",
