@@ -27,7 +27,7 @@ import { confirmAction, notifyError, notifySuccess } from "@/lib/alerts";
 import { QK } from "@/lib/query-keys";
 import { Modal } from "@/components/ui/modal";
 import { DesplieguesBoard } from "./despliegues-board";
-import { ENTORNO, ESTADO_SISTEMA, PLAN_SOPORTE, fechaCorta, mensajeError, textoVence } from "./etiquetas";
+import { ENTORNO, ESTADO_SISTEMA, FLUJO_RAMAS, METODOLOGIA, PLAN_SOPORTE, fechaCorta, mensajeError, textoVence } from "./etiquetas";
 import { FormSistema } from "./form-sistema";
 import s from "./ninja-dev.module.css";
 
@@ -83,10 +83,9 @@ export function FichaSistema({ id }: { id: number }) {
     setSaving(true);
     try {
       // El cliente de un sistema no se cambia.
-      const { name, description, stack, repository_url, status, warranty_until, support_plan, origin_project_id } = payload;
-      aplicar(await updateClientSystem(id, {
-        name, description, stack, repository_url, status, warranty_until, support_plan, origin_project_id,
-      }));
+      const { client_id: _cliente, ...cambios } = payload;
+      void _cliente;
+      aplicar(await updateClientSystem(id, cambios));
       notifySuccess("Sistema actualizado");
       setEditOpen(false);
     } catch (err) {
@@ -204,6 +203,12 @@ export function FichaSistema({ id }: { id: number }) {
         <dl className={s.dl}>
           <dt className="muted-small">Qué hace</dt><dd>{sistema.description || "—"}</dd>
           <dt className="muted-small">Stack</dt><dd>{sistema.stack || "—"}</dd>
+          <dt className="muted-small">Metodología</dt><dd>{sistema.methodology ? METODOLOGIA[sistema.methodology] : "—"}</dd>
+          <dt className="muted-small">Flujo de ramas</dt><dd>{sistema.branch_flow ? FLUJO_RAMAS[sistema.branch_flow] : "—"}</dd>
+          <dt className="muted-small">Decisión técnica</dt>
+          <dd style={{ overflowWrap: "anywhere" }}>
+            {sistema.decision_url ? <a href={sistema.decision_url} target="_blank" rel="noreferrer noopener">{sistema.decision_url}</a> : "—"}
+          </dd>
           <dt className="muted-small">Plan de soporte</dt><dd>{PLAN_SOPORTE[sistema.support_plan]}</dd>
           <dt className="muted-small">Garantía hasta</dt>
           <dd>

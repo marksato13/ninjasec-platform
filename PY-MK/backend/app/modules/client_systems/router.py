@@ -68,6 +68,8 @@ AVISO_DIAS = 30
 Estado = Literal["en_construccion", "en_produccion", "en_mantenimiento", "retirado"]
 Plan = Literal["ninguno", "basico", "profesional", "a_medida"]
 Tipo = Literal["dev", "staging", "prod"]
+Metodologia = Literal["kanban", "scrum", "por_fases"]
+FlujoRamas = Literal["gitflow", "trunk"]
 
 # Formas de secreto conocidas. No pretende ser exhaustivo: evita el error
 # común de pegar la clave en vez de decir dónde está.
@@ -118,12 +120,15 @@ class SistemaIn(BaseModel):
     description: str | None = Field(default=None, max_length=300)
     stack: str | None = Field(default=None, max_length=160)
     repository_url: str | None = Field(default=None, max_length=500)
+    methodology: Metodologia | None = None
+    branch_flow: FlujoRamas | None = None
+    decision_url: str | None = Field(default=None, max_length=500)
     status: Estado = "en_construccion"
     warranty_until: date | None = None
     support_plan: Plan = "ninguno"
     origin_project_id: int | None = None
 
-    @field_validator("repository_url")
+    @field_validator("repository_url", "decision_url")
     @classmethod
     def _repo(cls, v: str | None) -> str | None:
         return _url_limpia(v)
@@ -139,12 +144,15 @@ class SistemaUpdate(BaseModel):
     description: str | None = Field(default=None, max_length=300)
     stack: str | None = Field(default=None, max_length=160)
     repository_url: str | None = Field(default=None, max_length=500)
+    methodology: Metodologia | None = None
+    branch_flow: FlujoRamas | None = None
+    decision_url: str | None = Field(default=None, max_length=500)
     status: Estado | None = None
     warranty_until: date | None = None
     support_plan: Plan | None = None
     origin_project_id: int | None = None
 
-    @field_validator("repository_url")
+    @field_validator("repository_url", "decision_url")
     @classmethod
     def _repo(cls, v: str | None) -> str | None:
         return _url_limpia(v)
@@ -232,6 +240,9 @@ class SistemaClienteOut(BaseModel):
 class SistemaEquipoOut(SistemaClienteOut):
     client_name: str | None
     repository_url: str | None
+    methodology: str | None
+    branch_flow: str | None
+    decision_url: str | None
     origin_project_id: int | None
     environments: list[EntornoEquipoOut]  # type: ignore[assignment]
 
@@ -348,7 +359,8 @@ def _sistema_out(db: Session, s: ClientSystem, equipo: bool) -> SistemaEquipoOut
     if equipo:
         cliente = db.get(Client, s.client_id)
         return SistemaEquipoOut(**base, client_name=cliente.company_name if cliente else None,
-                                repository_url=s.repository_url, origin_project_id=s.origin_project_id)
+                                repository_url=s.repository_url, methodology=s.methodology,
+                                branch_flow=s.branch_flow, decision_url=s.decision_url, origin_project_id=s.origin_project_id)
     return SistemaClienteOut(**base)
 
 
@@ -416,6 +428,7 @@ def crear_sistema(payload: SistemaIn, user: CurrentUser = Depends(get_current_us
         organization_id=user.organization_id, client_id=payload.client_id, name=payload.name.strip(),
         description=_texto(payload.description), stack=_texto(payload.stack), repository_url=payload.repository_url,
         status=payload.status, warranty_until=payload.warranty_until, support_plan=payload.support_plan,
+        methodology=payload.methodology, branch_flow=payload.branch_flow, decision_url=payload.decision_url,
         origin_project_id=payload.origin_project_id, created_by=user.id,
     )
     db.add(s)
@@ -441,7 +454,8 @@ def editar_sistema(system_id: int, payload: SistemaUpdate, user: CurrentUser = D
     for campo in ("description", "stack"):
         if campo in cambios:
             setattr(s, campo, _texto(cambios[campo]))
-    for campo in ("repository_url", "warranty_until", "origin_project_id"):
+    for campo in ("repository_url", "methodology", "branch_flow", "decision_url", "warranty_until",
+                  "origin_project_id"):
         if campo in cambios:
             setattr(s, campo, cambios[campo])
     db.flush()
