@@ -250,13 +250,10 @@ export default function SupportTicketsPage() {
       ) : null}
 
       <article className="panel filters-panel">
-        <div className="filters-grid">
-          <select value={filters.client_id} onChange={(e) => setFilters((current) => ({ ...current, client_id: e.target.value }))}>{" "}<option value="">Todos los clientes</option>{clients.map((client) => <option key={client.id} value={client.id}>{client.company_name}</option>)}</select>
-          <select value={filters.priority} onChange={(e) => setFilters((current) => ({ ...current, priority: e.target.value }))}><option value="">Todas las prioridades</option>{["low", "medium", "high", "critical"].map((item) => <option key={item} value={item}>{getSeverityLabel(item)}</option>)}</select>
-          <select aria-label="Tipo" value={kindFilter} onChange={(e) => setKindFilter(e.target.value as "" | TicketKind)}><option value="">Incidencias y cambios</option><option value="incidencia">Solo incidencias</option><option value="cambio">Solo solicitudes de cambio</option></select>
-          <button className="button button-secondary" type="button" onClick={() => load()}>Aplicar</button>
-        </div>
-        <div className="filters-dates">
+        <div className="filtros-tickets">
+          <label>Cliente<select value={filters.client_id} onChange={(e) => setFilters((current) => ({ ...current, client_id: e.target.value }))}><option value="">Todos</option>{clients.map((client) => <option key={client.id} value={client.id}>{client.company_name}</option>)}</select></label>
+          <label>Prioridad<select value={filters.priority} onChange={(e) => setFilters((current) => ({ ...current, priority: e.target.value }))}><option value="">Todas</option>{["low", "medium", "high", "critical"].map((item) => <option key={item} value={item}>{getSeverityLabel(item)}</option>)}</select></label>
+          <label>Tipo<select value={kindFilter} onChange={(e) => setKindFilter(e.target.value as "" | TicketKind)}><option value="">Incidencias y cambios</option><option value="incidencia">Solo incidencias</option><option value="cambio">Solo solicitudes de cambio</option></select></label>
           <label>Desde<input type="date" value={filters.date_from} onChange={(e) => setFilters((current) => ({ ...current, date_from: e.target.value }))} /></label>
           <label>Hasta<input type="date" value={filters.date_to} onChange={(e) => setFilters((current) => ({ ...current, date_to: e.target.value }))} /></label>
         </div>
@@ -275,7 +272,7 @@ export default function SupportTicketsPage() {
             <button key={s} className={`tab ${activeStatus === s ? "tab-active" : ""}`} type="button" onClick={() => setActiveStatus(s)}>
               {getTicketStatusLabel(s)}
               {count > 0 && <span className="pill" style={{ marginLeft: 6 }}>{count}</span>}
-              {overdueCount > 0 && <span style={{ marginLeft: 4, color: "var(--danger)", fontSize: "0.7rem", fontWeight: 700 }}>⚠{overdueCount}</span>}
+              {overdueCount > 0 && <span style={{ marginLeft: 6, fontSize: "0.75rem", fontWeight: 700 }}>{overdueCount} {overdueCount === 1 ? "vencido" : "vencidos"}</span>}
             </button>
           );
         })}
@@ -291,7 +288,7 @@ export default function SupportTicketsPage() {
       )}
       <article className="panel">
         <div className="table-like">
-          <div className="table-row table-head" style={{ gridTemplateColumns: "28px 60px 1fr 140px auto auto auto" }}>
+          <div className="table-row table-row-tickets table-head">
             {isSuperAdmin ? (
               <input type="checkbox" checked={bulk.allSelected} onChange={bulk.toggleAll} aria-label="Seleccionar todos los tickets" />
             ) : <span />}
@@ -301,14 +298,14 @@ export default function SupportTicketsPage() {
             <EmptyState
               icon={Inbox}
               title="Bandeja al día"
-              description={`No hay tickets con estado “${activeStatus}”. Crea uno a mano o a partir de un hallazgo.`}
+              description={`No hay tickets con estado «${getTicketStatusLabel(activeStatus)}». Crea uno a mano o a partir de un hallazgo.`}
               action={{ label: "Crear ticket", onClick: () => setCreateOpen(true) }}
             />
           ) : (
             tickets.map((ticket) => {
               const overdue = isOverdue(ticket);
               return (
-                <div className="table-row" key={ticket.id} style={{ gridTemplateColumns: "28px 60px 1fr 140px auto auto auto", borderLeft: overdue ? "3px solid var(--danger)" : "3px solid transparent" }}>
+                <div className="table-row table-row-tickets" key={ticket.id} style={{ borderLeft: overdue ? "3px solid var(--danger)" : "3px solid transparent" }}>
                   {isSuperAdmin ? (
                     <input type="checkbox" checked={bulk.isSelected(ticket.id)} onChange={() => bulk.toggle(ticket.id)} aria-label={`Seleccionar ticket ${ticket.id}`} />
                   ) : <span />}
@@ -399,10 +396,7 @@ export default function SupportTicketsPage() {
             <label style={{ display: "grid", gap: 6, fontSize: "0.78rem", color: "var(--muted)" }}>
               Prioridad del ticket
               <select value={findingPriority} onChange={(e) => setFindingPriority(e.target.value)}>
-                <option value="low">Low</option>
-                <option value="medium">Medium</option>
-                <option value="high">High</option>
-                <option value="critical">Critical</option>
+                {["low", "medium", "high", "critical"].map((item) => <option key={item} value={item}>{getSeverityLabel(item)}</option>)}
               </select>
             </label>
           ) : null}

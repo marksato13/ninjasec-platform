@@ -40,6 +40,8 @@ const nextConfig: NextConfig = {
   // servidor, antes del guardia del portal (que no deja montar la pagina al equipo).
   async redirects() {
     return [
+      // Contacto y agenda son una sola pagina. El redirect conserva ?origen= de las piezas publicadas.
+      { source: "/agenda-demo", destination: "/contacto", permanent: false },
       { source: "/dashboard/approvals", destination: "/dashboard/formacion?tab=validar", permanent: false },
       { source: "/portal/support", destination: "/portal/tickets", permanent: false },
       { source: "/portal/tasks", destination: "/dashboard/mis-tareas", permanent: false },
