@@ -76,9 +76,9 @@ export function ClientForm({ onCreated }: ClientFormProps) {
         <input placeholder="País" {...register("country")} />
       </div>
       <select {...register("status")}>
-        <option value="prospect">Prospect</option>
-        <option value="active">Active</option>
-        <option value="paused">Paused</option>
+        <option value="prospect">Prospecto</option>
+        <option value="active">Activo</option>
+        <option value="paused">Pausado</option>
       </select>
       {firstError ? <p className="form-error">{firstError}</p> : null}
       <button className="button button-primary" type="submit" disabled={isSubmitting}>
