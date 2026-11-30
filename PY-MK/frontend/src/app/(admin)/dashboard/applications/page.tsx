@@ -224,7 +224,7 @@ export default function DashboardApplicationsPage() {
                     <span>{item.desired_role || "Sin rol"}</span>
                   </div>
                   <div>
-                    <span className="card-label">Telefono</span>
+                    <span className="card-label">Teléfono</span>
                     <span>{item.phone || "-"}</span>
                   </div>
                   <div>
