@@ -76,6 +76,10 @@ jobs:
         working-directory: PY-MK/frontend
         run: npm audit --audit-level=critical
 
+      - name: Lint sin avisos
+        working-directory: PY-MK/frontend
+        run: npx eslint . --max-warnings 0
+
       - name: Compilar frontend
         working-directory: PY-MK/frontend
         env:
