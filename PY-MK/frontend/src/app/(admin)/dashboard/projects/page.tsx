@@ -208,6 +208,7 @@ export default function DashboardProjectsPage() {
               </select>
               <select aria-label="Todos los clientes" value={clientFilter} onChange={(event) => setClientFilter(event.target.value)}>
                 <option value="all">Todos los clientes</option>
+          <option value="">Sin cliente</option>
                 {clients.map((client) => (
                   <option key={client.id} value={client.id}>
                     {client.company_name}

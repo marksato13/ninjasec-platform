@@ -96,7 +96,7 @@ export function ProjectForm({ onCreated }: ProjectFormProps) {
       return;
     }
 
-    const parsedClientId = Number(values.clientId);
+    const parsedClientId = values.clientId ? Number(values.clientId) : null;
     const parsedProjectTypeId = Number(values.projectTypeId);
     const parsedServiceId = values.serviceId ? Number(values.serviceId) : null;
     const parsedProductId = values.productId ? Number(values.productId) : null;
@@ -174,8 +174,8 @@ export function ProjectForm({ onCreated }: ProjectFormProps) {
       </div>
 
       <input placeholder="Nombre" {...register("name")} required />
-      <select aria-label="Cliente" {...register("clientId")} required>
-        <option value="">Selecciona un cliente</option>
+      <select aria-label="Cliente" {...register("clientId")}>
+        <option value="">Sin cliente por ahora</option>
         {clients.map((client) => (
           <option key={client.id} value={client.id}>
             {client.company_name}

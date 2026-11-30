@@ -19,6 +19,7 @@ const VERBOS: Record<string, string> = {
   updated: "Editó",
   delete: "Eliminó",
   deleted: "Eliminó",
+  client_assigned: "Asignó el cliente de",
   access_granted: "Dio acceso a",
   access_revoked: "Retiró el acceso a",
   closed: "Cerró",
