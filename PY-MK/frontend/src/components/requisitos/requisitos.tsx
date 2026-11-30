@@ -114,6 +114,8 @@ export function Requisitos({ projectId, modo }: { projectId: number; modo: "equi
   const [editando, setEditando] = useState<Requisito | null>(null);
   const [form, setForm] = useState<RequisitoInput | null>(null);
   const [resumen, setResumen] = useState<string | null>(null);
+  // Versión sobre la que se abrió un formulario: si deja de ser la actual, no se muestra.
+  const [versionForm, setVersionForm] = useState<number | null>(null);
 
   const { data: vista, isLoading, error, refetch } = useQuery<VistaRequisitos>({
     queryKey: clave,
@@ -153,6 +155,8 @@ export function Requisitos({ projectId, modo }: { projectId: number; modo: "equi
   if (modo === "cliente" && !actual) return null;
   const escribible = vista.can_write && actual?.status === "borrador";
   const puedeAbrir = vista.can_write && (!actual || actual.status === "aprobado" || actual.status === "observado");
+
+  const formVigente = escribible && versionForm === actual?.id;
 
   const cerrarForm = () => { setForm(null); setEditando(null); };
 
@@ -238,7 +242,7 @@ export function Requisitos({ projectId, modo }: { projectId: number; modo: "equi
           </button>
         ) : null}
         {escribible ? (
-          <button className="button button-primary" type="button" disabled={ocupado} onClick={() => { setEditando(null); setForm(VACIO); }}>
+          <button className="button button-primary" type="button" disabled={ocupado} onClick={() => { setVersionForm(actual.id); setEditando(null); setResumen(null); setForm(VACIO); }}>
             <Plus size={14} aria-hidden="true" /> Añadir requisito
           </button>
         ) : null}
@@ -270,6 +274,8 @@ export function Requisitos({ projectId, modo }: { projectId: number; modo: "equi
                   aria-label={`Editar ${i.code}`}
                   disabled={ocupado}
                   onClick={() => {
+                    setVersionForm(actual.id);
+                    setResumen(null);
                     setEditando(i);
                     setForm({ kind: i.kind, title: i.title, detail: i.detail ?? "", priority: i.priority, source_note: i.source_note ?? "" });
                   }}
@@ -292,7 +298,7 @@ export function Requisitos({ projectId, modo }: { projectId: number; modo: "equi
               ) : (
                 <span className="muted-small">Cuando esté listo, un administrador lo envía al cliente.</span>
               )}
-              <button className="button button-secondary" type="button" disabled={ocupado} onClick={() => setResumen(actual.summary ?? "")}>
+              <button className="button button-secondary" type="button" disabled={ocupado} onClick={() => { setVersionForm(actual.id); cerrarForm(); setResumen(actual.summary ?? ""); }}>
                 {actual.summary ? "Editar resumen" : "Añadir resumen"}
               </button>
               {vista.can_send ? (
@@ -326,7 +332,7 @@ export function Requisitos({ projectId, modo }: { projectId: number; modo: "equi
         </div>
       ) : null}
 
-      <Modal isOpen={form !== null && escribible} title={editando ? `Editar ${editando.code}` : "Nuevo requisito"} onClose={cerrarForm}>
+      <Modal isOpen={form !== null && formVigente} title={editando ? `Editar ${editando.code}` : "Nuevo requisito"} onClose={cerrarForm}>
         {form ? (
           <form className="entity-form" onSubmit={(e) => { e.preventDefault(); if (!ocupado) guardar(); }}>
             {editando ? null : (
@@ -368,7 +374,7 @@ export function Requisitos({ projectId, modo }: { projectId: number; modo: "equi
         ) : null}
       </Modal>
 
-      <Modal isOpen={resumen !== null && escribible} title="Resumen de la versión" onClose={() => setResumen(null)}>
+      <Modal isOpen={resumen !== null && formVigente} title="Resumen de la versión" onClose={() => setResumen(null)}>
         <form
           className="entity-form"
           onSubmit={(e) => {
