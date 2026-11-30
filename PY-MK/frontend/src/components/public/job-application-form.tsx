@@ -28,10 +28,10 @@ export function JobApplicationForm() {
       });
 
       if (!response.ok) {
-        throw new Error("No se pudo registrar la postulacion");
+        throw new Error("No se pudo registrar la postulación");
       }
 
-      setStatus("Postulacion enviada correctamente.");
+      setStatus("Postulación enviada correctamente.");
       setFullName("");
       setEmail("");
       setDesiredRole("");
@@ -49,7 +49,7 @@ export function JobApplicationForm() {
       <input placeholder="Rol o cargo deseado" value={desiredRole} onChange={(event) => setDesiredRole(event.target.value)} required />
       <textarea placeholder="Resumen de habilidades y experiencia" value={skills} onChange={(event) => setSkills(event.target.value)} rows={5} required />
       {status ? <p className="form-status">{status}</p> : null}
-      <button className="button button-primary" type="submit">Enviar postulacion</button>
+      <button className="button button-primary" type="submit">Enviar postulación</button>
     </form>
   );
 }
