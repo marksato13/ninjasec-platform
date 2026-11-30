@@ -38,8 +38,9 @@ import {
   updateClientService,
   deleteClientService,
 } from "@/lib/api";
+import { getStoredUser, isAdminRole } from "@/lib/auth";
 import { capsulaActiva } from "@/lib/capsulas";
-import { notifyError, notifySuccess } from "@/lib/alerts";
+import { confirmDelete, notifyError, notifySuccess } from "@/lib/alerts";
 import { formatClientStatus, getStatusBadgeClass } from "@/lib/role-utils";
 import { getDeviceStatusLabel, getReviewStatusLabel, getSeverityLabel, getTicketStatusLabel } from "@/lib/labels";
 import { QK } from "@/lib/query-keys";
@@ -71,6 +72,9 @@ export default function ClientDetailPage() {
   const params = useParams();
   const clientId = Number(params?.id);
   const [activeTab, setActiveTab] = useState<TabKey>("resumen");
+  // El servidor solo deja editar la ficha y ver los accesos a administración.
+  const sessionUser = getStoredUser();
+  const puedeEditar = sessionUser ? isAdminRole(sessionUser.role) : false;
   const [exportingPdf, setExportingPdf]       = useState(false);
   const [deviceTypeFilter, setDeviceTypeFilter] = useState("");
   const [ticketStatusFilter, setTicketStatusFilter] = useState("");
@@ -82,28 +86,28 @@ export default function ClientDetailPage() {
     enabled: !!clientId,
   });
 
-  const { data: sites = [] } = useQuery<ClientSiteItem[]>({
+  const { data: sites = [], isError: sitesError } = useQuery<ClientSiteItem[]>({
     queryKey: QK.clientSites(clientId),
     queryFn: () => getClientSites(clientId),
     enabled: !!clientId,
   });
 
-  const { data: contacts = [] } = useQuery<ClientContactItem[]>({
+  const { data: contacts = [], isError: contactsError } = useQuery<ClientContactItem[]>({
     queryKey: QK.clientContacts(clientId),
     queryFn: () => getClientContacts(clientId),
     enabled: !!clientId,
   });
 
-  const { data: clientServices = [] } = useQuery<ClientServiceItem[]>({
+  const { data: clientServices = [], isError: clientServicesError } = useQuery<ClientServiceItem[]>({
     queryKey: QK.clientServices(clientId),
     queryFn: () => getClientServices(clientId),
     enabled: !!clientId,
   });
 
-  const { data: access = [] } = useQuery<ClientAccessItem[]>({
+  const { data: access = [], isError: accessError } = useQuery<ClientAccessItem[]>({
     queryKey: QK.clientAccess(clientId),
     queryFn: () => getClientAccess(clientId),
-    enabled: !!clientId,
+    enabled: !!clientId && puedeEditar,
   });
 
   const { data: integrations = [] } = useQuery<IntegrationItem[]>({
@@ -112,25 +116,25 @@ export default function ClientDetailPage() {
     enabled: !!clientId && TELEMETRIA,
   });
 
-  const { data: devices = [] } = useQuery<DeviceItem[]>({
+  const { data: devices = [], isError: devicesError } = useQuery<DeviceItem[]>({
     queryKey: QK.devices({ client_id: clientId }),
     queryFn: () => getDevices({ client_id: clientId }),
     enabled: !!clientId,
   });
 
-  const { data: tickets = [] } = useQuery<SupportTicketItem[]>({
+  const { data: tickets = [], isError: ticketsError } = useQuery<SupportTicketItem[]>({
     queryKey: QK.tickets({ client_id: clientId }),
     queryFn: () => getSupportTickets({ client_id: clientId }),
     enabled: !!clientId,
   });
 
-  const { data: reviews = [] } = useQuery<SecurityReviewItem[]>({
+  const { data: reviews = [], isError: reviewsError } = useQuery<SecurityReviewItem[]>({
     queryKey: QK.reviews({ client_id: clientId }),
     queryFn: () => getSecurityReviews({ client_id: clientId }),
     enabled: !!clientId,
   });
 
-  const { data: services = [] } = useQuery<ServiceItem[]>({
+  const { data: services = [], isError: servicesError } = useQuery<ServiceItem[]>({
     queryKey: QK.services(),
     queryFn: () => getServices(),
     enabled: !!clientId,
@@ -179,8 +183,15 @@ export default function ClientDetailPage() {
   }
 
   async function removeSite(siteId: number) {
-    await deleteClientSite(siteId);
-    setSites((current) => current.filter((item) => item.id !== siteId));
+    const confirmed = await confirmDelete({ title: "¿Eliminar esta sede?", text: "Se eliminará de la ficha del cliente." });
+    if (!confirmed) return;
+    try {
+      await deleteClientSite(siteId);
+      setSites((current) => current.filter((item) => item.id !== siteId));
+      notifySuccess("Eliminado");
+    } catch (err) {
+      notifyError("No se pudo eliminar", err instanceof Error ? err.message : undefined);
+    }
   }
 
   async function saveContact(contact: ClientContactItem) {
@@ -204,8 +215,15 @@ export default function ClientDetailPage() {
   }
 
   async function removeContact(contactId: number) {
-    await deleteClientContact(contactId);
-    setContacts((current) => current.filter((item) => item.id !== contactId));
+    const confirmed = await confirmDelete({ title: "¿Eliminar este contacto?", text: "Se eliminará de la ficha del cliente." });
+    if (!confirmed) return;
+    try {
+      await deleteClientContact(contactId);
+      setContacts((current) => current.filter((item) => item.id !== contactId));
+      notifySuccess("Eliminado");
+    } catch (err) {
+      notifyError("No se pudo eliminar", err instanceof Error ? err.message : undefined);
+    }
   }
 
   async function addClientService(serviceId: number) {
@@ -222,14 +240,22 @@ export default function ClientDetailPage() {
     try {
       const updated = await updateClientService(item.id, { starts_at: item.starts_at, ends_at: item.ends_at });
       setClientServices((current) => current.map((entry) => (entry.id === item.id ? updated : entry)));
+      notifySuccess("Servicio actualizado");
     } catch (err) {
       notifyError("No se pudo actualizar servicio", err instanceof Error ? err.message : undefined);
     }
   }
 
   async function removeClientService(itemId: number) {
-    await deleteClientService(itemId);
-    setClientServices((current) => current.filter((item) => item.id !== itemId));
+    const confirmed = await confirmDelete({ title: "¿Eliminar este servicio del cliente?", text: "Dejará de figurar como contratado." });
+    if (!confirmed) return;
+    try {
+      await deleteClientService(itemId);
+      setClientServices((current) => current.filter((item) => item.id !== itemId));
+      notifySuccess("Eliminado");
+    } catch (err) {
+      notifyError("No se pudo eliminar", err instanceof Error ? err.message : undefined);
+    }
   }
 
   function serviceName(serviceId: number) {
@@ -249,7 +275,7 @@ export default function ClientDetailPage() {
   }
 
   if (loading) return <div className="state-panel">Cargando cliente...</div>;
-  if (error || !client) return <div className="state-panel state-error">{error || "Cliente no encontrado"}</div>;
+  if (error || !client) return <div className="state-panel state-error" role="alert">{error || "Cliente no encontrado"}</div>;
 
   return (
     <section className="page-stack">
@@ -275,21 +301,24 @@ export default function ClientDetailPage() {
       </div>
 
       <div className="tab-list">
-        {tabs.map((tab) => (
-          <button key={tab.key} className={`tab ${activeTab === tab.key ? "tab-active" : ""}`} type="button" onClick={() => setActiveTab(tab.key)}>
+        {tabs.filter((tab) => tab.key !== "access" || puedeEditar).map((tab) => (
+          <button key={tab.key} className={`tab ${activeTab === tab.key ? "tab-active" : ""}`} type="button" aria-pressed={activeTab === tab.key} onClick={() => setActiveTab(tab.key)}>
             {tab.label}
           </button>
         ))}
       </div>
 
       {activeTab === "resumen" ? (() => {
+        const hoy = new Date().toLocaleDateString("en-CA");
+        const fallos = [devicesError && "los equipos", ticketsError && "los tickets", clientServicesError && "los servicios"].filter(Boolean).join(", ");
         const openTickets = tickets.filter((t) => t.status === "open" || t.status === "in_progress" || t.status === "pending");
         const activeIntegrations = integrations.filter((i) => i.status === "active" || i.effective_status === "active").length;
         const pendingDevices = devices.filter((d) => d.status === "pending_review").length;
-        const expiredServices = activeClientServices.filter((s) => s.ends_at && new Date(s.ends_at) < new Date()).length;
+        const expiredServices = activeClientServices.filter((s) => s.ends_at && s.ends_at < hoy).length;
         const hasIssues = openTickets.length > 0 || pendingDevices > 0 || expiredServices > 0;
         return (
           <>
+            {fallos ? <p className="form-error" role="alert">No se pudieron cargar {fallos}. Las cifras con «—» no están disponibles.</p> : null}
             {hasIssues && (
               <div style={{
                 display: "flex", alignItems: "center", gap: 10,
@@ -309,13 +338,13 @@ export default function ClientDetailPage() {
               <article className="metric-card panel">
                 <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                   <Server size={16} style={{ color: "var(--primary)", opacity: 0.7 }} />
-                  <span className="eyebrow" style={{ margin: 0 }}>Activos monitoreados</span>
+                  <span className="eyebrow" style={{ margin: 0 }}>Equipos registrados</span>
                 </div>
                 <strong style={{ fontSize: "2rem", color: devices.length > 0 ? "var(--success)" : "var(--muted)" }}>
-                  {devices.length}
+                  {devicesError ? "—" : devices.length}
                 </strong>
                 <span style={{ color: pendingDevices > 0 ? "var(--warning)" : "var(--muted)", fontSize: "0.8rem", fontWeight: pendingDevices > 0 ? 600 : 400 }}>
-                  {pendingDevices > 0 ? `${pendingDevices} pendientes de revisión` : "Sin pendientes"}
+                  {devicesError ? "Sin datos" : pendingDevices > 0 ? `${pendingDevices} pendientes de revisión` : "Sin pendientes"}
                 </span>
               </article>
 
@@ -324,11 +353,11 @@ export default function ClientDetailPage() {
                   <Ticket size={16} style={{ color: "var(--warning)", opacity: 0.7 }} />
                   <span className="eyebrow" style={{ margin: 0 }}>Tickets abiertos</span>
                 </div>
-                <strong style={{ fontSize: "2rem", color: openTickets.length === 0 ? "var(--success)" : openTickets.length <= 3 ? "var(--warning)" : "var(--danger)" }}>
-                  {openTickets.length}
+                <strong style={{ fontSize: "2rem", color: ticketsError ? "var(--muted)" : openTickets.length === 0 ? "var(--success)" : openTickets.length <= 3 ? "var(--warning)" : "var(--danger)" }}>
+                  {ticketsError ? "—" : openTickets.length}
                 </strong>
                 <span style={{ color: "var(--muted)", fontSize: "0.8rem" }}>
-                  {openTickets.length === 0 ? "Sin incidencias abiertas" : `${openTickets.filter((t) => t.priority === "critical" || t.priority === "high").length} de alta prioridad`}
+                  {ticketsError ? "Sin datos" : openTickets.length === 0 ? "Sin incidencias abiertas" : `${openTickets.filter((t) => t.priority === "critical" || t.priority === "high").length} de alta prioridad`}
                 </span>
               </article>
 
@@ -352,11 +381,11 @@ export default function ClientDetailPage() {
                   <TrendingUp size={16} style={{ color: "var(--success)", opacity: 0.7 }} />
                   <span className="eyebrow" style={{ margin: 0 }}>Servicios contratados</span>
                 </div>
-                <strong style={{ fontSize: "2rem", color: expiredServices > 0 ? "var(--danger)" : "var(--success)" }}>
-                  {activeClientServices.length}
+                <strong style={{ fontSize: "2rem", color: clientServicesError ? "var(--muted)" : expiredServices > 0 ? "var(--danger)" : "var(--success)" }}>
+                  {clientServicesError ? "—" : activeClientServices.length}
                 </strong>
                 <span style={{ color: expiredServices > 0 ? "var(--danger)" : "var(--muted)", fontSize: "0.8rem", fontWeight: expiredServices > 0 ? 600 : 400 }}>
-                  {expiredServices > 0 ? `⚠ ${expiredServices} vencido${expiredServices > 1 ? "s" : ""}` : `${activeClientServices.length - expiredServices} activo${activeClientServices.length - expiredServices !== 1 ? "s" : ""}`}
+                  {clientServicesError ? "Sin datos" : expiredServices > 0 ? `${expiredServices} vencido${expiredServices > 1 ? "s" : ""}` : `${activeClientServices.length - expiredServices} activo${activeClientServices.length - expiredServices !== 1 ? "s" : ""}`}
                 </span>
               </article>
             </div>
@@ -368,11 +397,11 @@ export default function ClientDetailPage() {
                   <button className="button button-ghost" type="button" onClick={() => setActiveTab("tickets")}>Ver todos</button>
                 </div>
                 <div className="table-like">
-                  <div className="table-row table-head" style={{ gridTemplateColumns: "auto 1fr auto auto" }}>
+                  <div className="table-row table-head !grid-cols-[70px_minmax(0,1fr)_120px_130px] max-[760px]:!hidden">
                     <span>ID</span><span>Título</span><span>Prioridad</span><span>Estado</span>
                   </div>
                   {openTickets.slice(0, 5).map((ticket) => (
-                    <div className="table-row" key={ticket.id} style={{ gridTemplateColumns: "auto 1fr auto auto" }}>
+                    <div className="table-row items-center !grid-cols-[70px_minmax(0,1fr)_120px_130px] max-[760px]:!grid-cols-[minmax(0,1fr)]" key={ticket.id}>
                       <span>#{ticket.id}</span>
                       <span style={{ fontSize: "0.85rem" }}>{ticket.title}</span>
                       <span><span className={`badge ${getStatusBadgeClass(ticket.priority)}`}>{getSeverityLabel(ticket.priority)}</span></span>
@@ -392,7 +421,7 @@ export default function ClientDetailPage() {
             <div><span className="card-label">Empresa</span><span>{client.company_name}</span></div>
             <div><span className="card-label">Estado</span><span>{formatClientStatus(client.commercial_status)}</span></div>
             <div><span className="card-label">Sector</span><span>{client.sector || "-"}</span></div>
-            <div><span className="card-label">Tamano</span><span>{client.size || "-"}</span></div>
+            <div><span className="card-label">Tamaño</span><span>{client.size || "-"}</span></div>
             <div><span className="card-label">Notas</span><span>{client.notes || "-"}</span></div>
           </div>
         </article>
@@ -400,15 +429,16 @@ export default function ClientDetailPage() {
 
       {activeTab === "sites" ? (
         <article className="panel">
-          <div className="panel-head"><h3>Sedes</h3><div className="panel-actions"><button className="button button-primary" type="button" onClick={addSite}>Nueva sede</button></div></div>
+          <div className="panel-head"><h3>Sedes</h3>{puedeEditar ? <div className="panel-actions"><button className="button button-primary" type="button" onClick={addSite} disabled={sitesError}>Nueva sede</button></div> : null}</div>
           <div className="table-like">
-            <div className="table-row table-head table-row-wide"><span>Nombre</span><span>Dirección</span><span>Ciudad</span><span>Estado</span></div>
+            <div className="table-row table-head table-row-wide"><span>Nombre</span><span>Dirección</span><span>Ciudad</span><span>{puedeEditar ? "Acciones" : ""}</span></div>
+            {sitesError ? <p className="form-error" role="alert">No se pudieron cargar las sedes.</p> : activeSites.length === 0 ? <div className="empty-state">Sin sedes registradas.</div> : null}
             {activeSites.map((site) => (
               <div className="table-row table-row-wide" key={site.id}>
-                <input value={site.name} onChange={(e) => setSites((current) => current.map((item) => item.id === site.id ? { ...item, name: e.target.value } : item))} />
-                <input value={site.address || ""} onChange={(e) => setSites((current) => current.map((item) => item.id === site.id ? { ...item, address: e.target.value } : item))} />
-                <input value={site.city || ""} onChange={(e) => setSites((current) => current.map((item) => item.id === site.id ? { ...item, city: e.target.value } : item))} />
-                <div className="panel-actions"><button className="button button-secondary" type="button" onClick={() => saveSite(site)}>Guardar</button><button className="button button-ghost" type="button" onClick={() => removeSite(site.id)}>Eliminar</button></div>
+                <input readOnly={!puedeEditar} aria-label="Nombre" placeholder="Nombre" value={site.name} onChange={(e) => setSites((current) => current.map((item) => item.id === site.id ? { ...item, name: e.target.value } : item))} />
+                <input readOnly={!puedeEditar} aria-label="Dirección" placeholder="Dirección" value={site.address || ""} onChange={(e) => setSites((current) => current.map((item) => item.id === site.id ? { ...item, address: e.target.value } : item))} />
+                <input readOnly={!puedeEditar} aria-label="Ciudad" placeholder="Ciudad" value={site.city || ""} onChange={(e) => setSites((current) => current.map((item) => item.id === site.id ? { ...item, city: e.target.value } : item))} />
+                {puedeEditar ? <div className="panel-actions"><button className="button button-secondary" type="button" onClick={() => saveSite(site)}>Guardar</button><button className="button button-ghost" type="button" onClick={() => removeSite(site.id)}>Eliminar</button></div> : <span />}
               </div>
             ))}
           </div>
@@ -417,15 +447,16 @@ export default function ClientDetailPage() {
 
       {activeTab === "contacts" ? (
         <article className="panel">
-          <div className="panel-head"><h3>Contactos</h3><div className="panel-actions"><button className="button button-primary" type="button" onClick={addContact}>Nuevo contacto</button></div></div>
+          <div className="panel-head"><h3>Contactos</h3>{puedeEditar ? <div className="panel-actions"><button className="button button-primary" type="button" onClick={addContact} disabled={contactsError}>Nuevo contacto</button></div> : null}</div>
           <div className="table-like">
-            <div className="table-row table-head table-row-wide"><span>Nombre</span><span>Email</span><span>Teléfono</span><span>Rol</span></div>
+            <div className="table-row table-head table-row-wide"><span>Nombre</span><span>Correo</span><span>Teléfono</span><span>{puedeEditar ? "Acciones" : ""}</span></div>
+            {contactsError ? <p className="form-error" role="alert">No se pudieron cargar los contactos.</p> : activeContacts.length === 0 ? <div className="empty-state">Sin contactos registrados.</div> : null}
             {activeContacts.map((contact) => (
               <div className="table-row table-row-wide" key={contact.id}>
-                <input value={contact.name} onChange={(e) => setContacts((current) => current.map((item) => item.id === contact.id ? { ...item, name: e.target.value } : item))} />
-                <input value={contact.email || ""} onChange={(e) => setContacts((current) => current.map((item) => item.id === contact.id ? { ...item, email: e.target.value } : item))} />
-                <input value={contact.phone || ""} onChange={(e) => setContacts((current) => current.map((item) => item.id === contact.id ? { ...item, phone: e.target.value } : item))} />
-                <div className="panel-actions"><button className="button button-secondary" type="button" onClick={() => saveContact(contact)}>Guardar</button><button className="button button-ghost" type="button" onClick={() => removeContact(contact.id)}>Eliminar</button></div>
+                <input readOnly={!puedeEditar} aria-label="Nombre" placeholder="Nombre" value={contact.name} onChange={(e) => setContacts((current) => current.map((item) => item.id === contact.id ? { ...item, name: e.target.value } : item))} />
+                <input readOnly={!puedeEditar} aria-label="Correo" placeholder="Correo" value={contact.email || ""} onChange={(e) => setContacts((current) => current.map((item) => item.id === contact.id ? { ...item, email: e.target.value } : item))} />
+                <input readOnly={!puedeEditar} aria-label="Teléfono" placeholder="Teléfono" value={contact.phone || ""} onChange={(e) => setContacts((current) => current.map((item) => item.id === contact.id ? { ...item, phone: e.target.value } : item))} />
+                {puedeEditar ? <div className="panel-actions"><button className="button button-secondary" type="button" onClick={() => saveContact(contact)}>Guardar</button><button className="button button-ghost" type="button" onClick={() => removeContact(contact.id)}>Eliminar</button></div> : <span />}
               </div>
             ))}
           </div>
@@ -436,18 +467,19 @@ export default function ClientDetailPage() {
         <article className="panel">
           <div className="panel-head"><h3>Servicios contratados</h3></div>
           <div className="panel-actions">
-            {services.filter((service) => !activeClientServices.some((item) => item.service_id === service.id)).map((service) => (
-              <button key={service.id} className="button button-ghost" type="button" onClick={() => addClientService(service.id)}>{service.title}</button>
+            {clientServicesError || !puedeEditar ? null : services.filter((service) => !activeClientServices.some((item) => item.service_id === service.id)).map((service) => (
+              <button key={service.id} className="button button-ghost !whitespace-normal max-w-full [overflow-wrap:anywhere]" type="button" onClick={() => addClientService(service.id)}>Agregar {service.title}</button>
             ))}
           </div>
           <div className="table-like">
-            <div className="table-row table-head table-row-wide"><span>Servicio</span><span>Inicio</span><span>Fin</span><span>Acciones</span></div>
+            <div className="table-row table-head table-row-wide"><span>Servicio</span><span>Inicio</span><span>Fin</span><span>{puedeEditar ? "Acciones" : ""}</span></div>
+            {clientServicesError || servicesError ? <p className="form-error" role="alert">No se pudieron cargar los servicios.</p> : activeClientServices.length === 0 ? <div className="empty-state">Sin servicios contratados.</div> : null}
             {activeClientServices.map((item) => (
               <div className="table-row table-row-wide" key={item.id}>
                 <span>{serviceName(item.service_id)}</span>
-                <input type="date" value={item.starts_at || ""} onChange={(e) => setClientServices((current) => current.map((entry) => entry.id === item.id ? { ...entry, starts_at: e.target.value } : entry))} />
-                <input type="date" value={item.ends_at || ""} onChange={(e) => setClientServices((current) => current.map((entry) => entry.id === item.id ? { ...entry, ends_at: e.target.value } : entry))} />
-                <div className="panel-actions"><button className="button button-secondary" type="button" onClick={() => saveClientService(item)}>Guardar</button><button className="button button-ghost" type="button" onClick={() => removeClientService(item.id)}>Eliminar</button></div>
+                <input type="date" readOnly={!puedeEditar} aria-label="Inicio" value={item.starts_at || ""} onChange={(e) => setClientServices((current) => current.map((entry) => entry.id === item.id ? { ...entry, starts_at: e.target.value || null } : entry))} />
+                <input type="date" readOnly={!puedeEditar} aria-label="Fin" value={item.ends_at || ""} onChange={(e) => setClientServices((current) => current.map((entry) => entry.id === item.id ? { ...entry, ends_at: e.target.value || null } : entry))} />
+                {puedeEditar ? <div className="panel-actions"><button className="button button-secondary" type="button" onClick={() => saveClientService(item)}>Guardar</button><button className="button button-ghost" type="button" onClick={() => removeClientService(item.id)}>Eliminar</button></div> : <span />}
               </div>
             ))}
           </div>
@@ -458,6 +490,7 @@ export default function ClientDetailPage() {
         <article className="panel">
           <div className="table-like">
             <div className="table-row table-head table-row-wide"><span>Usuario</span><span>Email</span><span>Cargo</span><span>Acceso</span></div>
+            {accessError ? <p className="form-error" role="alert">No se pudo cargar el acceso de este cliente.</p> : access.length === 0 ? <div className="empty-state">Nadie de este cliente tiene acceso.</div> : null}
             {access.map((item) => (
               <div className="table-row table-row-wide" key={item.user_id}>
                 <span>{item.full_name}</span><span>{item.email}</span>
@@ -489,7 +522,7 @@ export default function ClientDetailPage() {
                   {item.license_expires_at && (
                     <div>
                       <span className="card-label">Vence licencia</span>
-                      <span style={{ color: item.is_license_expired ? "var(--danger)" : "var(--fg)", fontWeight: item.is_license_expired ? 600 : 400 }}>
+                      <span style={{ color: item.is_license_expired ? "var(--danger)" : "var(--text)", fontWeight: item.is_license_expired ? 600 : 400 }}>
                         {new Date(item.license_expires_at).toLocaleDateString("es-PE")}
                       </span>
                     </div>
@@ -517,7 +550,7 @@ export default function ClientDetailPage() {
             <div className="panel-head">
               <div><p className="eyebrow">Activos</p><h3>Inventario</h3></div>
               <div className="panel-actions">
-                <select value={deviceTypeFilter} onChange={(e) => setDeviceTypeFilter(e.target.value)}>
+                <select aria-label="Tipo de equipo" value={deviceTypeFilter} onChange={(e) => setDeviceTypeFilter(e.target.value)}>
                   <option value="">Todos los tipos</option>
                   {deviceTypes.map((t) => <option key={t} value={t}>{t}</option>)}
                 </select>
@@ -533,7 +566,7 @@ export default function ClientDetailPage() {
                   <span><span className={`badge ${getStatusBadgeClass(device.status)}`}>{getDeviceStatusLabel(device.status)}</span></span>
                 </div>
               ))}
-              {filteredDevices.length === 0 && <div className="empty-state">Sin activos{deviceTypeFilter ? ` de tipo "${deviceTypeFilter}"` : ""}.</div>}
+              {devicesError ? <p className="form-error" role="alert">No se pudo cargar el inventario.</p> : filteredDevices.length === 0 && <div className="empty-state">Sin activos{deviceTypeFilter ? ` de tipo "${deviceTypeFilter}"` : ""}.</div>}
             </div>
           </article>
         );
@@ -547,19 +580,19 @@ export default function ClientDetailPage() {
           if (ticketPriorityFilter && t.priority !== ticketPriorityFilter) return false;
           return true;
         });
-        const openCount = tickets.filter((t) => t.status === "open" || t.status === "in_progress").length;
+        const openCount = tickets.filter((t) => t.status === "open" || t.status === "in_progress" || t.status === "pending").length;
         return (
           <article className="panel">
             <div className="panel-head">
-              <div><p className="eyebrow">Soporte</p><h3>Tickets ({openCount} abiertos)</h3></div>
+              <div><p className="eyebrow">Soporte</p><h3>Tickets{ticketsError ? "" : ` (${openCount} abiertos)`}</h3></div>
               <div className="panel-actions">
-                <select value={ticketStatusFilter} onChange={(e) => setTicketStatusFilter(e.target.value)}>
+                <select aria-label="Estado" value={ticketStatusFilter} onChange={(e) => setTicketStatusFilter(e.target.value)}>
                   <option value="">Todos los estados</option>
-                  {["open","in_progress","pending","resolved","closed"].map((s) => <option key={s} value={s}>{s}</option>)}
+                  {["open","in_progress","pending","resolved","closed"].map((s) => <option key={s} value={s}>{getTicketStatusLabel(s)}</option>)}
                 </select>
-                <select value={ticketPriorityFilter} onChange={(e) => setTicketPriorityFilter(e.target.value)}>
+                <select aria-label="Prioridad" value={ticketPriorityFilter} onChange={(e) => setTicketPriorityFilter(e.target.value)}>
                   <option value="">Todas las prioridades</option>
-                  {["critical","high","medium","low"].map((p) => <option key={p} value={p}>{p}</option>)}
+                  {["critical","high","medium","low"].map((p) => <option key={p} value={p}>{getSeverityLabel(p)}</option>)}
                 </select>
               </div>
             </div>
@@ -573,7 +606,7 @@ export default function ClientDetailPage() {
                   <span><span className={`badge ${getStatusBadgeClass(ticket.status)}`}>{getTicketStatusLabel(ticket.status)}</span></span>
                 </div>
               ))}
-              {filteredTickets.length === 0 && <div className="empty-state">Sin tickets con los filtros seleccionados.</div>}
+              {ticketsError ? <p className="form-error" role="alert">No se pudieron cargar los tickets.</p> : filteredTickets.length === 0 && <div className="empty-state">Sin tickets con los filtros seleccionados.</div>}
             </div>
           </article>
         );
@@ -584,22 +617,24 @@ export default function ClientDetailPage() {
         return (
           <article className="panel">
             <div className="panel-head">
-              <div><p className="eyebrow">Seguridad</p><h3>Revisiones de seguridad ({closedCount} completadas)</h3></div>
+              <div><p className="eyebrow">Seguridad</p><h3>Revisiones de seguridad{reviewsError ? "" : ` (${closedCount} cerradas)`}</h3></div>
               <Link className="button button-ghost" href={`/dashboard/security-reviews?client_id=${clientId}`}>
-                Ver en módulo →
+                Ver en módulo
               </Link>
             </div>
             <div className="table-like">
-              <div className="table-row table-head" style={{ gridTemplateColumns: "60px 1fr 1fr 110px 120px 100px" }}>
+              <div className="table-row table-head !grid-cols-[60px_minmax(0,1fr)_minmax(0,1fr)_120px_minmax(0,1.2fr)_110px] max-[1100px]:!hidden">
                 <span>ID</span><span>Programada</span><span>Ejecutada</span><span>Estado</span><span>Hallazgos</span><span></span>
               </div>
-              {reviews.length === 0 ? (
+              {reviewsError ? (
+                <p className="form-error" role="alert">No se pudieron cargar las revisiones.</p>
+              ) : reviews.length === 0 ? (
                 <div className="empty-state">Sin revisiones de seguridad para este cliente.</div>
               ) : reviews.map((review) => {
                 const totalFindings = review.findings_count ?? 0;
                 const critical = review.critical_findings_count ?? 0;
                 return (
-                  <div className="table-row" key={review.id} style={{ gridTemplateColumns: "60px 1fr 1fr 110px 120px 100px", alignItems: "center" }}>
+                  <div className="table-row items-center !grid-cols-[60px_minmax(0,1fr)_minmax(0,1fr)_120px_minmax(0,1.2fr)_110px] max-[1100px]:!grid-cols-[minmax(0,1fr)]" key={review.id}>
                     <span style={{ color: "var(--muted)", fontSize: "0.82rem" }}>#{review.id}</span>
                     <span style={{ fontSize: "0.82rem" }}>
                       {review.scheduled_at ? new Date(review.scheduled_at).toLocaleDateString("es-PE") : "—"}
@@ -613,11 +648,11 @@ export default function ClientDetailPage() {
                         <span style={{ color: "var(--success)", fontSize: "0.78rem", fontWeight: 600 }}>✓ Sin hallazgos</span>
                       ) : (
                         <>
-                          <span className="badge" title={`${totalFindings} hallazgos totales`} style={{ background: "rgba(59,130,246,0.15)", color: "#a8c9ff", border: "1px solid rgba(59,130,246,0.3)" }}>
+                          <span className="badge" title={`${totalFindings} hallazgos totales`} style={{ background: "rgba(59,130,246,0.15)", color: "var(--text)", border: "1px solid rgba(59,130,246,0.3)" }}>
                             {totalFindings}
                           </span>
                           {critical > 0 && (
-                            <span className="badge" title={`${critical} crítico${critical > 1 ? "s" : ""}`} style={{ background: "rgba(239,68,68,0.18)", color: "#ff9d9d", border: "1px solid rgba(239,68,68,0.35)" }}>
+                            <span className="badge" title={`${critical} crítico${critical > 1 ? "s" : ""}`} style={{ background: "rgba(239,68,68,0.18)", color: "var(--danger)", border: "1px solid rgba(239,68,68,0.35)" }}>
                               {critical} crítico{critical > 1 ? "s" : ""}
                             </span>
                           )}

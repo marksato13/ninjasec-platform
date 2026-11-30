@@ -258,7 +258,7 @@ export default function DashboardServicesPage() {
             action={isAdmin ? { label: "Nuevo servicio", onClick: () => setCreateOpen(true) } : undefined}
           />
         ) : (
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: 14 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(280px, 100%), 1fr))", gap: 14 }}>
             {activosDelModo.map((service) => (
               <article key={service.id} style={{
                 borderLeft: "3px solid var(--security)",
