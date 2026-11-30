@@ -139,6 +139,13 @@ export const QK = {
   catalogDevices:  (filters?: Record<string, unknown>) => ["catalog-devices", filters] as const,
   catalogDevice:   (id: number)                => ["catalog-device", id]          as const,
 
+  // Órdenes de trabajo (plan 36)
+  workRequests:    ()                          => ["work-requests"]               as const,
+  quotes:          ()                          => ["quotes"]                      as const,
+  quote:           (id: number)                => ["quotes", id]                  as const,
+  workOrders:      ()                          => ["work-orders"]                 as const,
+  workOrder:       (id: number)                => ["work-orders", id]             as const,
+
   // Claves raíz para invalidar por prefijo
   ticketsAll: () => ["tickets"] as const,
   workWindowsAll: () => ["work-windows"] as const,

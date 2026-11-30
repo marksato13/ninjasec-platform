@@ -6,7 +6,6 @@ from app.common.deps.auth import CurrentUser, require_roles
 from app.common.deps.database import get_db
 from app.db.models.enums import RoleCode
 from app.db.models.organization import Organization
-from app.db.repositories.base import Repository
 from app.modules.organizations.schemas import OrganizationRead
 
 router = APIRouter(prefix="/organizations", tags=["organizations"])
