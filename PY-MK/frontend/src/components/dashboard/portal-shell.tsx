@@ -16,7 +16,7 @@ import {
   SupportTicketItem,
 } from "@/lib/api";
 import { clearSession, getStoredToken, isPortalRole, isTokenExpired } from "@/lib/auth";
-import { LOGIN_EXPIRED_PATH, SessionExpiredError } from "@/lib/session-expired";
+import { esRechazoDeSesion, LOGIN_EXPIRED_PATH, SessionExpiredError } from "@/lib/session-expired";
 import { ProyectoResumen } from "@/components/portal/proyecto-resumen";
 import { hace } from "@/components/portal/etiquetas";
 import s from "@/components/portal/portal.module.css";
@@ -85,7 +85,7 @@ export function PortalShell() {
         if (docsRes.status === "fulfilled") setDocumentos(docsRes.value.length);
       } catch (err) {
         if (err instanceof SessionExpiredError) return;
-        clearSession();
+        if (esRechazoDeSesion(err)) clearSession();
         setError(err instanceof Error ? err.message : "No se pudo cargar el portal");
       } finally {
         setLoading(false);
