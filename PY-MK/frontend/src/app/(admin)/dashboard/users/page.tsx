@@ -1,8 +1,8 @@
 "use client";
 
 import type { CSSProperties } from "react";
-import { useEffect, useMemo, useState } from "react";
-import { useForm } from "react-hook-form";
+import { useMemo, useState } from "react";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -74,7 +74,7 @@ export default function UsersPage() {
     handleSubmit: handleSubmitEdit,
     reset: resetEdit,
     setValue: setEditValue,
-    watch: watchEdit,
+    control: controlEdit,
     formState: { errors: editErrors, isSubmitting: editSubmitting },
   } = useForm<UserEditFormValues>({
     resolver: zodResolver(userEditFormSchema),
@@ -85,8 +85,8 @@ export default function UsersPage() {
       isActive: true,
     },
   });
-  const editJobTitleValue = watchEdit("jobTitle");
-  const editActiveValue = watchEdit("isActive");
+  const editJobTitleValue = useWatch({ control: controlEdit, name: "jobTitle" });
+  const editActiveValue = useWatch({ control: controlEdit, name: "isActive" });
   const firstEditError = useMemo(() => Object.values(editErrors)[0]?.message, [editErrors]);
 
   const queryClient = useQueryClient();
@@ -97,12 +97,9 @@ export default function UsersPage() {
 
   const users = useMemo(() => data ?? [], [data]);
 
-  useEffect(() => {
-    if (queryError) {
-      setError(queryError instanceof Error ? queryError.message : "No se pudo cargar usuarios");
-    }
-  }, [queryError]);
-
+  const errorCarga = queryError
+    ? queryError instanceof Error ? queryError.message : "No se pudo cargar usuarios"
+    : "";
 
   function formatDate(value?: string | null) {
     if (!value) return "-";
@@ -247,11 +244,12 @@ export default function UsersPage() {
     if (!confirmed) return;
     const results = await Promise.allSettled(ids.map((id) => deleteUser(id)));
     const failed = results.filter((r) => r.status === "rejected").length;
+    const borrados = ids.filter((_, i) => results[i].status === "fulfilled");
     queryClient.setQueryData(QK.users(), (current?: DashboardUser[]) =>
-      current ? current.filter((item) => !ids.includes(item.id)) : []
+      current ? current.filter((item) => !borrados.includes(item.id)) : []
     );
     bulk.clear();
-    if (failed > 0) notifyError("Algunos usuarios no se pudieron eliminar", `${failed} de ${ids.length} fallaron`);
+    if (failed > 0) notifyError("Algunos usuarios no se pudieron eliminar", `${failed} de ${ids.length} siguen en la lista. Si tienen datos asociados, desactívalos.`);
     else notifySuccess("Usuarios eliminados");
   }
 
@@ -304,7 +302,7 @@ export default function UsersPage() {
             </div>
           </div>
 
-          {error ? <p className="form-error">{error}</p> : null}
+          {error || errorCarga ? <p className="form-error">{error || errorCarga}</p> : null}
 
           <div className="panel filters-panel">
             <div className="filters-grid">

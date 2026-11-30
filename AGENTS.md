@@ -180,9 +180,8 @@ Actualizado el **2026-11-30**.
   migración base `20260807_00`, `create_all()` salió de `main.py` y
   `app/db/migrate.py` corre `alembic upgrade head` al arrancar. Ya no
   bloquea el despliegue.
-- Deuda de lint abierta: **4 avisos**, 2 de ellos `useEffect` con `setState`
-  síncrono (`02-P-06`, eran 13 el 2026-11-21). Las reglas están en `warn`,
-  **no desactivadas**.
+- Deuda de lint: **0 avisos** (`02-P-06`, eran 13 el 2026-11-21). Las reglas
+  siguen en `warn` y el CI no admite ningún aviso.
 - `23-P1`, UI de topología, ya está hecha: la usa `/dashboard/devices`
   (evidencia en `DOCUMENTOS/IMPLEMENTACION/23-MODULO-TOPOLOGIA.md`).
 
@@ -199,7 +198,7 @@ Qué corre GitHub y qué bloquea. Los workflows reales viven **solo** en
 | Security · Gitleaks | `gitleaks protect --staged --no-banner --redact` | ✅ Sí |
 | Security · Semgrep | reglas propias en `.semgrep/ninjasec.yml` | ✅ Sí |
 | Security · Trivy fs | escaneo de dependencias, HIGH y CRITICAL | ✅ Sí |
-| Lint | `cd PY-MK/frontend && npm run lint` | ❌ **No corre en CI todavía** |
+| Frontend · lint (paso del build) | `cd PY-MK/frontend && npx eslint . --max-warnings 0` | ✅ Sí |
 
 ⚠️ Trivy y el audit de npm escanean **todo el árbol**, no solo lo que
 cambiaste: una vulnerabilidad nueva publicada en una dependencia pone en
