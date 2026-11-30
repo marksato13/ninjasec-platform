@@ -566,21 +566,21 @@ export default function DashboardDevicesPage() {
             <div style={{ gridColumn: "1 / -1", padding: "6px 0 2px", fontSize: "0.72rem", fontWeight: 700, color: "var(--muted)", letterSpacing: "0.05em", textTransform: "uppercase" }}>
               Gestión de activos (ISO 27001 A.8)
             </div>
-            <select
+            <select aria-label="Criticidad"
               value={editItem.criticality || ""}
               onChange={(e) => setEditItem({ ...editItem, criticality: (e.target.value || null) as DeviceCriticality | null })}
             >
               <option value="">Criticidad</option>
               {CRITICALITY_OPTIONS.map((c) => <option key={c} value={c}>{CRITICALITY_LABEL[c]}</option>)}
             </select>
-            <select
+            <select aria-label="Clasificación de datos"
               value={editItem.data_classification || ""}
               onChange={(e) => setEditItem({ ...editItem, data_classification: (e.target.value || null) as DeviceDataClassification | null })}
             >
               <option value="">Clasificación de datos</option>
               {CLASSIFICATION_OPTIONS.map((c) => <option key={c} value={c}>{CLASSIFICATION_LABEL[c]}</option>)}
             </select>
-            <select
+            <select aria-label="Responsable del activo"
               value={editItem.responsible_user_id ?? ""}
               onChange={(e) => setEditItem({ ...editItem, responsible_user_id: e.target.value ? Number(e.target.value) : null })}
             >

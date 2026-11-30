@@ -238,13 +238,13 @@ export default function ClientsPage() {
               value={editForm.company_name ?? ""}
               onChange={(e) => setEditForm((f) => ({ ...f, company_name: e.target.value }))}
             />
-            <select
+            <select aria-label="Estado comercial"
               value={editForm.commercial_status ?? ""}
               onChange={(e) => setEditForm((f) => ({ ...f, commercial_status: e.target.value }))}
             >
               {STATUS_OPTIONS.map((s) => <option key={s} value={s}>{formatClientStatus(s)}</option>)}
             </select>
-            <select
+            <select aria-label="Sector"
               value={editForm.sector ?? ""}
               onChange={(e) => setEditForm((f) => ({ ...f, sector: e.target.value }))}
             >

@@ -440,12 +440,12 @@ export default function DashboardServicesPage() {
               {convertReq.requester_name} pidió <strong>{serviceMap[convertReq.service_id] ?? `el servicio #${convertReq.service_id}`}</strong>.
               El proyecto se crea en planificación, con el área del servicio, y la solicitud queda cerrada y enlazada.
             </p>
-            <select value={convertForm.project_type_id} onChange={(e) => setConvertForm((f) => ({ ...f, project_type_id: e.target.value }))}>
+            <select aria-label="Tipo de proyecto" value={convertForm.project_type_id} onChange={(e) => setConvertForm((f) => ({ ...f, project_type_id: e.target.value }))}>
               <option value="">Tipo de proyecto *</option>
               {projectTypes.filter((t) => t.is_active).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
             </select>
             {!convertReq.client_id && (
-              <select value={convertForm.client_id} onChange={(e) => setConvertForm((f) => ({ ...f, client_id: e.target.value }))}>
+              <select aria-label="Cliente" value={convertForm.client_id} onChange={(e) => setConvertForm((f) => ({ ...f, client_id: e.target.value }))}>
                 <option value="">Cliente * (llegó del formulario público)</option>
                 {clients.map((c) => <option key={c.id} value={c.id}>{c.company_name}</option>)}
               </select>

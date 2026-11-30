@@ -562,7 +562,7 @@ export default function DashboardCollaboratorsPage() {
             <option value="Seguridad">Seguridad</option>
           </select>
           <div style={{ gridColumn: "1 / -1", display: "flex", alignItems: "center", gap: 10 }}>
-            <input
+            <input aria-label="Foto de perfil"
               type="file"
               accept="image/png,image/jpeg,image/webp"
               onChange={(e) => handlePhotoUpload(e.target.files?.[0] ?? null)}

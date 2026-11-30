@@ -154,7 +154,7 @@ export default function DashboardProjectsPage() {
   const productMap = useMemo(() => new Map(products.map((item) => [item.id, item.name])), [products]);
 
   const STATUS_COLOR: Record<string, string> = {
-    planning:  "#3B82F6",
+    planning:  "var(--primary)",
     active:    "var(--success)",
     paused:    "var(--warning)",
     completed: "var(--muted)",
@@ -367,30 +367,30 @@ export default function DashboardProjectsPage() {
                 { key: "completed", label: "Completados" },
               ];
               return (
-                <div style={{ display: "grid", gridTemplateColumns: `repeat(${KANBAN_COLUMNS.length}, minmax(260px, 1fr))`, gap: 12, overflowX: "auto" }}>
+                <div role="region" aria-label="Tablero de proyectos" tabIndex={0} style={{ display: "grid", gridTemplateColumns: `repeat(${KANBAN_COLUMNS.length}, minmax(260px, 1fr))`, gap: 12, overflowX: "auto" }}>
                   {KANBAN_COLUMNS.map((col) => {
                     const colItems = filteredItems.filter((i) => (i.status ?? "").toLowerCase() === col.key);
                     const color = STATUS_COLOR[col.key] ?? "var(--line)";
                     return (
                       <div key={col.key} style={{
-                        background: `${color}10`,
-                        border: `1px solid ${color}33`,
+                        background: `color-mix(in srgb, ${color} 6%, transparent)`,
+                        border: `1px solid color-mix(in srgb, ${color} 20%, transparent)`,
                         borderTop: `3px solid ${color}`,
                         borderRadius: 12,
                         padding: "12px 10px",
                         minHeight: 200,
                       }}>
                         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
-                          <span style={{ fontWeight: 700, fontSize: "0.82rem", color, textTransform: "uppercase", letterSpacing: "0.05em" }}>
+                          <span style={{ fontWeight: 700, fontSize: "0.82rem", color: "var(--text)", textTransform: "uppercase", letterSpacing: "0.05em" }}>
                             {col.label}
                           </span>
-                          <span style={{ background: color, color: "#fff", borderRadius: 20, padding: "1px 8px", fontSize: "0.72rem", fontWeight: 700 }}>
+                          <span style={{ background: `color-mix(in srgb, ${color} 18%, transparent)`, color: "var(--text)", borderRadius: 20, padding: "1px 8px", fontSize: "0.72rem", fontWeight: 700 }}>
                             {colItems.length}
                           </span>
                         </div>
                         <div style={{ display: "grid", gap: 10 }}>
                           {colItems.length === 0 ? (
-                            <span style={{ color: "var(--muted)", fontSize: "0.78rem", textAlign: "center", opacity: 0.6, padding: "16px 0" }}>Sin proyectos</span>
+                            <span style={{ color: "var(--muted)", fontSize: "0.78rem", textAlign: "center", padding: "16px 0" }}>Sin proyectos</span>
                           ) : (
                             colItems.map((item) => renderCard(item))
                           )}

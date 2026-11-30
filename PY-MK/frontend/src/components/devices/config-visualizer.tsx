@@ -158,13 +158,13 @@ export function ConfigVisualizer({ devices, clientId }: Props) {
           el archivo no se envía al servidor salvo que decidas guardarlo abajo.
         </p>
         <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
-          <select value={deviceId} onChange={(e) => setDeviceId(e.target.value)}>
+          <select aria-label="Dispositivo asociado" value={deviceId} onChange={(e) => setDeviceId(e.target.value)}>
             <option value="">Asociar a un dispositivo (opcional para solo visualizar)</option>
             {devices.map((d) => (
               <option key={d.id} value={d.id}>{d.hostname}</option>
             ))}
           </select>
-          <input
+          <input aria-label="Archivo de configuración"
             ref={fileInputRef}
             type="file"
             accept=".txt,.cfg,.conf"
