@@ -134,13 +134,17 @@ export default function SecurityReviewsPage() {
           >
             Exportar XLSX
           </button>
-          {isAdmin && (
+          {isAdmin && TELEMETRIA && (
             <button className="button button-primary" type="button" onClick={() => setCreateOpen(true)}>
               <Plus size={14} /> Nueva revisión
             </button>
           )}
         </div>
       </div>
+
+      {!TELEMETRIA && (
+        <p className="state-panel" role="status">Las revisiones nuevas necesitan la cápsula de telemetría, que está apagada. Las existentes se pueden consultar.</p>
+      )}
 
       {/* KPI strip */}
       <div className="metrics-grid">
@@ -183,9 +187,9 @@ export default function SecurityReviewsPage() {
           </select>
           <select value={status} onChange={(e) => setStatus(e.target.value)}>
             <option value="">Todos los estados</option>
-            <option value="scheduled">Scheduled</option>
-            <option value="in_progress">In progress</option>
-            <option value="closed">Closed</option>
+            <option value="scheduled">{getReviewStatusLabel("scheduled")}</option>
+            <option value="in_progress">{getReviewStatusLabel("in_progress")}</option>
+            <option value="closed">{getReviewStatusLabel("closed")}</option>
           </select>
         </div>
       </article>
@@ -199,7 +203,7 @@ export default function SecurityReviewsPage() {
             icon={ShieldCheck}
             title={status || clientId ? "Ninguna revisión con estos filtros" : "Aún no hay revisiones"}
             description="Una revisión evalúa una consola del cliente con checklist, hallazgos y recomendaciones."
-            action={isAdmin ? { label: "Nueva revisión", onClick: () => setCreateOpen(true) } : undefined}
+            action={isAdmin && TELEMETRIA ? { label: "Nueva revisión", onClick: () => setCreateOpen(true) } : undefined}
           />
         ) : (
           <div className="card-grid">

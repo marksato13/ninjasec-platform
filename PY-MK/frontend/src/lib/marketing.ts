@@ -1,7 +1,7 @@
 // Marketing: de qué publicación llega cada contacto, y las redes de Ninja Tech.
 //
 // Cada pieza publicada lleva un enlace con marca, por ejemplo
-// `/agenda-demo?origen=tiktok-03` (ninjasec-empresa, MARKETING/00-ESTRATEGIA.md).
+// `/contacto?origen=tiktok-03` (ninjasec-empresa, MARKETING/00-ESTRATEGIA.md).
 // El formulario guarda esa marca en `lead.source`, para saber qué pieza trajo
 // la reunión: es el único indicador que cuenta.
 

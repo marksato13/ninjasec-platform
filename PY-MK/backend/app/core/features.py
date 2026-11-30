@@ -73,6 +73,15 @@ CAPSULAS: dict[str, Capsula] = {
         ),
         activa_por_defecto=False,
     ),
+    # Solo oculta la pagina publica: no apaga ninguna ruta de API, porque el panel de
+    # postulaciones sigue leyendo las que ya existen.
+    "colabora": Capsula(
+        nombre="colabora",
+        descripcion="Pagina publica /colabora, para postular como colaborador.",
+        motivo="Por ahora Ninja Tech no capta colaboradores desde la web.",
+        modulos=("recruitment",),
+        activa_por_defecto=False,
+    ),
 }
 
 

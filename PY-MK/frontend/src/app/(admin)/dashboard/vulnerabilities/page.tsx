@@ -17,7 +17,7 @@ export default function VulnerabilitiesPage() {
   const { data: clients = [] } = useQuery({ queryKey: QK.clients(), queryFn: getClients });
   const activeClientId = clientId === "" ? undefined : clientId;
 
-  const { data: devices = [], isLoading } = useQuery({
+  const { data: devices = [], isLoading, isError } = useQuery({
     queryKey: QK.deviceCves(activeClientId),
     queryFn: () => getDeviceCves(activeClientId as number),
     enabled: activeClientId !== undefined,
@@ -68,18 +68,24 @@ export default function VulnerabilitiesPage() {
         )
       )}
       {isLoading && <div className="empty-state">Cargando vulnerabilidades…</div>}
-      {activeClientId && !isLoading && devices.length === 0 && (
+      {activeClientId && isError && (
+        <p className="state-panel state-error" role="alert">No se pudo consultar el inventario. Esto no significa que no haya vulnerabilidades: recarga la página.</p>
+      )}
+      {activeClientId && !isLoading && !isError && devices.length === 0 && (
         <EmptyState
           icon={ShieldCheck}
-          title="Sin vulnerabilidades conocidas"
-          description="Ningún equipo de este cliente coincide con CVE publicadas. Revisa que marca y modelo estén bien escritos."
+          title="Sin coincidencias"
+          description="Ningún equipo con marca y modelo registrados coincide con CVE publicadas. No descarta vulnerabilidades: revisa que los equipos estén cargados y bien escritos."
         />
       )}
 
       {devices.map((device: DeviceCveEntry) => (
         <div className="panel" style={{ overflowX: "auto" }} key={device.device_id}>
           <h3>{device.hostname} <span style={{ fontSize: "0.8rem", color: "var(--muted)", fontWeight: 400 }}>({device.vendor} {device.model})</span></h3>
-          <div className="table-like">
+          {!device.fuente_disponible && (
+            <p className="state-panel" role="status">CIRCL no respondió para este modelo. No se sabe si tiene vulnerabilidades: vuelve a consultarlo más tarde.</p>
+          )}
+          {device.fuente_disponible && <div className="table-like">
             <div className="table-row table-head" style={{ gridTemplateColumns: "1fr 3fr 0.8fr 0.8fr 0.8fr" }}>
               <span>CVE</span><span>Descripción</span><span>CVSS</span><span>Severidad</span><span title="Probabilidad de explotación en 30 días (FIRST.org)">EPSS</span>
             </div>
@@ -92,7 +98,7 @@ export default function VulnerabilitiesPage() {
                 <span><SeverityBadge tone={epssTone(cve.epss_score)}>{(cve.epss_score * 100).toFixed(2)} %</SeverityBadge></span>
               </div>
             ))}
-          </div>
+          </div>}
         </div>
       ))}
     </section>
