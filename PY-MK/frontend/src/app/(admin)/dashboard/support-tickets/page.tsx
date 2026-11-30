@@ -311,7 +311,13 @@ export default function SupportTicketsPage() {
                   ) : <span />}
                   <span className="muted-small">#{ticket.id}</span>
                   <span style={{ display: "grid", gap: 4, minWidth: 0 }}>
-                    <button className="button button-ghost" type="button" style={{ textAlign: "left", fontSize: "0.88rem", justifySelf: "start" }} onClick={async () => setDetail(await getSupportTicket(ticket.id))}>
+                    <button className="button button-ghost" type="button" style={{ textAlign: "left", fontSize: "0.88rem", justifySelf: "start" }} onClick={async () => {
+                      try {
+                        setDetail(await getSupportTicket(ticket.id));
+                      } catch (err) {
+                        notifyError("No se pudo abrir el ticket", err instanceof Error ? err.message : undefined);
+                      }
+                    }}>
                       {ticket.title}
                     </button>
                     <span style={{ display: "flex", flexWrap: "wrap", gap: 4, paddingLeft: 12 }}>

@@ -1630,6 +1630,8 @@ a {
 .filtros-tickets select { padding-right: 32px; }
 .table-row-tickets { grid-template-columns: 28px 56px minmax(0, 1fr) 160px 100px 120px 120px; align-items: center; }
 .table-row-tickets .button { white-space: normal; max-width: 100%; overflow-wrap: anywhere; }
+.table-row-tickets > * { min-width: 0; overflow-wrap: anywhere; }
+.table-row-tickets .badge { max-width: 100%; white-space: normal; }
 @media (max-width: 1200px) {
   .table-row.table-row-tickets { grid-template-columns: 28px minmax(0, 1fr); }
   .table-row-tickets.table-head { display: none; }
@@ -1976,7 +1978,7 @@ a {
 
 .badge-info {
   background: rgba(96, 165, 250, 0.16);
-  color: #93c5fd;
+  color: color-mix(in srgb, var(--primary) 45%, var(--text));
   border: 1px solid rgba(96, 165, 250, 0.3);
 }
 
@@ -2362,6 +2364,8 @@ a {
 
 .section-heading > div {
   min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .split-grid {
@@ -3745,9 +3749,9 @@ a {
 .device-view-tabs button.active { background: var(--primary-strong); color: var(--on-primary); }
 .react-flow__attribution { background: var(--panel-strong) !important; }
 .react-flow__attribution a { color: var(--muted) !important; }
-.topology-client-filter { display: flex; align-items: center; gap: 14px; }
+.topology-client-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
 .topology-client-filter label { font-weight: 700; }
-.topology-client-filter select { min-width: min(360px, 100%); }
+.topology-client-filter select { min-width: min(360px, 100%); max-width: 100%; }
 .topology { display: grid; gap: 10px; }
 .topology-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .topology-shell { display: grid; grid-template-columns: minmax(0, 1fr) auto; min-height: 640px; border: 1px solid var(--line-active); border-radius: 16px; overflow: hidden; background: var(--panel-strong); }
