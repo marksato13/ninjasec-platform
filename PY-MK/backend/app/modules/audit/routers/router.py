@@ -170,7 +170,7 @@ def export_audit_logs(
 
 @router.get("/", response_model=list[AuditLogRead])
 def list_audit_logs(
-    limit: int = Query(default=LIST_DEFAULT, ge=1, le=EXPORT_LIMIT),
+    limit: int | None = Query(default=None, ge=1, le=EXPORT_LIMIT),
     offset: int = Query(default=0, ge=0),
     action: str | None = None,
     entity_type: str | None = None,
@@ -182,5 +182,5 @@ def list_audit_logs(
 ) -> list[AuditLogRead]:
     stmt = _filtered_query(
         current_user.organization_id, action=action, entity_type=entity_type, entity_id=entity_id,
-    ).limit(min(limit, LIST_MAX)).offset(offset)
+    ).limit(min(limit or LIST_DEFAULT, LIST_MAX)).offset(offset)
     return [AuditLogRead.model_validate(log) for log, _ in db.execute(stmt).all()]
