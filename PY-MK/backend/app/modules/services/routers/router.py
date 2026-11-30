@@ -56,11 +56,18 @@ def create_service(
     ),
     db: Session = Depends(get_db),
 ) -> ServiceRead:
-    if payload.organization_id != current_user.organization_id:
-        raise HTTPException(status_code=403, detail="Organization access denied")
-    service = Service(**payload.model_dump())
+    # La organizacion sale de la sesion; lo que envie el cuerpo se ignora.
+    service = Service(**payload.model_dump(), organization_id=current_user.organization_id)
     db.add(service)
-    db.commit()
+    # flush y no commit: record() confirma el alta y su auditoria juntas.
+    db.flush()
+    AuditService(db).record(
+        current_user.organization_id,
+        "service.created",
+        "services",
+        str(service.id),
+        current_user.id,
+    )
     db.refresh(service)
     return ServiceRead.model_validate(service)
 
@@ -77,7 +84,14 @@ def delete_service(
     if service.organization_id != current_user.organization_id:
         raise HTTPException(status_code=404, detail="Service not found")
     db.delete(service)
-    db.commit()
+    db.flush()
+    AuditService(db).record(
+        current_user.organization_id,
+        "service.deleted",
+        "services",
+        str(service_id),
+        current_user.id,
+    )
     return {"message": "Service deleted"}
 
 
