@@ -25,6 +25,10 @@ from app.modules.audit.schemas import AuditLogRead
 router = APIRouter(prefix="/audit-logs", tags=["audit"])
 
 EXPORT_LIMIT = 5_000
+# El listado nunca devuelve la tabla entera. Pedir más de LIST_MAX no es un error
+# (el contrato admitía hasta EXPORT_LIMIT): se recorta y se sigue con `offset`.
+LIST_DEFAULT = 200
+LIST_MAX = 1_000
 EXPORT_COLUMNS = ("Fecha", "Usuario", "Acción", "Entidad afectada")
 
 
@@ -166,13 +170,17 @@ def export_audit_logs(
 
 @router.get("/", response_model=list[AuditLogRead])
 def list_audit_logs(
-    limit: int | None = Query(default=None, ge=1, le=EXPORT_LIMIT),
+    limit: int = Query(default=LIST_DEFAULT, ge=1, le=EXPORT_LIMIT),
+    offset: int = Query(default=0, ge=0),
+    action: str | None = None,
+    entity_type: str | None = None,
+    entity_id: str | None = None,
     current_user: CurrentUser = Depends(
         require_roles(RoleCode.SUPER_ADMIN.value, RoleCode.ADMIN.value)
     ),
     db: Session = Depends(get_db),
 ) -> list[AuditLogRead]:
-    stmt = _filtered_query(current_user.organization_id)
-    if limit:
-        stmt = stmt.limit(limit)
+    stmt = _filtered_query(
+        current_user.organization_id, action=action, entity_type=entity_type, entity_id=entity_id,
+    ).limit(min(limit, LIST_MAX)).offset(offset)
     return [AuditLogRead.model_validate(log) for log, _ in db.execute(stmt).all()]
