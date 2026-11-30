@@ -160,7 +160,6 @@ export default function DashboardServicesPage() {
     const slug = createForm.title.toLowerCase().replace(/\s+/g, "-").replace(/[^a-z0-9-]/g, "");
     try {
       const created = await createService({
-        organization_id: currentUser.organization_id ?? 1,
         title:       createForm.title,
         slug,
         category:    createForm.category || null,

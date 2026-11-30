@@ -20,11 +20,10 @@ def test_reports_last_exports_available_for_collaborator(http_client, collaborat
         assert key in data
 
 
-def test_services_create_forbidden_for_collaborator(http_client, collaborator_token, seed_data):
+def test_services_create_forbidden_for_collaborator(http_client, collaborator_token):
     res = http_client.post(
         f"{API}/services/",
         json={
-            "organization_id": seed_data["org"].id,
             "title": "Servicio QA",
             "slug": "servicio-qa-collab",
             "summary": "No debe permitir collaborator",
@@ -35,12 +34,11 @@ def test_services_create_forbidden_for_collaborator(http_client, collaborator_to
     assert res.status_code == 403
 
 
-def test_services_create_and_delete_with_roles(http_client, admin_token, seed_data, db):
+def test_services_create_and_delete_with_roles(http_client, admin_token, db):
     # Admin puede crear
     create = http_client.post(
         f"{API}/services/",
         json={
-            "organization_id": seed_data["org"].id,
             "title": "Servicio QA Admin",
             "slug": "servicio-qa-admin",
             "summary": "Creado por admin",
