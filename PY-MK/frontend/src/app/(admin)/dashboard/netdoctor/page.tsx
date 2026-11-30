@@ -13,7 +13,7 @@ const VENDORS = [
   { value: "ubiquiti", label: "Ubiquiti" },
 ];
 
-const SEVERITY_COLOR: Record<string, string> = { critical: "#fecaca", high: "#fed7aa", medium: "#fef08a", low: "#bbf7d0" };
+const SEVERITY_TONE = new Set(["critical", "high", "medium", "low"]);
 
 function IssueCard({ issue, vendor }: { issue: NetdoctorIssue; vendor: string }) {
   return (
@@ -23,7 +23,7 @@ function IssueCard({ issue, vendor }: { issue: NetdoctorIssue; vendor: string })
           <p className="eyebrow">{issue.category} · {issue.code}</p>
           <h3>{issue.title}</h3>
         </div>
-        <span className="badge" style={{ background: SEVERITY_COLOR[issue.severity] ?? "#e2e8f0" }}>{getSeverityLabel(issue.severity)}</span>
+        <span className={`sev-badge sev-${SEVERITY_TONE.has(issue.severity) ? issue.severity : "none"}`}>{getSeverityLabel(issue.severity)}</span>
       </div>
       <p style={{ fontSize: "0.85rem" }}><strong>Síntomas:</strong> {issue.symptoms}</p>
       <p style={{ fontSize: "0.85rem" }}><strong>Causas probables:</strong> {issue.probable_causes}</p>

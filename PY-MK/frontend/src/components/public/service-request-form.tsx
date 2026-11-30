@@ -80,7 +80,7 @@ export function ServiceRequestForm() {
   return (
     <form className="public-form" onSubmit={handleSubmit}>
       <h3>Solicitar un servicio</h3>
-      <select value={serviceId} onChange={(event) => setServiceId(event.target.value)} required>
+      <select aria-label="Servicio" value={serviceId} onChange={(event) => setServiceId(event.target.value)} required>
         <option value="">Selecciona un servicio</option>
         {agrupar(services.filter((item) => item.id)).map((g) => (
           <optgroup key={g.rama} label={g.rama}>
@@ -92,11 +92,11 @@ export function ServiceRequestForm() {
           </optgroup>
         ))}
       </select>
-      <input placeholder="Nombre" value={name} onChange={(event) => setName(event.target.value)} required />
-      <input placeholder="Correo" value={email} onChange={(event) => setEmail(event.target.value)} required />
-      <input placeholder="Tipo de solicitud" value={requestType} onChange={(event) => setRequestType(event.target.value)} />
-      <textarea placeholder="Describe tu necesidad" value={message} onChange={(event) => setMessage(event.target.value)} rows={5} required />
-      {statusMessage ? <p className="form-status">{statusMessage}</p> : null}
+      <input aria-label="Nombre" autoComplete="name" placeholder="Nombre" value={name} onChange={(event) => setName(event.target.value)} required />
+      <input type="email" aria-label="Correo" autoComplete="email" placeholder="Correo" value={email} onChange={(event) => setEmail(event.target.value)} required />
+      <input aria-label="Tipo de solicitud" placeholder="Tipo de solicitud" value={requestType} onChange={(event) => setRequestType(event.target.value)} />
+      <textarea aria-label="Describe tu necesidad" placeholder="Describe tu necesidad" value={message} onChange={(event) => setMessage(event.target.value)} rows={5} required />
+      {statusMessage ? <p className="form-status" role="status">{statusMessage}</p> : null}
       <button className="button button-primary" type="submit" disabled={mutation.isPending}>
         {mutation.isPending ? "Enviando..." : "Enviar solicitud"}
       </button>

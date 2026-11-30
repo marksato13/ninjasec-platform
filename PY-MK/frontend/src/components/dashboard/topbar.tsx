@@ -65,7 +65,7 @@ export function Topbar({ user, onMenuClick }: TopbarProps) {
         <button
           className="sidebar-toggle topbar-menu"
           type="button"
-          aria-label="Colapsar menu"
+          aria-label="Abrir o cerrar el menú"
           onClick={onMenuClick}
         >
           <span />
@@ -73,7 +73,7 @@ export function Topbar({ user, onMenuClick }: TopbarProps) {
           <span />
         </button>
         <div className="topbar__title">
-          <h2>{copy.title}</h2>
+          <h1>{copy.title}</h1>
           <span className="topbar__subtitle">{copy.subtitle}</span>
         </div>
       </div>
@@ -86,7 +86,7 @@ export function Topbar({ user, onMenuClick }: TopbarProps) {
           <Link className="user-chip" href="/dashboard/perfil" title="Tu perfil y contraseña">
             <span
               className="profile-avatar"
-              style={{ background: `hsl(${(user.name?.charCodeAt(0) ?? 200) % 360}, 50%, 40%)` }}
+              style={{ background: `hsl(${(user.name?.charCodeAt(0) ?? 200) % 360}, 50%, 30%)` }}
             >
               {getInitials(user.name || user.email)}
             </span>

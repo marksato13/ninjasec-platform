@@ -152,14 +152,14 @@ export default function HomePage() {
       </section>
 
       <section className="page-stack landing-reveal landing-reveal--delay-1">
-        <p className="eyebrow" style={{ textAlign: "center" }}>
+        <h2 className="eyebrow" style={{ textAlign: "center" }}>
           {conApi ? "Cómo funciona" : "Cómo trabajamos"}
-        </p>
+        </h2>
         <div className="landing-steps">
           {pasos.map((step, index) => (
             <article className="panel landing-step" key={step.title}>
               <step.icon size={20} aria-hidden style={{ color: "var(--primary, #3B82F6)" }} />
-              <h4>{step.title}</h4>
+              <h3>{step.title}</h3>
               <p>{step.text}</p>
               {index < pasos.length - 1 && (
                 <ArrowRight className="landing-step-arrow" size={22} aria-hidden />

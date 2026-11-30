@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { FileText, HelpCircle, LifeBuoy, Package, Mail, Ticket, User, X } from "lucide-react";
 
 import { Mascot } from "@/components/ui/mascot";
@@ -42,18 +42,24 @@ const PORTAL_ACTIONS: QuickAction[] = [
     icon: <Mail size={18} />,
     label: "Contactar a Ninja Tech",
     href: "/contacto",
-    description: "Hablá con un especialista",
+    description: "Habla con un especialista",
   },
 ];
 
 export function KuroHelper() {
   const [open, setOpen] = useState(false);
+  const boton = useRef<HTMLButtonElement>(null);
+
+  function cerrar() {
+    setOpen(false);
+    boton.current?.focus();
+  }
 
   // Cerrar con Esc
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
+      if (e.key === "Escape") cerrar();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -69,7 +75,7 @@ export function KuroHelper() {
         className={`kuro-panel ${open ? "kuro-panel--open" : ""}`}
         role="dialog"
         aria-label="Asistente Kuro"
-        aria-hidden={!open}
+        inert={!open}
       >
         <header className="kuro-panel-head">
           <div className="kuro-panel-avatar">
@@ -82,7 +88,7 @@ export function KuroHelper() {
           <button
             type="button"
             className="kuro-panel-close"
-            onClick={() => setOpen(false)}
+            onClick={cerrar}
             aria-label="Cerrar"
           >
             <X size={18} />
@@ -113,12 +119,13 @@ export function KuroHelper() {
 
         <footer className="kuro-panel-foot">
           <LifeBuoy size={14} />
-          <span>Necesitás algo más? Tu ejecutivo de cuenta puede ayudarte.</span>
+          <span>¿Necesitas algo más? Tu ejecutivo de cuenta puede ayudarte.</span>
         </footer>
       </aside>
 
       {/* FAB */}
       <button
+        ref={boton}
         type="button"
         className={`kuro-fab ${open ? "kuro-fab--open" : ""}`}
         onClick={() => setOpen((v) => !v)}

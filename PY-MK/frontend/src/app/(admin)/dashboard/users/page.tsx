@@ -388,7 +388,7 @@ export default function UsersPage() {
                             <div><span className="card-label">Cargo</span><span>{user.job_title || "Sin cargo"}</span></div>
                             <div><span className="card-label">Acceso</span><span>{getAccessLabel(user.role_code)}</span></div>
                             <div><span className="card-label">Último acceso</span>
-                              <span style={{ color: user.last_login_at ? "var(--fg)" : "var(--muted)" }}>
+                              <span style={{ color: user.last_login_at ? "var(--text)" : "var(--muted)" }}>
                                 {lastLoginLabel(user.last_login_at) ?? "Nunca"}
                               </span>
                             </div>

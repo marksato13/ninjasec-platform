@@ -199,12 +199,15 @@ export function WorkWindowsBoard({ mode, projectId }: Props) {
     }
   }
 
+  // En el portal el tablero es la página entera y cuelga del h1.
+  const Titulo = mode === "client" && !projectId ? "h2" : "h3";
+
   return (
     <article className="panel">
       <div className="panel-head">
         <div>
           <p className="eyebrow">{mode === "client" ? "Autorizaciones" : "Gestión de cambios"}</p>
-          <h3>{projectId ? "Ventanas de trabajo" : mode === "client" ? "Por autorizar y anteriores" : "Registro de ventanas"}</h3>
+          <Titulo className="titulo-panel">{projectId ? "Ventanas de trabajo" : mode === "client" ? "Por autorizar y anteriores" : "Registro de ventanas"}</Titulo>
         </div>
         <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", minWidth: 0, maxWidth: "100%" }}>
           {pendientes > 0 && (

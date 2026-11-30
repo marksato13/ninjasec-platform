@@ -299,7 +299,7 @@ export default function DashboardServicesPage() {
                 )}
 
                 {service.description && (
-                  <p style={{ fontSize: "0.8rem", margin: 0, lineHeight: 1.5, color: "var(--fg)" }}>
+                  <p style={{ fontSize: "0.8rem", margin: 0, lineHeight: 1.5, color: "var(--text)" }}>
                     {service.description}
                   </p>
                 )}

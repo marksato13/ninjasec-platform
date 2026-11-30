@@ -409,7 +409,7 @@ export default function DashboardCollaboratorsPage() {
                         title={c.is_expired ? `${c.issuer || ""} — vencida el ${c.expires_at?.slice(0, 10)}` : (c.issuer || "")}
                         style={c.is_expired
                           ? { background: "rgba(148,163,184,0.12)", color: "var(--muted)", border: "1px solid rgba(148,163,184,0.25)", textDecoration: "line-through" }
-                          : { background: "rgba(52,211,153,0.16)", color: "#9fe7c7", border: "1px solid rgba(52,211,153,0.3)" }}
+                          : { background: "rgba(52,211,153,0.16)", color: "var(--success)", border: "1px solid rgba(52,211,153,0.3)" }}
                       >
                         <Award size={10} style={{ marginRight: 4 }} />
                         {c.name.length > 22 ? c.name.slice(0, 22) + "…" : c.name}

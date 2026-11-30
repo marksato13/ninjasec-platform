@@ -121,7 +121,8 @@ export function PortalSidebar({ isOpen = false, isCollapsed = false, onClose }: 
           <div
             className="profile-avatar"
             style={{
-              background: `hsl(${(user.name?.charCodeAt(0) ?? 200) % 360}, 55%, 42%)`,
+              background: `hsl(${(user.name?.charCodeAt(0) ?? 200) % 360}, 50%, 30%)`,
+              color: "#fff",
               flexShrink: 0,
             }}
           >

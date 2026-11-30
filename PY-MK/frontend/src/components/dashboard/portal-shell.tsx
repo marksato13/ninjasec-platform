@@ -131,7 +131,7 @@ export function PortalShell() {
           )}
         </section>
 
-        <aside className={s.bloque}>
+        <section className={s.bloque}>
           <section className={s.bloque} aria-labelledby="pendiente">
             <div className={s.bloqueTitulo}>
               <h3 id="pendiente">Pendiente de tu lado</h3>
@@ -179,7 +179,7 @@ export function PortalShell() {
               </Link>
             </div>
           </section>
-        </aside>
+        </section>
       </div>
     </section>
   );
