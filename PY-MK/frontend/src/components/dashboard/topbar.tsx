@@ -40,7 +40,7 @@ const topbarTitles: Record<string, { title: string; subtitle: string }> = {
   "/dashboard/netdoctor":          { title: "NetDoctor",             subtitle: "Diagnóstico guiado de red" },
   "/dashboard/catalog-devices":    { title: "Catálogo de equipos",   subtitle: "Modelos, precios y ciclo de vida" },
   "/dashboard/hardening":          { title: "Hardening",             subtitle: "Evaluación de configuración" },
-  "/dashboard/soc-report":         { title: "Informe SOC",           subtitle: "Resumen para el cliente" },
+  "/dashboard/soc-report":         { title: "Informe SOC",           subtitle: "Índice de salud por cliente" },
   "/dashboard/formacion":          { title: "Formación",             subtitle: "Rutas hacia una certificación" },
   "/dashboard/settings":           { title: "Configuración",         subtitle: "Ajustes del sistema" },
 };

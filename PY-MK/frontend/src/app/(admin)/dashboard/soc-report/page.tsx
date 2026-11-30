@@ -1,16 +1,19 @@
 "use client";
 
 import { notFound } from "next/navigation";
-
-import { rutaDisponible } from "@/lib/capsulas";
-
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { getClients, getHealthScore, downloadHealthScorePdf } from "@/lib/api";
+import { Building2, HeartPulse } from "lucide-react";
+
+import { AvisoSimulado } from "@/components/ui/aviso-simulado";
+import { EmptyState } from "@/components/ui/empty-state";
+import { rutaDisponible } from "@/lib/capsulas";
 import { notifyError } from "@/lib/alerts";
+import { downloadHealthScorePdf, getClients, getHealthScore } from "@/lib/api";
 import { QK } from "@/lib/query-keys";
 
-const LABEL_COLOR: Record<string, string> = { "Saludable": "#10b981", "Con observaciones": "#f59e0b", "Requiere atención": "#dc2626" };
+const COLOR: Record<string, string> = { "Saludable": "var(--success)", "Con observaciones": "var(--warning)", "Requiere atención": "var(--danger)" };
+const COLUMNAS = "!grid-cols-[minmax(0,3fr)_minmax(0,1fr)_minmax(0,1fr)]";
 
 export default function SocReportPage() {
   // Esta pantalla pertenece a la capsula "telemetria". Si esta
@@ -20,10 +23,10 @@ export default function SocReportPage() {
   if (!rutaDisponible("/dashboard/soc-report")) notFound();
   const [clientId, setClientId] = useState<number | "">("");
   const [exporting, setExporting] = useState(false);
-  const { data: clients = [] } = useQuery({ queryKey: QK.clients(), queryFn: getClients });
+  const { data: clients = [], isLoading: clientsLoading, isError: clientsError } = useQuery({ queryKey: QK.clients(), queryFn: getClients });
   const activeClientId = clientId === "" ? undefined : clientId;
 
-  const { data: score, isLoading } = useQuery({
+  const { data: score, isLoading, isError } = useQuery({
     queryKey: QK.healthScore(activeClientId),
     queryFn: () => getHealthScore(activeClientId as number),
     enabled: activeClientId !== undefined,
@@ -41,55 +44,78 @@ export default function SocReportPage() {
     }
   }
 
+  const color = (score && COLOR[score.label]) ?? "var(--muted)";
+
   return (
     <section className="page-stack">
-      <div className="flex items-center justify-between">
-        <h2>Informe ejecutivo — salud de seguridad</h2>
-        <div style={{ display: "flex", gap: 12 }}>
-          <select className="input w-64" value={clientId} onChange={(e) => setClientId(e.target.value ? Number(e.target.value) : "")}>
-            <option value="">Seleccionar cliente</option>
-            {clients.map((client) => <option key={client.id} value={client.id}>{client.company_name}</option>)}
-          </select>
-          {activeClientId && (
-            <button type="button" className="button button-secondary" disabled={exporting} onClick={handleExport}>
-              {exporting ? "Exportando…" : "Exportar PDF"}
-            </button>
-          )}
+      <div className="section-heading">
+        <div>
+          <p className="eyebrow">Ninja Sec</p>
+          <h2>Salud de seguridad</h2>
         </div>
+        {activeClientId && score ? (
+          <button type="button" className="button button-secondary" disabled={exporting} onClick={handleExport}>
+            {exporting ? "Exportando…" : "Exportar PDF"}
+          </button>
+        ) : null}
       </div>
 
-      <p className="muted-small">
-        Índice 0-100 en lenguaje ejecutivo, no técnico — combina hallazgos de revisiones abiertos, reglas de
-        hardening incumplidas (31-P1), hosts de alto riesgo (30-P2) y CVEs de alta probabilidad de explotación
-        (32-P1). Cada categoría tiene un tope de deducción para que ninguna señal por sí sola hunda el score.
-      </p>
+      <AvisoSimulado>
+        El índice mezcla hallazgos de revisiones con reglas y eventos de ejemplo. Además, un equipo sin respuesta de
+        las fuentes de vulnerabilidades cuenta como si no tuviera ninguna. No lo entregues al cliente.
+      </AvisoSimulado>
 
-      {!activeClientId && <p>Selecciona un cliente para ver su índice de salud.</p>}
-      {isLoading && <p>Cargando…</p>}
+      <article className="panel filters-panel">
+        <div className="flex flex-wrap items-end gap-4">
+          <label className="form-field min-w-0 flex-[1_1_220px]">
+            <span className="form-label">Cliente</span>
+            <select className="input" value={clientId} onChange={(e) => setClientId(e.target.value ? Number(e.target.value) : "")}>
+              <option value="">Elige un cliente</option>
+              {clients.map((client) => <option key={client.id} value={client.id}>{client.company_name}</option>)}
+            </select>
+          </label>
+          <p className="muted-small m-0 flex-[2_1_280px]">
+            Parte de 100 y resta por hallazgos abiertos, reglas incumplidas, hosts de alto riesgo y CVE con alta probabilidad de explotación. Cada categoría tiene un tope.
+          </p>
+        </div>
+      </article>
+
+      {clientsError ? <p className="state-panel state-error" role="alert">No se pudo cargar la lista de clientes. Recarga la página.</p> : null}
+      {!activeClientId && !clientsError && !clientsLoading && (
+        clients.length === 0
+          ? <EmptyState icon={Building2} title="Todavía no hay clientes" description="Registra un cliente para ver esta pantalla." />
+          : <EmptyState icon={HeartPulse} title="Elige un cliente" description="Verás su índice de 0 a 100 y qué puntos se restan." />
+      )}
+      {isLoading && <div className="empty-state" role="status">Calculando el índice…</div>}
+      {isError && <p className="state-panel state-error" role="alert">No se pudo calcular el índice. Esto no dice nada de la seguridad del cliente: recarga la página.</p>}
 
       {score && (
         <>
-          <div className="panel" style={{ textAlign: "center", padding: "32px" }}>
-            <div style={{ fontSize: "4rem", fontWeight: 800, color: LABEL_COLOR[score.label] ?? "#64748b" }}>{score.score}</div>
-            <div style={{ fontSize: "1.2rem", fontWeight: 700, color: LABEL_COLOR[score.label] ?? "#64748b" }}>{score.label}</div>
-            <p style={{ marginTop: 12, maxWidth: 560, marginLeft: "auto", marginRight: "auto" }}>{score.narrative}</p>
-          </div>
+          <article className="panel text-center">
+            <p className="m-0 text-[4rem] font-extrabold leading-none" style={{ color }}>
+              {score.score}<span className="text-[1.2rem] font-semibold text-[color:var(--muted)]"> de 100</span>
+            </p>
+            <h3 className="mb-0 mt-2" style={{ color }}>{score.label}</h3>
+            <p className="mx-auto mb-0 mt-3 max-w-[560px]">{score.narrative}</p>
+          </article>
 
-          <div className="panel overflow-x-auto">
-            <h3>¿Cómo se calcula?</h3>
+          <article className="panel">
+            <div className="panel-head"><h3>Cómo se calcula</h3></div>
             <div className="table-like">
-              <div className="table-row table-head" style={{ gridTemplateColumns: "3fr 1fr 1fr" }}>
+              <div className={`table-row table-head ${COLUMNAS} max-[700px]:!hidden`}>
                 <span>Categoría</span><span>Cantidad</span><span>Puntos restados</span>
               </div>
               {score.breakdown.map((item) => (
-                <div className="table-row" key={item.category} style={{ gridTemplateColumns: "3fr 1fr 1fr" }}>
+                <div className={`table-row ${COLUMNAS} max-[700px]:!grid-cols-1`} key={item.category}>
                   <span>{item.category}</span>
-                  <span>{item.count}</span>
-                  <span style={{ color: item.deduction > 0 ? "#dc2626" : "var(--muted)" }}>-{item.deduction}</span>
+                  <span><span className="min-[701px]:hidden">Cantidad: </span>{item.count}</span>
+                  <span style={{ color: item.deduction > 0 ? "var(--danger)" : "var(--muted)" }}>
+                    <span className="min-[701px]:hidden">Puntos restados: </span>{item.deduction > 0 ? `−${item.deduction}` : "0"}
+                  </span>
                 </div>
               ))}
             </div>
-          </div>
+          </article>
         </>
       )}
     </section>

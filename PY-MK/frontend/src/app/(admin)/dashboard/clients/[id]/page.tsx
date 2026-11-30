@@ -39,6 +39,8 @@ import {
   deleteClientService,
 } from "@/lib/api";
 import { getStoredUser, isAdminRole } from "@/lib/auth";
+import { consolaConectada, estadoConsola, fechaCorta } from "@/lib/consolas";
+import { AvisoSimulado } from "@/components/ui/aviso-simulado";
 import { capsulaActiva } from "@/lib/capsulas";
 import { confirmDelete, notifyError, notifySuccess } from "@/lib/alerts";
 import { formatClientStatus, getStatusBadgeClass } from "@/lib/role-utils";
@@ -110,7 +112,7 @@ export default function ClientDetailPage() {
     enabled: !!clientId && puedeEditar,
   });
 
-  const { data: integrations = [] } = useQuery<IntegrationItem[]>({
+  const { data: integrations = [], isError: integrationsError } = useQuery<IntegrationItem[]>({
     queryKey: QK.integrations(clientId),
     queryFn: () => getIntegrations(clientId),
     enabled: !!clientId && TELEMETRIA,
@@ -312,7 +314,7 @@ export default function ClientDetailPage() {
         const hoy = new Date().toLocaleDateString("en-CA");
         const fallos = [devicesError && "los equipos", ticketsError && "los tickets", clientServicesError && "los servicios"].filter(Boolean).join(", ");
         const openTickets = tickets.filter((t) => t.status === "open" || t.status === "in_progress" || t.status === "pending");
-        const activeIntegrations = integrations.filter((i) => i.status === "active" || i.effective_status === "active").length;
+        const activeIntegrations = integrations.filter(consolaConectada).length;
         const pendingDevices = devices.filter((d) => d.status === "pending_review").length;
         const expiredServices = activeClientServices.filter((s) => s.ends_at && s.ends_at < hoy).length;
         const hasIssues = openTickets.length > 0 || pendingDevices > 0 || expiredServices > 0;
@@ -365,13 +367,13 @@ export default function ClientDetailPage() {
               <article className="metric-card panel">
                 <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                   <Shield size={16} style={{ color: "var(--security)", opacity: 0.7 }} />
-                  <span className="eyebrow" style={{ margin: 0 }}>Consolas activas</span>
+                  <span className="eyebrow" style={{ margin: 0 }}>Consolas conectadas</span>
                 </div>
                 <strong style={{ fontSize: "2rem", color: activeIntegrations > 0 ? "var(--success)" : "var(--muted)" }}>
-                  {activeIntegrations}
+                  {integrationsError ? "—" : activeIntegrations}
                 </strong>
                 <span style={{ color: "var(--muted)", fontSize: "0.8rem" }}>
-                  {integrations.length} consola{integrations.length !== 1 ? "s" : ""} total
+                  {integrationsError ? "No se pudo cargar" : `${integrations.length} en total, datos simulados`}
                 </span>
               </article>
               )}
@@ -502,7 +504,10 @@ export default function ClientDetailPage() {
       ) : null}
 
       {TELEMETRIA && activeTab === "integrations" ? (
-        <article className="panel">
+        <article className="panel page-stack">
+          <AvisoSimulado>Los conectores todavía no contactan las consolas.</AvisoSimulado>
+          {integrationsError ? <p className="state-error" role="alert">No se pudieron cargar las consolas.</p> : null}
+          {!integrationsError && integrations.length === 0 ? <div className="empty-state">Este cliente no tiene consolas.</div> : null}
           <div className="card-grid">
             {integrations.map((item) => (
               <article className="card" key={item.id}>
@@ -512,10 +517,7 @@ export default function ClientDetailPage() {
                     <span className="card-subtitle">{item.connector_type}</span>
                   </div>
                   <div className="card-badges">
-                    <span className={`badge ${getStatusBadgeClass(item.effective_status || item.status)}`}>
-                      {item.effective_status || item.status}
-                    </span>
-                    {item.is_license_expired && <span className="badge badge-rejected">Licencia vencida</span>}
+                    <span className={`badge ${estadoConsola(item).badge}`}>{estadoConsola(item).label}</span>
                   </div>
                 </div>
                 <div className="card-meta">
@@ -523,7 +525,7 @@ export default function ClientDetailPage() {
                     <div>
                       <span className="card-label">Vence licencia</span>
                       <span style={{ color: item.is_license_expired ? "var(--danger)" : "var(--text)", fontWeight: item.is_license_expired ? 600 : 400 }}>
-                        {new Date(item.license_expires_at).toLocaleDateString("es-PE")}
+                        {fechaCorta(item.license_expires_at)}
                       </span>
                     </div>
                   )}

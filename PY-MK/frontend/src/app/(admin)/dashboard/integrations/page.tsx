@@ -17,28 +17,13 @@ import {
   IntegrationItem,
   testIntegrationConnection,
 } from "@/lib/api";
-import { confirmDelete, notifyError, notifySuccess } from "@/lib/alerts";
+import { confirmAction, confirmDelete, notifyError, notifySuccess } from "@/lib/alerts";
 import { IntegrationForm } from "@/components/private/integration-form";
+import { AvisoSimulado } from "@/components/ui/aviso-simulado";
 import { Modal } from "@/components/ui/modal";
-import { getStatusBadgeClass } from "@/lib/role-utils";
+import { estadoConsola, fechaCorta, textoLicencia } from "@/lib/consolas";
 import { getStoredUser } from "@/lib/auth";
 import { QK } from "@/lib/query-keys";
-
-function licenseDaysLabel(expiresAt?: string | null, isExpired?: boolean): { label: string; color: string } | null {
-  if (!expiresAt) return null;
-  const days = Math.ceil((new Date(expiresAt).getTime() - Date.now()) / 86400000);
-  if (isExpired || days < 0) return { label: "Licencia vencida", color: "var(--danger)" };
-  if (days <= 30) return { label: `Vence en ${days} día${days !== 1 ? "s" : ""}`, color: "var(--warning)" };
-  return { label: `Vence en ${days} días`, color: "var(--success)" };
-}
-
-function healthColor(item: IntegrationItem): string {
-  const st = item.effective_status || item.status;
-  if (item.is_license_expired) return "var(--danger)";
-  if (st === "active") return "var(--success)";
-  if (st === "risk") return "var(--danger)";
-  return "var(--warning)";
-}
 
 export default function DashboardIntegrationsPage() {
   // Esta pantalla pertenece a la capsula "telemetria". Si esta
@@ -55,46 +40,61 @@ export default function DashboardIntegrationsPage() {
   const [clientFilter, setClientFilter] = useState("");
   const [viewItem, setViewItem] = useState<IntegrationItem | null>(null);
 
-  const { data: items = [] } = useQuery<IntegrationItem[]>({
+  const [ocupada, setOcupada] = useState<number | null>(null);
+
+  const { data: items = [], isLoading, isError } = useQuery<IntegrationItem[]>({
     queryKey: QK.integrations(),
     queryFn: () => getIntegrations(),
   });
 
-  const { data: clients = [] } = useQuery<DashboardClient[]>({
+  const { data: clients = [], isError: clientsError } = useQuery<DashboardClient[]>({
     queryKey: QK.clients(),
     queryFn: () => getClients(),
   });
 
   function clientName(clientId?: number | null) {
-    return clients.find((c) => c.id === clientId)?.company_name ?? "—";
+    return clients.find((c) => c.id === clientId)?.company_name ?? (clientId && clientsError ? "No se pudo cargar" : "—");
   }
 
   function load() {
-    queryClient.invalidateQueries({ queryKey: QK.integrations() });
+    return queryClient.invalidateQueries({ queryKey: ["integrations"] });
   }
 
   async function handleTest(item: IntegrationItem) {
+    setOcupada(item.id);
     try {
       const result = await testIntegrationConnection({ connector_type: item.connector_type, base_url: item.base_url });
-      setMessage(`${item.name}: ${result.message}`);
+      setMessage(`${item.name}: ${result.reachable ? "la prueba simulada respondió. No se contactó con el equipo." : "el servidor no admite este tipo de conector."}`);
     } catch (err) {
-      notifyError("Test fallido", err instanceof Error ? err.message : undefined);
+      notifyError("No se pudo probar la consola", err instanceof Error ? err.message : undefined);
+    } finally {
+      setOcupada(null);
     }
   }
 
   async function handleCollect(item: IntegrationItem) {
+    const ok = await confirmAction({
+      title: `¿Recoger datos de "${item.name}"?`,
+      text: "El conector es simulado: añade equipos y eventos de ejemplo al inventario del cliente, sin contactar con la consola.",
+      confirmText: "Recoger datos de ejemplo",
+    });
+    if (!ok) return;
+    setOcupada(item.id);
     try {
       const result = await collectIntegration(item.id);
-      setMessage(`${item.name}: ${result.message}`);
+      setMessage(`${item.name}: ${result.status === "connected" ? "recogida de datos de ejemplo programada." : "el servidor no admite este tipo de conector."}`);
+      await Promise.all([load(), queryClient.invalidateQueries({ queryKey: ["devices"] })]);
     } catch (err) {
-      notifyError("Colección fallida", err instanceof Error ? err.message : undefined);
+      notifyError("No se pudieron recoger los datos", err instanceof Error ? err.message : undefined);
+    } finally {
+      setOcupada(null);
     }
   }
 
   async function handleDelete(item: IntegrationItem) {
     const confirmed = await confirmDelete({
       title: `¿Eliminar "${item.name}"?`,
-      text: "Se eliminarán todos los datos asociados a esta consola.",
+      text: "No se puede deshacer. Si la consola tiene revisiones o datos recogidos, el servidor puede rechazarlo.",
     });
     if (!confirmed) return;
     try {
@@ -102,59 +102,66 @@ export default function DashboardIntegrationsPage() {
       queryClient.setQueryData(QK.integrations(), (prev?: IntegrationItem[]) =>
         prev ? prev.filter((i) => i.id !== item.id) : []
       );
-      notifySuccess("Integración eliminada");
+      notifySuccess("Consola eliminada");
+      await load();
     } catch (err) {
       notifyError("No se pudo eliminar", err instanceof Error ? err.message : undefined);
     }
   }
 
+  const visibles = items.filter((item) => !clientFilter || String(item.client_id) === clientFilter);
+
   return (
     <section className="page-stack">
       <div className="section-heading">
-        <p className="eyebrow">Admin</p>
+        <p className="eyebrow">Ninja Sec</p>
         <h2>Integraciones</h2>
       </div>
 
-      <div className="state-panel">
-        Orden recomendado: <strong>Clientes -&gt; Dispositivos (Inventario) -&gt; Integraciones</strong>. Por ahora las integraciones soportadas son
-        <strong>pfSense</strong>, <strong>FortiGate</strong> y <strong>Wazuh</strong>.
-      </div>
+      <AvisoSimulado>
+        Los conectores de pfSense, FortiGate y Wazuh todavía no contactan equipos. Probar y recoger datos devuelve
+        ejemplos fijos. Registra antes el cliente y su inventario.
+      </AvisoSimulado>
 
       {message ? (
-        <div className="state-panel" style={{ cursor: "pointer" }} onClick={() => setMessage("")}>
-          {message}
+        <div className="state-panel flex flex-wrap items-center justify-between gap-3" role="status">
+          <span>{message}</span>
+          <button className="button button-ghost button-sm" type="button" onClick={() => setMessage("")}>Cerrar aviso</button>
         </div>
       ) : null}
 
       <div className="split-grid">
         <article className="panel">
           <div className="panel-head">
-            <div><p className="eyebrow">Conectores</p><h3>Estado de integraciones</h3></div>
+            <h3>Consolas registradas</h3>
             <div className="panel-actions">
-              <select value={clientFilter} onChange={(e) => setClientFilter(e.target.value)}>
+              <select aria-label="Filtrar por cliente" value={clientFilter} onChange={(e) => setClientFilter(e.target.value)}>
                 <option value="">Todos los clientes</option>
                 {clients.map((c) => <option key={c.id} value={String(c.id)}>{c.company_name}</option>)}
               </select>
             </div>
           </div>
-          {items.length === 0 ? (
-            <div className="empty-state">No hay integraciones registradas.</div>
+          {clientsError ? <p className="state-error" role="alert">No se pudo cargar la lista de clientes.</p> : null}
+          {isLoading ? (
+            <div className="empty-state" role="status">Cargando consolas…</div>
+          ) : isError ? (
+            <p className="state-error" role="alert">No se pudieron cargar las consolas. Recarga la página.</p>
+          ) : visibles.length === 0 ? (
+            <div className="empty-state">{items.length === 0 ? "Todavía no hay consolas registradas." : "Este cliente no tiene consolas."}</div>
           ) : (
             <div className="card-grid">
-              {items.filter((item) => !clientFilter || String(item.client_id) === clientFilter).map((item) => {
-                const licenseInfo = licenseDaysLabel(item.license_expires_at, item.is_license_expired);
-                const color = healthColor(item);
+              {visibles.map((item) => {
+                const licencia = textoLicencia(item.license_expires_at);
+                const estado = estadoConsola(item);
                 return (
-                  <article className="card" key={item.id} style={{ borderLeft: `3px solid ${color}` }}>
-                    <div className="card-header">
+                  <article className="card" key={item.id} style={{ borderLeft: `3px solid ${estado.color}` }}>
+                    <div className="card-header flex-wrap">
                       <div className="card-title">
                         <strong>{item.name}</strong>
                         <span className="card-subtitle">{item.connector_type}</span>
                       </div>
                       <div className="card-badges">
-                        <span className={`badge ${getStatusBadgeClass(item.effective_status || item.status)}`}>
-                          {item.effective_status || item.status}
-                        </span>
+                        <span className={`badge ${estado.badge}`}>{estado.label}</span>
                       </div>
                     </div>
                     <div className="card-meta">
@@ -166,30 +173,30 @@ export default function DashboardIntegrationsPage() {
                         <span className="card-label">Ambiente</span>
                         <span>{item.environment || "—"}</span>
                       </div>
-                      {licenseInfo && (
+                      {item.license_expires_at && (
                         <div>
                           <span className="card-label">Licencia</span>
-                          <span style={{ color: licenseInfo.color, fontWeight: 600, fontSize: "0.82rem" }}>
-                            {licenseInfo.label}
+                          <span style={{ color: licencia.color, fontWeight: 600, fontSize: "0.82rem" }}>
+                            {licencia.label}
                           </span>
                         </div>
                       )}
                     </div>
                     <div className="card-actions">
                       <Link className="button button-secondary" href={`/dashboard/integrations/${item.id}`}>
-                        Detalle
+                        Abrir ficha
                       </Link>
                       <button className="button button-ghost" type="button" onClick={() => setViewItem(item)}>
-                        Ver
+                        Vista rápida
                       </button>
                       {canOperate && (
-                        <button className="button button-ghost" type="button" onClick={() => handleTest(item)}>
-                          Test
+                        <button className="button button-ghost" type="button" disabled={ocupada !== null} onClick={() => handleTest(item)}>
+                          Probar
                         </button>
                       )}
                       {canOperate && (
-                        <button className="button button-secondary" type="button" onClick={() => handleCollect(item)}>
-                          Collect
+                        <button className="button button-secondary" type="button" disabled={ocupada !== null} onClick={() => handleCollect(item)}>
+                          {ocupada === item.id ? "Procesando…" : "Recoger datos"}
                         </button>
                       )}
                       {isSuperAdmin && (
@@ -219,15 +226,15 @@ export default function DashboardIntegrationsPage() {
             <div><span className="card-label">Conector</span><span>{viewItem.connector_type}</span></div>
             <div><span className="card-label">Cliente</span><span>{clientName(viewItem.client_id)}</span></div>
             <div><span className="card-label">Ambiente</span><span>{viewItem.environment || "—"}</span></div>
-            <div><span className="card-label">Estado</span><span>{viewItem.effective_status || viewItem.status}</span></div>
+            <div><span className="card-label">Estado</span><span>{estadoConsola(viewItem).label}</span></div>
             <div><span className="card-label">Licencia</span><span>{viewItem.license_type || "—"}</span></div>
             {viewItem.license_expires_at && (
               <div>
                 <span className="card-label">Vence</span>
-                <span>{new Date(viewItem.license_expires_at).toLocaleDateString("es-PE")}</span>
+                <span>{fechaCorta(viewItem.license_expires_at)}</span>
               </div>
             )}
-            <div><span className="card-label">Base URL</span><span>{viewItem.base_url}</span></div>
+            <div><span className="card-label">Dirección</span><span className="[overflow-wrap:anywhere]">{viewItem.base_url}</span></div>
           </div>
         ) : null}
       </Modal>
