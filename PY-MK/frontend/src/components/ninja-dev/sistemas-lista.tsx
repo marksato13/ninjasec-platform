@@ -81,7 +81,7 @@ export function SistemasLista({ clientId }: Props) {
       <div className="panel-head">
         <div>
           <p className="eyebrow">Ninja Dev</p>
-          <h3>Sistemas del cliente</h3>
+          <h3>{clientId ? "Sistemas del cliente" : "Sistemas registrados"}</h3>
         </div>
         <div className={s.barra}>
           {conAviso > 0 && <span className="badge badge-pending">{conAviso} con vencimiento cercano</span>}
@@ -118,12 +118,14 @@ export function SistemasLista({ clientId }: Props) {
       {isLoading ? (
         <div className="empty-state">Cargando…</div>
       ) : error ? (
-        <div className="empty-state">No se pudieron cargar los sistemas: {mensajeError(error)}</div>
+        <div className="empty-state" role="alert">No se pudieron cargar los sistemas: {mensajeError(error)}</div>
       ) : sistemas.length === 0 ? (
         <div className="empty-state">
           <AppWindow size={20} style={{ opacity: 0.6 }} />
           <p style={{ margin: "6px 0 0" }}>
-            {data?.can_manage
+            {filtroEstado || filtroCliente
+              ? "Ningún sistema con estos filtros."
+              : data?.can_manage
               ? "Aún no hay sistemas registrados. Registra el primero cuando un proyecto Ninja Dev salga a producción."
               : "No hay sistemas en tus proyectos."}
           </p>

@@ -156,7 +156,7 @@ export function DesplieguesBoard({ systemId }: Props) {
       <div className="panel-head">
         <div>
           <p className="eyebrow">Ninja Dev</p>
-          <h3>Despliegues</h3>
+          <h3>{systemId ? "Despliegues" : "Registro de despliegues"}</h3>
         </div>
         <div className={s.barra}>
           {!systemId && (
@@ -186,9 +186,13 @@ export function DesplieguesBoard({ systemId }: Props) {
       {isLoading ? (
         <div className="empty-state">Cargando…</div>
       ) : error ? (
-        <div className="empty-state">No se pudieron cargar los despliegues: {mensajeError(error)}</div>
+        <div className="empty-state" role="alert">No se pudieron cargar los despliegues: {mensajeError(error)}</div>
       ) : despliegues.length === 0 ? (
-        <div className="empty-state">No hay despliegues registrados{systemId ? " para este sistema" : ""}.</div>
+        <div className="empty-state">
+          {filtroResultado || filtroSistema
+            ? "Ningún despliegue con estos filtros."
+            : `No hay despliegues registrados${systemId ? " para este sistema" : ""}.`}
+        </div>
       ) : (
         <div className={`table-like ${s.lista}`}>
           <div className={`table-row table-head ${s.fila} ${s.despliegues} ${s.sinClic} ${s.cabecera}`}>
@@ -242,12 +246,12 @@ export function DesplieguesBoard({ systemId }: Props) {
 
             {edit ? (
               <>
-                <select value={edit.result} onChange={(e) => setEdit({ ...edit, result: e.target.value as ResultadoDespliegue })}>
+                <select aria-label="Resultado" value={edit.result} onChange={(e) => setEdit({ ...edit, result: e.target.value as ResultadoDespliegue })}>
                   {(Object.keys(RESULTADO) as ResultadoDespliegue[]).map((k) => (
                     <option key={k} value={k}>{RESULTADO[k].label}</option>
                   ))}
                 </select>
-                <textarea value={edit.summary} onChange={(e) => setEdit({ ...edit, summary: e.target.value })} rows={3} />
+                <textarea aria-label="Qué cambió" value={edit.summary} onChange={(e) => setEdit({ ...edit, summary: e.target.value })} rows={3} />
                 <div className={s.barra}>
                   <button className="button button-primary" type="button" onClick={guardarEdicion}>Guardar</button>
                   <button className="button button-ghost" type="button" onClick={() => setEdit(null)}>Cancelar</button>
@@ -302,12 +306,14 @@ export function DesplieguesBoard({ systemId }: Props) {
           <input
             value={form.version}
             onChange={(e) => setForm((f) => ({ ...f, version: e.target.value }))}
+            aria-label="Versión"
             placeholder="Versión: etiqueta o SHA corto *"
             maxLength={60}
           />
           <textarea
             value={form.summary}
             onChange={(e) => setForm((f) => ({ ...f, summary: e.target.value }))}
+            aria-label="Qué cambió"
             placeholder="Qué cambió, en palabras del cliente *"
             rows={3}
           />
@@ -335,6 +341,7 @@ export function DesplieguesBoard({ systemId }: Props) {
           <textarea
             value={form.rollback_plan}
             onChange={(e) => setForm((f) => ({ ...f, rollback_plan: e.target.value }))}
+            aria-label="Cómo se revierte"
             placeholder="Cómo se revierte (sin claves: solo dónde están)"
             rows={2}
           />
