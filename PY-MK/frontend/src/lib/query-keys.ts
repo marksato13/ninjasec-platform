@@ -77,6 +77,8 @@ export const QK = {
   // Menus editables por rol
   navMe:           ()                          => ["nav", "me"]                  as const,
   navConfig:       ()                          => ["nav", "config"]              as const,
+  businessLines:   ()                          => ["business-lines"]             as const,
+  businessLinesAccess: ()                      => ["business-lines-access"]      as const,
 
   // Formacion
   studyPlans:      ()                          => ["study", "plans"]           as const,

@@ -28,6 +28,7 @@ export * from "./netdoctor";
 export * from "./health-score";
 export * from "./catalog-devices";
 export * from "./navigation";
+export * from "./business-lines";
 export * from "./study";
 export * from "./tracking";
 export * from "./payments";

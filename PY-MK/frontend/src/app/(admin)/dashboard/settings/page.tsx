@@ -383,6 +383,18 @@ export default function DashboardSettingsPage() {
       {isSuperAdmin && (
         <article className="panel">
           <div className="panel-head">
+            <div><p className="eyebrow">Accesos</p><h3>Líneas y accesos</h3></div>
+            <Link className="button button-primary button-sm" href="/dashboard/settings/lineas">Gestionar líneas</Link>
+          </div>
+          <p style={{ color: "var(--muted)", margin: 0, fontSize: "0.88rem" }}>
+            Crea líneas de negocio y decide en cuáles trabaja cada admin y colaborador.
+          </p>
+        </article>
+      )}
+
+      {isSuperAdmin && (
+        <article className="panel">
+          <div className="panel-head">
             <div><p className="eyebrow">Navegación</p><h3>Menús por rol</h3></div>
             <Link className="button button-primary button-sm" href="/dashboard/settings/menus">Editar menús</Link>
           </div>
