@@ -49,7 +49,7 @@ export default function Panorama({ leads, proyectos, tickets, conProyectos }: {
       <GraficoBarras forma="columnas" titulo="Leads por semana" descripcion={`Últimas ${SEMANAS} semanas, desde cada lunes`} unidad="Leads" datos={dLeads} aviso={aviso(leads, dLeads, "Ningún lead en las últimas 12 semanas.")} />
       <GraficoBarras forma="filas" titulo="Tickets abiertos por prioridad" descripcion="Sin los resueltos ni los cerrados" unidad="Tickets" datos={dTickets} aviso={aviso(tickets, dTickets, "No hay tickets abiertos.")} />
       {conProyectos ? (
-        <GraficoBarras forma="filas" titulo="Proyectos por estado" descripcion="Sin los cancelados" unidad="Proyectos" datos={dProyectos} aviso={aviso(proyectos, dProyectos, "Aún no hay proyectos.")} />
+        <GraficoBarras forma="filas" titulo="Proyectos por estado" descripcion="De las líneas que estás viendo" unidad="Proyectos" datos={dProyectos} aviso={aviso(proyectos, dProyectos, "Aún no hay proyectos.")} />
       ) : null}
     </section>
   );

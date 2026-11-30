@@ -308,20 +308,20 @@ export default function UsersPage() {
 
           <div className="panel filters-panel">
             <div className="filters-grid">
-              <input
+              <input aria-label="Buscar por nombre, email o rol"
                 className="filters-search"
                 placeholder="Buscar por nombre, email o rol"
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
               />
-              <select value={roleFilter} onChange={(event) => setRoleFilter(event.target.value)}>
+              <select aria-label="Todos los roles" value={roleFilter} onChange={(event) => setRoleFilter(event.target.value)}>
                 <option value="all">Todos los roles</option>
                 <option value="super_admin">Super Admin</option>
                 <option value="admin">Admin</option>
-                <option value="collaborator">Collaborator</option>
-                <option value="client">Client</option>
+                <option value="collaborator">Colaborador</option>
+                <option value="client">Cliente</option>
               </select>
-              <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
+              <select aria-label="Todos los estados" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
                 <option value="all">Todos los estados</option>
                 <option value="active">Activos</option>
                 <option value="inactive">Inactivos</option>
@@ -417,14 +417,14 @@ export default function UsersPage() {
                   actions={[{ label: "Eliminar", variant: "danger", icon: <Trash2 size={14} />, onClick: handleBulkDelete }]}
                 />
               )}
-              <div className="table-row table-head" style={{ gridTemplateColumns: "24px 32px 1fr 160px 120px 90px 130px auto" }}>
+              <div className="table-row table-head !grid-cols-[24px_32px_minmax(0,1fr)_150px_120px_90px_110px_170px] max-[1100px]:!hidden">
                 {isSuperAdmin ? (
                   <input type="checkbox" checked={bulk.allSelected} onChange={bulk.toggleAll} aria-label="Seleccionar todos los usuarios" />
                 ) : <span />}
                 <span></span><span>Usuario</span><span>Cargo</span><span>Rol</span><span>Estado</span><span>Último acceso</span><span>Acciones</span>
               </div>
               {filteredUsers.map((user) => (
-                <div className="table-row" key={user.id} style={{ gridTemplateColumns: "24px 32px 1fr 160px 120px 90px 130px auto", alignItems: "center" }}>
+                <div className="table-row items-center [overflow-wrap:anywhere] !grid-cols-[24px_32px_minmax(0,1fr)_150px_120px_90px_110px_170px] max-[1100px]:!grid-cols-[24px_32px_minmax(0,1fr)] max-[1100px]:[&>:nth-child(n+4)]:!col-start-3" key={user.id}>
                   {isSuperAdmin ? (
                     <input type="checkbox" checked={bulk.isSelected(user.id)} onChange={() => bulk.toggle(user.id)} aria-label={`Seleccionar ${user.full_name}`} />
                   ) : <span />}
@@ -466,8 +466,8 @@ export default function UsersPage() {
         <Modal isOpen={editOpen && !!editingUser} title="Editar usuario" onClose={closeEdit}>
           {editingUser ? (
             <form className="entity-form" onSubmit={handleSubmitEdit(handleSaveEdit)}>
-              <input placeholder="Nombre completo" {...registerEdit("fullName")} required />
-              <select {...registerEdit("jobTitle")}>
+              <input aria-label="Nombre completo" placeholder="Nombre completo" {...registerEdit("fullName")} required />
+              <select aria-label="Selecciona un cargo" {...registerEdit("jobTitle")}>
                 <option value="">Selecciona un cargo</option>
                 {JOB_TITLE_OPTIONS.map((option) => (
                   <option key={option} value={option}>
@@ -475,9 +475,9 @@ export default function UsersPage() {
                   </option>
                 ))}
               </select>
-              {editJobTitleValue === "Otro" ? <input placeholder="Especifica el cargo" {...registerEdit("customJobTitle")} /> : null}
+              {editJobTitleValue === "Otro" ? <input aria-label="Especifica el cargo" placeholder="Especifica el cargo" {...registerEdit("customJobTitle")} /> : null}
               {isSuperAdmin && (
-                <select value={editRole} onChange={(e) => setEditRole(e.target.value)}>
+                <select aria-label="Cambiar rol" value={editRole} onChange={(e) => setEditRole(e.target.value)}>
                   <option value="">— Cambiar rol —</option>
                   {ROLE_OPTIONS.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
                 </select>

@@ -38,6 +38,10 @@ import { QK } from "@/lib/query-keys";
 const TELEMETRIA = capsulaActiva("telemetria");
 
 const DEVICE_TYPES = ["firewall", "switch", "server", "endpoint", "router", "ap", "camera", "other"];
+const TIPO: Record<string, string> = {
+  firewall: "Firewall", switch: "Switch", server: "Servidor", endpoint: "Equipo de usuario",
+  router: "Router", ap: "Punto de acceso", camera: "Cámara", other: "Otro",
+};
 const STATUS_OPTIONS = ["active", "maintenance", "pending_review", "offline", "decommissioned"];
 const CRITICALITY_OPTIONS: DeviceCriticality[] = ["low", "medium", "high", "critical"];
 const CLASSIFICATION_OPTIONS: DeviceDataClassification[] = ["public", "internal", "confidential", "restricted"];
@@ -58,20 +62,20 @@ const CLASSIFICATION_LABEL: Record<DeviceDataClassification, string> = {
 
 function criticalityStyle(level?: string | null) {
   switch (level) {
-    case "critical": return { bg: "rgba(220,38,38,0.15)",  border: "rgba(220,38,38,0.45)",  color: "#FCA5A5" };
-    case "high":     return { bg: "rgba(245,158,11,0.15)", border: "rgba(245,158,11,0.45)", color: "#FCD34D" };
-    case "medium":   return { bg: "rgba(59,130,246,0.15)", border: "rgba(59,130,246,0.45)", color: "#93C5FD" };
-    case "low":      return { bg: "rgba(16,185,129,0.15)", border: "rgba(16,185,129,0.45)", color: "#6EE7B7" };
+    case "critical": return { bg: "rgba(220,38,38,0.15)",  border: "rgba(220,38,38,0.45)",  color: "var(--text)" };
+    case "high":     return { bg: "rgba(245,158,11,0.15)", border: "rgba(245,158,11,0.45)", color: "var(--text)" };
+    case "medium":   return { bg: "rgba(59,130,246,0.15)", border: "rgba(59,130,246,0.45)", color: "var(--text)" };
+    case "low":      return { bg: "rgba(16,185,129,0.15)", border: "rgba(16,185,129,0.45)", color: "var(--text)" };
     default:         return null;
   }
 }
 
 function classificationStyle(level?: string | null) {
   switch (level) {
-    case "restricted":   return { bg: "rgba(168,85,247,0.15)", border: "rgba(168,85,247,0.45)", color: "#D8B4FE" };
-    case "confidential": return { bg: "rgba(236,72,153,0.15)", border: "rgba(236,72,153,0.45)", color: "#F9A8D4" };
-    case "internal":     return { bg: "rgba(100,116,139,0.18)", border: "rgba(100,116,139,0.5)", color: "#CBD5E1" };
-    case "public":       return { bg: "rgba(16,185,129,0.12)", border: "rgba(16,185,129,0.4)",  color: "#A7F3D0" };
+    case "restricted":   return { bg: "rgba(168,85,247,0.15)", border: "rgba(168,85,247,0.45)", color: "var(--text)" };
+    case "confidential": return { bg: "rgba(236,72,153,0.15)", border: "rgba(236,72,153,0.45)", color: "var(--text)" };
+    case "internal":     return { bg: "rgba(100,116,139,0.18)", border: "rgba(100,116,139,0.5)", color: "var(--text)" };
+    case "public":       return { bg: "rgba(16,185,129,0.12)", border: "rgba(16,185,129,0.4)",  color: "var(--text)" };
     default:             return null;
   }
 }
@@ -140,7 +144,7 @@ export default function DashboardDevicesPage() {
     integration_id: integFilter       ? Number(integFilter)  : undefined,
   };
 
-  const { data: rawDevices = [] } = useQuery<DeviceItem[]>({
+  const { data: rawDevices = [], isLoading, isError } = useQuery<DeviceItem[]>({
     queryKey: QK.devices(deviceFilters),
     queryFn:  () => getDevices(deviceFilters),
   });
@@ -313,17 +317,17 @@ export default function DashboardDevicesPage() {
       {/* Filtros */}
       <article className="panel filters-panel">
         <div className="filters-grid">
-          <select value={clientFilter} onChange={(e) => { setClientFilter(e.target.value); setIntegFilter(""); }}>
+          <select aria-label="Todos los clientes" value={clientFilter} onChange={(e) => { setClientFilter(e.target.value); setIntegFilter(""); }}>
             <option value="">Todos los clientes</option>
             {clients.map((c) => <option key={c.id} value={c.id}>{c.company_name}</option>)}
           </select>
           {TELEMETRIA && (
-          <select value={integFilter} onChange={(e) => setIntegFilter(e.target.value)}>
+          <select aria-label="Todas las consolas" value={integFilter} onChange={(e) => setIntegFilter(e.target.value)}>
             <option value="">Todas las consolas</option>
             {visibleIntegrations.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}
           </select>
           )}
-          <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+          <select aria-label="Todos los estados" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
             <option value="">Todos los estados</option>
             {STATUS_OPTIONS.map((s) => <option key={s} value={s}>{getDeviceStatusLabel(s)}</option>)}
           </select>
@@ -349,7 +353,7 @@ export default function DashboardDevicesPage() {
                 style={{ cursor: "pointer", padding: "5px 14px", textTransform: "capitalize" }}
                 onClick={() => setTypeFilter(typeFilter === t ? "" : t)}
               >
-                {t} ({count})
+                {TIPO[t] ?? t} ({count})
               </button>
             );
           })}
@@ -401,7 +405,11 @@ export default function DashboardDevicesPage() {
       </article>
 
       {/* Cards agrupadas por tipo */}
-      {devices.length === 0 ? (
+      {isLoading ? (
+        <div className="empty-state">Cargando dispositivos…</div>
+      ) : isError ? (
+        <p className="state-panel state-error" role="alert">No se pudo cargar el inventario. Recarga la página.</p>
+      ) : devices.length === 0 ? (
         <div className="empty-state">No hay dispositivos con los filtros seleccionados.</div>
       ) : (
         Object.entries(grouped).map(([type, group]) => (
@@ -409,7 +417,7 @@ export default function DashboardDevicesPage() {
             <div className="category-head">
               <div className="category-title">
                 <span className="badge badge-draft" style={{ textTransform: "capitalize", fontSize: "0.78rem", padding: "4px 12px" }}>
-                  {type}
+                  {TIPO[type] ?? type}
                 </span>
                 <span className="muted-small">
                   {group.length} activo{group.length !== 1 ? "s" : ""}
@@ -449,7 +457,7 @@ export default function DashboardDevicesPage() {
                             background: s.bg, border: `1px solid ${s.border}`, color: s.color,
                             textTransform: "uppercase",
                           }}>
-                            ◉ {CRITICALITY_LABEL[device.criticality as DeviceCriticality]}
+                            {CRITICALITY_LABEL[device.criticality as DeviceCriticality]}
                           </span>
                         );
                       })()}
@@ -462,14 +470,14 @@ export default function DashboardDevicesPage() {
                             background: s.bg, border: `1px solid ${s.border}`, color: s.color,
                             textTransform: "uppercase",
                           }}>
-                            🔒 {CLASSIFICATION_LABEL[device.data_classification as DeviceDataClassification]}
+                            {CLASSIFICATION_LABEL[device.data_classification as DeviceDataClassification]}
                           </span>
                         );
                       })()}
                     </div>
                   )}
                   <div className="card-meta" style={{ fontSize: "0.8rem" }}>
-                    <div><span className="card-label">Cliente</span><span>{clientName(device.integration_id)}</span></div>
+                    {TELEMETRIA && <div><span className="card-label">Cliente</span><span>{clientName(device.integration_id)}</span></div>}
                     {TELEMETRIA && <div><span className="card-label">Consola</span><span>{integrationName(device.integration_id)}</span></div>}
                     {siteName(device.site_id) && <div><span className="card-label">Sede</span><span>{siteName(device.site_id)}</span></div>}
                     {device.vendor && <div><span className="card-label">Fabricante</span><span>{device.vendor}{device.model ? ` · ${device.model}` : ""}</span></div>}
@@ -503,35 +511,35 @@ export default function DashboardDevicesPage() {
       <Modal isOpen={createOpen} title="Agregar activo" onClose={() => setCreateOpen(false)}>
         <div className="entity-form">
           {TELEMETRIA && (
-          <select value={form.integration_id} onChange={(e) => setForm((f) => ({ ...f, integration_id: e.target.value }))}>
+          <select aria-label="Sin integración (inventario base)" value={form.integration_id} onChange={(e) => setForm((f) => ({ ...f, integration_id: e.target.value }))}>
             <option value="">Sin integración (inventario base)</option>
             {integrations.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}
           </select>
           )}
-          <input value={form.hostname} onChange={(e) => setForm((f) => ({ ...f, hostname: e.target.value }))} placeholder="Hostname *" />
-          <select value={form.device_type} onChange={(e) => setForm((f) => ({ ...f, device_type: e.target.value }))}>
+          <input aria-label="Hostname" value={form.hostname} onChange={(e) => setForm((f) => ({ ...f, hostname: e.target.value }))} placeholder="Hostname *" />
+          <select aria-label="Tipo de dispositivo" value={form.device_type} onChange={(e) => setForm((f) => ({ ...f, device_type: e.target.value }))}>
             <option value="">Tipo de dispositivo</option>
-            {DEVICE_TYPES.map((t) => <option key={t} value={t} className="capitalize">{t}</option>)}
+            {DEVICE_TYPES.map((t) => <option key={t} value={t}>{TIPO[t] ?? t}</option>)}
           </select>
-          <input value={form.vendor} onChange={(e) => setForm((f) => ({ ...f, vendor: e.target.value }))} placeholder="Fabricante" />
-          <input value={form.model}  onChange={(e) => setForm((f) => ({ ...f, model: e.target.value }))}  placeholder="Modelo" />
-          <input value={form.ip_address} onChange={(e) => setForm((f) => ({ ...f, ip_address: e.target.value }))} placeholder="Dirección IP" />
-          <input value={form.asset_tag}  onChange={(e) => setForm((f) => ({ ...f, asset_tag: e.target.value }))}  placeholder="Asset Tag" />
-          <select value={form.status} onChange={(e) => setForm((f) => ({ ...f, status: e.target.value }))}>
+          <input aria-label="Fabricante" value={form.vendor} onChange={(e) => setForm((f) => ({ ...f, vendor: e.target.value }))} placeholder="Fabricante" />
+          <input aria-label="Modelo" value={form.model}  onChange={(e) => setForm((f) => ({ ...f, model: e.target.value }))}  placeholder="Modelo" />
+          <input aria-label="Dirección IP" value={form.ip_address} onChange={(e) => setForm((f) => ({ ...f, ip_address: e.target.value }))} placeholder="Dirección IP" />
+          <input aria-label="Asset Tag" value={form.asset_tag}  onChange={(e) => setForm((f) => ({ ...f, asset_tag: e.target.value }))}  placeholder="Asset Tag" />
+          <select aria-label="Estado" value={form.status} onChange={(e) => setForm((f) => ({ ...f, status: e.target.value }))}>
             {STATUS_OPTIONS.map((s) => <option key={s} value={s}>{getDeviceStatusLabel(s)}</option>)}
           </select>
           <div style={{ gridColumn: "1 / -1", padding: "6px 0 2px", fontSize: "0.72rem", fontWeight: 700, color: "var(--muted)", letterSpacing: "0.05em", textTransform: "uppercase" }}>
             Gestión de activos (ISO 27001 A.8)
           </div>
-          <select value={form.criticality} onChange={(e) => setForm((f) => ({ ...f, criticality: e.target.value }))}>
+          <select aria-label="Criticidad" value={form.criticality} onChange={(e) => setForm((f) => ({ ...f, criticality: e.target.value }))}>
             <option value="">Criticidad</option>
             {CRITICALITY_OPTIONS.map((c) => <option key={c} value={c}>{CRITICALITY_LABEL[c]}</option>)}
           </select>
-          <select value={form.data_classification} onChange={(e) => setForm((f) => ({ ...f, data_classification: e.target.value }))}>
+          <select aria-label="Clasificación de datos" value={form.data_classification} onChange={(e) => setForm((f) => ({ ...f, data_classification: e.target.value }))}>
             <option value="">Clasificación de datos</option>
             {CLASSIFICATION_OPTIONS.map((c) => <option key={c} value={c}>{CLASSIFICATION_LABEL[c]}</option>)}
           </select>
-          <select value={form.responsible_user_id} onChange={(e) => setForm((f) => ({ ...f, responsible_user_id: e.target.value }))}>
+          <select aria-label="Responsable del activo" value={form.responsible_user_id} onChange={(e) => setForm((f) => ({ ...f, responsible_user_id: e.target.value }))}>
             <option value="">Responsable del activo</option>
             {ownerCandidates.map((u) => <option key={u.id} value={u.id}>{u.full_name}</option>)}
           </select>
@@ -543,16 +551,16 @@ export default function DashboardDevicesPage() {
       <Modal isOpen={!!editItem} title={editItem ? `Editar: ${editItem.hostname}` : ""} onClose={() => setEditItem(null)}>
         {editItem ? (
           <div className="entity-form">
-            <input value={editItem.hostname} onChange={(e) => setEditItem({ ...editItem, hostname: e.target.value })} placeholder="Hostname" />
-            <select value={editItem.device_type || ""} onChange={(e) => setEditItem({ ...editItem, device_type: e.target.value })}>
+            <input aria-label="Hostname" value={editItem.hostname} onChange={(e) => setEditItem({ ...editItem, hostname: e.target.value })} placeholder="Hostname" />
+            <select aria-label="Tipo" value={editItem.device_type || ""} onChange={(e) => setEditItem({ ...editItem, device_type: e.target.value })}>
               <option value="">Tipo</option>
-              {DEVICE_TYPES.map((t) => <option key={t} value={t} className="capitalize">{t}</option>)}
+              {DEVICE_TYPES.map((t) => <option key={t} value={t}>{TIPO[t] ?? t}</option>)}
             </select>
-            <input value={editItem.vendor || ""} onChange={(e) => setEditItem({ ...editItem, vendor: e.target.value })} placeholder="Fabricante" />
-            <input value={editItem.model  || ""} onChange={(e) => setEditItem({ ...editItem, model: e.target.value })}  placeholder="Modelo" />
-            <input value={editItem.ip_address || ""} onChange={(e) => setEditItem({ ...editItem, ip_address: e.target.value })} placeholder="IP" />
-            <input value={editItem.asset_tag  || ""} onChange={(e) => setEditItem({ ...editItem, asset_tag: e.target.value })}  placeholder="Asset Tag" />
-            <select value={editItem.status} onChange={(e) => setEditItem({ ...editItem, status: e.target.value })}>
+            <input aria-label="Fabricante" value={editItem.vendor || ""} onChange={(e) => setEditItem({ ...editItem, vendor: e.target.value })} placeholder="Fabricante" />
+            <input aria-label="Modelo" value={editItem.model  || ""} onChange={(e) => setEditItem({ ...editItem, model: e.target.value })}  placeholder="Modelo" />
+            <input aria-label="IP" value={editItem.ip_address || ""} onChange={(e) => setEditItem({ ...editItem, ip_address: e.target.value })} placeholder="IP" />
+            <input aria-label="Asset Tag" value={editItem.asset_tag  || ""} onChange={(e) => setEditItem({ ...editItem, asset_tag: e.target.value })}  placeholder="Asset Tag" />
+            <select aria-label="Estado" value={editItem.status} onChange={(e) => setEditItem({ ...editItem, status: e.target.value })}>
               {STATUS_OPTIONS.map((s) => <option key={s} value={s}>{getDeviceStatusLabel(s)}</option>)}
             </select>
             <div style={{ gridColumn: "1 / -1", padding: "6px 0 2px", fontSize: "0.72rem", fontWeight: 700, color: "var(--muted)", letterSpacing: "0.05em", textTransform: "uppercase" }}>

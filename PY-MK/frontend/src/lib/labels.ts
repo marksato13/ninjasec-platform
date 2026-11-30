@@ -96,7 +96,7 @@ export function getRecommendationStatusLabel(value: string): string {
 
 // ProjectStatus (app/db/models/enums.py)
 const PROJECT_STATUS_LABEL: Record<string, string> = {
-  planning: "Planificacion",
+  planning: "Planificación",
   active: "Activo",
   paused: "Pausado",
   completed: "Completado",
