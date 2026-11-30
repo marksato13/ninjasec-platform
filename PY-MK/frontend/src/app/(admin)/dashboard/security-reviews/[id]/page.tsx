@@ -19,7 +19,6 @@ import {
   getSupportTickets,
   getUsers,
   patchReviewFinding,
-  ReviewChecklistItem,
   ReviewFindingItem,
   SecurityReviewDetail,
   SupportTicketItem,
@@ -41,8 +40,18 @@ const SEVERITY_BADGE: Record<string, string> = {
   info:     "badge-info",
 };
 
-const RESULT_OPTIONS = ["", "pass", "fail", "n/a", "partial"];
-const FINDING_STATUS = ["open", "in_progress", "resolved", "accepted_risk"];
+// ChecklistResult y FindingStatus (app/db/models/enums.py)
+const RESULT_LABEL: Record<string, string> = { ok: "Cumple", fail: "No cumple", na: "No aplica" };
+const FINDING_STATUS = ["open", "in_progress", "resolved", "accepted"];
+
+const TAB_LABEL: Record<TabKey, string> = {
+  info: "Información",
+  checklist: "Checklist",
+  findings: "Hallazgos",
+  recommendations: "Recomendaciones",
+  attachments: "Evidencias",
+  tickets: "Tickets",
+};
 
 export default function SecurityReviewDetailPage() {
   const params = useParams();
@@ -63,7 +72,7 @@ export default function SecurityReviewDetailPage() {
   const [newRec, setNewRec] = useState({ recommendation: "", owner_user_id: "", due_date: "" });
   const [addingRec, setAddingRec] = useState(false);
 
-  const { data: reviewData, isLoading: reviewLoading } = useQuery<SecurityReviewDetail>({
+  const { data: reviewData, isLoading: reviewLoading, error: reviewError } = useQuery<SecurityReviewDetail>({
     queryKey: QK.review(reviewId),
     queryFn: () => getSecurityReview(reviewId),
     enabled: !!reviewId,
@@ -75,11 +84,23 @@ export default function SecurityReviewDetailPage() {
     enabled: !!reviewId,
   });
 
-  const { data: allTickets = [] } = useQuery<SupportTicketItem[]>({
+  const { data: allTickets = [], isError: ticketsError } = useQuery<SupportTicketItem[]>({
     queryKey: QK.tickets({}),
     queryFn: () => getSupportTickets({}),
     enabled: !!reviewId,
   });
+
+  const [newCheck, setNewCheck] = useState({ criteria: "", result: "", notes: "" });
+  const [addingCheck, setAddingCheck] = useState(false);
+  const [closing, setClosing] = useState(false);
+
+  // Sin cambios previos la copia local es null: se parte de lo que devolvió el servidor.
+  function editReview(cambio: (r: SecurityReviewDetail) => SecurityReviewDetail) {
+    setReviewOverride((previo) => {
+      const base = previo ?? reviewData;
+      return base ? cambio(base) : previo;
+    });
+  }
 
   const loading = reviewLoading;
   const activeReview = reviewOverride ?? reviewData ?? null;
@@ -110,12 +131,35 @@ export default function SecurityReviewDetailPage() {
     }
   }
 
-  async function updateChecklist(item: ReviewChecklistItem) {
+  async function addChecklist() {
+    if (!newCheck.criteria.trim()) return;
+    setAddingCheck(true);
     try {
-      await createChecklistItem(reviewId, { criteria: item.criteria, result: item.result, notes: item.notes });
-      notifySuccess("Guardado");
+      const item = await createChecklistItem(reviewId, {
+        criteria: newCheck.criteria.trim(),
+        result: newCheck.result || null,
+        notes: newCheck.notes.trim() || null,
+      });
+      editReview((r) => ({ ...r, checklist_items: [...r.checklist_items, item] }));
+      setNewCheck({ criteria: "", result: "", notes: "" });
+      notifySuccess("Criterio agregado");
     } catch (err) {
-      notifyError("No se pudo guardar", err instanceof Error ? err.message : undefined);
+      notifyError("No se pudo agregar", err instanceof Error ? err.message : undefined);
+    } finally {
+      setAddingCheck(false);
+    }
+  }
+
+  async function closeReview() {
+    setClosing(true);
+    try {
+      const updated = await updateSecurityReview(reviewId, { status: "closed", reviewer_user_id: review.reviewer_user_id });
+      editReview((r) => ({ ...r, ...updated }));
+      notifySuccess("Revisión cerrada");
+    } catch (err) {
+      notifyError("No se pudo cerrar", err instanceof Error ? err.message : undefined);
+    } finally {
+      setClosing(false);
     }
   }
 
@@ -129,7 +173,7 @@ export default function SecurityReviewDetailPage() {
         description: newFinding.description || null,
         evidence_url: newFinding.evidence_url || null,
       });
-      setReviewOverride((r) => r ? { ...r, findings: [...r.findings, created] } : r);
+      editReview((r) => ({ ...r, findings: [...r.findings, created] }));
       setNewFinding({ severity: "medium", title: "", description: "", evidence_url: "" });
       notifySuccess("Hallazgo agregado");
     } catch (err) {
@@ -139,11 +183,12 @@ export default function SecurityReviewDetailPage() {
     }
   }
 
-  async function patchFinding(finding: ReviewFindingItem) {
+  async function patchFinding(finding: ReviewFindingItem, estadoPrevio: string) {
     try {
       const updated = await patchReviewFinding(finding.id, { status: finding.status });
-      setReviewOverride((r) => r ? { ...r, findings: r.findings.map((f) => f.id === finding.id ? { ...f, ...updated } : f) } : r);
+      editReview((r) => ({ ...r, findings: r.findings.map((f) => f.id === finding.id ? { ...f, ...updated } : f) }));
     } catch (err) {
+      editReview((r) => ({ ...r, findings: r.findings.map((f) => f.id === finding.id ? { ...f, status: estadoPrevio } : f) }));
       notifyError("No se pudo actualizar", err instanceof Error ? err.message : undefined);
     }
   }
@@ -157,7 +202,7 @@ export default function SecurityReviewDetailPage() {
         owner_user_id: newRec.owner_user_id ? Number(newRec.owner_user_id) : null,
         due_date: newRec.due_date || null,
       });
-      setReviewOverride((r) => r ? { ...r, recommendations: [...r.recommendations, created] } : r);
+      editReview((r) => ({ ...r, recommendations: [...r.recommendations, created] }));
       setNewRec({ recommendation: "", owner_user_id: "", due_date: "" });
       notifySuccess("Recomendación agregada");
     } catch (err) {
@@ -172,7 +217,7 @@ export default function SecurityReviewDetailPage() {
     setAddingAttach(true);
     try {
       const created = await createReviewAttachment(reviewId, { file_url: newAttach.file_url, filename: newAttach.filename });
-      setReviewOverride((r) => r ? { ...r, attachments: [...r.attachments, created] } : r);
+      editReview((r) => ({ ...r, attachments: [...r.attachments, created] }));
       setNewAttach({ file_url: "", filename: "" });
       notifySuccess("Evidencia agregada");
     } catch (err) {
@@ -193,14 +238,14 @@ export default function SecurityReviewDetailPage() {
   }
 
   if (loading) return <div className="state-panel">Cargando revisión...</div>;
-  if (!activeReview) return <div className="state-panel state-error">Revisión no encontrada</div>;
+  if (!activeReview) return <div className="state-panel state-error" role="alert">{reviewError ? `No se pudo cargar la revisión: ${reviewError.message}` : "Revisión no encontrada"}</div>;
 
   // Use local state override if available (for inline edits), otherwise use query data
   const review = activeReview;
 
-  const criticalCount = review.findings.filter((f) => f.severity === "critical" && f.status !== "resolved").length;
+  const criticalCount = review.findings.filter((f) => f.severity === "critical" && (f.status === "open" || f.status === "in_progress")).length;
   const openFindings = review.findings.filter((f) => f.status === "open" || f.status === "in_progress").length;
-  const checklistDone = review.checklist_items.filter((c) => c.result === "pass" || c.result === "n/a").length;
+  const checklistDone = review.checklist_items.filter((c) => c.result === "ok" || c.result === "na").length;
 
   return (
     <section className="page-stack">
@@ -223,11 +268,7 @@ export default function SecurityReviewDetailPage() {
           </button>
           <span className={`badge ${getStatusBadgeClass(review.status)}`}>{getReviewStatusLabel(review.status)}</span>
           {review.status !== "closed" && (
-            <button className="button button-primary" type="button" onClick={async () => {
-              const updated = await updateSecurityReview(review.id, { status: "closed", reviewer_user_id: review.reviewer_user_id });
-              setReviewOverride({ ...review, ...updated });
-              notifySuccess("Revisión cerrada");
-            }}>Cerrar revisión</button>
+            <button className="button button-primary" type="button" onClick={closeReview} disabled={closing}>{closing ? "Cerrando..." : "Cerrar revisión"}</button>
           )}
           {isSuperAdmin && (
             <button className="button button-danger button-sm" type="button" onClick={async () => {
@@ -250,11 +291,11 @@ export default function SecurityReviewDetailPage() {
         <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 6, padding: "6px 14px", borderRadius: 8, background: criticalCount > 0 ? "rgba(239,68,68,0.10)" : "var(--row)", border: "1px solid var(--line)", fontSize: "0.82rem" }}>
             <AlertTriangle size={14} style={{ color: criticalCount > 0 ? "var(--danger)" : "var(--muted)" }} />
-            <span style={{ color: criticalCount > 0 ? "var(--danger)" : "var(--muted)", fontWeight: criticalCount > 0 ? 600 : 400 }}>{criticalCount} críticos abiertos</span>
+            <span style={{ color: criticalCount > 0 ? "var(--danger)" : "var(--muted)", fontWeight: criticalCount > 0 ? 600 : 400 }}>{criticalCount === 1 ? "1 crítico abierto" : `${criticalCount} críticos abiertos`}</span>
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 6, padding: "6px 14px", borderRadius: 8, background: "var(--row)", border: "1px solid var(--line)", fontSize: "0.82rem" }}>
             <XCircle size={14} style={{ color: "var(--warning)" }} />
-            <span style={{ color: "var(--muted)" }}>{openFindings} hallazgos abiertos</span>
+            <span style={{ color: "var(--muted)" }}>{openFindings === 1 ? "1 hallazgo abierto" : `${openFindings} hallazgos abiertos`}</span>
           </div>
           {review.checklist_items.length > 0 && (
             <div style={{ display: "flex", alignItems: "center", gap: 6, padding: "6px 14px", borderRadius: 8, background: "var(--row)", border: "1px solid var(--line)", fontSize: "0.82rem" }}>
@@ -267,8 +308,8 @@ export default function SecurityReviewDetailPage() {
 
       <div className="tab-list">
         {(["info","checklist","findings","recommendations","attachments","tickets"] as TabKey[]).map((tab) => (
-          <button key={tab} className={`tab ${activeTab === tab ? "tab-active" : ""}`} onClick={() => setActiveTab(tab)} type="button">
-            {tab}
+          <button key={tab} className={`tab ${activeTab === tab ? "tab-active" : ""}`} onClick={() => setActiveTab(tab)} type="button" aria-pressed={activeTab === tab}>
+            {TAB_LABEL[tab]}
             {tab === "findings" && review.findings.length > 0 && <span className="pill" style={{ marginLeft: 6 }}>{review.findings.length}</span>}
             {tab === "tickets" && tickets.length > 0 && <span className="pill" style={{ marginLeft: 6 }}>{tickets.length}</span>}
           </button>
@@ -281,29 +322,29 @@ export default function SecurityReviewDetailPage() {
           <div className="panel-head"><div><p className="eyebrow">Detalles</p><h3>Información general</h3></div></div>
           <div className="entity-form">
             <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-              <label style={{ color: "var(--muted)", fontSize: "0.78rem" }}>Estado</label>
-              <select value={review.status} onChange={(e) => setReviewOverride({ ...review, status: e.target.value })}>
+              <label htmlFor="rev-estado" style={{ color: "var(--muted)", fontSize: "0.78rem" }}>Estado</label>
+              <select id="rev-estado" value={review.status} onChange={(e) => setReviewOverride({ ...review, status: e.target.value })}>
                 {["scheduled", "in_progress", "closed"].map((s) => <option key={s} value={s}>{getReviewStatusLabel(s)}</option>)}
               </select>
             </div>
             <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-              <label style={{ color: "var(--muted)", fontSize: "0.78rem" }}>Revisor</label>
-              <select value={review.reviewer_user_id || ""} onChange={(e) => setReviewOverride({ ...review, reviewer_user_id: e.target.value ? Number(e.target.value) : null })}>
+              <label htmlFor="rev-revisor" style={{ color: "var(--muted)", fontSize: "0.78rem" }}>Revisor</label>
+              <select id="rev-revisor" value={review.reviewer_user_id || ""} onChange={(e) => setReviewOverride({ ...review, reviewer_user_id: e.target.value ? Number(e.target.value) : null })}>
                 <option value="">Sin asignar</option>
                 {users.map((u) => <option key={u.id} value={u.id}>{u.full_name}</option>)}
               </select>
             </div>
             <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-              <label style={{ color: "var(--muted)", fontSize: "0.78rem" }}>Fecha programada</label>
-              <input type="datetime-local" value={review.scheduled_at?.slice(0, 16) || ""} onChange={(e) => setReviewOverride({ ...review, scheduled_at: e.target.value || null })} />
+              <label htmlFor="rev-fecha-programada" style={{ color: "var(--muted)", fontSize: "0.78rem" }}>Fecha programada</label>
+              <input id="rev-fecha-programada" type="datetime-local" value={review.scheduled_at?.slice(0, 16) || ""} onChange={(e) => setReviewOverride({ ...review, scheduled_at: e.target.value || null })} />
             </div>
             <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-              <label style={{ color: "var(--muted)", fontSize: "0.78rem" }}>Fecha ejecutada</label>
-              <input type="datetime-local" value={review.executed_at?.slice(0, 16) || ""} onChange={(e) => setReviewOverride({ ...review, executed_at: e.target.value || null })} />
+              <label htmlFor="rev-fecha-ejecutada" style={{ color: "var(--muted)", fontSize: "0.78rem" }}>Fecha ejecutada</label>
+              <input id="rev-fecha-ejecutada" type="datetime-local" value={review.executed_at?.slice(0, 16) || ""} onChange={(e) => setReviewOverride({ ...review, executed_at: e.target.value || null })} />
             </div>
             <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-              <label style={{ color: "var(--muted)", fontSize: "0.78rem" }}>Notas</label>
-              <textarea value={review.notes || ""} onChange={(e) => setReviewOverride({ ...review, notes: e.target.value })} rows={3} placeholder="Observaciones generales de la revisión..." />
+              <label htmlFor="rev-notas" style={{ color: "var(--muted)", fontSize: "0.78rem" }}>Notas</label>
+              <textarea id="rev-notas" value={review.notes || ""} onChange={(e) => setReviewOverride({ ...review, notes: e.target.value })} rows={3} placeholder="Observaciones generales de la revisión..." />
             </div>
             <button className="button button-primary" type="button" onClick={saveInfo} disabled={savingInfo}>
               {savingInfo ? "Guardando..." : "Guardar cambios"}
@@ -317,28 +358,31 @@ export default function SecurityReviewDetailPage() {
         <article className="panel">
           <div className="panel-head">
             <div><p className="eyebrow">Control</p><h3>Checklist de revisión</h3></div>
-            <button className="button button-secondary" type="button" onClick={async () => {
-              const item = await createChecklistItem(reviewId, { criteria: "Nuevo criterio" });
-              setReviewOverride((r) => r ? { ...r, checklist_items: [...r.checklist_items, item] } : r);
-            }}>
-              <Plus size={14} /> Agregar item
+          </div>
+          <div className="entity-form" style={{ marginBottom: 12 }}>
+            <input aria-label="Criterio" placeholder="Criterio de evaluación" value={newCheck.criteria} onChange={(e) => setNewCheck((c) => ({ ...c, criteria: e.target.value }))} />
+            <select aria-label="Resultado" value={newCheck.result} onChange={(e) => setNewCheck((c) => ({ ...c, result: e.target.value }))}>
+              <option value="">Sin resultado</option>
+              {Object.entries(RESULT_LABEL).map(([valor, texto]) => <option key={valor} value={valor}>{texto}</option>)}
+            </select>
+            <input aria-label="Notas" placeholder="Observaciones (opcional)" value={newCheck.notes} onChange={(e) => setNewCheck((c) => ({ ...c, notes: e.target.value }))} />
+            <button className="button button-primary" type="button" onClick={addChecklist} disabled={addingCheck || !newCheck.criteria.trim()}>
+              <Plus size={14} /> {addingCheck ? "Agregando..." : "Agregar criterio"}
             </button>
+            <p className="form-status">Un criterio agregado no se puede editar: registra el resultado al agregarlo.</p>
           </div>
           {review.checklist_items.length === 0 ? (
-            <div className="empty-state">Sin items en el checklist. Agrega criterios de evaluación.</div>
+            <div className="empty-state">Sin criterios en el checklist.</div>
           ) : (
             <div className="table-like">
-              <div className="table-row table-head" style={{ gridTemplateColumns: "1fr auto 1fr auto" }}>
-                <span>Criterio</span><span>Resultado</span><span>Notas</span><span>Acción</span>
+              <div className="table-row table-head !grid-cols-[minmax(0,1.4fr)_140px_minmax(0,1fr)] max-[760px]:!hidden">
+                <span>Criterio</span><span>Resultado</span><span>Notas</span>
               </div>
               {review.checklist_items.map((item) => (
-                <div className="table-row" key={item.id} style={{ gridTemplateColumns: "1fr auto 1fr auto", alignItems: "center" }}>
-                  <input value={item.criteria} onChange={(e) => setReviewOverride((r) => r ? { ...r, checklist_items: r.checklist_items.map((c) => c.id === item.id ? { ...c, criteria: e.target.value } : c) } : r)} />
-                  <select value={item.result || ""} onChange={(e) => setReviewOverride((r) => r ? { ...r, checklist_items: r.checklist_items.map((c) => c.id === item.id ? { ...c, result: e.target.value || null } : c) } : r)} style={{ minWidth: 100 }}>
-                    {RESULT_OPTIONS.map((o) => <option key={o} value={o}>{o || "— selecciona —"}</option>)}
-                  </select>
-                  <input value={item.notes || ""} onChange={(e) => setReviewOverride((r) => r ? { ...r, checklist_items: r.checklist_items.map((c) => c.id === item.id ? { ...c, notes: e.target.value } : c) } : r)} placeholder="Observaciones..." />
-                  <button className="button button-secondary button-sm" type="button" onClick={() => updateChecklist(item)}>Guardar</button>
+                <div className="table-row items-center !grid-cols-[minmax(0,1.4fr)_140px_minmax(0,1fr)] max-[760px]:!grid-cols-[minmax(0,1fr)]" key={item.id}>
+                  <span>{item.criteria}</span>
+                  <span>{item.result ? RESULT_LABEL[item.result] ?? item.result : "Sin resultado"}</span>
+                  <span className="muted-small">{item.notes || "—"}</span>
                 </div>
               ))}
             </div>
@@ -355,12 +399,12 @@ export default function SecurityReviewDetailPage() {
           </div>
 
           {/* Add finding form */}
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "flex-end", padding: "12px 0", borderBottom: "1px solid var(--line)", marginBottom: 12 }}>
-            <select value={newFinding.severity} onChange={(e) => setNewFinding((f) => ({ ...f, severity: e.target.value }))} style={{ minWidth: 110 }}>
-              {["critical","high","medium","low"].map((s) => <option key={s} value={s}>{getSeverityLabel(s)}</option>)}
+          <div className="campos-linea">
+            <select aria-label="Severidad" value={newFinding.severity} onChange={(e) => setNewFinding((f) => ({ ...f, severity: e.target.value }))} style={{ minWidth: 110 }}>
+              {["critical","high","medium","low","info"].map((s) => <option key={s} value={s}>{getSeverityLabel(s)}</option>)}
             </select>
-            <input value={newFinding.title} onChange={(e) => setNewFinding((f) => ({ ...f, title: e.target.value }))} placeholder="Título del hallazgo" style={{ flex: 1, minWidth: 200 }} />
-            <input value={newFinding.evidence_url} onChange={(e) => setNewFinding((f) => ({ ...f, evidence_url: e.target.value }))} placeholder="URL evidencia (opcional)" style={{ minWidth: 160 }} />
+            <input value={newFinding.title} onChange={(e) => setNewFinding((f) => ({ ...f, title: e.target.value }))} placeholder="Título del hallazgo" aria-label="Título del hallazgo" style={{ flex: "1 1 200px", minWidth: 0 }} />
+            <input value={newFinding.evidence_url} onChange={(e) => setNewFinding((f) => ({ ...f, evidence_url: e.target.value }))} placeholder="URL evidencia (opcional)" aria-label="URL de la evidencia" style={{ flex: "1 1 160px", minWidth: 0 }} />
             <button className="button button-primary button-sm" type="button" onClick={addFinding} disabled={addingFinding || !newFinding.title}>
               <Plus size={14} /> Agregar
             </button>
@@ -370,25 +414,25 @@ export default function SecurityReviewDetailPage() {
             <div className="empty-state">Sin hallazgos registrados.</div>
           ) : (
             <div className="table-like">
-              <div className="table-row table-head" style={{ gridTemplateColumns: "auto 1fr auto auto auto" }}>
+              <div className="table-row table-head !grid-cols-[110px_minmax(0,1fr)_170px_130px_110px] max-[1200px]:!hidden">
                 <span>Severidad</span><span>Título</span><span>Estado</span><span>Ticket</span><span>Acción</span>
               </div>
               {review.findings.map((finding) => (
                 <div key={finding.id} style={{ display: "flex", flexDirection: "column", borderBottom: "1px solid var(--line)", padding: "8px 0" }}>
-                  <div className="table-row" style={{ gridTemplateColumns: "auto 1fr auto auto auto" }}>
+                  <div className="table-row items-center !grid-cols-[110px_minmax(0,1fr)_170px_130px_110px] max-[1200px]:!grid-cols-[minmax(0,1fr)]">
                     <span><span className={`badge ${SEVERITY_BADGE[finding.severity] ?? "badge-draft"}`}>{getSeverityLabel(finding.severity)}</span></span>
                     <span style={{ fontWeight: 500, fontSize: "0.88rem" }}>{finding.title}</span>
                     <span>
-                      <select value={finding.status} onChange={(e) => {
+                      <select aria-label={`Estado de ${finding.title}`} value={finding.status} onChange={(e) => {
                         const updated = { ...finding, status: e.target.value };
-                        setReviewOverride((r) => r ? { ...r, findings: r.findings.map((f) => f.id === finding.id ? updated : f) } : r);
-                        patchFinding(updated);
-                      }} style={{ fontSize: "0.78rem", padding: "2px 6px" }}>
+                        editReview((r) => ({ ...r, findings: r.findings.map((f) => f.id === finding.id ? updated : f) }));
+                        patchFinding(updated, finding.status);
+                      }} style={{ width: "100%", minHeight: 40 }}>
                         {FINDING_STATUS.map((s) => <option key={s} value={s}>{getFindingStatusLabel(s)}</option>)}
                       </select>
                     </span>
                     <span>
-                      {tickets.some((t) => t.finding_id === finding.id)
+                      {ticketsError ? <span className="muted-small">Sin datos de tickets</span> : tickets.some((t) => t.finding_id === finding.id)
                         ? <span className="badge badge-active" style={{ fontSize: "0.7rem" }}>Ticket creado</span>
                         : (finding.severity === "critical" || finding.severity === "high") && (
                           <button className="button button-secondary button-sm" type="button" onClick={() => createTicket(finding)}>Crear ticket</button>
@@ -415,13 +459,13 @@ export default function SecurityReviewDetailPage() {
           <div className="panel-head"><div><p className="eyebrow">Remediación</p><h3>Recomendaciones</h3></div></div>
 
           {/* Add recommendation form */}
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "flex-end", padding: "12px 0", borderBottom: "1px solid var(--line)", marginBottom: 12 }}>
-            <input value={newRec.recommendation} onChange={(e) => setNewRec((r) => ({ ...r, recommendation: e.target.value }))} placeholder="Descripción de la recomendación" style={{ flex: 1, minWidth: 240 }} />
-            <select value={newRec.owner_user_id} onChange={(e) => setNewRec((r) => ({ ...r, owner_user_id: e.target.value }))}>
+          <div className="campos-linea">
+            <input value={newRec.recommendation} onChange={(e) => setNewRec((r) => ({ ...r, recommendation: e.target.value }))} placeholder="Descripción de la recomendación" aria-label="Recomendación" style={{ flex: "1 1 240px", minWidth: 0 }} />
+            <select aria-label="Responsable" style={{ flex: "1 1 160px", minWidth: 0, maxWidth: "100%" }} value={newRec.owner_user_id} onChange={(e) => setNewRec((r) => ({ ...r, owner_user_id: e.target.value }))}>
               <option value="">Responsable</option>
               {users.map((u) => <option key={u.id} value={u.id}>{u.full_name}</option>)}
             </select>
-            <input type="date" value={newRec.due_date} onChange={(e) => setNewRec((r) => ({ ...r, due_date: e.target.value }))} />
+            <input type="date" aria-label="Fecha límite" value={newRec.due_date} onChange={(e) => setNewRec((r) => ({ ...r, due_date: e.target.value }))} />
             <button className="button button-primary button-sm" type="button" onClick={addRecommendation} disabled={addingRec || !newRec.recommendation}>
               <Plus size={14} /> Agregar
             </button>
@@ -438,8 +482,8 @@ export default function SecurityReviewDetailPage() {
                 <div className="table-row table-row-wide" key={item.id}>
                   <span style={{ fontSize: "0.85rem" }}>{item.recommendation}</span>
                   <span style={{ color: "var(--muted)", fontSize: "0.82rem" }}>{userName(item.owner_user_id)}</span>
-                  <span style={{ color: item.due_date && new Date(item.due_date) < new Date() && item.status !== "completed" ? "var(--danger)" : "var(--muted)", fontSize: "0.82rem" }}>
-                    {item.due_date || "—"}
+                  <span style={{ color: item.due_date && item.due_date.slice(0, 10) < new Date().toLocaleDateString("en-CA") && item.status !== "completed" && item.status !== "cancelled" ? "var(--danger)" : "var(--muted)", fontSize: "0.82rem" }}>
+                    {item.due_date?.slice(0, 10) || "—"}
                   </span>
                   <span><span className={`badge ${getStatusBadgeClass(item.status)}`}>{getRecommendationStatusLabel(item.status)}</span></span>
                 </div>
@@ -454,9 +498,9 @@ export default function SecurityReviewDetailPage() {
         <article className="panel">
           <div className="panel-head"><div><p className="eyebrow">Evidencia</p><h3>Archivos adjuntos</h3></div></div>
 
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "flex-end", padding: "12px 0", borderBottom: "1px solid var(--line)", marginBottom: 12 }}>
-            <input value={newAttach.filename} onChange={(e) => setNewAttach((a) => ({ ...a, filename: e.target.value }))} placeholder="Nombre del archivo" style={{ minWidth: 180 }} />
-            <input value={newAttach.file_url} onChange={(e) => setNewAttach((a) => ({ ...a, file_url: e.target.value }))} placeholder="URL (https://...)" style={{ flex: 1, minWidth: 240 }} />
+          <div className="campos-linea">
+            <input value={newAttach.filename} onChange={(e) => setNewAttach((a) => ({ ...a, filename: e.target.value }))} placeholder="Nombre del archivo" aria-label="Nombre del archivo" style={{ flex: "1 1 180px", minWidth: 0 }} />
+            <input value={newAttach.file_url} onChange={(e) => setNewAttach((a) => ({ ...a, file_url: e.target.value }))} placeholder="URL (https://...)" aria-label="URL del archivo" style={{ flex: "1 1 240px", minWidth: 0 }} />
             <button className="button button-primary button-sm" type="button" onClick={addAttachment} disabled={addingAttach || !newAttach.file_url || !newAttach.filename}>
               <Plus size={14} /> Agregar
             </button>
@@ -483,8 +527,10 @@ export default function SecurityReviewDetailPage() {
       {/* TICKETS TAB */}
       {activeTab === "tickets" && (
         <article className="panel">
-          <div className="panel-head"><div><p className="eyebrow">Soporte</p><h3>Tickets generados</h3></div><span style={{ color: "var(--muted)", fontSize: "0.8rem" }}>{tickets.length} tickets</span></div>
-          {tickets.length === 0 ? (
+          <div className="panel-head"><div><p className="eyebrow">Soporte</p><h3>Tickets generados</h3></div><span style={{ color: "var(--muted)", fontSize: "0.8rem" }}>{ticketsError ? "—" : `${tickets.length} tickets`}</span></div>
+          {ticketsError ? (
+            <p className="form-error" role="alert">No se pudieron cargar los tickets de esta revisión.</p>
+          ) : tickets.length === 0 ? (
             <div className="empty-state">Sin tickets. Los tickets se generan desde hallazgos críticos/altos.</div>
           ) : (
             <div className="table-like">

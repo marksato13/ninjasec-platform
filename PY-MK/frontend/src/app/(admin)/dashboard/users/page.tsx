@@ -368,7 +368,7 @@ export default function UsersPage() {
                         </span>
                       </div>
                     </div>
-                    <div className="card-grid" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(290px, 1fr))" }}>
+                    <div className="card-grid" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(min(290px, 100%), 1fr))" }}>
                       {group.map((user) => (
                         <article className="card user-card" key={user.id}
                           style={{ borderLeft: `3px solid ${user.is_active ? "var(--success)" : "var(--muted)"}` }}>
