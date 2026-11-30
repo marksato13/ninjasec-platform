@@ -46,7 +46,7 @@ export default function CatalogDeviceDetailPage() {
   const [sourceNoteDraft, setSourceNoteDraft] = useState<string | null>(null);
   const [savingSummary, setSavingSummary] = useState(false);
 
-  const { data: device, isLoading } = useQuery<CatalogDeviceDetail>({
+  const { data: device, isLoading, error } = useQuery<CatalogDeviceDetail>({
     queryKey: QK.catalogDevice(deviceId),
     queryFn: () => getCatalogDevice(deviceId),
   });
@@ -102,7 +102,7 @@ export default function CatalogDeviceDetailPage() {
   }
 
   if (isLoading) return <div className="empty-state">Cargando ficha...</div>;
-  if (!device) return <div className="empty-state">Modelo no encontrado.</div>;
+  if (!device) return <div className="state-panel state-error" role="alert">{error ? `No se pudo cargar el modelo: ${error.message}` : "Modelo no encontrado."}</div>;
 
   const editingSummary = summaryDraft !== null;
 
@@ -123,7 +123,7 @@ export default function CatalogDeviceDetailPage() {
             <div><span className="card-label">Categoría</span><span>{device.category}{device.subcategory ? ` · ${device.subcategory}` : ""}</span></div>
             {device.osi_layer ? <div><span className="card-label">Capa OSI</span><span>{device.osi_layer}</span></div> : null}
             {device.segment ? <div><span className="card-label">Segmento</span><span>{device.segment}</span></div> : null}
-            {device.port_count ? <div><span className="card-label">Puertos</span><span>{device.port_count} · {device.port_speed}</span></div> : null}
+            {device.port_count ? <div><span className="card-label">Puertos</span><span>{[device.port_count, device.port_speed].filter(Boolean).join(" · ")}</span></div> : null}
             {device.poe ? <div><span className="card-label">PoE</span><span>{device.poe_budget_w ? `${device.poe_budget_w}W de presupuesto` : "Sí"}</span></div> : null}
             <div><span className="card-label">Apilable</span><span>{device.stackable ? "Sí" : "No"}</span></div>
             <div><span className="card-label">Montaje en rack</span><span>{device.rack_mountable ? "Sí" : "No"}</span></div>
@@ -159,20 +159,20 @@ export default function CatalogDeviceDetailPage() {
           <div className="empty-state">Sin enlaces registrados.</div>
         ) : (
           <div className="table-like">
-            <div className="table-row table-head" style={{ gridTemplateColumns: "1fr 2fr auto" }}>
+            <div className="table-row table-head !grid-cols-[minmax(0,1fr)_minmax(0,2fr)_60px] max-[760px]:!hidden">
               <span>Tipo</span><span>URL</span><span>Acciones</span>
             </div>
             {device.links.map((link) => (
-              <div className="table-row" key={link.id} style={{ gridTemplateColumns: "1fr 2fr auto", alignItems: "center" }}>
+              <div className="table-row items-center !grid-cols-[minmax(0,1fr)_minmax(0,2fr)_60px] max-[760px]:!grid-cols-[minmax(0,1fr)]" key={link.id}>
                 <span>{LINK_TYPE_LABEL[link.link_type] ?? link.link_type}</span>
                 <span>
-                  <a className="link-inline" href={link.url} target="_blank" rel="noreferrer">
+                  <a className="link-inline [overflow-wrap:anywhere]" href={link.url} target="_blank" rel="noreferrer">
                     {link.url} <ExternalLink size={12} />
                   </a>
                 </span>
                 <span className="table-actions">
                   {isAdmin && (
-                    <button className="button button-ghost button-sm" type="button" onClick={() => handleDeleteLink(link.id)}>
+                    <button className="button button-ghost button-sm" type="button" aria-label={`Eliminar enlace: ${LINK_TYPE_LABEL[link.link_type] ?? link.link_type}`} onClick={() => handleDeleteLink(link.id)}>
                       <Trash2 size={14} />
                     </button>
                   )}
@@ -183,10 +183,11 @@ export default function CatalogDeviceDetailPage() {
         )}
         {isAdmin && (
           <div className="entity-form" style={{ marginTop: 12 }}>
-            <select value={linkForm.link_type} onChange={(e) => setLinkForm((f) => ({ ...f, link_type: e.target.value }))}>
+            <select aria-label="Tipo de enlace" value={linkForm.link_type} onChange={(e) => setLinkForm((f) => ({ ...f, link_type: e.target.value }))}>
               {LINK_TYPES.map((t) => <option key={t} value={t}>{LINK_TYPE_LABEL[t]}</option>)}
             </select>
             <input
+              aria-label="URL oficial del fabricante"
               placeholder="URL oficial del fabricante"
               value={linkForm.url}
               onChange={(e) => setLinkForm((f) => ({ ...f, url: e.target.value }))}

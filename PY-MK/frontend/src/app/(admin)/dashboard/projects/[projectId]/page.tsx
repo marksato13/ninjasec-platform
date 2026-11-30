@@ -49,21 +49,33 @@ import { QK } from "@/lib/query-keys";
 type TabKey = "info" | "members" | "docs" | "skills" | "recommendations" | "windows" | "acceptance";
 
 const tabs: { key: TabKey; label: string }[] = [
-  { key: "info", label: "Info" },
+  { key: "info", label: "Información" },
   { key: "members", label: "Miembros" },
-  { key: "docs", label: "Docs" },
-  { key: "skills", label: "Skills" },
+  { key: "docs", label: "Documentos" },
+  { key: "skills", label: "Habilidades" },
   { key: "recommendations", label: "Recomendaciones" },
   { key: "windows", label: "Ventanas" },
   { key: "acceptance", label: "Aceptación" },
 ];
 
 const statusOptions = [
-  { value: "planning", label: "Planning" },
-  { value: "active", label: "Active" },
-  { value: "paused", label: "Paused" },
-  { value: "completed", label: "Completed" },
+  { value: "planning", label: "Planificación" },
+  { value: "active", label: "Activo" },
+  { value: "paused", label: "Pausado" },
+  { value: "completed", label: "Completado" },
 ];
+
+const ASSIGNMENT_LABEL: Record<string, string> = { manual: "Manual", suggested: "Sugerida", auto: "Automática" };
+
+function nombreDe(mapa: Map<number, string>, id: number | null | undefined, fallo: boolean, vacio: string) {
+  if (!id) return vacio;
+  return mapa.get(id) ?? (fallo ? "No se pudo cargar" : `#${id}`);
+}
+
+function fecha(valor?: string | null) {
+  if (!valor) return "—";
+  return valor.slice(0, 10).split("-").reverse().join("/");
+}
 
 export default function ProjectDetailPage() {
   const params = useParams();
@@ -84,67 +96,67 @@ export default function ProjectDetailPage() {
     enabled: !!projectId,
   });
 
-  const { data: membersData = [] } = useQuery<ProjectMemberItem[]>({
+  const { data: membersData = [], isError: membersError } = useQuery<ProjectMemberItem[]>({
     queryKey: QK.projectMembers(projectId),
     queryFn: () => getProjectMembers(projectId),
     enabled: !!projectId,
   });
 
-  const { data: requirementsData = [] } = useQuery<ProjectRequirementItem[]>({
+  const { data: requirementsData = [], isError: requirementsError } = useQuery<ProjectRequirementItem[]>({
     queryKey: ["project-requirements", projectId],
     queryFn: () => getProjectRequirements(projectId),
     enabled: !!projectId,
   });
 
-  const { data: recommendationsData = [] } = useQuery<ProjectRecommendationItem[]>({
+  const { data: recommendationsData = [], isError: recommendationsError } = useQuery<ProjectRecommendationItem[]>({
     queryKey: ["project-recommendations", projectId],
     queryFn: () => getProjectRecommendations(projectId),
     enabled: !!projectId,
   });
 
-  const { data: docs = [] } = useQuery<ProjectDocItem[]>({
+  const { data: docs = [], isError: docsError } = useQuery<ProjectDocItem[]>({
     queryKey: QK.projectDocs({ project_id: projectId }),
     queryFn: () => getProjectDocs({ project_id: projectId }),
     enabled: !!projectId,
   });
 
-  const { data: clients = [] } = useQuery<DashboardClient[]>({
+  const { data: clients = [], isError: clientsError } = useQuery<DashboardClient[]>({
     queryKey: QK.clients(),
     queryFn: () => getClients(),
     enabled: !!projectId,
   });
 
-  const { data: areas = [] } = useQuery<AreaItem[]>({
+  const { data: areas = [], isError: areasError } = useQuery<AreaItem[]>({
     queryKey: QK.areas(),
     queryFn: () => getAreas(),
     enabled: !!projectId,
   });
 
-  const { data: projectTypes = [] } = useQuery<ProjectTypeItem[]>({
+  const { data: projectTypes = [], isError: projectTypesError } = useQuery<ProjectTypeItem[]>({
     queryKey: QK.projectTypes(),
     queryFn: () => getProjectTypes(),
     enabled: !!projectId,
   });
 
-  const { data: services = [] } = useQuery<ServiceItem[]>({
+  const { data: services = [], isError: servicesError } = useQuery<ServiceItem[]>({
     queryKey: QK.services(),
     queryFn: () => getServices(),
     enabled: !!projectId,
   });
 
-  const { data: products = [] } = useQuery<ProductItem[]>({
+  const { data: products = [], isError: productsError } = useQuery<ProductItem[]>({
     queryKey: QK.products(),
     queryFn: () => getProducts(),
     enabled: !!projectId,
   });
 
-  const { data: skills = [] } = useQuery<SkillItem[]>({
+  const { data: skills = [], isError: skillsError } = useQuery<SkillItem[]>({
     queryKey: QK.skills(),
     queryFn: () => getSkills(),
     enabled: !!projectId,
   });
 
-  const { data: users = [] } = useQuery<DashboardUser[]>({
+  const { data: users = [], isError: usersError } = useQuery<DashboardUser[]>({
     queryKey: QK.users(),
     queryFn: () => getUsers(),
     enabled: !!projectId,
@@ -271,7 +283,7 @@ export default function ProjectDetailPage() {
     event.preventDefault();
     const parsedSkillId = Number(requirementSkillId);
     if (!parsedSkillId) {
-      notifyError("Selecciona un skill");
+      notifyError("Selecciona una habilidad");
       return;
     }
     setSavingRequirement(true);
@@ -338,7 +350,7 @@ export default function ProjectDetailPage() {
   }
 
   if (error || !project) {
-    return <div className="state-panel state-error">{error || "Proyecto no encontrado"}</div>;
+    return <div className="state-panel state-error" role="alert">{error || "Proyecto no encontrado"}</div>;
   }
 
   return (
@@ -365,6 +377,7 @@ export default function ProjectDetailPage() {
             key={tab.key}
             className={`tab ${activeTab === tab.key ? "tab-active" : ""}`}
             type="button"
+            aria-pressed={activeTab === tab.key}
             onClick={() => setActiveTab(tab.key)}
           >
             {tab.label}
@@ -376,7 +389,7 @@ export default function ProjectDetailPage() {
         <article className="panel">
           <div className="panel-head">
             <div>
-              <p className="eyebrow">Overview</p>
+              <p className="eyebrow">Proyecto</p>
               <h3>Información general</h3>
             </div>
             <div className="panel-actions">
@@ -388,50 +401,50 @@ export default function ProjectDetailPage() {
           <div className="card-meta">
             <div>
               <span className="card-label">Cliente</span>
-              <span>{clientMap.get(project.client_id || 0) || "Sin cliente"}</span>
+              <span>{nombreDe(clientMap, project.client_id, clientsError, "Sin cliente")}</span>
             </div>
             <div>
               <span className="card-label">Tipo</span>
-              <span>{typeMap.get(project.project_type_id || 0) || "Sin tipo"}</span>
+              <span>{nombreDe(typeMap, project.project_type_id, projectTypesError, "Sin tipo")}</span>
             </div>
             <div>
-              <span className="card-label">Area</span>
-              <span>{areaMap.get(project.area_id || 0) || "Sin area"}</span>
+              <span className="card-label">Área</span>
+              <span>{nombreDe(areaMap, project.area_id, areasError, "Sin área")}</span>
             </div>
             <div>
               <span className="card-label">Servicio</span>
-              <span>{serviceMap.get(project.service_id || 0) || "Sin servicio"}</span>
+              <span>{nombreDe(serviceMap, project.service_id, servicesError, "Sin servicio")}</span>
             </div>
             <div>
               <span className="card-label">Producto</span>
-              <span>{productMap.get(project.product_id || 0) || "Sin producto"}</span>
+              <span>{nombreDe(productMap, project.product_id, productsError, "Sin producto")}</span>
             </div>
             <div>
               <span className="card-label">Inicio</span>
-              <span>{project.start_date || "-"}</span>
+              <span>{fecha(project.start_date)}</span>
             </div>
             <div>
               <span className="card-label">Fin</span>
-              <span>{project.end_date || "-"}</span>
+              <span>{fecha(project.end_date)}</span>
             </div>
             <div>
               <span className="card-label">Actualizado</span>
-              <span>{project.updated_at || "-"}</span>
+              <span>{fecha(project.updated_at)}</span>
             </div>
           </div>
           {editMode ? (
             <form className="entity-form" onSubmit={handleSubmitEdit(handleUpdate)}>
-              <select {...registerEdit("status")}>
+              <select aria-label="Estado" {...registerEdit("status")}>
                 {statusOptions.map((option) => (
                   <option key={option.value} value={option.value}>
                     {option.label}
                   </option>
                 ))}
               </select>
-              <textarea placeholder="Descripción" rows={4} {...registerEdit("description")} />
+              <textarea aria-label="Descripción" placeholder="Descripción" rows={4} {...registerEdit("description")} />
               <div className="table-row table-row-wide">
-                <input type="date" {...registerEdit("startDate")} />
-                <input type="date" {...registerEdit("endDate")} />
+                <input type="date" aria-label="Inicio" {...registerEdit("startDate")} />
+                <input type="date" aria-label="Fin" {...registerEdit("endDate")} />
               </div>
               {firstEditError ? <p className="form-error">{firstEditError}</p> : null}
               <div className="panel-actions">
@@ -464,14 +477,16 @@ export default function ProjectDetailPage() {
               </button>
             </div>
           </div>
-          {members.length === 0 ? (
+          {membersError && !localMembers ? (
+            <p className="form-error" role="alert">No se pudieron cargar los miembros.</p>
+          ) : members.length === 0 ? (
             <div className="empty-state">No hay miembros asignados.</div>
           ) : (
             <div className="table-like">
               <div className="table-row table-head table-row-wide">
                 <span>Nombre</span>
                 <span>Rol</span>
-                <span>Asignacion</span>
+                <span>Asignación</span>
                 <span>Tipo</span>
               </div>
               {members.map((member) => (
@@ -479,7 +494,7 @@ export default function ProjectDetailPage() {
                   <span>{member.user_name || member.user_email || `#${member.user_id}`}</span>
                   <span>{member.role_in_project || "Colaborador"}</span>
                   <span>{member.allocation_percentage ? `${member.allocation_percentage}%` : "-"}</span>
-                  <span>{member.assignment_type}</span>
+                  <span>{ASSIGNMENT_LABEL[member.assignment_type] ?? member.assignment_type}</span>
                 </div>
               ))}
             </div>
@@ -492,10 +507,12 @@ export default function ProjectDetailPage() {
           <div className="panel-head">
             <div>
               <p className="eyebrow">Documentos</p>
-              <h3>Docs vinculados</h3>
+              <h3>Documentos vinculados</h3>
             </div>
           </div>
-          {docs.length === 0 ? (
+          {docsError ? (
+            <p className="form-error" role="alert">No se pudieron cargar los documentos.</p>
+          ) : docs.length === 0 ? (
             <div className="empty-state">No hay documentos vinculados.</div>
           ) : (
             <div className="doc-grid">
@@ -527,31 +544,33 @@ export default function ProjectDetailPage() {
         <article className="panel">
           <div className="panel-head">
             <div>
-              <p className="eyebrow">Skills</p>
+              <p className="eyebrow">Habilidades</p>
               <h3>Requerimientos del proyecto</h3>
             </div>
             <div className="panel-actions">
               <button className="button button-primary" type="button" onClick={() => setRequirementOpen(true)}>
-                Agregar skill
+                Agregar habilidad
               </button>
             </div>
           </div>
-          {requirements.length === 0 ? (
+          {requirementsError && !localRequirements ? (
+            <p className="form-error" role="alert">No se pudieron cargar los requerimientos.</p>
+          ) : requirements.length === 0 ? (
             <div className="empty-state">No hay requerimientos definidos.</div>
           ) : (
             <div className="table-like">
               <div className="table-row table-head table-row-wide">
-                <span>Skill</span>
+                <span>Habilidad</span>
                 <span>Nivel</span>
                 <span>Requerido</span>
                 <span>Creado</span>
               </div>
               {requirements.map((req) => (
                 <div className="table-row table-row-wide" key={req.id}>
-                  <span>{req.skill_name || skillMap.get(req.skill_id) || `Skill #${req.skill_id}`}</span>
+                  <span>{req.skill_name || skillMap.get(req.skill_id) || `Habilidad #${req.skill_id}`}</span>
                   <span>{req.level || "-"}</span>
-                  <span>{req.is_required ? "Si" : "No"}</span>
-                  <span>{req.created_at || "-"}</span>
+                  <span>{req.is_required ? "Sí" : "No"}</span>
+                  <span>{fecha(req.created_at)}</span>
                 </div>
               ))}
             </div>
@@ -576,7 +595,9 @@ export default function ProjectDetailPage() {
               </button>
             </div>
           </div>
-          {recommendations.length === 0 ? (
+          {recommendationsError && !localRecommendations ? (
+            <p className="form-error" role="alert">No se pudieron cargar las recomendaciones.</p>
+          ) : recommendations.length === 0 ? (
             <div className="empty-state">No hay recomendaciones disponibles.</div>
           ) : (
             <div className="card-grid">
@@ -588,11 +609,11 @@ export default function ProjectDetailPage() {
                     <div className="card-header">
                       <div className="card-title">
                         <strong>{rec.user_name || rec.user_email || `#${rec.user_id}`}</strong>
-                        <span className="card-subtitle">Score {rec.score.toFixed(2)}</span>
+                        <span className="card-subtitle">Puntuación {rec.score.toFixed(2)}</span>
                       </div>
-                      <span className="badge badge-approved">{rec.status || "suggested"}</span>
+                      <span className="badge badge-approved">{!rec.status || rec.status === "suggested" ? "Sugerido" : rec.status}</span>
                     </div>
-                    <p className="card-subtitle">Matches: {matchCount}</p>
+                    <p className="card-subtitle">Coincidencias: {matchCount}</p>
                   </article>
                 );
               })}
@@ -603,7 +624,8 @@ export default function ProjectDetailPage() {
 
       <Modal isOpen={memberOpen} title="Asignar miembro" onClose={() => setMemberOpen(false)}>
         <form className="entity-form" onSubmit={handleAddMember}>
-          <select value={memberUserId} onChange={(event) => setMemberUserId(event.target.value)} required>
+          {usersError ? <p className="form-error" role="alert">No se pudo cargar la lista de colaboradores.</p> : null}
+          <select aria-label="Colaborador" value={memberUserId} onChange={(event) => setMemberUserId(event.target.value)} required>
             <option value="">Selecciona un colaborador</option>
             {collaboratorOptions.map((user) => (
               <option key={user.id} value={user.id}>
@@ -611,9 +633,10 @@ export default function ProjectDetailPage() {
               </option>
             ))}
           </select>
-          <input placeholder="Rol en proyecto" value={memberRole} onChange={(event) => setMemberRole(event.target.value)} />
+          <input aria-label="Rol en el proyecto" placeholder="Rol en el proyecto" value={memberRole} onChange={(event) => setMemberRole(event.target.value)} />
           <input
-            placeholder="Asignacion (%)"
+            type="number" min={0} max={100} aria-label="Asignación (%)"
+            placeholder="Asignación (%)"
             value={memberAllocation}
             onChange={(event) => setMemberAllocation(event.target.value)}
           />
@@ -623,7 +646,7 @@ export default function ProjectDetailPage() {
           </label>
           <label className="checkbox-row">
             <input type="checkbox" checked={memberPublishing} onChange={(event) => setMemberPublishing(event.target.checked)} />
-            Puede publicar docs
+            Puede publicar documentos
           </label>
           <div className="panel-actions">
             <button className="button button-primary" type="submit" disabled={savingMember}>
@@ -638,15 +661,16 @@ export default function ProjectDetailPage() {
 
       <Modal isOpen={requirementOpen} title="Agregar requerimiento" onClose={() => setRequirementOpen(false)}>
         <form className="entity-form" onSubmit={handleAddRequirement}>
-          <select value={requirementSkillId} onChange={(event) => setRequirementSkillId(event.target.value)} required>
-            <option value="">Selecciona un skill</option>
+          {skillsError ? <p className="form-error" role="alert">No se pudo cargar la lista de habilidades.</p> : null}
+          <select aria-label="Habilidad" value={requirementSkillId} onChange={(event) => setRequirementSkillId(event.target.value)} required>
+            <option value="">Selecciona una habilidad</option>
             {skills.map((skill) => (
               <option key={skill.id} value={skill.id}>
                 {skill.name}
               </option>
             ))}
           </select>
-          <input placeholder="Nivel (ej: Senior)" value={requirementLevel} onChange={(event) => setRequirementLevel(event.target.value)} />
+          <input aria-label="Nivel" placeholder="Nivel (ej: Senior)" value={requirementLevel} onChange={(event) => setRequirementLevel(event.target.value)} />
           <label className="checkbox-row">
             <input
               type="checkbox"

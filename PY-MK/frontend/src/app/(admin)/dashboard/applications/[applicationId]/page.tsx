@@ -37,12 +37,12 @@ const tabs: { key: TabKey; label: string }[] = [
   { key: "reviews", label: "Revisiones" },
   { key: "notes", label: "Notas" },
   { key: "attachments", label: "Adjuntos" },
-  { key: "timeline", label: "Timeline" },
+  { key: "timeline", label: "Historial" },
 ];
 
 const statusOptions = [
   { value: "new", label: "Nuevo" },
-  { value: "screening", label: "Screening" },
+  { value: "screening", label: "Preselección" },
   { value: "interview", label: "Entrevista" },
   { value: "offer", label: "Oferta" },
   { value: "hired", label: "Contratado" },
@@ -50,6 +50,11 @@ const statusOptions = [
   { value: "withdrawn", label: "Retirado" },
   { value: "on_hold", label: "En espera" },
 ];
+
+const ROL_LABEL: Record<string, string> = { reviewer: "Revisor", interviewer: "Entrevistador" };
+const EVENTO_LABEL: Record<string, string> = {
+  status_change: "Cambio de estado", assignment: "Asignación", review: "Revisión", note: "Nota", attachment: "Adjunto",
+};
 
 const statusLabelMap = new Map(statusOptions.map((option) => [option.value, option.label]));
 
@@ -69,7 +74,7 @@ function formatStatus(value?: string | null) {
 }
 
 function formatRecommendation(value?: string | null) {
-  if (!value) return "Sin recomendacion";
+  if (!value) return "Sin recomendación";
   return recommendationLabelMap.get(value) || value.replaceAll("_", " ");
 }
 
@@ -106,6 +111,7 @@ export default function ApplicationDetailPage() {
   const [activeTab, setActiveTab] = useState<TabKey>("summary");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [desactualizado, setDesactualizado] = useState(false);
 
   const [assignOpen, setAssignOpen] = useState(false);
   const [assignReviewerId, setAssignReviewerId] = useState("");
@@ -190,6 +196,12 @@ export default function ApplicationDetailPage() {
     setTimeline(updated);
   }
 
+  // El cambio ya se guardó: si falla la recarga se avisa, pero no se da por fallido.
+  async function refrescar(lista?: () => Promise<void>) {
+    const resultados = await Promise.allSettled([refreshTimeline(), ...(lista ? [lista()] : [])]);
+    setDesactualizado(resultados.some((r) => r.status === "rejected"));
+  }
+
   async function refreshAssignments() {
     if (!applicationId) return;
     const updated = await getJobApplicationAssignments(applicationId);
@@ -227,13 +239,13 @@ export default function ApplicationDetailPage() {
       const from = typeof payload?.from === "string" ? payload?.from : null;
       const to = typeof payload?.to === "string" ? payload?.to : null;
       const actor = actorName ? ` por ${actorName}` : "";
-      return `Estado: ${formatStatus(from)} -> ${formatStatus(to)}${actor}`;
+      return `Estado: de ${formatStatus(from)} a ${formatStatus(to)}${actor}`;
     }
     if (event.event_type === "assignment") {
       const reviewerName = resolveUserName(payload?.reviewer_user_id);
       const role = typeof payload?.role === "string" ? payload?.role : null;
       const actor = actorName ? ` por ${actorName}` : "";
-      return `Asignado a ${reviewerName || "Revisor"}${role ? ` (${role})` : ""}${actor}`;
+      return `Asignado a ${reviewerName || "Revisor"}${role ? ` (${ROL_LABEL[role] ?? role})` : ""}${actor}`;
     }
     if (event.event_type === "review") {
       const rawScore = payload?.score;
@@ -241,7 +253,7 @@ export default function ApplicationDetailPage() {
         typeof rawScore === "number" || typeof rawScore === "string" ? rawScore : "-";
       const recommendation = typeof payload?.recommendation === "string" ? payload?.recommendation : null;
       const actor = actorName ? ` por ${actorName}` : "";
-      return `Review ${score}/5 · ${formatRecommendation(recommendation)}${actor}`;
+      return `Revisión ${score}/5 · ${formatRecommendation(recommendation)}${actor}`;
     }
     if (event.event_type === "note") {
       const actor = actorName ? ` por ${actorName}` : "";
@@ -269,12 +281,11 @@ export default function ApplicationDetailPage() {
         reviewer_user_id: parsedReviewer,
         role: assignRole || "reviewer",
       });
-      await refreshAssignments();
-      await refreshTimeline();
+      await refrescar(refreshAssignments);
       setAssignReviewerId("");
       setAssignRole("reviewer");
       setAssignOpen(false);
-      notifySuccess("Revisor asignado", "La asignacion se registro en el timeline.");
+      notifySuccess("Revisor asignado", "La asignación quedó en el historial.");
     } catch (err) {
       notifyError("No se pudo asignar", err instanceof Error ? err.message : undefined);
     } finally {
@@ -290,7 +301,7 @@ export default function ApplicationDetailPage() {
     }
     const confirmed = await confirmAction({
       title: "Cambiar estado",
-      text: `Mover postulación a "${formatStatus(statusValue)}"?`,
+      text: `¿Mover la postulación a "${formatStatus(statusValue)}"?`,
       confirmText: "Actualizar",
     });
     if (!confirmed) return;
@@ -299,8 +310,8 @@ export default function ApplicationDetailPage() {
       const updated = await updateJobApplicationStatus(application.id, statusValue);
       setApplication(updated);
       setStatusValue(updated.status || statusValue);
-      await refreshTimeline();
-      notifySuccess("Estado actualizado", "El cambio quedo registrado.");
+      await refrescar();
+      notifySuccess("Estado actualizado", "El cambio quedó registrado.");
     } catch (err) {
       notifyError("No se pudo actualizar", err instanceof Error ? err.message : undefined);
     } finally {
@@ -313,7 +324,7 @@ export default function ApplicationDetailPage() {
     if (!application) return;
     const scoreValue = Number(reviewScore);
     if (!scoreValue || scoreValue < 1 || scoreValue > 5) {
-      notifyError("Score invalido", "Usa un valor entre 1 y 5.");
+      notifyError("Puntuación inválida", "Usa un valor entre 1 y 5.");
       return;
     }
     setReviewSaving(true);
@@ -323,10 +334,9 @@ export default function ApplicationDetailPage() {
         recommendation: reviewRecommendation,
         notes: reviewNotes || null,
       });
-      await refreshReviews();
-      await refreshTimeline();
+      await refrescar(refreshReviews);
       setReviewNotes("");
-      notifySuccess("Review registrada", "Se agrego al timeline.");
+      notifySuccess("Revisión registrada", "Quedó en el historial.");
     } catch (err) {
       notifyError("No se pudo registrar", err instanceof Error ? err.message : undefined);
     } finally {
@@ -347,10 +357,9 @@ export default function ApplicationDetailPage() {
         note: noteText.trim(),
         visibility: noteVisibility,
       });
-      await refreshNotes();
-      await refreshTimeline();
+      await refrescar(refreshNotes);
       setNoteText("");
-      notifySuccess("Nota agregada", "Disponible en timeline.");
+      notifySuccess("Nota agregada", "Quedó en el historial.");
     } catch (err) {
       notifyError("No se pudo agregar", err instanceof Error ? err.message : undefined);
     } finally {
@@ -371,11 +380,10 @@ export default function ApplicationDetailPage() {
         file_url: attachmentUrl.trim(),
         file_type: attachmentType.trim() || null,
       });
-      await refreshAttachments();
-      await refreshTimeline();
+      await refrescar(refreshAttachments);
       setAttachmentUrl("");
       setAttachmentType("");
-      notifySuccess("Adjunto agregado", "Se registro en el timeline.");
+      notifySuccess("Adjunto agregado", "Quedó en el historial.");
     } catch (err) {
       notifyError("No se pudo agregar", err instanceof Error ? err.message : undefined);
     } finally {
@@ -388,7 +396,7 @@ export default function ApplicationDetailPage() {
   }
 
   if (error || !application) {
-    return <div className="state-panel state-error">{error || "Postulación no encontrada"}</div>;
+    return <div className="state-panel state-error" role="alert">{error || "Postulación no encontrada"}</div>;
   }
 
   return (
@@ -408,12 +416,15 @@ export default function ApplicationDetailPage() {
         </div>
       </div>
 
+      {desactualizado ? <p className="form-error" role="alert">El cambio se guardó, pero no se pudieron recargar los datos. Recarga la página para verlos.</p> : null}
+
       <div className="tab-list">
         {tabs.map((tab) => (
           <button
             key={tab.key}
             className={`tab ${activeTab === tab.key ? "tab-active" : ""}`}
             type="button"
+            aria-pressed={activeTab === tab.key}
             onClick={() => setActiveTab(tab.key)}
           >
             {tab.label}
@@ -496,7 +507,7 @@ export default function ApplicationDetailPage() {
                     {resolveUserName(assignment.reviewer_user_id) ||
                       `Usuario #${assignment.reviewer_user_id}`}
                   </span>
-                  <span>{assignment.role || "-"}</span>
+                  <span>{assignment.role ? ROL_LABEL[assignment.role] ?? assignment.role : "—"}</span>
                   <span>{formatDateTime(assignment.assigned_at)}</span>
                 </div>
               ))}
@@ -514,7 +525,7 @@ export default function ApplicationDetailPage() {
 
           {isAdmin ? (
             <form className="entity-form" onSubmit={(event) => event.preventDefault()}>
-              <select value={statusValue} onChange={(event) => setStatusValue(event.target.value)}>
+              <select aria-label="Estado" value={statusValue} onChange={(event) => setStatusValue(event.target.value)}>
                 {statusOptions.map((option) => (
                   <option key={option.value} value={option.value}>
                     {option.label}
@@ -536,18 +547,18 @@ export default function ApplicationDetailPage() {
           <div className="panel-head">
             <div>
               <p className="eyebrow">Revisiones</p>
-              <h3>Agregar review interna</h3>
+              <h3>Agregar revisión interna</h3>
             </div>
           </div>
           <form className="entity-form" onSubmit={handleCreateReview}>
-            <select value={reviewScore} onChange={(event) => setReviewScore(event.target.value)}>
+            <select aria-label="Puntuación" value={reviewScore} onChange={(event) => setReviewScore(event.target.value)}>
               {[1, 2, 3, 4, 5].map((score) => (
                 <option key={score} value={score}>
-                  Score {score}
+                  Puntuación {score}
                 </option>
               ))}
             </select>
-            <select value={reviewRecommendation} onChange={(event) => setReviewRecommendation(event.target.value)}>
+            <select aria-label="Recomendación" value={reviewRecommendation} onChange={(event) => setReviewRecommendation(event.target.value)}>
               {recommendationOptions.map((option) => (
                 <option key={option.value} value={option.value}>
                   {option.label}
@@ -555,25 +566,26 @@ export default function ApplicationDetailPage() {
               ))}
             </select>
             <textarea
+              aria-label="Notas internas"
               placeholder="Notas internas"
               rows={4}
               value={reviewNotes}
               onChange={(event) => setReviewNotes(event.target.value)}
             />
             <button className="button button-primary" type="submit" disabled={reviewSaving}>
-              {reviewSaving ? "Guardando..." : "Registrar review"}
+              {reviewSaving ? "Guardando..." : "Registrar revisión"}
             </button>
           </form>
-          <p className="form-status">Las revisiones quedan registradas en el timeline.</p>
+          <p className="form-status">Las revisiones quedan en el historial.</p>
 
           <div className="panel-head panel-head-spaced">
             <div>
               <p className="eyebrow">Historial</p>
-              <h3>Reviews registradas</h3>
+              <h3>Revisiones registradas</h3>
             </div>
           </div>
           {reviews.length === 0 ? (
-            <div className="empty-state">No hay reviews registradas.</div>
+            <div className="empty-state">No hay revisiones registradas.</div>
           ) : (
             <div className="table-like">
               <div className="table-row table-head">
@@ -611,19 +623,20 @@ export default function ApplicationDetailPage() {
           </div>
           <form className="entity-form" onSubmit={handleCreateNote}>
             <textarea
+              aria-label="Nota interna"
               placeholder="Escribe una nota interna"
               rows={4}
               value={noteText}
               onChange={(event) => setNoteText(event.target.value)}
             />
-            <select value={noteVisibility} onChange={(event) => setNoteVisibility(event.target.value)}>
+            <select aria-label="Visibilidad" value={noteVisibility} onChange={(event) => setNoteVisibility(event.target.value)}>
               <option value="internal">Interno</option>
             </select>
             <button className="button button-primary" type="submit" disabled={noteSaving}>
               {noteSaving ? "Guardando..." : "Agregar nota"}
             </button>
           </form>
-          <p className="form-status">Las notas internas solo se muestran en administracion.</p>
+          <p className="form-status">Las notas internas solo se muestran en administración.</p>
 
           <div className="panel-head panel-head-spaced">
             <div>
@@ -667,11 +680,13 @@ export default function ApplicationDetailPage() {
           </div>
           <form className="entity-form" onSubmit={handleCreateAttachment}>
             <input
+              aria-label="URL del archivo"
               placeholder="URL del archivo"
               value={attachmentUrl}
               onChange={(event) => setAttachmentUrl(event.target.value)}
             />
             <input
+              aria-label="Tipo de archivo"
               placeholder="Tipo de archivo (opcional)"
               value={attachmentType}
               onChange={(event) => setAttachmentType(event.target.value)}
@@ -680,7 +695,7 @@ export default function ApplicationDetailPage() {
               {attachmentSaving ? "Guardando..." : "Agregar adjunto"}
             </button>
           </form>
-          <p className="form-status">Los adjuntos se listan en el timeline.</p>
+          <p className="form-status">Los adjuntos quedan en el historial.</p>
 
           <div className="panel-head panel-head-spaced">
             <div>
@@ -722,8 +737,8 @@ export default function ApplicationDetailPage() {
         <article className="panel">
           <div className="panel-head">
             <div>
-              <p className="eyebrow">Timeline</p>
-              <h3>Historial de eventos</h3>
+              <p className="eyebrow">Historial</p>
+              <h3>Eventos</h3>
             </div>
           </div>
           {timeline.length === 0 ? (
@@ -737,7 +752,7 @@ export default function ApplicationDetailPage() {
               </div>
               {timeline.map((event) => (
                 <div className="table-row" key={event.id}>
-                  <span>{event.event_type.replaceAll("_", " ")}</span>
+                  <span>{EVENTO_LABEL[event.event_type] ?? event.event_type.replaceAll("_", " ")}</span>
                   <span>{buildEventDetail(event)}</span>
                   <span>{formatDateTime(event.created_at)}</span>
                 </div>
@@ -749,7 +764,7 @@ export default function ApplicationDetailPage() {
 
       <Modal isOpen={assignOpen} title="Asignar revisor" onClose={() => setAssignOpen(false)}>
         <form className="entity-form" onSubmit={handleAssignReviewer}>
-          <select value={assignReviewerId} onChange={(event) => setAssignReviewerId(event.target.value)}>
+          <select aria-label="Revisor" value={assignReviewerId} onChange={(event) => setAssignReviewerId(event.target.value)}>
             <option value="">Selecciona un revisor</option>
             {reviewerOptions.map((reviewer) => (
               <option key={reviewer.id} value={reviewer.id}>
@@ -757,9 +772,9 @@ export default function ApplicationDetailPage() {
               </option>
             ))}
           </select>
-          <select value={assignRole} onChange={(event) => setAssignRole(event.target.value)}>
-            <option value="reviewer">Reviewer</option>
-            <option value="interviewer">Interviewer</option>
+          <select aria-label="Rol" value={assignRole} onChange={(event) => setAssignRole(event.target.value)}>
+            <option value="reviewer">Revisor</option>
+            <option value="interviewer">Entrevistador</option>
           </select>
           <button className="button button-primary" type="submit" disabled={assignSaving}>
             {assignSaving ? "Asignando..." : "Asignar"}
