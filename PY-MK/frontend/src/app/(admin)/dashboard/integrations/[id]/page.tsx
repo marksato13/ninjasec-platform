@@ -1,14 +1,13 @@
 "use client";
 
-import { notFound } from "next/navigation";
-
-import { rutaDisponible } from "@/lib/capsulas";
-
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { notFound, useParams } from "next/navigation";
 import { useState } from "react";
-import { Activity, AlertTriangle, CheckCircle, Clock, Server, XCircle } from "lucide-react";
-import { useQuery } from "@tanstack/react-query";
+import { Activity, AlertTriangle, Clock, Server } from "lucide-react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+
+import { AvisoSimulado } from "@/components/ui/aviso-simulado";
+import { rutaDisponible } from "@/lib/capsulas";
 
 import {
   DeviceItem,
@@ -23,57 +22,13 @@ import {
 } from "@/lib/api";
 import { notifyError, notifySuccess } from "@/lib/alerts";
 import { getStatusBadgeClass } from "@/lib/role-utils";
+import { getStoredUser, isAdminRole } from "@/lib/auth";
+import { diasHasta, estadoConsola, fechaCorta, textoHace, textoLicencia } from "@/lib/consolas";
 import { getDeviceStatusLabel, getReviewStatusLabel } from "@/lib/labels";
 import { QK } from "@/lib/query-keys";
 
-const environments = ["prod", "dev", "lab"];
-
-function formatRelativeDate(iso?: string | null) {
-  if (!iso) return null;
-  const d = new Date(iso);
-  const diff = Math.floor((Date.now() - d.getTime()) / 86400000);
-  if (diff < 0) return `en ${Math.abs(diff)} día${Math.abs(diff) !== 1 ? "s" : ""}`;
-  if (diff === 0) return "hoy";
-  if (diff === 1) return "ayer";
-  if (diff < 30) return `hace ${diff} días`;
-  if (diff < 365) return `hace ${Math.floor(diff / 30)} mes${Math.floor(diff / 30) !== 1 ? "es" : ""}`;
-  return `hace ${Math.floor(diff / 365)} año${Math.floor(diff / 365) !== 1 ? "s" : ""}`;
-}
-
-function HealthIndicator({ status, isExpired }: { status: string; isExpired?: boolean }) {
-  const effective = isExpired ? "expired" : status;
-
-  if (effective === "active") {
-    return (
-      <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "10px 18px", borderRadius: 10, background: "rgba(16,185,129,0.10)", border: "1px solid rgba(16,185,129,0.28)" }}>
-        <CheckCircle size={18} style={{ color: "var(--success)" }} />
-        <span style={{ color: "var(--success)", fontWeight: 600, fontSize: "0.9rem" }}>Consola operativa</span>
-      </div>
-    );
-  }
-  if (effective === "risk") {
-    return (
-      <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "10px 18px", borderRadius: 10, background: "rgba(239,68,68,0.10)", border: "1px solid rgba(239,68,68,0.28)" }}>
-        <AlertTriangle size={18} style={{ color: "var(--danger)" }} />
-        <span style={{ color: "var(--danger)", fontWeight: 600, fontSize: "0.9rem" }}>Consola en riesgo — revisión requerida</span>
-      </div>
-    );
-  }
-  if (effective === "expired") {
-    return (
-      <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "10px 18px", borderRadius: 10, background: "rgba(239,68,68,0.10)", border: "1px solid rgba(239,68,68,0.28)" }}>
-        <XCircle size={18} style={{ color: "var(--danger)" }} />
-        <span style={{ color: "var(--danger)", fontWeight: 600, fontSize: "0.9rem" }}>Licencia vencida</span>
-      </div>
-    );
-  }
-  return (
-    <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "10px 18px", borderRadius: 10, background: "rgba(245,158,11,0.10)", border: "1px solid rgba(245,158,11,0.28)" }}>
-      <Activity size={18} style={{ color: "var(--warning)" }} />
-      <span style={{ color: "var(--warning)", fontWeight: 600, fontSize: "0.9rem" }}>Consola inactiva</span>
-    </div>
-  );
-}
+const environments = [{ value: "prod", label: "Producción" }, { value: "dev", label: "Desarrollo" }, { value: "lab", label: "Laboratorio" }];
+const COLUMNAS = "!grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)]";
 
 export default function IntegrationDetailPage() {
   // Se me escapo en la primera pasada: la ruta de detalle era
@@ -83,7 +38,10 @@ export default function IntegrationDetailPage() {
   const params = useParams();
   const integrationId = Number(params?.id);
   const [saving, setSaving] = useState(false);
-  const [now] = useState(() => Date.now());
+  const queryClient = useQueryClient();
+  // El servidor solo deja editar la consola y listar el equipo a administración.
+  const sesion = getStoredUser();
+  const isAdmin = sesion ? isAdminRole(sesion.role) : false;
 
   const { data: integration, isLoading: intLoading, error: intError } = useQuery<IntegrationItem>({
     queryKey: QK.integration(integrationId),
@@ -91,22 +49,22 @@ export default function IntegrationDetailPage() {
     enabled: !!integrationId,
   });
 
-  const { data: devices = [] } = useQuery<DeviceItem[]>({
+  const { data: devices = [], isLoading: devicesLoading, isError: devicesError } = useQuery<DeviceItem[]>({
     queryKey: QK.devices({ integration_id: integrationId }),
     queryFn: () => getDevices({ integration_id: integrationId }),
     enabled: !!integrationId,
   });
 
-  const { data: reviews = [] } = useQuery<SecurityReviewItem[]>({
+  const { data: reviews = [], isLoading: reviewsLoading, isError: reviewsError } = useQuery<SecurityReviewItem[]>({
     queryKey: QK.reviews({ integration_id: integrationId }),
     queryFn: () => getSecurityReviews({ integration_id: integrationId }),
     enabled: !!integrationId,
   });
 
-  const { data: users = [] } = useQuery<DashboardUser[]>({
+  const { data: users = [], isError: usersError } = useQuery<DashboardUser[]>({
     queryKey: QK.users(),
     queryFn: () => getUsers(),
-    enabled: !!integrationId,
+    enabled: !!integrationId && isAdmin,
   });
 
   const [localIntegration, setLocalIntegration] = useState<IntegrationItem | null>(null);
@@ -123,12 +81,15 @@ export default function IntegrationDetailPage() {
         name: currentIntegration.name,
         base_url: currentIntegration.base_url,
         status: currentIntegration.status,
-        environment: currentIntegration.environment,
-        license_type: currentIntegration.license_type,
-        license_expires_at: currentIntegration.license_expires_at,
+        environment: currentIntegration.environment || null,
+        license_type: currentIntegration.license_type || null,
+        // Una fecha vacía no es una fecha válida para el servidor.
+        license_expires_at: currentIntegration.license_expires_at || null,
         responsible_user_id: currentIntegration.responsible_user_id,
       });
-      setLocalIntegration(updated);
+      queryClient.setQueryData(QK.integration(integrationId), updated);
+      setLocalIntegration(null);
+      void queryClient.invalidateQueries({ queryKey: ["integrations"] });
       notifySuccess("Consola actualizada");
     } catch (err) {
       notifyError("No se pudo guardar", err instanceof Error ? err.message : undefined);
@@ -138,67 +99,52 @@ export default function IntegrationDetailPage() {
   }
 
   function userName(userId?: number | null) {
-    return users.find((item) => item.id === userId)?.full_name || "Sin responsable";
+    if (!userId) return "Sin asignar";
+    return users.find((item) => item.id === userId)?.full_name || `Usuario ${userId}`;
   }
 
-  if (loading) return <div className="state-panel">Cargando consola...</div>;
-  if (error || !currentIntegration) return <div className="state-panel state-error">{error || "Consola no encontrada"}</div>;
+  if (loading) return <div className="state-panel" role="status">Cargando consola…</div>;
+  if (error || !currentIntegration) return <div className="state-panel state-error" role="alert">{error || "Consola no encontrada"}</div>;
 
-  const effectiveStatus = currentIntegration.effective_status || currentIntegration.status;
+  // El borrador del formulario no cambia el estado mostrado hasta guardar.
+  const guardada = integration ?? currentIntegration;
+  const estado = estadoConsola(guardada);
+  const licencia = textoLicencia(guardada.license_expires_at);
   const activeDevices = devices.filter((d) => d.status === "active").length;
   const pendingDevices = devices.filter((d) => d.status === "pending_review").length;
   const retiredDevices = devices.filter((d) => d.status === "retired").length;
-  const licenseRelative = formatRelativeDate(currentIntegration.license_expires_at);
-  const isExpired = currentIntegration.is_license_expired ?? false;
+  const isExpired = guardada.is_license_expired ?? false;
   const lastReview = reviews.length > 0
     ? reviews.reduce((a, b) => (a.executed_at ?? "") > (b.executed_at ?? "") ? a : b)
     : null;
   const daysSinceReview = lastReview?.executed_at
-    ? Math.floor((now - new Date(lastReview.executed_at).getTime()) / 86400000)
+    ? -diasHasta(lastReview.executed_at)
     : null;
 
   return (
     <section className="page-stack">
       <div className="section-heading">
         <div>
-          <p className="eyebrow">Consola · {currentIntegration.connector_type}</p>
-          <h2>{currentIntegration.name}</h2>
+          <p className="eyebrow">Consola {guardada.connector_type}</p>
+          <h2>{guardada.name}</h2>
         </div>
         <div className="panel-actions">
           <Link className="button button-ghost" href="/dashboard/integrations">Volver</Link>
-          <span className={`badge ${getStatusBadgeClass(effectiveStatus)}`}>{effectiveStatus}</span>
+          <span className={`badge ${estado.badge}`}>{estado.label}</span>
         </div>
       </div>
 
-      {/* Traffic light health banner */}
-      <HealthIndicator status={effectiveStatus} isExpired={isExpired} />
+      <AvisoSimulado>El estado y los datos recogidos de esta consola son de ejemplo: el conector no la contacta.</AvisoSimulado>
 
-      {/* Alerta explícita — sin revisión en > 90 días */}
-      {daysSinceReview !== null && daysSinceReview > 90 ? (
-        <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 18px", borderRadius: 12, background: "rgba(245,158,11,0.10)", border: "1px solid rgba(245,158,11,0.32)", flexWrap: "wrap" }}>
-          <AlertTriangle size={18} style={{ color: "var(--warning)", flexShrink: 0 }} />
-          <span style={{ color: "var(--warning)", fontWeight: 600, fontSize: "0.88rem", flex: 1, minWidth: 200 }}>
-            Esta consola lleva {daysSinceReview} días sin revisión de seguridad. Programa una auditoría para mantener compliance.
-          </span>
-          <Link
-            href={`/dashboard/security-reviews?integration_id=${integrationId}`}
-            className="button button-warning button-sm"
-          >
-            Programar revisión
-          </Link>
+      {!reviewsLoading && !reviewsError && daysSinceReview === null ? (
+        <div className="state-panel flex flex-wrap items-center justify-between gap-3">
+          <span>{reviews.length === 0 ? "Esta consola todavía no tiene revisiones de seguridad." : "Esta consola tiene revisiones, pero ninguna ejecutada."}</span>
+          <Link href="/dashboard/security-reviews" className="button button-secondary button-sm">Ir a revisiones</Link>
         </div>
-      ) : daysSinceReview === null && reviews.length === 0 ? (
-        <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 18px", borderRadius: 12, background: "rgba(245,158,11,0.10)", border: "1px solid rgba(245,158,11,0.32)", flexWrap: "wrap" }}>
-          <AlertTriangle size={18} style={{ color: "var(--warning)", flexShrink: 0 }} />
-          <span style={{ color: "var(--warning)", fontWeight: 600, fontSize: "0.88rem", flex: 1, minWidth: 200 }}>
-            Esta consola aún no tiene revisiones de seguridad ejecutadas.
-          </span>
-          <Link
-            href={`/dashboard/security-reviews?integration_id=${integrationId}`}
-            className="button button-warning button-sm"
-          >
-            Programar primera revisión
-          </Link>
+      ) : daysSinceReview !== null && daysSinceReview > 90 ? (
+        <div className="state-panel flex flex-wrap items-center justify-between gap-3" style={{ borderColor: "var(--warning)" }}>
+          <span>Última revisión {textoHace(daysSinceReview)}. Conviene programar otra.</span>
+          <Link href="/dashboard/security-reviews" className="button button-secondary button-sm">Ir a revisiones</Link>
         </div>
       ) : null}
 
@@ -207,19 +153,19 @@ export default function IntegrationDetailPage() {
         <article className="metric-card panel">
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <Server size={16} style={{ color: "var(--primary)", opacity: 0.7 }} />
-            <span className="eyebrow" style={{ margin: 0 }}>Activos activos</span>
+            <span className="eyebrow" style={{ margin: 0 }}>Equipos activos</span>
           </div>
-          <strong style={{ fontSize: "2rem", color: activeDevices > 0 ? "var(--success)" : "var(--muted)" }}>{activeDevices}</strong>
-          <span style={{ color: "var(--muted)", fontSize: "0.8rem" }}>{devices.length} total</span>
+          <strong style={{ fontSize: "2rem", color: activeDevices > 0 ? "var(--success)" : "var(--muted)" }}>{devicesError ? "—" : activeDevices}</strong>
+          <span style={{ color: "var(--muted)", fontSize: "0.8rem" }}>{devicesError ? "No se pudo cargar" : `${devices.length} en total`}</span>
         </article>
 
         <article className="metric-card panel">
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <AlertTriangle size={16} style={{ color: "var(--warning)", opacity: 0.7 }} />
-            <span className="eyebrow" style={{ margin: 0 }}>Pendientes revisión</span>
+            <span className="eyebrow" style={{ margin: 0 }}>Pendientes de revisión</span>
           </div>
-          <strong style={{ fontSize: "2rem", color: pendingDevices > 0 ? "var(--warning)" : "var(--success)" }}>{pendingDevices}</strong>
-          <span style={{ color: "var(--muted)", fontSize: "0.8rem" }}>{retiredDevices} retirados</span>
+          <strong style={{ fontSize: "2rem", color: pendingDevices > 0 ? "var(--warning)" : "var(--success)" }}>{devicesError ? "—" : pendingDevices}</strong>
+          <span style={{ color: "var(--muted)", fontSize: "0.8rem" }}>{devicesError ? "No se pudo cargar" : `${retiredDevices} retirados`}</span>
         </article>
 
         <article className="metric-card panel">
@@ -227,13 +173,11 @@ export default function IntegrationDetailPage() {
             <Clock size={16} style={{ color: isExpired ? "var(--danger)" : "var(--primary)", opacity: 0.7 }} />
             <span className="eyebrow" style={{ margin: 0 }}>Licencia</span>
           </div>
-          <strong style={{ fontSize: "1.3rem", color: isExpired ? "var(--danger)" : "var(--success)" }}>
-            {currentIntegration.license_type || "—"}
+          <strong style={{ fontSize: "1.3rem", color: "var(--text)" }}>
+            {guardada.license_type || "—"}
           </strong>
-          <span style={{ color: isExpired ? "var(--danger)" : "var(--muted)", fontSize: "0.8rem", fontWeight: isExpired ? 600 : 400 }}>
-            {currentIntegration.license_expires_at
-              ? `Vence ${licenseRelative}`
-              : "Sin fecha de vencimiento"}
+          <span style={{ color: licencia.color, fontSize: "0.8rem", fontWeight: isExpired ? 600 : 400 }}>
+            {licencia.label}
           </span>
         </article>
 
@@ -242,57 +186,61 @@ export default function IntegrationDetailPage() {
             <Activity size={16} style={{ color: "var(--security)", opacity: 0.7 }} />
             <span className="eyebrow" style={{ margin: 0 }}>Revisiones</span>
           </div>
-          <strong style={{ fontSize: "2rem", color: reviews.length > 0 ? "var(--success)" : "var(--muted)" }}>{reviews.length}</strong>
+          <strong style={{ fontSize: "2rem", color: daysSinceReview !== null ? "var(--success)" : "var(--muted)" }}>{reviewsError ? "—" : reviews.length}</strong>
           <span style={{ color: daysSinceReview !== null && daysSinceReview > 90 ? "var(--warning)" : "var(--muted)", fontSize: "0.8rem" }}>
-            {daysSinceReview !== null
-              ? `Último review hace ${daysSinceReview} día${daysSinceReview !== 1 ? "s" : ""}`
-              : "Sin reviews ejecutados"}
+            {reviewsError ? "No se pudo cargar" : daysSinceReview !== null ? `Última ${textoHace(daysSinceReview)}` : "Ninguna ejecutada"}
           </span>
         </article>
       </div>
 
       {/* Edit form */}
+      {isAdmin ? (
       <article className="panel">
         <div className="panel-head">
           <div><p className="eyebrow">Configuración</p><h3>Editar consola</h3></div>
         </div>
         <div className="entity-form">
-          <input value={currentIntegration.name} onChange={(e) => setLocalIntegration({ ...currentIntegration, name: e.target.value })} placeholder="Nombre" />
-          <input value={currentIntegration.base_url} onChange={(e) => setLocalIntegration({ ...currentIntegration, base_url: e.target.value })} placeholder="Base URL" />
-          <select value={currentIntegration.environment || ""} onChange={(e) => setLocalIntegration({ ...currentIntegration, environment: e.target.value })}>
-            <option value="">Entorno</option>
-            {environments.map((item) => <option key={item} value={item}>{item}</option>)}
+          <input aria-label="Nombre" maxLength={120} value={currentIntegration.name} onChange={(e) => setLocalIntegration({ ...currentIntegration, name: e.target.value })} placeholder="Nombre" />
+          <input aria-label="Dirección" maxLength={255} value={currentIntegration.base_url} onChange={(e) => setLocalIntegration({ ...currentIntegration, base_url: e.target.value })} placeholder="Dirección (https://…)" />
+          <select aria-label="Entorno" value={currentIntegration.environment || ""} onChange={(e) => setLocalIntegration({ ...currentIntegration, environment: e.target.value })}>
+            <option value="">Sin entorno</option>
+            {environments.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
           </select>
-          <input value={currentIntegration.license_type || ""} onChange={(e) => setLocalIntegration({ ...currentIntegration, license_type: e.target.value })} placeholder="Tipo de licencia" />
-          <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-            <label style={{ color: "var(--muted)", fontSize: "0.78rem" }}>Vencimiento de licencia</label>
+          <input aria-label="Tipo de licencia" maxLength={100} value={currentIntegration.license_type || ""} onChange={(e) => setLocalIntegration({ ...currentIntegration, license_type: e.target.value })} placeholder="Tipo de licencia" />
+          <label className="form-field">
+            <span className="form-label">Vencimiento de licencia</span>
             <input type="date" value={currentIntegration.license_expires_at || ""} onChange={(e) => setLocalIntegration({ ...currentIntegration, license_expires_at: e.target.value })} />
-          </div>
-          <select value={currentIntegration.responsible_user_id || ""} onChange={(e) => setLocalIntegration({ ...currentIntegration, responsible_user_id: e.target.value ? Number(e.target.value) : null })}>
-            <option value="">Responsable</option>
+          </label>
+          <select aria-label="Responsable" disabled={usersError} value={currentIntegration.responsible_user_id || ""} onChange={(e) => setLocalIntegration({ ...currentIntegration, responsible_user_id: e.target.value ? Number(e.target.value) : null })}>
+            <option value="">{usersError ? "No se pudo cargar el equipo" : "Sin responsable"}</option>
             {users.map((user) => <option key={user.id} value={user.id}>{user.full_name}</option>)}
           </select>
-          <button className="button button-primary" type="button" onClick={save} disabled={saving}>{saving ? "Guardando..." : "Guardar cambios"}</button>
+          <button className="button button-primary" type="button" onClick={save} disabled={saving}>{saving ? "Guardando…" : "Guardar cambios"}</button>
         </div>
       </article>
+      ) : null}
 
       {/* Devices table */}
       <article className="panel">
         <div className="panel-head">
-          <div><p className="eyebrow">Inventario</p><h3>Activos asociados</h3></div>
-          <span style={{ color: "var(--muted)", fontSize: "0.8rem" }}>{devices.length} activos</span>
+          <div><p className="eyebrow">Inventario</p><h3>Equipos asociados</h3></div>
+          <span style={{ color: "var(--muted)", fontSize: "0.8rem" }}>{devicesError ? "" : `${devices.length} ${devices.length === 1 ? "equipo" : "equipos"}`}</span>
         </div>
-        {devices.length === 0 ? (
-          <div className="empty-state">No hay activos registrados para esta consola.</div>
+        {devicesLoading ? (
+          <div className="empty-state" role="status">Cargando equipos…</div>
+        ) : devicesError ? (
+          <p className="state-error" role="alert">No se pudieron cargar los equipos.</p>
+        ) : devices.length === 0 ? (
+          <div className="empty-state">Esta consola no tiene equipos.</div>
         ) : (
           <div className="table-like">
-            <div className="table-row table-head table-row-wide"><span>Hostname</span><span>Tipo</span><span>IP</span><span>Asset Tag</span><span>Estado</span></div>
+            <div className={`table-row table-head ${COLUMNAS} max-[900px]:!hidden`}><span>Equipo</span><span>Tipo</span><span>IP</span><span>Etiqueta</span><span>Estado</span></div>
             {devices.map((device) => (
-              <div className="table-row table-row-wide" key={device.id}>
+              <div className={`table-row ${COLUMNAS} max-[900px]:!grid-cols-1`} key={device.id}>
                 <span>{device.hostname}</span>
-                <span>{device.device_type || "-"}</span>
-                <span>{device.ip_address || "-"}</span>
-                <span>{device.asset_tag || "-"}</span>
+                <span>{device.device_type || "—"}</span>
+                <span>{device.ip_address || "—"}</span>
+                <span>{device.asset_tag || "—"}</span>
                 <span><span className={`badge ${getStatusBadgeClass(device.status)}`}>{getDeviceStatusLabel(device.status)}</span></span>
               </div>
             ))}
@@ -304,20 +252,24 @@ export default function IntegrationDetailPage() {
       <article className="panel">
         <div className="panel-head">
           <div><p className="eyebrow">Seguridad</p><h3>Revisiones</h3></div>
-          <span style={{ color: "var(--muted)", fontSize: "0.8rem" }}>{reviews.length} revisiones</span>
+          <span style={{ color: "var(--muted)", fontSize: "0.8rem" }}>{reviewsError ? "" : `${reviews.length} ${reviews.length === 1 ? "revisión" : "revisiones"}`}</span>
         </div>
-        {reviews.length === 0 ? (
+        {reviewsLoading ? (
+          <div className="empty-state" role="status">Cargando revisiones…</div>
+        ) : reviewsError ? (
+          <p className="state-error" role="alert">No se pudieron cargar las revisiones.</p>
+        ) : reviews.length === 0 ? (
           <div className="empty-state">No hay revisiones asociadas.</div>
         ) : (
           <div className="table-like">
-            <div className="table-row table-head table-row-wide"><span>ID</span><span>Estado</span><span>Revisor</span><span>Programada</span><span>Acción</span></div>
+            <div className={`table-row table-head ${COLUMNAS} max-[900px]:!hidden`}><span>Revisión</span><span>Estado</span><span>Revisor</span><span>Programada</span><span>Acción</span></div>
             {reviews.map((review) => (
-              <div className="table-row table-row-wide" key={review.id}>
+              <div className={`table-row items-center ${COLUMNAS} max-[900px]:!grid-cols-1`} key={review.id}>
                 <span>#{review.id}</span>
                 <span><span className={`badge ${getStatusBadgeClass(review.status)}`}>{getReviewStatusLabel(review.status)}</span></span>
                 <span>{userName(review.reviewer_user_id)}</span>
-                <span>{review.scheduled_at || "-"}</span>
-                <span><Link className="button button-ghost button-sm" href={`/dashboard/security-reviews/${review.id}`}>Ver</Link></span>
+                <span>{fechaCorta(review.scheduled_at)}</span>
+                <span><Link className="button button-ghost button-sm" aria-label={`Ver revisión ${review.id}`} href={`/dashboard/security-reviews/${review.id}`}>Ver</Link></span>
               </div>
             ))}
           </div>

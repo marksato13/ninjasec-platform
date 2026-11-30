@@ -1,17 +1,25 @@
 "use client";
 
 import { notFound } from "next/navigation";
-
-import { rutaDisponible } from "@/lib/capsulas";
-
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { RuleEvaluation, downloadHardeningPdf, evaluateHardening, getClients, getHardeningSummary } from "@/lib/api";
+import { Building2, ListChecks } from "lucide-react";
+
+import { AvisoSimulado } from "@/components/ui/aviso-simulado";
+import { EmptyState } from "@/components/ui/empty-state";
+import { GraficoBarras } from "@/components/ui/grafico-barras";
+import { rutaDisponible } from "@/lib/capsulas";
 import { notifyError } from "@/lib/alerts";
+import { RuleEvaluation, downloadHardeningPdf, evaluateHardening, getClients, getHardeningSummary } from "@/lib/api";
 import { QK } from "@/lib/query-keys";
 
-const RESULT_LABEL: Record<string, string> = { pass: "Cumple", fail: "No cumple", manual: "Manual", not_applicable: "No aplica" };
-const RESULT_COLOR: Record<string, string> = { pass: "#bbf7d0", fail: "#fecaca", manual: "#e2e8f0", not_applicable: "#f1f5f9" };
+const RESULTADO: Record<RuleEvaluation["result"], { label: string; badge: string }> = {
+  pass: { label: "Cumple", badge: "badge-active" },
+  fail: { label: "No cumple", badge: "badge-rejected" },
+  manual: { label: "Verificación manual", badge: "badge-pending" },
+  not_applicable: { label: "No aplica", badge: "badge-draft" },
+};
+const COLUMNAS = "!grid-cols-[90px_minmax(0,2fr)_minmax(0,1fr)_170px_minmax(0,2.5fr)]";
 
 export default function HardeningPage() {
   // Esta pantalla pertenece a la capsula "telemetria". Si esta
@@ -21,15 +29,15 @@ export default function HardeningPage() {
   if (!rutaDisponible("/dashboard/hardening")) notFound();
   const [clientId, setClientId] = useState<number | "">("");
   const [exporting, setExporting] = useState(false);
-  const { data: clients = [] } = useQuery({ queryKey: QK.clients(), queryFn: getClients });
+  const { data: clients = [], isLoading: clientsLoading, isError: clientsError } = useQuery({ queryKey: QK.clients(), queryFn: getClients });
   const activeClientId = clientId === "" ? undefined : clientId;
 
-  const { data: evaluations = [], isLoading } = useQuery({
+  const { data: evaluations, isLoading, isError } = useQuery({
     queryKey: QK.hardeningEval(activeClientId),
     queryFn: () => evaluateHardening(activeClientId as number),
     enabled: activeClientId !== undefined,
   });
-  const { data: summary } = useQuery({
+  const { data: summary, isError: summaryError } = useQuery({
     queryKey: QK.hardeningSummary(activeClientId),
     queryFn: () => getHardeningSummary(activeClientId as number),
     enabled: activeClientId !== undefined,
@@ -47,58 +55,98 @@ export default function HardeningPage() {
     }
   }
 
+  // Sin reglas evaluables el servidor devuelve 0, que se leería como incumplimiento total.
+  const evaluables = summary ? summary.passed + summary.failed : 0;
+
   return (
     <section className="page-stack">
-      <div className="flex items-center justify-between">
-        <h2>Hardening técnico (31-P1)</h2>
-        <div style={{ display: "flex", gap: 12 }}>
-          <select className="input w-64" value={clientId} onChange={(e) => setClientId(e.target.value ? Number(e.target.value) : "")}>
-            <option value="">Seleccionar cliente</option>
-            {clients.map((client) => <option key={client.id} value={client.id}>{client.company_name}</option>)}
-          </select>
-          {activeClientId && (
-            <button type="button" className="button button-secondary" disabled={exporting} onClick={handleExport}>
-              {exporting ? "Exportando…" : "Exportar PDF"}
-            </button>
-          )}
+      <div className="section-heading">
+        <div>
+          <p className="eyebrow">Ninja Sec</p>
+          <h2>Hardening técnico</h2>
         </div>
+        {activeClientId && evaluations && evaluations.length > 0 ? (
+          <button type="button" className="button button-secondary" disabled={exporting} onClick={handleExport}>
+            {exporting ? "Exportando…" : "Exportar PDF"}
+          </button>
+        ) : null}
       </div>
 
-      <p className="muted-small">
-        Verificación técnica automática cruzando integraciones y eventos reales del cliente (30-P1) contra un catálogo
-        de reglas estilo CIS Benchmarks. No confundir con el módulo 24 (Declaración de Aplicabilidad ISO 27001,
-        manual) — se complementan.
-      </p>
+      <AvisoSimulado>
+        Las reglas automáticas se evalúan con consolas y eventos de ejemplo, no con los equipos del cliente. No
+        entregues el PDF como resultado de una evaluación.
+      </AvisoSimulado>
 
-      {!activeClientId && <p>Selecciona un cliente para ver su gap analysis.</p>}
-
-      {summary && (
-        <div className="marketing-grid marketing-grid--three">
-          <div className="panel"><p className="eyebrow">Cumplimiento verificable</p><h3>{summary.compliance_percent}%</h3></div>
-          <div className="panel"><p className="eyebrow">Reglas evaluadas</p><h3>{summary.passed} cumple / {summary.failed} no cumple</h3></div>
-          <div className="panel"><p className="eyebrow">Requieren verificación manual</p><h3>{summary.manual} · {summary.not_applicable} no aplican</h3></div>
+      <article className="panel filters-panel">
+        <div className="flex flex-wrap items-end gap-4">
+          <label className="form-field min-w-0 flex-[1_1_220px]">
+            <span className="form-label">Cliente</span>
+            <select className="input" value={clientId} onChange={(e) => setClientId(e.target.value ? Number(e.target.value) : "")}>
+              <option value="">Elige un cliente</option>
+              {clients.map((client) => <option key={client.id} value={client.id}>{client.company_name}</option>)}
+            </select>
+          </label>
+          <p className="muted-small m-0 flex-[2_1_280px]">
+            Compara las consolas y los eventos del cliente con un catálogo de reglas técnicas. No sustituye a la Declaración de Aplicabilidad ISO 27001, que es manual.
+          </p>
         </div>
+      </article>
+
+      {clientsError ? <p className="state-panel state-error" role="alert">No se pudo cargar la lista de clientes. Recarga la página.</p> : null}
+      {!activeClientId && !clientsError && !clientsLoading && (
+        clients.length === 0
+          ? <EmptyState icon={Building2} title="Todavía no hay clientes" description="Registra un cliente para ver esta pantalla." />
+          : <EmptyState icon={ListChecks} title="Elige un cliente" description="Verás qué reglas cumple, cuáles no y cuáles hay que revisar a mano." />
+      )}
+      {isLoading && <div className="empty-state" role="status">Evaluando reglas…</div>}
+      {isError && <p className="state-panel state-error" role="alert">No se pudieron evaluar las reglas. Esto no significa que el cliente cumpla: recarga la página.</p>}
+      {summaryError && !isError && <p className="state-panel state-error" role="alert">No se pudo cargar el resumen. El detalle por regla sí está disponible.</p>}
+
+      {summary && summary.total > 0 && (
+        <>
+          <div className="marketing-grid marketing-grid--three">
+            <div className="panel"><p className="eyebrow">Cumplimiento verificable</p><h3>{evaluables > 0 ? `${summary.compliance_percent} %` : "Sin datos"}</h3></div>
+            <div className="panel"><p className="eyebrow">Reglas evaluadas</p><h3>{summary.passed} de {evaluables} cumplen</h3></div>
+            <div className="panel"><p className="eyebrow">Sin evaluar</p><h3>{summary.manual} a mano, {summary.not_applicable} no aplican</h3></div>
+          </div>
+          <GraficoBarras
+            forma="filas"
+            titulo="Reglas por resultado"
+            descripcion={`${summary.total} reglas del catálogo`}
+            unidad="reglas"
+            datos={[
+              { nombre: "Cumple", valor: summary.passed },
+              { nombre: "No cumple", valor: summary.failed },
+              { nombre: "A mano", valor: summary.manual },
+              { nombre: "No aplica", valor: summary.not_applicable },
+            ]}
+          />
+        </>
       )}
 
-      {isLoading && activeClientId && <p>Cargando…</p>}
-
-      {evaluations.length > 0 && (
-        <div className="panel overflow-x-auto">
+      {evaluations && evaluations.length === 0 && (
+        <EmptyState icon={ListChecks} title="El catálogo no tiene reglas" description="Sin reglas cargadas no se puede evaluar a ningún cliente." />
+      )}
+      {evaluations && evaluations.length > 0 && (
+        <article className="panel">
           <div className="table-like">
-            <div className="table-row table-head" style={{ gridTemplateColumns: "0.8fr 2fr 1fr 1fr 3fr" }}>
+            <div className={`table-row table-head ${COLUMNAS} max-[1100px]:!hidden`}>
               <span>Código</span><span>Regla</span><span>Categoría</span><span>Resultado</span><span>Evidencia</span>
             </div>
-            {evaluations.map((evaluation: RuleEvaluation) => (
-              <div className="table-row" key={evaluation.rule.id} style={{ gridTemplateColumns: "0.8fr 2fr 1fr 1fr 3fr" }}>
-                <span style={{ fontWeight: 600 }}>{evaluation.rule.code}</span>
-                <span>{evaluation.rule.title}</span>
-                <span className="muted-small">{evaluation.rule.category}</span>
-                <span className="badge" style={{ background: RESULT_COLOR[evaluation.result] }}>{RESULT_LABEL[evaluation.result]}</span>
-                <span className="muted-small">{evaluation.evidence}</span>
-              </div>
-            ))}
+            {evaluations.map((evaluation) => {
+              const resultado = RESULTADO[evaluation.result] ?? { label: evaluation.result, badge: "badge-draft" };
+              return (
+                <div className={`table-row items-center ${COLUMNAS} max-[1100px]:!grid-cols-1`} key={evaluation.rule.id}>
+                  <strong>{evaluation.rule.code}</strong>
+                  <span>{evaluation.rule.title}</span>
+                  <span className="muted-small">{evaluation.rule.category}</span>
+                  <span><span className={`badge ${resultado.badge}`}>{resultado.label}</span></span>
+                  <span className="muted-small">{evaluation.evidence}</span>
+                </div>
+              );
+            })}
           </div>
-        </div>
+        </article>
       )}
     </section>
   );
