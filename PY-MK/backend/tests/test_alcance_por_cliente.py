@@ -369,6 +369,31 @@ def test_analisis_por_cliente(db, http_client, esc, ruta):
     assert http_client.get(API + ruta, params={"client_id": esc.otro.id}, headers=_h(esc.u[RoleCode.ADMIN])).status_code == 200
 
 
+def test_el_super_admin_ve_el_alcance_de_cada_persona(db, http_client, esc):
+    u, h = esc.u[RoleCode.COLLABORATOR], _h(esc.u[RoleCode.SUPER_ADMIN])
+    _trabajo(db, esc, esc.mio, u.id)
+    # Un proyecto de otra organización no aparece aunque figure como miembro.
+    p = Project(organization_id=esc.org, name="X", client_id=esc.ajeno.id)
+    db.add(p)
+    db.flush()
+    db.add(ProjectMember(project_id=p.id, user_id=u.id))
+    db.commit()
+    url = f"{API}/business-lines/access/{{}}/clients"
+    r = http_client.get(url.format(u.id), headers=h)
+    assert r.status_code == 200, r.text
+    assert r.json() == {"user_id": u.id, "all_clients": False, "clients": [
+        {"id": esc.mio.id, "company_name": "Mío", "reasons": ["proyecto", "ticket", "revision"]}]}
+    # Lo que muestra es lo que de verdad ve.
+    assert _ids(http_client.get(f"{API}/clients/", headers=_h(u))) == {c["id"] for c in r.json()["clients"]}
+    r = http_client.get(url.format(esc.u[RoleCode.ADMIN].id), headers=h).json()
+    assert r["all_clients"] is True and r["clients"] == []
+    ajeno = _usuario(db, _org(db), RoleCode.COLLABORATOR)
+    for otro in (ajeno.id, esc.u[RoleCode.CLIENT].id, 999999):
+        assert http_client.get(url.format(otro), headers=h).status_code == 404
+    for rol in (RoleCode.ADMIN, RoleCode.COLLABORATOR, RoleCode.CLIENT):
+        assert http_client.get(url.format(u.id), headers=_h(esc.u[rol])).status_code == 403
+
+
 # --- Último super_admin ------------------------------------------------------
 
 

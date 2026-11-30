@@ -10,9 +10,9 @@ Requisitos: [`PLANIFICACION/36`](../PLANIFICACION/36-MODULO-ORDENES-DE-TRABAJO.m
 | 36-P-01 | Modelos, migración `20261203_01`, `states.py` | #120 | Claude | ✅ En `develop` |
 | 36-P-02 | API con aislamiento por rol, organización y técnico; auditoría; menú | #121 | Claude | ✅ En `develop` (#202) |
 | 36-P-03 | Pruebas de la tabla de transiciones, con mutación | #122 | Obrero | Espera a #120 |
-| 36-P-04 | Panel del admin: órdenes | #123 | Claude | En PR |
-| 36-P-05 | Solicitudes y editor de cotizaciones | #124 | Claude | En PR |
-| 36-P-06 | «Mis órdenes» del técnico y portal del cliente | #125 | Claude | En PR |
+| 36-P-04 | Panel del admin: órdenes | #123 | Claude | ✅ Integrado en #204 |
+| 36-P-05 | Solicitudes y editor de cotizaciones | #124 | Claude | ✅ Integrado en #204 |
+| 36-P-06 | «Mis órdenes» del técnico y portal del cliente | #125 | Claude | ✅ Integrado en #204 |
 
 ## Siguientes
 

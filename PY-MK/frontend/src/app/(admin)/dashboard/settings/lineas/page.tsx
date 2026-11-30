@@ -9,8 +9,10 @@ import {
   createLinea,
   type FamiliaLinea,
   getAccesosLineas,
+  getAlcanceUsuario,
   getLineas,
   type LineaNegocio,
+  type MotivoAlcance,
   setAccesoLineas,
   updateLinea,
 } from "@/lib/api";
@@ -20,6 +22,9 @@ import { QK } from "@/lib/query-keys";
 
 const FAMILIA = { sec: "Ninja Sec", dev: "Ninja Dev" } as const;
 const ROL: Record<string, string> = { super_admin: "Super admin", admin: "Admin", collaborator: "Colaborador" };
+const MOTIVO: Record<MotivoAlcance, string> = {
+  proyecto: "proyecto", orden: "orden de trabajo", ticket: "ticket", revision: "revisión", auditoria: "auditoría",
+};
 const mensaje = (e: unknown) => (e instanceof Error ? e.message : undefined);
 const iguales = (a: number[], b: number[]) => a.length === b.length && a.every((x) => b.includes(x));
 
@@ -79,7 +84,8 @@ export default function LineasPage() {
       <article className="panel">
         <p className="muted-small" style={{ margin: 0 }}>
           El rol dice qué puede hacer una persona; la línea, sobre qué parte del negocio.{" "}
-          <strong>Por ahora la asignación se guarda, pero todavía no oculta datos.</strong>
+          <strong>Las líneas se guardan, pero todavía no ocultan datos.</strong> Un colaborador ya ve solo los
+          clientes con los que tiene trabajo asignado.
         </p>
       </article>
 
@@ -206,7 +212,40 @@ function FilaAcceso({ acceso, lineas }: { acceso: AccesoLinea; lineas: LineaNego
           </div>
         </>
       )}
+      <Alcance acceso={acceso} />
     </fieldset>
+  );
+}
+
+function Alcance({ acceso }: { acceso: AccesoLinea }) {
+  const [abierto, setAbierto] = useState(false);
+  const q = useQuery({
+    queryKey: QK.businessLinesScope(acceso.user_id),
+    queryFn: () => getAlcanceUsuario(acceso.user_id),
+    enabled: abierto,
+    retry: false,
+  });
+  return (
+    <details className="mt-2" onToggle={(e) => setAbierto(e.currentTarget.open)}>
+      <summary className="min-h-[32px] cursor-pointer py-1">
+        Qué clientes ve<span className="sr-only"> {acceso.full_name}</span>
+      </summary>
+      {q.isLoading ? <p className="muted-small" role="status">Cargando…</p> : null}
+      {q.error ? <p className="form-error" role="alert">No se pudo cargar: {mensaje(q.error)}</p> : null}
+      {q.data?.all_clients ? <p className="muted-small" style={{ margin: 0 }}>Todos los clientes.</p> : null}
+      {q.data && !q.data.all_clients && q.data.clients.length === 0 ? (
+        <p className="muted-small" style={{ margin: 0 }}>Ninguno. Asígnale un proyecto, una orden o un ticket para que vea a ese cliente.</p>
+      ) : null}
+      {q.data && q.data.clients.length > 0 ? (
+        <ul className="m-0 grid gap-1 pl-5">
+          {q.data.clients.map((c) => (
+            <li key={c.id} className="[overflow-wrap:anywhere]">
+              {c.company_name} <span className="muted-small">por {c.reasons.map((r) => MOTIVO[r]).join(", ")}</span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </details>
   );
 }
 

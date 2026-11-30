@@ -15,10 +15,12 @@ from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.common.alcance import trabajo_por_cliente
 from app.common.deps.auth import CurrentUser, require_roles
 from app.common.deps.database import get_db
 from app.core.lineas import CATALOGO
 from app.db.models.business_line import BusinessLine, UserLine
+from app.db.models.client import Client
 from app.db.models.enums import RoleCode
 from app.db.models.user import User
 from app.modules.audit.services.audit_service import AuditService
@@ -71,6 +73,20 @@ class AccesoLineaOut(BaseModel):
     is_active: bool
     all_lines: bool
     line_ids: list[int]
+
+
+class ClienteVisibleOut(BaseModel):
+    id: int
+    company_name: str
+    reasons: list[str]
+
+
+class AlcanceOut(BaseModel):
+    """Los admins ven todos los clientes: la lista solo se llena para un colaborador."""
+
+    user_id: int
+    all_clients: bool
+    clients: list[ClienteVisibleOut]
 
 
 class AccesoLineaIn(BaseModel):
@@ -166,6 +182,26 @@ def accesos(user: CurrentUser = Depends(_SUPER_ADMIN), db: Session = Depends(get
     ):
         por_usuario.setdefault(uid, []).append(lid)
     return [_acceso(u, por_usuario.get(u.id, [])) for u in usuarios]
+
+
+@router.get("/access/{user_id}/clients", response_model=AlcanceOut)
+def alcance(user_id: int, user: CurrentUser = Depends(_SUPER_ADMIN), db: Session = Depends(get_db)):
+    """Qué clientes alcanza una persona del equipo y por qué trabajo."""
+    persona = db.scalar(select(User).where(
+        User.id == user_id, User.organization_id == user.organization_id, User.role_code.in_(_EQUIPO)))
+    if persona is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Usuario no encontrado")
+    if persona.role_code != RoleCode.COLLABORATOR:
+        return AlcanceOut(user_id=user_id, all_clients=True, clients=[])
+    motivos: dict[int, list[str]] = {}
+    for motivo, ids in trabajo_por_cliente(user_id).items():
+        for cid in set(db.scalars(ids)):
+            motivos.setdefault(cid, []).append(motivo)
+    clientes = db.scalars(select(Client).where(
+        Client.id.in_(motivos), Client.organization_id == user.organization_id
+    ).order_by(Client.company_name, Client.id))
+    return AlcanceOut(user_id=user_id, all_clients=False, clients=[
+        ClienteVisibleOut(id=c.id, company_name=c.company_name, reasons=motivos[c.id]) for c in clientes])
 
 
 @router.put("/access/{user_id}", response_model=AccesoLineaOut)
