@@ -78,7 +78,6 @@ TABLAS_A_VACIAR = [
     "risk_assets",
     "risks",
     "audits",
-    "netdoctor_issues",
     "reports",
     # Comercial y talento
     "leads",
@@ -112,7 +111,7 @@ SE_CONSERVAN = [
     "study_plans", "study_modules  (planes de estudio)",
     "compliance_frameworks", "compliance_controls  (ISO 27001)",
     "hardening_rules", "threats", "vulnerabilities",
-    "catalog_devices", "skills", "doc_types", "project_types", "areas",
+    "catalog_devices", "netdoctor_issues", "skills", "doc_types", "project_types", "areas",
     "products", "alembic_version",
 ]
 

@@ -4504,3 +4504,16 @@ a {
     grid-template-columns: 1fr;
   }
 }
+
+/* ── Tickets: cabecera y filas comparten las mismas columnas ──────────── */
+.filtros-tickets { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 14px; }
+.filtros-tickets label { display: grid; gap: 6px; min-width: 0; font-size: 0.82rem; color: var(--muted); }
+.filtros-tickets :is(input, select) { width: 100%; min-height: 44px; padding: 10px 14px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--muted) 45%, transparent); background-color: var(--row); color: var(--text); }
+.filtros-tickets select { padding-right: 32px; }
+.table-row-tickets { grid-template-columns: 28px 56px minmax(0, 1fr) 160px 100px 120px 120px; align-items: center; }
+.table-row-tickets .button { white-space: normal; max-width: 100%; overflow-wrap: anywhere; }
+@media (max-width: 900px) {
+  .table-row-tickets { grid-template-columns: 28px 56px minmax(0, 1fr); }
+  .table-row-tickets.table-head { display: none; }
+  .table-row-tickets > :nth-child(n + 4) { grid-column: 3; }
+}
