@@ -63,6 +63,9 @@ const DEVICE_STATUS_LABEL: Record<string, string> = {
   // Lo pone el backend al eliminar un equipo (device_service).
   retired: "Retirado",
   unknown: "Desconocido",
+  // Los escriben los conectores simulados al recoger datos.
+  healthy: "Operativo",
+  warning: "Con avisos",
 };
 
 export function getDeviceStatusLabel(value: string): string {
