@@ -46,7 +46,7 @@ export function PortalShell() {
   const router = useRouter();
   const [user, setUser] = useState<AuthUser | null>(null);
   const [proyectos, setProyectos] = useState<ProjectItem[] | null>(null);
-  const [tickets, setTickets] = useState<SupportTicketItem[]>([]);
+  const [tickets, setTickets] = useState<SupportTicketItem[] | null>(null);
   const [equipos, setEquipos] = useState<number | null>(null);
   const [documentos, setDocumentos] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
@@ -79,7 +79,7 @@ export function PortalShell() {
           getDevices({}),
           getProjectDocs(),
         ]);
-        setProyectos(proyRes.status === "fulfilled" ? proyRes.value : []);
+        if (proyRes.status === "fulfilled") setProyectos(proyRes.value);
         if (ticketsRes.status === "fulfilled") setTickets(ticketsRes.value);
         if (equiposRes.status === "fulfilled") setEquipos(equiposRes.value.filter((d) => d.status === "active").length);
         if (docsRes.status === "fulfilled") setDocumentos(docsRes.value.length);
@@ -100,8 +100,8 @@ export function PortalShell() {
 
   const nombre = (user?.name || user?.full_name || "").split(" ")[0];
   const activos = (proyectos ?? []).filter((p) => !CERRADOS.has(p.status.toLowerCase()));
-  const esperandoTe = tickets.filter((t) => t.status === "pending");
-  const abiertos = tickets.filter((t) => !CERRADOS.has(t.status));
+  const esperandoTe = (tickets ?? []).filter((t) => t.status === "pending");
+  const abiertos = tickets?.filter((t) => !CERRADOS.has(t.status));
 
   return (
     <section className="page-stack">
@@ -116,7 +116,9 @@ export function PortalShell() {
             <h3 id="tus-proyectos">Tus proyectos</h3>
             {(proyectos?.length ?? 0) > activos.length ? <Link href="/portal/projects">Ver todos</Link> : null}
           </div>
-          {activos.length === 0 ? (
+          {proyectos === null ? (
+            <p className="form-error" role="alert">No se pudieron cargar tus proyectos. Recarga la página para volver a intentarlo.</p>
+          ) : activos.length === 0 ? (
             <div className={s.vacio}>
               <strong>No tienes proyectos en curso.</strong>
               <span>Cuando aceptes una propuesta, aquí verás en qué fase va el trabajo y qué sigue.</span>
@@ -134,7 +136,9 @@ export function PortalShell() {
             <div className={s.bloqueTitulo}>
               <h3 id="pendiente">Pendiente de tu lado</h3>
             </div>
-            {esperandoTe.length === 0 ? (
+            {tickets === null ? (
+              <p className="form-error" role="alert">No se pudo comprobar si hay algo pendiente. Recarga la página para volver a intentarlo.</p>
+            ) : esperandoTe.length === 0 ? (
               <p className={s.alDia}>Nada por ahora. Te avisaremos aquí cuando necesitemos una respuesta o una aprobación tuya.</p>
             ) : (
               <ul className={s.pendientes}>
@@ -162,7 +166,7 @@ export function PortalShell() {
                 <FolderKanban size={16} aria-hidden="true" /> Proyectos <strong>{proyectos?.length ?? "—"}</strong>
               </Link>
               <Link className={s.acceso} href="/portal/tickets">
-                <Ticket size={16} aria-hidden="true" /> Tickets abiertos <strong>{abiertos.length}</strong>
+                <Ticket size={16} aria-hidden="true" /> Tickets abiertos <strong>{abiertos?.length ?? "—"}</strong>
               </Link>
               <Link className={s.acceso} href="/portal/documents">
                 <FileText size={16} aria-hidden="true" /> Documentos <strong>{documentos ?? "—"}</strong>

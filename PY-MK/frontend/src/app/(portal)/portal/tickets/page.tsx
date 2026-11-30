@@ -41,7 +41,7 @@ export default function PortalTicketsPage() {
   const tickets = todos.filter((t) => (tab === "closed") === ["resolved", "closed"].includes(t.status));
 
   // 35-P-03: el cliente solo ve SUS sistemas (el backend filtra por su perfil).
-  const { data: misSistemas } = useQuery({ queryKey: QK.clientSystems(), queryFn: () => getClientSystems() });
+  const { data: misSistemas, error: errorSistemas } = useQuery({ queryKey: QK.clientSystems(), queryFn: () => getClientSystems() });
   const sistemas = (misSistemas?.systems ?? []).filter((s) => s.status !== "retirado");
   const nombreSistema = (id?: number | null) => (id ? misSistemas?.systems.find((s) => s.id === id)?.name ?? null : null);
 
@@ -99,6 +99,7 @@ export default function PortalTicketsPage() {
       </div>
       <div className="tab-list">
         <button
+          aria-pressed={tab === "open"}
           className={`tab ${tab === "open" ? "tab-active" : ""}`}
           type="button"
           onClick={() => setTab("open")}
@@ -106,6 +107,7 @@ export default function PortalTicketsPage() {
           Abiertos
         </button>
         <button
+          aria-pressed={tab === "closed"}
           className={`tab ${tab === "closed" ? "tab-active" : ""}`}
           type="button"
           onClick={() => setTab("closed")}
@@ -114,27 +116,28 @@ export default function PortalTicketsPage() {
         </button>
       </div>
       <article className="panel">
-        {error ? <p className="form-error">{error instanceof Error ? error.message : "No se pudieron cargar tickets"}</p> : null}
-        {isLoading ? (
-          <div className="empty-state">Cargando tickets...</div>
+        {error ? (
+          <p className="form-error" role="alert">No se pudieron cargar los tickets: {error.message}</p>
+        ) : isLoading ? (
+          <div className="empty-state">Cargando tickets…</div>
         ) : tickets.length === 0 ? (
           <div className="empty-state">No hay tickets {tab === "open" ? "abiertos" : "cerrados"}.</div>
         ) : (
           <div className="table-like">
-            <div className="table-row table-head table-row-wide">
+            <div className="table-row table-head !grid-cols-[64px_minmax(0,1fr)_110px_140px] max-[700px]:!grid-cols-[minmax(0,1fr)] max-[700px]:!hidden">
               <span>ID</span>
               <span>Título</span>
               <span>Prioridad</span>
               <span>Estado</span>
             </div>
             {tickets.map((ticket) => (
-              <div className="table-row table-row-wide" key={ticket.id}>
+              <div className="table-row !grid-cols-[64px_minmax(0,1fr)_110px_140px] max-[700px]:!grid-cols-[minmax(0,1fr)]" key={ticket.id}>
                 <span>#{ticket.id}</span>
                 <span style={{ display: "grid", gap: 4, minWidth: 0 }}>
                   <button
                     className="button button-ghost"
                     type="button"
-                    style={{ justifySelf: "start", textAlign: "left" }}
+                    style={{ justifySelf: "start", textAlign: "left", maxWidth: "100%", whiteSpace: "normal", overflowWrap: "anywhere" }}
                     onClick={async () => {
                       try {
                         setDetail(await getSupportTicket(ticket.id));
@@ -169,7 +172,9 @@ export default function PortalTicketsPage() {
             <option value="incidencia">Algo falla (incidencia)</option>
             <option value="cambio">Quiero algo nuevo en un sistema (cambio)</option>
           </select>
-          {esCambio && sistemas.length === 0 ? (
+          {esCambio && errorSistemas ? (
+            <p className="form-error" role="alert">No se pudieron cargar tus sistemas. Abre un ticket normal o vuelve a intentarlo.</p>
+          ) : esCambio && sistemas.length === 0 ? (
             <p className="muted-small" style={{ margin: 0 }}>
               Aún no tienes sistemas registrados con nosotros. Abre un ticket normal y lo vemos juntos.
             </p>
@@ -187,12 +192,14 @@ export default function PortalTicketsPage() {
             </select>
           )}
           <input
+            aria-label={esCambio ? "Qué quieres que cambie" : "Título del ticket"}
             placeholder={esCambio ? "Qué quieres que cambie" : "Título del ticket"}
             value={formTitle}
             onChange={(e) => setFormTitle(e.target.value)}
             required
           />
           <textarea
+            aria-label={esCambio ? "Detalle del cambio" : "Descripción del problema"}
             placeholder={esCambio ? "Cuéntanos el detalle: qué necesitas y para qué" : "Descripción del problema (opcional)"}
             value={formDescription}
             onChange={(e) => setFormDescription(e.target.value)}
@@ -249,13 +256,13 @@ export default function PortalTicketsPage() {
               </div>
             </div>
             <div className="table-like">
-              <div className="table-row table-head">
+              <div className="table-row table-head !grid-cols-[130px_minmax(0,1fr)_150px] max-[700px]:!grid-cols-[minmax(0,1fr)] max-[700px]:!hidden">
                 <span>Evento</span>
                 <span>Detalle</span>
                 <span>Fecha</span>
               </div>
               {detail.events.map((event) => (
-                <div className="table-row" key={event.id}>
+                <div className="table-row !grid-cols-[130px_minmax(0,1fr)_150px] max-[700px]:!grid-cols-[minmax(0,1fr)] [overflow-wrap:anywhere]" key={event.id}>
                   <span>{eventoTicket(event.event_type)}</span>
                   <span>{detalleEvento(event.notes, event.from_status, event.to_status)}</span>
                   <span>{fechaHora(event.created_at)}</span>

@@ -27,7 +27,7 @@ export default function PortalProjectsPage() {
       </header>
 
       {error ? (
-        <p className="form-error">{error instanceof Error ? error.message : "No se pudieron cargar los proyectos."}</p>
+        <p className="form-error" role="alert">{error instanceof Error ? error.message : "No se pudieron cargar los proyectos."}</p>
       ) : null}
 
       {isLoading ? (
