@@ -214,7 +214,7 @@ export function ProjectForm({ onCreated }: ProjectFormProps) {
           </option>
         ))}
       </select>
-      <textarea placeholder="Descripcion" {...register("description")} rows={4} />
+      <textarea placeholder="Descripción" {...register("description")} rows={4} />
       <select {...register("status")}>
         {statusOptions.map((option) => (
           <option key={option.value} value={option.value}>

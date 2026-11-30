@@ -14,6 +14,7 @@ import importlib
 import os
 
 import pytest
+from fastapi.routing import iter_route_contexts
 
 from app.core import features
 from app.core.features import (
@@ -50,7 +51,13 @@ def _rutas_registradas(valor_capsulas: str | None) -> set[str]:
     try:
         app.core.config.settings.capsulas_activas = valor_capsulas
         importlib.reload(app.api.router)
-        return {ruta.path for ruta in app.api.router.api_router.routes}
+        # Desde FastAPI 0.16x, `include_router` guarda envoltorios
+        # `_IncludedRouter` en vez de copiar las rutas; `iter_route_contexts`
+        # es la API pública que las aplana con su prefijo efectivo.
+        return {
+            ruta.path
+            for ruta in iter_route_contexts(app.api.router.api_router.routes)
+        }
     finally:
         app.core.config.settings.capsulas_activas = original
         importlib.reload(app.api.router)
