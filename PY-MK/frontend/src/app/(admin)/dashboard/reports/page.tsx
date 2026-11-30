@@ -256,7 +256,7 @@ export default function DashboardReportsPage() {
           display: "flex", alignItems: "center", gap: 8,
           padding: "10px 16px", borderRadius: 10,
           background: "rgba(59,130,246,0.07)", border: "1px solid rgba(59,130,246,0.2)",
-          fontSize: "0.82rem", color: "var(--primary)",
+          fontSize: "0.82rem", color: "var(--text)",
         }}>
           <FileBarChart2 size={14} />
           Selecciona un cliente para habilitar el reporte consolidado PDF

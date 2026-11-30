@@ -339,7 +339,7 @@ export function ConfigVisualizer({ devices, clientId }: Props) {
         </p>
         {candidates && candidates.length === 0 && <p>No se encontraron candidatos.</p>}
         {candidates?.map((c) => (
-          <label key={c.target_device_id} style={{ display: "flex", gap: 10, alignItems: "flex-start", padding: "8px 0", borderBottom: "1px solid var(--border)" }}>
+          <label key={c.target_device_id} style={{ display: "flex", gap: 10, alignItems: "flex-start", padding: "8px 0", borderBottom: "1px solid var(--line)" }}>
             <input type="checkbox" checked={selectedCandidates.has(c.target_device_id)} onChange={() => toggleCandidate(c.target_device_id)} style={{ marginTop: 3 }} />
             <span>
               <strong>{c.target_hostname}</strong>
