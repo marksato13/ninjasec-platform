@@ -1,0 +1,49 @@
+import { request } from "./client";
+
+/** Líneas de negocio y a quién se asignan. Solo el super_admin las gestiona. */
+
+export type FamiliaLinea = "sec" | "dev" | null;
+
+export type LineaNegocio = {
+  id: number;
+  code: string;
+  name: string;
+  description: string | null;
+  family: FamiliaLinea;
+  is_active: boolean;
+};
+
+export type AccesoLinea = {
+  user_id: number;
+  full_name: string;
+  email: string;
+  role_code: string;
+  is_active: boolean;
+  /** El super_admin las tiene todas, sin asignación. */
+  all_lines: boolean;
+  line_ids: number[];
+};
+
+export async function getLineas(): Promise<LineaNegocio[]> {
+  return request<LineaNegocio[]>("/business-lines/");
+}
+
+export async function createLinea(datos: { code: string; name: string; description?: string | null; family: FamiliaLinea }): Promise<LineaNegocio> {
+  return request<LineaNegocio>("/business-lines/", { method: "POST", body: JSON.stringify(datos) });
+}
+
+export async function updateLinea(id: number, datos: Partial<Pick<LineaNegocio, "name" | "description" | "family" | "is_active">>): Promise<LineaNegocio> {
+  return request<LineaNegocio>(`/business-lines/${id}`, { method: "PATCH", body: JSON.stringify(datos) });
+}
+
+export async function cargarCatalogoLineas(): Promise<LineaNegocio[]> {
+  return request<LineaNegocio[]>("/business-lines/catalog", { method: "POST" });
+}
+
+export async function getAccesosLineas(): Promise<AccesoLinea[]> {
+  return request<AccesoLinea[]>("/business-lines/access");
+}
+
+export async function setAccesoLineas(userId: number, lineIds: number[]): Promise<AccesoLinea> {
+  return request<AccesoLinea>(`/business-lines/access/${userId}`, { method: "PUT", body: JSON.stringify({ line_ids: lineIds }) });
+}
