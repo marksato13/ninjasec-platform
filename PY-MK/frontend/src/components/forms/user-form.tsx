@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 
 import { createUser, DashboardUser, getMe } from "@/lib/api";
@@ -18,7 +18,7 @@ export function UserForm({ onCreated }: UserFormProps) {
     register,
     handleSubmit,
     reset,
-    watch,
+    control,
     formState: { errors, isSubmitting },
   } = useForm<UserFormValues>({
     resolver: zodResolver(userFormSchema),
@@ -33,7 +33,7 @@ export function UserForm({ onCreated }: UserFormProps) {
   });
 
   const [organizationId, setOrganizationId] = useState<number | null>(null);
-  const jobTitleValue = watch("jobTitle");
+  const jobTitleValue = useWatch({ control, name: "jobTitle" });
   const firstError = useMemo(() => Object.values(errors)[0]?.message, [errors]);
 
   useEffect(() => {
