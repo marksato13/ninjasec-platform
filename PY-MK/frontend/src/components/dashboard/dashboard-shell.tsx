@@ -60,7 +60,7 @@ import { VistaDev, VistaSec } from "./inicio/vista-linea";
 
 const TICKET_ABIERTO = new Set(["open", "in_progress", "pending"]);
 const PROYECTO_VIVO = new Set(["planning", "active", "paused"]);
-const LEAD_CERRADO = new Set(["WON", "LOST", "CONVERTED"]);
+const LEAD_CERRADO = new Set(["CLOSED_WON", "CLOSED_LOST", "CLOSED"]);
 // Recharts pesa: se descarga aparte, sin retrasar el resto del inicio.
 const Panorama = dynamic(() => import("./inicio/panorama"), { ssr: false });
 const TELEMETRIA = capsulaActiva("telemetria");
@@ -98,7 +98,7 @@ export function DashboardShell() {
   const clienteEnModo = clientesEnModo(proyectos.data, areaPorId, modo);
   const abiertos = (tickets.data ?? []).filter((t) => TICKET_ABIERTO.has(t.status) && clienteEnModo(t.client_id));
   const sinAsignar = abiertos.filter((t) => !t.assigned_to).length;
-  const clientesActivos = (clientes.data ?? []).filter((c) => c.commercial_status !== "inactive" && clienteEnModo(c.id)).length;
+  const clientesActivos = (clientes.data ?? []).filter((c) => c.commercial_status === "active" && clienteEnModo(c.id)).length;
   const clientesDeProyectos = new Set(proyectosDelModo.map((p) => p.client_id).filter((id): id is number => Boolean(id)));
 
   const etapas: Etapa[] = [

@@ -68,7 +68,7 @@ export default function MisTareasPage() {
 
       {/* Filtro */}
       <div className="panel-actions">
-        <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+        <select aria-label="Filtrar por estado" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
           <option value="">Todos los estados</option>
           <option value="pending">Pendientes</option>
           <option value="in_progress">En curso</option>
@@ -89,14 +89,14 @@ export default function MisTareasPage() {
 
         {isLoading ? (
           <div className="empty-state">Cargando tareas…</div>
-        ) : filtered.length === 0 ? (
+        ) : error ? null : filtered.length === 0 ? (
           <div className="empty-state">
             <ListChecks size={28} style={{ opacity: 0.35, margin: "0 auto 8px", display: "block" }} />
             No tienes tareas{statusFilter ? " con ese estado" : ""} todavía.
           </div>
         ) : (
           <div className="table-like">
-            <div className="table-row table-head" style={{ gridTemplateColumns: "2fr 1.4fr 1fr 1fr 2fr" }}>
+            <div className="table-row table-head !grid-cols-[minmax(0,2fr)_minmax(0,1.4fr)_minmax(0,1fr)_160px_minmax(0,2fr)] max-[900px]:!hidden">
               <span>Tarea</span>
               <span>Proyecto</span>
               <span>Responsable</span>
@@ -105,9 +105,8 @@ export default function MisTareasPage() {
             </div>
             {filtered.map((task) => (
               <div
-                className="table-row"
+                className="table-row items-center !grid-cols-[minmax(0,2fr)_minmax(0,1.4fr)_minmax(0,1fr)_160px_minmax(0,2fr)] max-[900px]:!grid-cols-1"
                 key={task.id}
-                style={{ gridTemplateColumns: "2fr 1.4fr 1fr 1fr 2fr" }}
               >
                 <span style={{ fontWeight: 600 }}>{task.title}</span>
                 <span style={{ color: "var(--muted)", fontSize: "0.82rem" }}>{task.project_name}</span>
@@ -127,8 +126,7 @@ export default function MisTareasPage() {
                   </select>
                 </span>
                 <span style={{ color: "var(--muted)", fontSize: "0.82rem" }}>
-                  {task.description?.slice(0, 60) ?? "—"}
-                  {(task.description?.length ?? 0) > 60 ? "…" : ""}
+                  {task.description || "—"}
                 </span>
               </div>
             ))}
