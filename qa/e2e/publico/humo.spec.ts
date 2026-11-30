@@ -16,8 +16,6 @@ const RUTAS_PUBLICAS = [
   "/proyectos",
   "/nosotros",
   "/contacto",
-  "/agenda-demo",
-  "/colabora",
   "/login",
 ];
 
@@ -30,6 +28,17 @@ const TELEMETRIA_ENCENDIDA = (process.env.NEXT_PUBLIC_CAPSULAS_ACTIVAS ?? "")
   .split(",")
   .map((c) => c.trim())
   .includes("telemetria");
+
+test("/agenda-demo lleva a /contacto y conserva el origen", async ({ page }) => {
+  await page.goto("/agenda-demo?origen=tiktok-03");
+  await expect(page).toHaveURL(/\/contacto\?origen=tiktok-03$/);
+});
+
+test("/colabora no existe mientras su cápsula esté apagada", async ({ page }) => {
+  const encendida = (process.env.NEXT_PUBLIC_CAPSULAS_ACTIVAS ?? "").includes("colabora");
+  const respuesta = await page.goto("/colabora");
+  expect(respuesta!.status()).toBe(encendida ? 200 : 404);
+});
 
 test(`la ruta /solucion ${TELEMETRIA_ENCENDIDA ? "responde 200" : "no existe (404)"} según la cápsula`, async ({
   page,
