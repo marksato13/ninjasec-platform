@@ -22,6 +22,7 @@ const VERB_LABELS: Record<string, string> = {
   exported: "Exportación",
   assigned: "Asignación",
   status_changed: "Cambio de estado",
+  client_assigned: "Cliente asignado",
   access_granted: "Acceso concedido",
   access_revoked: "Acceso retirado",
 };

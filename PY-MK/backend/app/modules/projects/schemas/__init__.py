@@ -1,5 +1,6 @@
 from app.modules.projects.schemas.member import ProjectMemberCreate, ProjectMemberRead
 from app.modules.projects.schemas.project import (
+    ProjectClientAssign,
     ProjectCreate,
     ProjectRead,
     ProjectUpdate,
@@ -16,6 +17,7 @@ from app.modules.projects.schemas.task import (
 )
 
 __all__ = [
+    "ProjectClientAssign",
     "ProjectCreate",
     "ProjectRead",
     "ProjectRequirementCreate",

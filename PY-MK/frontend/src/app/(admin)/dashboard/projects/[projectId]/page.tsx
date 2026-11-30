@@ -37,11 +37,13 @@ import {
   updateProject,
 } from "@/lib/api";
 import { notifyError, notifySuccess } from "@/lib/alerts";
+import { getStoredUser, isAdminRole } from "@/lib/auth";
 import { getStatusBadgeClass } from "@/lib/role-utils";
 import { getDocStatusLabel, getProjectStatusLabel } from "@/lib/labels";
 import { Modal } from "@/components/ui/modal";
 import { ControlDocumento } from "@/components/docs/control-documento";
 import { WorkWindowsBoard } from "@/components/work-windows/work-windows-board";
+import { AsignarCliente } from "@/components/dashboard/asignar-cliente";
 import { PruebasAceptacion } from "@/components/uat/pruebas-aceptacion";
 import { projectEditFormSchema, type ProjectEditFormValues } from "@/lib/validation";
 import { QK } from "@/lib/query-keys";
@@ -398,6 +400,17 @@ export default function ProjectDetailPage() {
               </button>
             </div>
           </div>
+          {!project.client_id && isAdminRole(getStoredUser()?.role ?? "") ? (
+            <AsignarCliente
+              projectId={project.id}
+              clients={clients}
+              error={clientsError}
+              onAssigned={(actualizado) => {
+                setProject(actualizado);
+                queryClient.setQueryData(QK.project(projectId), actualizado);
+              }}
+            />
+          ) : null}
           <div className="card-meta">
             <div>
               <span className="card-label">Cliente</span>

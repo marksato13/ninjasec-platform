@@ -61,7 +61,8 @@ export type CollaboratorFormValues = z.infer<typeof collaboratorFormSchema>;
 export const projectFormSchema = z
   .object({
     name: z.string().min(2, "Ingresa el nombre del proyecto"),
-    clientId: z.string().min(1, "Selecciona un cliente"),
+    // Vacío es un proyecto sin cliente: se asigna después desde su ficha.
+    clientId: z.string().optional(),
     projectTypeId: z.string().min(1, "Selecciona un tipo de proyecto"),
     serviceId: z.string().optional(),
     productId: z.string().optional(),
