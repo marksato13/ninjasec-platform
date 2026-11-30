@@ -46,6 +46,16 @@ export function analizar(md: string): Bloque[] {
       continue;
     }
 
+    // Código sangrado (cuatro espacios): así están escritas las plantillas de la guía.
+    if (/^ {4}\S/.test(l)) {
+      const cuerpo: string[] = [];
+      while (i < lineas.length && (/^ {4}/.test(lineas[i]) || (!lineas[i].trim() && /^ {4}\S/.test(lineas[i + 1] ?? "")))) {
+        cuerpo.push(lineas[i++].slice(4));
+      }
+      bloques.push({ t: "codigo", texto: cuerpo.join("\n").trimEnd() });
+      continue;
+    }
+
     const h = /^(#{1,6})\s+(.*)$/.exec(l);
     if (h) { bloques.push({ t: "titulo", nivel: h[1].length, texto: h[2].trim() }); i++; continue; }
 
@@ -53,7 +63,8 @@ export function analizar(md: string): Bloque[] {
       const cabecera = celdas(l);
       i += 2;
       const filas: string[][] = [];
-      while (i < lineas.length && lineas[i].trim().startsWith("|")) filas.push(celdas(lineas[i++]));
+      // La barra inicial es opcional en Markdown: la fila termina en línea vacía o sin barras.
+      while (i < lineas.length && lineas[i].trim() && lineas[i].includes("|")) filas.push(celdas(lineas[i++]));
       bloques.push({ t: "tabla", cabecera, filas });
       continue;
     }
