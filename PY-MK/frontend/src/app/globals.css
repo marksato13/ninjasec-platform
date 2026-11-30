@@ -1778,7 +1778,7 @@ a {
   border-radius: 999px;
   font-size: 0.72rem;
   background: rgba(31, 111, 235, 0.16);
-  color: #b8d3ff;
+  color: var(--text);
 }
 
 .avatar {
@@ -3697,7 +3697,7 @@ a {
   color: #fff;
 }
 /* Topología de red */
-.device-view-tabs { display: flex; gap: 6px; padding: 5px; width: fit-content; border: 1px solid var(--line-active); border-radius: 12px; background: var(--panel-strong); }
+.device-view-tabs { display: flex; flex-wrap: wrap; gap: 6px; padding: 5px; width: fit-content; max-width: 100%; border: 1px solid var(--line-active); border-radius: 12px; background: var(--panel-strong); }
 .device-view-tabs button { border: 0; border-radius: 9px; padding: 8px 18px; background: transparent; color: var(--muted); font-weight: 700; cursor: pointer; }
 .device-view-tabs button.active { background: var(--primary); color: white; }
 .topology-client-filter { display: flex; align-items: center; gap: 14px; }
