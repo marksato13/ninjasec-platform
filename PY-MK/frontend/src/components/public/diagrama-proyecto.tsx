@@ -54,7 +54,7 @@ function Nodo({ data }: NodeProps<Node<DatosNodo>>) {
     >
       <Handle id="l" type="target" position={Position.Left} style={{ opacity: 0 }} isConnectable={false} />
       <Handle id="t" type="target" position={Position.Top} style={{ opacity: 0 }} isConnectable={false} />
-      <div style={{ fontSize: 10, letterSpacing: 0.4, color: c.var, fontWeight: 700 }}>{c.texto}</div>
+      <div style={{ fontSize: 10, letterSpacing: 0.4, color: `color-mix(in srgb, ${c.var} 55%, var(--text))`, fontWeight: 700 }}>{c.texto}</div>
       <div style={{ fontWeight: 700, fontSize: 14 }}>{data.etiqueta}</div>
       {data.detalle && <div style={{ fontSize: 11, color: "var(--muted)" }}>{data.detalle}</div>}
       <Handle id="r" type="source" position={Position.Right} style={{ opacity: 0 }} isConnectable={false} />

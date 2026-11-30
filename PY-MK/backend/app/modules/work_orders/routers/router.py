@@ -1,0 +1,108 @@
+"""API de órdenes de trabajo (36-P-02). Las reglas están en el servicio.
+
+Solicitudes y cotizaciones: administración y cliente. Órdenes: además, el
+técnico, que solo ve las suyas y nunca recibe montos.
+"""
+
+from __future__ import annotations
+
+from fastapi import APIRouter, Depends, status
+from sqlalchemy.orm import Session
+
+from app.common.deps.auth import CurrentUser, get_current_user, require_roles
+from app.common.deps.database import get_db
+from app.db.models.enums import RoleCode
+from app.modules.work_orders.schemas import work_order as sc
+from app.modules.work_orders.services.work_order_service import WorkOrderService
+
+work_requests_router = APIRouter(prefix="/work-requests", tags=["work-orders"])
+quotes_router = APIRouter(prefix="/quotes", tags=["work-orders"])
+work_orders_router = APIRouter(prefix="/work-orders", tags=["work-orders"])
+
+_admin = require_roles(RoleCode.SUPER_ADMIN.value, RoleCode.ADMIN.value)
+_comercial = require_roles(RoleCode.SUPER_ADMIN.value, RoleCode.ADMIN.value, RoleCode.CLIENT.value)
+
+
+def _srv(db: Session = Depends(get_db), user: CurrentUser = Depends(get_current_user)) -> WorkOrderService:
+    return WorkOrderService(db, user)
+
+
+@work_requests_router.get("", response_model=list[sc.WorkRequestOut], dependencies=[Depends(_comercial)])
+def list_work_requests(status: str | None = None, srv: WorkOrderService = Depends(_srv)):
+    return srv.list_requests(status)
+
+
+@work_requests_router.post("", response_model=sc.WorkRequestDetailOut, status_code=status.HTTP_201_CREATED,
+                           dependencies=[Depends(_comercial)])
+def create_work_request(payload: sc.WorkRequestIn, srv: WorkOrderService = Depends(_srv)):
+    return srv.create_request(payload)
+
+
+@work_requests_router.get("/{request_id}", response_model=sc.WorkRequestDetailOut, dependencies=[Depends(_comercial)])
+def get_work_request(request_id: int, srv: WorkOrderService = Depends(_srv)):
+    return srv.get_request(request_id)
+
+
+@work_requests_router.post("/{request_id}/status", response_model=sc.WorkRequestDetailOut,
+                           dependencies=[Depends(_admin)])
+def move_work_request(request_id: int, payload: sc.WorkRequestStatusIn, srv: WorkOrderService = Depends(_srv)):
+    return srv.move_request(request_id, payload)
+
+
+@work_requests_router.post("/{request_id}/quotes", response_model=sc.QuoteDetailOut,
+                           status_code=status.HTTP_201_CREATED, dependencies=[Depends(_admin)])
+def create_quote(request_id: int, payload: sc.QuoteIn, srv: WorkOrderService = Depends(_srv)):
+    return srv.create_quote(request_id, payload)
+
+
+@quotes_router.get("", response_model=list[sc.QuoteOut], dependencies=[Depends(_comercial)])
+def list_quotes(status: str | None = None, request_id: int | None = None, srv: WorkOrderService = Depends(_srv)):
+    return srv.list_quotes(status, request_id)
+
+
+@quotes_router.get("/{quote_id}", response_model=sc.QuoteDetailOut, dependencies=[Depends(_comercial)])
+def get_quote(quote_id: int, srv: WorkOrderService = Depends(_srv)):
+    return srv.get_quote(quote_id)
+
+
+@quotes_router.put("/{quote_id}", response_model=sc.QuoteDetailOut, dependencies=[Depends(_admin)])
+def update_quote(quote_id: int, payload: sc.QuoteIn, srv: WorkOrderService = Depends(_srv)):
+    return srv.update_quote(quote_id, payload)
+
+
+@quotes_router.post("/{quote_id}/send", response_model=sc.QuoteDetailOut, dependencies=[Depends(_admin)])
+def send_quote(quote_id: int, srv: WorkOrderService = Depends(_srv)):
+    return srv.send_quote(quote_id)
+
+
+@quotes_router.post("/{quote_id}/decision", response_model=sc.QuoteDetailOut, dependencies=[Depends(_comercial)])
+def decide_quote(quote_id: int, payload: sc.QuoteDecisionIn, srv: WorkOrderService = Depends(_srv)):
+    return srv.decide_quote(quote_id, payload)
+
+
+@quotes_router.post("/{quote_id}/versions", response_model=sc.QuoteDetailOut, status_code=status.HTTP_201_CREATED,
+                    dependencies=[Depends(_admin)])
+def new_quote_version(quote_id: int, srv: WorkOrderService = Depends(_srv)):
+    return srv.new_version(quote_id)
+
+
+@work_orders_router.get("", response_model=list[sc.WorkOrderTeamOut | sc.WorkOrderOut])
+def list_work_orders(status: str | None = None, assigned_to: int | None = None,
+                     srv: WorkOrderService = Depends(_srv)):
+    return srv.list_orders(status, assigned_to)
+
+
+@work_orders_router.get("/{order_id}", response_model=sc.WorkOrderTeamDetailOut | sc.WorkOrderDetailOut)
+def get_work_order(order_id: int, srv: WorkOrderService = Depends(_srv)):
+    return srv.get_order(order_id)
+
+
+@work_orders_router.post("/{order_id}/assign", response_model=sc.WorkOrderTeamDetailOut,
+                         dependencies=[Depends(_admin)])
+def assign_work_order(order_id: int, payload: sc.WorkOrderAssignIn, srv: WorkOrderService = Depends(_srv)):
+    return srv.assign(order_id, payload)
+
+
+@work_orders_router.post("/{order_id}/status", response_model=sc.WorkOrderTeamDetailOut | sc.WorkOrderDetailOut)
+def move_work_order(order_id: int, payload: sc.WorkOrderStatusIn, srv: WorkOrderService = Depends(_srv)):
+    return srv.move_order(order_id, payload)

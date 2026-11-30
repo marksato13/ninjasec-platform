@@ -13,7 +13,9 @@ export function ViewModeToggle({ mode, onChange }: ViewModeToggleProps) {
       <button
         type="button"
         onClick={() => onChange("cards")}
-        title="Vista cards"
+        title="Vista tarjetas"
+        aria-label="Vista tarjetas"
+        aria-pressed={mode === "cards"}
         className={`view-toggle__btn ${mode === "cards" ? "view-toggle__btn--active" : ""}`}
       >
         <LayoutGrid size={15} />
@@ -22,6 +24,8 @@ export function ViewModeToggle({ mode, onChange }: ViewModeToggleProps) {
         type="button"
         onClick={() => onChange("table")}
         title="Vista tabla"
+        aria-label="Vista tabla"
+        aria-pressed={mode === "table"}
         className={`view-toggle__btn ${mode === "table" ? "view-toggle__btn--active" : ""}`}
       >
         <List size={15} />

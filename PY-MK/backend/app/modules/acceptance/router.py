@@ -4,6 +4,7 @@
     POST   /acceptance-cases/projects/{id}   escribir un caso         (admin o colaborador del proyecto)
     PUT    /acceptance-cases/{id}            corregir un caso         (admin o colaborador del proyecto)
     DELETE /acceptance-cases/{id}            quitar uno no aprobado   (admin)
+    POST   /acceptance-cases/projects/{id}/acta   preparar el acta de conformidad (quien publica documentos)
     POST   /acceptance-cases/{id}/decision   aprobar u observar       (solo el cliente del proyecto)
 
 ## Quién hace qué
@@ -47,7 +48,9 @@ from app.db.models.enums import RoleCode
 from app.db.models.project import Project
 from app.db.models.project_member import ProjectMember
 from app.modules.audit.services.audit_service import AuditService
+from app.modules.acceptance.acta import acta_vigente, crear_acta, tipo_de_acta
 from app.modules.client_systems.router import _sin_secretos
+from app.modules.docs.schemas import ProjectDocRead
 
 router = APIRouter(prefix="/acceptance-cases", tags=["acceptance-cases"])
 
@@ -249,6 +252,38 @@ def crear_caso(project_id: int, payload: CasoIn, user: CurrentUser = Depends(get
     _auditar(db, user, c, "acceptance_case.created")
     db.commit()
     return _vista(db, user, p)
+
+
+@router.post("/projects/{project_id}/acta", response_model=ProjectDocRead, status_code=status.HTTP_201_CREATED)
+def preparar_acta(project_id: int, user: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Crea el acta en borrador e interna. Publicarla es otra acción, del equipo."""
+    p = _proyecto(db, user, project_id)
+    publica = user.role in _ADMINS or (user.role == _COLAB and db.scalar(
+        select(ProjectMember.id).where(ProjectMember.project_id == p.id, ProjectMember.user_id == user.id,
+                                       ProjectMember.can_publish_docs.is_(True))) is not None)
+    if not publica:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Insufficient permissions")
+    # Dos personas a la vez: la segunda espera aquí y encuentra el acta de la primera.
+    db.execute(select(Project.id).where(Project.id == p.id).with_for_update())
+    casos = list(db.scalars(
+        select(AcceptanceCase).where(AcceptanceCase.project_id == p.id)
+        .order_by(AcceptanceCase.position, AcceptanceCase.id)
+    ))
+    if not casos or any(c.status != "aprobado" for c in casos):
+        raise HTTPException(status.HTTP_409_CONFLICT,
+                            "El acta se prepara cuando el cliente aprobó todos los casos.")
+    tipo = tipo_de_acta(db)
+    if acta_vigente(db, p.id, tipo.id) is not None:
+        raise HTTPException(status.HTTP_409_CONFLICT,
+                            "Este proyecto ya tiene un acta. Edítala en Documentos o deshabilítala para preparar otra.")
+    doc = crear_acta(db, p, casos, tipo, user.id)
+    AuditService(db).record(
+        organization_id=p.organization_id, action="project_doc.acta_generated", entity_type="project_docs",
+        entity_id=str(doc.id), user_id=user.id,
+        metadata_json=json.dumps({"project_id": p.id, "cases": [c.id for c in casos]}),
+    )
+    db.refresh(doc)
+    return ProjectDocRead.model_validate(doc)
 
 
 @router.put("/{case_id}", response_model=VistaEquipoOut)

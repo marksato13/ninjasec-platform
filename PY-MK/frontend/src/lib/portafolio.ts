@@ -7,7 +7,6 @@
  *
  *   producto      lo construimos y está en línea (se puede ver y se prueba)
  *   laboratorio   implementado y medido en un laboratorio propio, NO en un cliente
- *   investigacion proyecto de investigacion de codigo abierto: se puede leer y probar, no se vende
  *   caso          entregado a un cliente real
  *   preparacion   se ofrece, pero todavía no hay nada que enseñar
  *
@@ -23,7 +22,7 @@
  * rama futura: sus trabajos solo salen en «Areas en preparacion» y no se contratan.
  */
 export type Linea = "dev" | "sec" | "cloud";
-export type Evidencia = "producto" | "laboratorio" | "investigacion" | "caso" | "preparacion";
+export type Evidencia = "producto" | "laboratorio" | "caso" | "preparacion";
 export type Capa = "usuario" | "borde" | "aplicacion" | "datos" | "operacion" | "red" | "externo";
 
 export type NodoDiagrama = {
@@ -35,6 +34,8 @@ export type NodoDiagrama = {
   y: number;
 };
 export type AristaDiagrama = { de: string; a: string; etiqueta?: string; animada?: boolean };
+
+export type IconoDocumento = "firewall" | "switch" | "servidor" | "monitoreo" | "identidad" | "automatizacion";
 
 export type ProyectoPublico = {
   id: string;
@@ -50,6 +51,12 @@ export type ProyectoPublico = {
   subarea?: string;
   /** Enlaces externos (repositorio, documentacion, demo) que existen de verdad. */
   enlaces?: { texto: string; href: string }[];
+  /** Captura propia, sin datos de clientes, en `public/proyectos/`. Sin ella se muestra el diagrama. */
+  vista?: { src: string; alt: string };
+  /** Documentación producida. Se nombra por tema: los archivos son privados. */
+  documentos?: { tema: string; detalle: string; icono: IconoDocumento }[];
+  /** Video de presentación alojado en el propio sitio, con subtítulos. */
+  video?: { src: string; subtitulos: string; titulo: string };
   diagrama?: { titulo: string; nodos: NodoDiagrama[]; aristas: AristaDiagrama[] };
   publicar: boolean;
 };
@@ -59,10 +66,6 @@ export const EVIDENCIA_ETIQUETA: Record<Evidencia, { texto: string; ayuda: strin
   laboratorio: {
     texto: "Laboratorio propio",
     ayuda: "Implementado y medido en nuestro laboratorio, no en un cliente.",
-  },
-  investigacion: {
-    texto: "Investigación abierta",
-    ayuda: "Código abierto (licencia MIT): puedes leerlo y probarlo. Es investigación, no un servicio que vendamos hoy.",
   },
   caso: { texto: "Caso de cliente", ayuda: "Entregado a un cliente real." },
   preparacion: { texto: "En preparación", ayuda: "Lo ofrecemos, pero todavía no hay trabajo propio que enseñar." },
@@ -82,6 +85,7 @@ export const PROYECTOS: ProyectoPublico[] = [
       "Aislamiento por organización: los datos de un cliente no se ven desde otro, y pedir un recurso ajeno devuelve 404.",
       "Flujo completo: interés → cliente → proyecto → equipo y tareas → entrega, y planes de estudio para el equipo.",
     ],
+    vista: { src: "/proyectos/plataforma.jpg", alt: "Portada pública de la plataforma de Ninja Tech" },
     tecnologias: ["FastAPI", "Next.js", "PostgreSQL", "Docker", "Caddy"],
     limites:
       "Los conectores a equipos de red todavía son simulados, por eso esa parte del producto está apagada.",
@@ -140,29 +144,21 @@ export const PROYECTOS: ProyectoPublico[] = [
     },
     publicar: true,
   },
-  // ------------------------------------------------------------------ SEC
   {
-    id: "cyberflow",
-    linea: "sec",
-    subarea: "Detección y análisis de redes",
-    titulo: "CyberFlow: detección temprana de anomalías en redes",
-    evidencia: "investigacion",
-    resumen:
-      "Proyecto de código abierto que detecta comportamientos anómalos en el tráfico de una red de datos y responde de forma graduada: permitir, limitar o bloquear.",
+    id: "ordenes-de-trabajo",
+    linea: "dev",
+    titulo: "De la cotización a la orden de trabajo",
+    evidencia: "preparacion",
+    resumen: "Sistema para negocios de servicios: solicitud, cotización, aprobación y orden asignada a un técnico.",
     detalle: [
-      "Detección con aprendizaje no supervisado (Isolation Forest) más reglas deterministas, comparada con un detector por firmas (Suricata).",
-      "La respuesta se aplica en el equipo protegido con nftables, a través de una lista firmada y con caducidad automática.",
-      "Incluye una demo que se ejecuta en tu propio equipo con Docker, con tráfico real entre contenedores y un panel web.",
+      "Cada técnico verá solo sus órdenes.",
+      "El cliente seguirá el avance desde su portal.",
     ],
-    tecnologias: ["Python", "Isolation Forest", "Suricata", "nftables", "Docker"],
-    limites:
-      "Es un proyecto de investigación: no es un servicio que vendamos hoy ni está instalado en un cliente. No hay una demo en línea; se ejecuta en tu equipo.",
-    enlaces: [
-      { texto: "Código del sistema", href: "https://github.com/marksato13/inv-cyberflow-sistema" },
-      { texto: "Demo del panel (Docker)", href: "https://github.com/marksato13/CyberFlow-Demo-GUI" },
-    ],
+    tecnologias: ["FastAPI", "Next.js", "PostgreSQL"],
+    limites: "En construcción: todavía no hay una demostración que se pueda abrir.",
     publicar: true,
   },
+  // ------------------------------------------------------------------ SEC
   {
     id: "lab-alta-disponibilidad",
     linea: "sec",
@@ -179,6 +175,14 @@ export const PROYECTOS: ProyectoPublico[] = [
     tecnologias: ["pfSense", "CARP", "VLAN", "Doble WAN"],
     limites:
       "Implementado y medido en nuestro laboratorio, con evidencia documentada. No está en producción de un cliente.",
+    documentos: [
+      { tema: "Perímetro y alta disponibilidad", detalle: "Implementación, operación y resolución de fallos de pfSense", icono: "firewall" },
+      { tema: "Switches y VLAN", detalle: "Diseño, configuración objetivo y evidencias", icono: "switch" },
+      { tema: "Centro de datos", detalle: "Virtualización y arquitectura", icono: "servidor" },
+      { tema: "Monitoreo", detalle: "Alcance, diseño y alertas de Zabbix", icono: "monitoreo" },
+      { tema: "Identidad y acceso", detalle: "Directorio y acceso por roles", icono: "identidad" },
+      { tema: "Automatización", detalle: "Configuración y operación con Ansible", icono: "automatizacion" },
+    ],
     diagrama: {
       titulo: "Topología del laboratorio",
       nodos: [

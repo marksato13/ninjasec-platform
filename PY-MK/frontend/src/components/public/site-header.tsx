@@ -13,11 +13,10 @@ const links = [
   { href: "/nosotros", label: "Nosotros" },
   { href: "/servicios", label: "Servicios" },
   { href: "/proyectos", label: "Proyectos" },
-  { href: "/solucion", label: "Solucion" },
+  { href: "/solucion", label: "Solución" },
   { href: "/contacto", label: "Contacto" },
-  { href: "/agenda-demo", label: "Agenda Demo" },
   { href: "/colabora", label: "Colabora" },
-  { href: "/login", label: "Login" },
+  { href: "/login", label: "Ingresar" },
 ];
 
 export function SiteHeader() {
@@ -44,13 +43,11 @@ export function SiteHeader() {
   }, []);
 
   const conApi = capsulaActiva("telemetria");
-  // Sin la plataforma no hay demo que agendar: la pagina sirve para pedir una reunion.
-  const etiqueta = (l: { href: string; label: string }) =>
-    l.href === "/agenda-demo" && !conApi ? "Agenda reunión" : l.label;
-  // Sin respuesta del servidor se muestran los enlaces por defecto, pero NO los que dependen
-  // de la capsula apagada: /solucion devuelve 404 y un enlace roto es peor que no ponerlo.
-  const porDefecto = links.filter((l) => l.href !== "/solucion" || conApi);
-  const enlaces = visibles ? links.filter((l) => visibles.includes(l.href)) : porDefecto;
+  // Lo que depende de una capsula apagada devuelve 404: no se enlaza nunca, diga lo que diga
+  // el servidor, y tampoco mientras no responde.
+  const existe = (href: string) =>
+    (href !== "/solucion" || conApi) && (href !== "/colabora" || capsulaActiva("colabora"));
+  const enlaces = links.filter((l) => existe(l.href) && (!visibles || visibles.includes(l.href)));
 
   // El subtitulo promete reporting por API, y los conectores todavía son
   // simulados: solo se dice con la capsula de telemetria encendida.
@@ -88,7 +85,7 @@ export function SiteHeader() {
               onClick={() => setAbierto(false)}
               className={`site-nav__link ${pathname === link.href ? "site-nav__link--active" : ""}`}
             >
-              {etiqueta(link)}
+              {link.label}
             </Link>
           ))}
         </nav>

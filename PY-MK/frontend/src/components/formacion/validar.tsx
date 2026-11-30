@@ -90,7 +90,7 @@ export function Validar({ puedeValidar }: { puedeValidar: boolean }) {
   const pendientesSkill = (skills.data ?? []).filter((k) => k.status === "pending");
 
   const refrescar = () => {
-    qc.invalidateQueries({ queryKey: ["certifications"] });
+    qc.invalidateQueries({ queryKey: QK.certifications() });
     qc.invalidateQueries({ queryKey: QK.userSkills() });
     qc.invalidateQueries({ queryKey: QK.pendingApprovals() });
   };
@@ -143,6 +143,7 @@ export function Validar({ puedeValidar }: { puedeValidar: boolean }) {
   }
 
   if (certs.isLoading || skills.isLoading) return <div className="empty-state">Cargando pendientes…</div>;
+  if (certs.error || skills.error) return <p className="form-error" role="alert">No se pudieron cargar los pendientes de validar.</p>;
 
   return (
     <div className="page-stack">

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import {
@@ -36,6 +36,10 @@ import { Modal } from "@/components/ui/modal";
 import { getStatusBadgeClass } from "@/lib/role-utils";
 import { getProjectStatusLabel } from "@/lib/labels";
 
+// Clave propia: esta página guarda un objeto y QK.projects() guarda una lista. Compartirla rompía el
+// inicio al volver. Cuelga de QK.projects() para que las invalidaciones sigan llegando.
+const CLAVE = [...QK.projects(), "pagina"] as const;
+
 export default function DashboardProjectsPage() {
   const [error, setError] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
@@ -57,7 +61,7 @@ export default function DashboardProjectsPage() {
   const emptyProducts = useMemo<ProductItem[]>(() => [], []);
   const emptyProjects = useMemo<ProjectItem[]>(() => [], []);
   const { data, isLoading, error: queryError } = useQuery({
-    queryKey: QK.projects(),
+    queryKey: CLAVE,
     queryFn: async () => {
       const [projects, clients, areas, types, services, products] = await Promise.all([
         getProjects(),
@@ -94,7 +98,7 @@ export default function DashboardProjectsPage() {
   async function handleStatusChange(projectId: number, status: string) {
     try {
       const updated = await updateProject(projectId, { status });
-      queryClient.setQueryData(QK.projects(), (current?: {
+      queryClient.setQueryData(CLAVE, (current?: {
         projects: ProjectItem[];
         clients: DashboardClient[];
         areas: AreaItem[];
@@ -102,6 +106,7 @@ export default function DashboardProjectsPage() {
         services: ServiceItem[];
         products: ProductItem[];
       }) => current ? { ...current, projects: current.projects.map((p) => p.id === projectId ? updated : p) } : current);
+      queryClient.invalidateQueries({ queryKey: QK.projects(), exact: true });
       notifySuccess("Estado actualizado");
     } catch (err) {
       notifyError("No se pudo actualizar", err instanceof Error ? err.message : undefined);
@@ -122,7 +127,7 @@ export default function DashboardProjectsPage() {
     if (!confirmed) return;
     try {
       await deleteProject(projectId);
-      queryClient.setQueryData(QK.projects(), (current?: {
+      queryClient.setQueryData(CLAVE, (current?: {
         projects: ProjectItem[];
         clients: DashboardClient[];
         areas: AreaItem[];
@@ -133,6 +138,7 @@ export default function DashboardProjectsPage() {
         if (!current) return current;
         return { ...current, projects: current.projects.filter((item) => item.id !== projectId) };
       });
+      queryClient.invalidateQueries({ queryKey: QK.projects(), exact: true });
       notifySuccess("Proyecto eliminado");
     } catch (err) {
       const message = err instanceof Error ? err.message : "No se pudo eliminar el proyecto";
@@ -148,21 +154,11 @@ export default function DashboardProjectsPage() {
   const productMap = useMemo(() => new Map(products.map((item) => [item.id, item.name])), [products]);
 
   const STATUS_COLOR: Record<string, string> = {
-    planning:  "#3B82F6",
+    planning:  "var(--primary)",
     active:    "var(--success)",
-    on_hold:   "var(--warning)",
+    paused:    "var(--warning)",
     completed: "var(--muted)",
-    cancelled: "var(--danger)",
   };
-
-  function statusProgress(status: string) {
-    const s = (status ?? "").toLowerCase();
-    if (s === "completed") return 100;
-    if (s === "active")    return 70;
-    if (s === "on_hold")   return 45;
-    if (s === "planning")  return 25;
-    return 10;
-  }
 
   // Modo Ninja Sec / Ninja Dev (plan 34): solo filtra la vista.
   const modo = useModo();
@@ -188,22 +184,21 @@ export default function DashboardProjectsPage() {
       </div>
 
       <div className="split-grid">
-        <article className="panel">
+        <article className="panel min-w-0">
           <div className="panel-head">
             <div>
               <p className="eyebrow">Pipeline</p>
               <h3>Proyectos registrados</h3>
             </div>
             <div className="panel-actions">
-              <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
+              <select aria-label="Todos los estados" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
                 <option value="all">Todos los estados</option>
                 <option value="planning">Planificación</option>
                 <option value="active">Activo</option>
-                <option value="on_hold">En espera</option>
+                <option value="paused">En pausa</option>
                 <option value="completed">Completado</option>
-                <option value="cancelled">Cancelado</option>
               </select>
-              <select value={typeFilter} onChange={(event) => setTypeFilter(event.target.value)}>
+              <select aria-label="Todos los tipos" value={typeFilter} onChange={(event) => setTypeFilter(event.target.value)}>
                 <option value="all">Todos los tipos</option>
                 {projectTypes.map((item) => (
                   <option key={item.id} value={item.id}>
@@ -211,16 +206,17 @@ export default function DashboardProjectsPage() {
                   </option>
                 ))}
               </select>
-              <select value={clientFilter} onChange={(event) => setClientFilter(event.target.value)}>
+              <select aria-label="Todos los clientes" value={clientFilter} onChange={(event) => setClientFilter(event.target.value)}>
                 <option value="all">Todos los clientes</option>
+          <option value="">Sin cliente</option>
                 {clients.map((client) => (
                   <option key={client.id} value={client.id}>
                     {client.company_name}
                   </option>
                 ))}
               </select>
-              <select value={areaFilter} onChange={(event) => setAreaFilter(event.target.value)}>
-                <option value="all">Todas las areas</option>
+              <select aria-label="Todas las áreas" value={areaFilter} onChange={(event) => setAreaFilter(event.target.value)}>
+                <option value="all">Todas las áreas</option>
                 {areas.map((area) => (
                   <option key={area.id} value={area.id}>
                     {area.name}
@@ -232,6 +228,8 @@ export default function DashboardProjectsPage() {
                   type="button"
                   onClick={() => setViewMode("list")}
                   title="Vista lista"
+                  aria-label="Vista lista"
+                  aria-pressed={viewMode === "list"}
                   style={{ padding: "6px 10px", background: viewMode === "list" ? "var(--primary)" : "transparent", color: viewMode === "list" ? "#fff" : "var(--muted)", border: "none", cursor: "pointer" }}
                 >
                   <ListIcon size={15} />
@@ -240,6 +238,8 @@ export default function DashboardProjectsPage() {
                   type="button"
                   onClick={() => setViewMode("kanban")}
                   title="Vista Kanban"
+                  aria-label="Vista Kanban"
+                  aria-pressed={viewMode === "kanban"}
                   style={{ padding: "6px 10px", background: viewMode === "kanban" ? "var(--primary)" : "transparent", color: viewMode === "kanban" ? "#fff" : "var(--muted)", border: "none", cursor: "pointer" }}
                 >
                   <LayoutGrid size={15} />
@@ -270,10 +270,10 @@ export default function DashboardProjectsPage() {
                   </div>
                   {(item.start_date || item.end_date || item.budget_label) && (
                     <div style={{ display: "flex", gap: 12, fontSize: "0.78rem", color: "var(--muted)", flexWrap: "wrap" }}>
-                      {item.start_date && <span>▶ {item.start_date.slice(0, 10)}</span>}
-                      {item.end_date   && <span>⏹ {item.end_date.slice(0, 10)}</span>}
+                      {item.start_date && <span>Inicio {item.start_date.slice(0, 10)}</span>}
+                      {item.end_date   && <span>Fin {item.end_date.slice(0, 10)}</span>}
                       {item.budget_label && (
-                        <span style={{ color: "var(--primary)", fontWeight: 600 }}>💰 {item.budget_label}</span>
+                        <span style={{ color: "var(--primary)", fontWeight: 600 }}>{item.budget_label}</span>
                       )}
                     </div>
                   )}
@@ -309,20 +309,17 @@ export default function DashboardProjectsPage() {
                       </span>
                     </div>
                   )}
-                  <div className="progress">
-                    <div className="progress-bar" style={{ width: `${statusProgress(item.status)}%` }} />
-                  </div>
                   {isAdmin && (
                     <select
+                      aria-label={`Estado de ${item.name}`}
                       value={(item.status ?? "").toLowerCase()}
                       onChange={(e) => handleStatusChange(item.id, e.target.value)}
                       style={{ fontSize: "0.78rem", padding: "5px 8px" }}
                     >
                       <option value="planning">Planificación</option>
                       <option value="active">Activo</option>
-                      <option value="on_hold">En espera</option>
+                      <option value="paused">En pausa</option>
                       <option value="completed">Completado</option>
-                      <option value="cancelled">Cancelado</option>
                     </select>
                   )}
                   <div className="card-actions">
@@ -349,6 +346,10 @@ export default function DashboardProjectsPage() {
             if (isLoading) {
               return <div className="empty-state">Cargando proyectos...</div>;
             }
+            if (loadError) return null;
+            if (filteredItems.length === 0 && itemsDelModo.length > 0) {
+              return <div className="empty-state">Ningún proyecto coincide con los filtros.</div>;
+            }
             if (filteredItems.length === 0) {
               return (
                 <EmptyState
@@ -363,35 +364,34 @@ export default function DashboardProjectsPage() {
               const KANBAN_COLUMNS: { key: string; label: string }[] = [
                 { key: "planning",  label: "Planificación" },
                 { key: "active",    label: "Activos" },
-                { key: "on_hold",   label: "En espera" },
+                { key: "paused",    label: "En pausa" },
                 { key: "completed", label: "Completados" },
-                { key: "cancelled", label: "Cancelados" },
               ];
               return (
-                <div style={{ display: "grid", gridTemplateColumns: `repeat(${KANBAN_COLUMNS.length}, minmax(260px, 1fr))`, gap: 12, overflowX: "auto" }}>
+                <div role="region" aria-label="Tablero de proyectos" tabIndex={0} style={{ display: "grid", gridTemplateColumns: `repeat(${KANBAN_COLUMNS.length}, minmax(260px, 1fr))`, gap: 12, overflowX: "auto" }}>
                   {KANBAN_COLUMNS.map((col) => {
                     const colItems = filteredItems.filter((i) => (i.status ?? "").toLowerCase() === col.key);
                     const color = STATUS_COLOR[col.key] ?? "var(--line)";
                     return (
                       <div key={col.key} style={{
-                        background: `${color}10`,
-                        border: `1px solid ${color}33`,
+                        background: `color-mix(in srgb, ${color} 6%, transparent)`,
+                        border: `1px solid color-mix(in srgb, ${color} 20%, transparent)`,
                         borderTop: `3px solid ${color}`,
                         borderRadius: 12,
                         padding: "12px 10px",
                         minHeight: 200,
                       }}>
                         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
-                          <span style={{ fontWeight: 700, fontSize: "0.82rem", color, textTransform: "uppercase", letterSpacing: "0.05em" }}>
+                          <span style={{ fontWeight: 700, fontSize: "0.82rem", color: "var(--text)", textTransform: "uppercase", letterSpacing: "0.05em" }}>
                             {col.label}
                           </span>
-                          <span style={{ background: color, color: "#fff", borderRadius: 20, padding: "1px 8px", fontSize: "0.72rem", fontWeight: 700 }}>
+                          <span style={{ background: `color-mix(in srgb, ${color} 18%, transparent)`, color: "var(--text)", borderRadius: 20, padding: "1px 8px", fontSize: "0.72rem", fontWeight: 700 }}>
                             {colItems.length}
                           </span>
                         </div>
                         <div style={{ display: "grid", gap: 10 }}>
                           {colItems.length === 0 ? (
-                            <span style={{ color: "var(--muted)", fontSize: "0.78rem", textAlign: "center", opacity: 0.6, padding: "16px 0" }}>Sin proyectos</span>
+                            <span style={{ color: "var(--muted)", fontSize: "0.78rem", textAlign: "center", padding: "16px 0" }}>Sin proyectos</span>
                           ) : (
                             colItems.map((item) => renderCard(item))
                           )}
@@ -413,7 +413,7 @@ export default function DashboardProjectsPage() {
         <Modal isOpen={createOpen} title="Nuevo proyecto" onClose={() => setCreateOpen(false)}>
           <ProjectForm
             onCreated={(project) => {
-              queryClient.setQueryData(QK.projects(), (current?: {
+              queryClient.setQueryData(CLAVE, (current?: {
                 projects: ProjectItem[];
                 clients: DashboardClient[];
                 areas: AreaItem[];
@@ -433,6 +433,7 @@ export default function DashboardProjectsPage() {
                 }
                 return { ...current, projects: [...current.projects, project] };
               });
+              queryClient.invalidateQueries({ queryKey: QK.projects(), exact: true });
               setCreateOpen(false);
             }}
           />

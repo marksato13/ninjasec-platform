@@ -1,5 +1,7 @@
+import json
+
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.common.deps.auth import CurrentUser, require_roles
@@ -14,9 +16,27 @@ from app.db.models.product import Product
 from app.db.models.enums import ProjectStatus, RoleCode
 from app.db.models.service import Service
 from app.db.repositories.base import Repository
-from app.modules.projects.schemas import ProjectCreate, ProjectRead, ProjectUpdate
+from app.modules.audit.services.audit_service import AuditService
+from app.modules.projects.schemas import (
+    ProjectClientAssign,
+    ProjectCreate,
+    ProjectRead,
+    ProjectUpdate,
+)
 
 router = APIRouter(prefix="/projects", tags=["projects"])
+
+
+def _cliente_propio_o_404(db: Session, current_user: CurrentUser, client_id: int) -> Client:
+    client = db.scalar(
+        select(Client).where(
+            Client.id == client_id,
+            Client.organization_id == current_user.organization_id,
+        )
+    )
+    if not client:
+        raise HTTPException(status_code=404, detail="Client not found")
+    return client
 
 
 @router.get("/", response_model=list[ProjectRead])
@@ -61,8 +81,6 @@ def create_project(
 ) -> ProjectRead:
     if payload.organization_id != current_user.organization_id:
         raise HTTPException(status_code=403, detail="Organization access denied")
-    if not payload.client_id:
-        raise HTTPException(status_code=400, detail="Client is required")
     if not payload.project_type_id:
         raise HTTPException(status_code=400, detail="Project type is required")
     if not payload.service_id and not payload.product_id:
@@ -74,14 +92,8 @@ def create_project(
     if not project_type:
         raise HTTPException(status_code=404, detail="Project type not found")
 
-    client = db.scalar(
-        select(Client).where(
-            Client.id == payload.client_id,
-            Client.organization_id == current_user.organization_id,
-        )
-    )
-    if not client:
-        raise HTTPException(status_code=404, detail="Client not found")
+    if payload.client_id is not None:
+        _cliente_propio_o_404(db, current_user, payload.client_id)
 
     area_id = None
     service_id = payload.service_id
@@ -154,7 +166,65 @@ def create_project(
         end_date=payload.end_date,
     )
     db.add(project)
-    db.commit()
+    db.flush()
+    # record() hace el commit: el proyecto y su auditoría se guardan juntos.
+    AuditService(db).record(
+        current_user.organization_id,
+        "project.created",
+        "projects",
+        str(project.id),
+        current_user.id,
+        metadata_json=json.dumps({"client_id": project.client_id}),
+    )
+    db.refresh(project)
+    return ProjectRead.model_validate(project)
+
+
+@router.put("/{project_id}/client", response_model=ProjectRead)
+def assign_project_client(
+    project_id: int,
+    payload: ProjectClientAssign,
+    current_user: CurrentUser = Depends(
+        require_roles(RoleCode.SUPER_ADMIN.value, RoleCode.ADMIN.value)
+    ),
+    db: Session = Depends(get_db),
+) -> ProjectRead:
+    """Asigna el cliente de un proyecto que no tiene. No permite cambiarlo.
+
+    Cambiarlo entregaría al nuevo cliente los documentos y pagos del anterior.
+    """
+    project = db.scalar(
+        select(Project).where(
+            Project.id == project_id,
+            Project.organization_id == current_user.organization_id,
+        )
+    )
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found")
+    client = _cliente_propio_o_404(db, current_user, payload.client_id)
+
+    # La condición va en el UPDATE: con dos asignaciones a la vez, solo gana una.
+    asignado = db.execute(
+        update(Project)
+        .where(
+            Project.id == project.id,
+            Project.organization_id == current_user.organization_id,
+            Project.client_id.is_(None),
+        )
+        .values(client_id=client.id)
+        .execution_options(synchronize_session=False)
+    )
+    if asignado.rowcount != 1:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="El proyecto ya tiene cliente y no se puede cambiar")
+    AuditService(db).record(
+        current_user.organization_id,
+        "project.client_assigned",
+        "projects",
+        str(project.id),
+        current_user.id,
+        metadata_json=json.dumps({"client_id": client.id}),
+    )
     db.refresh(project)
     return ProjectRead.model_validate(project)
 

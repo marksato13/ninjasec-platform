@@ -4,24 +4,35 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Bug, Building2, ShieldCheck } from "lucide-react";
 
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
+import { GraficoBarras } from "@/components/ui/grafico-barras";
 import { DeviceCveEntry, getClients, getDeviceCves } from "@/lib/api";
 import { QK } from "@/lib/query-keys";
 import { getSeverityLabel } from "@/lib/labels";
 import { SeverityBadge } from "@/components/ui/severity-badge";
 import { cveTone, epssTone } from "@/components/ui/severity";
 
+const COLUMNAS = "!grid-cols-[150px_minmax(0,1fr)_60px_110px_100px]";
+const SEVERIDADES = ["critical", "high", "medium", "low", "unknown"];
 
 export default function VulnerabilitiesPage() {
   const [clientId, setClientId] = useState<number | "">("");
   const { data: clients = [] } = useQuery({ queryKey: QK.clients(), queryFn: getClients });
   const activeClientId = clientId === "" ? undefined : clientId;
 
-  const { data: devices = [], isLoading } = useQuery({
+  const { data: devices = [], isLoading, isError } = useQuery({
     queryKey: QK.deviceCves(activeClientId),
     queryFn: () => getDeviceCves(activeClientId as number),
     enabled: activeClientId !== undefined,
   });
+
+  const cves = devices.flatMap((d) => d.cves);
+  const porSeveridad = SEVERIDADES.map((s) => ({
+    nombre: getSeverityLabel(s),
+    valor: cves.filter((c) => (SEVERIDADES.includes(c.severity) ? c.severity : "unknown") === s).length,
+  }));
 
   return (
     <section className="page-stack">
@@ -68,33 +79,57 @@ export default function VulnerabilitiesPage() {
         )
       )}
       {isLoading && <div className="empty-state">Cargando vulnerabilidades…</div>}
-      {activeClientId && !isLoading && devices.length === 0 && (
+      {activeClientId && isError && (
+        <p className="state-panel state-error" role="alert">No se pudo consultar el inventario. Esto no significa que no haya vulnerabilidades: recarga la página.</p>
+      )}
+      {activeClientId && !isLoading && !isError && devices.length === 0 && (
         <EmptyState
           icon={ShieldCheck}
-          title="Sin vulnerabilidades conocidas"
-          description="Ningún equipo de este cliente coincide con CVE publicadas. Revisa que marca y modelo estén bien escritos."
+          title="Sin coincidencias"
+          description="Ningún equipo con marca y modelo registrados coincide con CVE publicadas. No descarta vulnerabilidades: revisa que los equipos estén cargados y bien escritos."
         />
       )}
 
-      {devices.map((device: DeviceCveEntry) => (
-        <div className="panel" style={{ overflowX: "auto" }} key={device.device_id}>
-          <h3>{device.hostname} <span style={{ fontSize: "0.8rem", color: "var(--muted)", fontWeight: 400 }}>({device.vendor} {device.model})</span></h3>
-          <div className="table-like">
-            <div className="table-row table-head" style={{ gridTemplateColumns: "1fr 3fr 0.8fr 0.8fr 0.8fr" }}>
-              <span>CVE</span><span>Descripción</span><span>CVSS</span><span>Severidad</span><span title="Probabilidad de explotación en 30 días (FIRST.org)">EPSS</span>
-            </div>
-            {device.cves.map((cve) => (
-              <div className="table-row" key={cve.cve_id} style={{ gridTemplateColumns: "1fr 3fr 0.8fr 0.8fr 0.8fr" }}>
-                <span style={{ fontWeight: 600 }}>{cve.cve_id}</span>
-                <span className="muted-small">{cve.description}</span>
-                <span>{cve.cvss_score.toFixed(1)}</span>
-                <span><SeverityBadge tone={cveTone(cve.severity)}>{getSeverityLabel(cve.severity)}</SeverityBadge></span>
-                <span><SeverityBadge tone={epssTone(cve.epss_score)}>{(cve.epss_score * 100).toFixed(2)} %</SeverityBadge></span>
-              </div>
+      {porSeveridad.some((d) => d.valor > 0) && (
+        <GraficoBarras forma="filas" titulo="CVE por severidad" descripcion="Coincidencias por equipo: una misma CVE cuenta en cada equipo que la tiene" unidad="CVE" datos={porSeveridad} />
+      )}
+
+      {devices.length > 0 && (
+        <Card>
+          <Accordion type="multiple" defaultValue={[String(devices[0].device_id)]}>
+            {devices.map((device: DeviceCveEntry) => (
+              <AccordionItem value={String(device.device_id)} key={device.device_id}>
+                <AccordionTrigger>
+                  <span>
+                    {device.hostname} <span className="text-muted-foreground">({device.vendor} {device.model})</span>
+                  </span>
+                  <span className="ml-auto text-muted-foreground">{device.fuente_disponible ? `${device.cves.length} CVE` : "Sin respuesta"}</span>
+                </AccordionTrigger>
+                <AccordionContent>
+                  {device.fuente_disponible ? (
+                    <div className="table-like">
+                      <div className={`table-row table-head ${COLUMNAS} max-[900px]:!hidden`}>
+                        <span>CVE</span><span>Descripción</span><span>CVSS</span><span>Severidad</span><span title="Probabilidad de explotación en 30 días (FIRST.org)">EPSS</span>
+                      </div>
+                      {device.cves.map((cve) => (
+                        <div className={`table-row items-center ${COLUMNAS} max-[900px]:!grid-cols-1`} key={cve.cve_id}>
+                          <span style={{ fontWeight: 600 }}>{cve.cve_id}</span>
+                          <span className="muted-small">{cve.description}</span>
+                          <span><span className="min-[901px]:hidden">CVSS </span>{cve.cvss_score.toFixed(1)}</span>
+                          <span><SeverityBadge tone={cveTone(cve.severity)}>{getSeverityLabel(cve.severity)}</SeverityBadge></span>
+                          <span><span className="min-[901px]:hidden">EPSS </span><SeverityBadge tone={epssTone(cve.epss_score)}>{(cve.epss_score * 100).toFixed(2)} %</SeverityBadge></span>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="state-panel" role="status">CIRCL no respondió para este modelo. No se sabe si tiene vulnerabilidades: vuelve a consultarlo más tarde.</p>
+                  )}
+                </AccordionContent>
+              </AccordionItem>
             ))}
-          </div>
-        </div>
-      ))}
+          </Accordion>
+        </Card>
+      )}
     </section>
   );
 }

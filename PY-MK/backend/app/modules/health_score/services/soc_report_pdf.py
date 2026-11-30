@@ -4,6 +4,7 @@ topology_pdf.py / hardening_pdf.py)."""
 from __future__ import annotations
 
 import io
+from xml.sax.saxutils import escape
 
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
@@ -11,8 +12,10 @@ from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
+from app.common.pdf_aviso import aviso_simulado, pie_simulado
+
 _MARGIN = 20 * mm
-_LABEL_COLOR = {"Saludable": colors.HexColor("#10b981"), "Con observaciones": colors.HexColor("#f59e0b"), "Requiere atención": colors.HexColor("#dc2626")}
+_LABEL_COLOR = {"Saludable": colors.HexColor("#047857"), "Con observaciones": colors.HexColor("#9a4b07"), "Requiere atención": colors.HexColor("#b91c1c")}
 
 
 def generate_soc_report_pdf(score_data: dict) -> bytes:
@@ -20,15 +23,16 @@ def generate_soc_report_pdf(score_data: dict) -> bytes:
     doc = SimpleDocTemplate(buffer, pagesize=A4, leftMargin=_MARGIN, rightMargin=_MARGIN, topMargin=_MARGIN, bottomMargin=_MARGIN, title=f"Salud de seguridad — {score_data['client_name']}", author="Ninja Tech")
 
     base = getSampleStyleSheet()
-    title_style = ParagraphStyle("soc_title", parent=base["Normal"], fontSize=16, fontName="Helvetica-Bold", textColor=colors.HexColor("#0f172a"))
+    title_style = ParagraphStyle("soc_title", parent=base["Normal"], fontSize=16, leading=20, fontName="Helvetica-Bold", textColor=colors.HexColor("#0f172a"))
     subtitle_style = ParagraphStyle("soc_subtitle", parent=base["Normal"], fontSize=10, textColor=colors.HexColor("#64748b"))
-    score_style = ParagraphStyle("soc_score", parent=base["Normal"], fontSize=48, fontName="Helvetica-Bold", textColor=_LABEL_COLOR.get(score_data["label"], colors.black))
-    label_style = ParagraphStyle("soc_label", parent=base["Normal"], fontSize=14, fontName="Helvetica-Bold", textColor=_LABEL_COLOR.get(score_data["label"], colors.black))
-    narrative_style = ParagraphStyle("soc_narrative", parent=base["Normal"], fontSize=11, textColor=colors.HexColor("#334155"), leading=16)
+    score_style = ParagraphStyle("soc_score", parent=base["Normal"], fontSize=48, leading=56, fontName="Helvetica-Bold", textColor=_LABEL_COLOR.get(score_data["label"], colors.black))
+    label_style = ParagraphStyle("soc_label", parent=base["Normal"], fontSize=14, leading=18, fontName="Helvetica-Bold", textColor=_LABEL_COLOR.get(score_data["label"], colors.black))
+    narrative_style = ParagraphStyle("soc_narrative", parent=base["Normal"], fontSize=11, textColor=colors.HexColor("#334155"), leading=16, spaceAfter=8)
     section_style = ParagraphStyle("soc_section", parent=base["Normal"], fontSize=11, fontName="Helvetica-Bold", textColor=colors.HexColor("#0f172a"), spaceBefore=16, spaceAfter=6)
 
     story: list = [
-        Paragraph(f"Informe ejecutivo de salud de seguridad — {score_data['client_name']}", title_style),
+        Paragraph(f"Informe ejecutivo de salud de seguridad — {escape(score_data['client_name'])}", title_style),
+        aviso_simulado(),
         Paragraph("Resumen no técnico para gerencia. El detalle técnico completo está disponible en los módulos de la plataforma.", subtitle_style),
         Spacer(1, 18),
         Paragraph(str(score_data["score"]), score_style),
@@ -37,10 +41,10 @@ def generate_soc_report_pdf(score_data: dict) -> bytes:
         Paragraph(score_data["narrative"], narrative_style),
         Paragraph("¿Cómo se calcula?", section_style),
         Paragraph(
-            "El índice parte de 100 y resta puntos por cada señal de riesgo real detectada en la plataforma: "
+            "El índice parte de 100 y resta puntos por cada señal de riesgo registrada en la plataforma: "
             "hallazgos de revisiones de seguridad sin resolver, reglas técnicas de hardening incumplidas, "
             "hosts identificados como de alto riesgo por reputación externa, y vulnerabilidades conocidas con "
-            "alta probabilidad real de explotación. Cada categoría tiene un tope máximo de deducción.",
+            "alta probabilidad de explotación. Cada categoría tiene un tope máximo de deducción.",
             narrative_style,
         ),
     ]
@@ -61,5 +65,5 @@ def generate_soc_report_pdf(score_data: dict) -> bytes:
     ]))
     story.append(table)
 
-    doc.build(story)
+    doc.build(story, onFirstPage=pie_simulado, onLaterPages=pie_simulado)
     return buffer.getvalue()

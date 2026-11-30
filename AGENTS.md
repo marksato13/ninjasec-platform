@@ -169,22 +169,21 @@ gitleaks protect --staged --no-banner --redact
 
 ## Estado conocido
 
-Actualizado el **2026-11-21**. Las cuatro líneas anteriores estaban obsoletas
-y se corrigen aquí:
+Actualizado el **2026-11-30**.
 
-- **461 pruebas backend pasan** al 2026-11-25 (219 el 2026-11-21, 63 en agosto).
-- El frontend compila **52 rutas** con Next.js 16.4.6. El build ya **no**
+- **729 pruebas backend pasan y 1 se omite** en la rama `fix/herramientas-sec` (PR #179)
+  el 2026-11-30, con Python 3.12 (461 el 2026-11-25, 219 el 2026-11-21).
+- El frontend compila **63 rutas** con Next.js 16.4.6. El build ya **no**
   ejecuta lint: `next lint` desapareció en Next 16 y el script pasó a
   `eslint .`, que hay que invocar aparte.
 - **Alembic G-01/G-02 está resuelto** (issue #2, 2026-08-07): existe la
   migración base `20260807_00`, `create_all()` salió de `main.py` y
   `app/db/migrate.py` corre `alembic upgrade head` al arrancar. Ya no
   bloquea el despliegue.
-- Deuda de lint abierta: **13 `useEffect` con `setState` síncrono**
-  (`02-P-06`), marcados por `react-hooks/set-state-in-effect`. Las reglas
-  están en `warn`, **no desactivadas**.
-- La siguiente funcionalidad del roadmap sigue siendo `23-P1`, UI de
-  topología. `@xyflow/react` ya está instalado.
+- Deuda de lint: **0 avisos** (`02-P-06`, eran 13 el 2026-11-21). Las reglas
+  siguen en `warn` y el CI no admite ningún aviso.
+- `23-P1`, UI de topología, ya está hecha: la usa `/dashboard/devices`
+  (evidencia en `DOCUMENTOS/IMPLEMENTACION/23-MODULO-TOPOLOGIA.md`).
 
 ## Puertas del CI
 
@@ -199,7 +198,7 @@ Qué corre GitHub y qué bloquea. Los workflows reales viven **solo** en
 | Security · Gitleaks | `gitleaks protect --staged --no-banner --redact` | ✅ Sí |
 | Security · Semgrep | reglas propias en `.semgrep/ninjasec.yml` | ✅ Sí |
 | Security · Trivy fs | escaneo de dependencias, HIGH y CRITICAL | ✅ Sí |
-| Lint | `cd PY-MK/frontend && npm run lint` | ❌ **No corre en CI todavía** |
+| Frontend · lint (paso del build) | `cd PY-MK/frontend && npx eslint . --max-warnings 0` | ✅ Sí |
 
 ⚠️ Trivy y el audit de npm escanean **todo el árbol**, no solo lo que
 cambiaste: una vulnerabilidad nueva publicada en una dependencia pone en

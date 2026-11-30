@@ -13,7 +13,7 @@
 // vocabulario (critical/high/medium/low[/info]) y la misma traducción
 // natural -- un solo diccionario cubre los tres.
 const SEVERITY_LABEL: Record<string, string> = {
-  critical: "Critica",
+  critical: "Crítica",
   high: "Alta",
   medium: "Media",
   low: "Baja",
@@ -57,10 +57,15 @@ export function getReviewStatusLabel(value: string): string {
 const DEVICE_STATUS_LABEL: Record<string, string> = {
   active: "Activo",
   maintenance: "En mantenimiento",
-  pending_review: "Pendiente de revision",
-  offline: "Fuera de linea",
+  pending_review: "Pendiente de revisión",
+  offline: "Fuera de línea",
   decommissioned: "Dado de baja",
+  // Lo pone el backend al eliminar un equipo (device_service).
+  retired: "Retirado",
   unknown: "Desconocido",
+  // Los escriben los conectores simulados al recoger datos.
+  healthy: "Operativo",
+  warning: "Con avisos",
 };
 
 export function getDeviceStatusLabel(value: string): string {
@@ -96,7 +101,7 @@ export function getRecommendationStatusLabel(value: string): string {
 
 // ProjectStatus (app/db/models/enums.py)
 const PROJECT_STATUS_LABEL: Record<string, string> = {
-  planning: "Planificacion",
+  planning: "Planificación",
   active: "Activo",
   paused: "Pausado",
   completed: "Completado",

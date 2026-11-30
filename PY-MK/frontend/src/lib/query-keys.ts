@@ -18,6 +18,9 @@ export const QK = {
   clientContacts:  (clientId: number)          => ["clients", clientId, "contacts"]   as const,
   clientServices:  (clientId: number)          => ["clients", clientId, "services"]   as const,
   clientAccess:    (clientId: number)          => ["clients", clientId, "access"]     as const,
+  // Prefijo propio: quien entra o sale de una empresa cambia la lista de todas.
+  clientAccessCandidatesAll: ()                => ["client-access-candidates"]  as const,
+  clientAccessCandidates: (clientId: number)   => ["client-access-candidates", clientId] as const,
 
   // Collaborators
   collaborators:   ()                          => ["collaborators"]              as const,
@@ -28,7 +31,7 @@ export const QK = {
 
   // Integrations
   integrations:    (clientId?: number)         => ["integrations", clientId]     as const,
-  integration:     (id: number)               => ["integrations", id]           as const,
+  integration:     (id: number)               => ["integration", id]            as const,
 
   // Security Reviews
   reviews:         (f?: object)               => ["reviews", f]                 as const,
@@ -93,6 +96,7 @@ export const QK = {
   clientSystem:    (id: number)                => ["client-systems", "detail", id] as const,
   deployments:     (f?: object)               => ["deployments", f]             as const,
   acceptance:      (projectId: number)         => ["acceptance", projectId]      as const,
+  levantamiento:   (projectId: number)         => ["levantamiento", projectId]   as const,
 
   // Docs
   docTypes:        ()                          => ["doc-types"]                  as const,
@@ -134,6 +138,13 @@ export const QK = {
   // Catálogo de equipos
   catalogDevices:  (filters?: Record<string, unknown>) => ["catalog-devices", filters] as const,
   catalogDevice:   (id: number)                => ["catalog-device", id]          as const,
+
+  // Órdenes de trabajo (plan 36)
+  workRequests:    ()                          => ["work-requests"]               as const,
+  quotes:          ()                          => ["quotes"]                      as const,
+  quote:           (id: number)                => ["quotes", id]                  as const,
+  workOrders:      ()                          => ["work-orders"]                 as const,
+  workOrder:       (id: number)                => ["work-orders", id]             as const,
 
   // Claves raíz para invalidar por prefijo
   ticketsAll: () => ["tickets"] as const,

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { Download, File, FileBarChart2, FileSpreadsheet, FileText, ExternalLink } from "lucide-react";
@@ -42,11 +42,14 @@ const STATUS_BADGE: Record<string, { cls: string; label: string }> = {
   archived: { cls: "badge-archived",  label: "Archivado" },
 };
 
+type PortalDocumentsData = {
+  me: Awaited<ReturnType<typeof getMe>>;
+  docsData: ProjectDocItem[];
+  projectsData: ProjectItem[];
+  docTypesData: DocTypeItem[];
+};
+
 export default function PortalDocumentsPage() {
-  const [docs, setDocs] = useState<ProjectDocItem[]>([]);
-  const [projects, setProjects] = useState<ProjectItem[]>([]);
-  const [docTypes, setDocTypes] = useState<DocTypeItem[]>([]);
-  const [role, setRole] = useState<string>("client");
   const [error, setError] = useState("");
   const [filterProjectId, setFilterProjectId] = useState("");
   const [filterDocTypeId, setFilterDocTypeId] = useState("");
@@ -65,7 +68,7 @@ export default function PortalDocumentsPage() {
   const [editorOpen, setEditorOpen] = useState(false);
 
   const queryClient = useQueryClient();
-  const { data, isLoading, error: queryError } = useQuery({
+  const { data, isLoading, error: queryError } = useQuery<PortalDocumentsData>({
     queryKey: ["portal-documents"],
     queryFn: async () => {
       const [me, docsData, projectsData, docTypesData] = await Promise.all([
@@ -78,19 +81,16 @@ export default function PortalDocumentsPage() {
     },
   });
 
-  useEffect(() => {
-    if (!data) return;
-    setRole(data.me.role);
-    setDocs(data.docsData);
-    setProjects(data.projectsData);
-    setDocTypes(data.docTypesData.filter((item) => item.is_active));
-  }, [data]);
+  const loadError = queryError
+    ? queryError instanceof Error
+      ? queryError.message
+      : "No se pudo cargar documentos"
+    : "";
 
-  useEffect(() => {
-    if (queryError) {
-      setError(queryError instanceof Error ? queryError.message : "No se pudo cargar documentos");
-    }
-  }, [queryError]);
+  const role = data?.me.role ?? "client";
+  const projects = useMemo(() => data?.projectsData ?? [], [data]);
+  const docTypes = useMemo(() => (data?.docTypesData ?? []).filter((item) => item.is_active), [data]);
+  const docs = useMemo(() => data?.docsData ?? [], [data]);
 
   const filteredDocs = useMemo(() =>
     docs.filter((doc) => {
@@ -102,9 +102,10 @@ export default function PortalDocumentsPage() {
 
   const docTypeMap = useMemo(() => {
     const map = new Map<number, string>();
-    docTypes.forEach((docType) => map.set(docType.id, docType.name));
+    // Todos, no solo los activos: un documento antiguo puede usar un tipo ya inactivo.
+    (data?.docTypesData ?? []).forEach((docType) => map.set(docType.id, docType.name));
     return map;
-  }, [docTypes]);
+  }, [data]);
 
   const projectMap = useMemo(() => {
     const map = new Map<number, string>();
@@ -166,8 +167,9 @@ export default function PortalDocumentsPage() {
           visibility: formVisibility,
           status: formStatus,
         });
-        setDocs((current) => current.map((item) => (item.id === updated.id ? updated : item)));
-        queryClient.invalidateQueries({ queryKey: ["portal-documents"] });
+        queryClient.setQueryData<PortalDocumentsData>(["portal-documents"], (old) =>
+          old ? { ...old, docsData: old.docsData.map((item) => (item.id === updated.id ? updated : item)) } : old,
+        );
       } else {
         const created = await createProjectDoc({
           project_id: Number(formProjectId),
@@ -180,8 +182,9 @@ export default function PortalDocumentsPage() {
           status: formStatus,
           enabled: true,
         });
-        setDocs((current) => [created, ...current]);
-        queryClient.invalidateQueries({ queryKey: ["portal-documents"] });
+        queryClient.setQueryData<PortalDocumentsData>(["portal-documents"], (old) =>
+          old ? { ...old, docsData: [created, ...old.docsData] } : old,
+        );
       }
       notifySuccess(editingDoc ? "Documento actualizado" : "Documento creado");
       closeEditor();
@@ -200,7 +203,7 @@ export default function PortalDocumentsPage() {
         <h2>Documentos</h2>
       </div>
 
-      {error ? <p className="form-error">{error}</p> : null}
+      {error || loadError ? <p className="form-error" role="alert">{error || loadError}</p> : null}
 
       <article className="panel">
         <div className="panel-head">
@@ -218,11 +221,11 @@ export default function PortalDocumentsPage() {
         </div>
         {/* Filters */}
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center", marginBottom: 4 }}>
-          <select value={filterProjectId} onChange={(e) => setFilterProjectId(e.target.value)} style={{ flex: "1 1 180px" }}>
+          <select aria-label="Filtrar por proyecto" value={filterProjectId} onChange={(e) => setFilterProjectId(e.target.value)} style={{ flex: "1 1 180px", minWidth: 0 }}>
             <option value="">Todos los proyectos</option>
             {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
-          <select value={filterDocTypeId} onChange={(e) => setFilterDocTypeId(e.target.value)} style={{ flex: "1 1 180px" }}>
+          <select aria-label="Filtrar por tipo" value={filterDocTypeId} onChange={(e) => setFilterDocTypeId(e.target.value)} style={{ flex: "1 1 180px", minWidth: 0 }}>
             <option value="">Todos los tipos</option>
             {docTypes.map((dt) => <option key={dt.id} value={dt.id}>{dt.name}</option>)}
           </select>
@@ -232,21 +235,21 @@ export default function PortalDocumentsPage() {
             </button>
           )}
           <span style={{ color: "var(--muted)", fontSize: "0.78rem", marginLeft: "auto" }}>
-            {filteredDocs.length} documento{filteredDocs.length !== 1 ? "s" : ""}
+            {data ? `${filteredDocs.length} documento${filteredDocs.length !== 1 ? "s" : ""}` : ""}
           </span>
         </div>
 
         {isLoading ? (
-          <div className="empty-state">Cargando documentos...</div>
-        ) : filteredDocs.length === 0 ? (
-          <div className="empty-state">No hay documentos disponibles para los filtros seleccionados.</div>
+          <div className="empty-state">Cargando documentos…</div>
+        ) : loadError ? null : filteredDocs.length === 0 ? (
+          <div className="empty-state">{docs.length === 0 ? "Aún no hay documentos." : "Ningún documento con estos filtros."}</div>
         ) : (
           <div className="doc-grid">
             {filteredDocs.map((doc) => {
               const typeName  = docTypeMap.get(doc.doc_type_id) ?? "Documento";
               const { icon, color, bg } = fileIcon(typeName, doc.github_url);
               const statusInfo = STATUS_BADGE[doc.status] ?? { cls: "badge-draft", label: doc.status };
-              const isPdf = (doc.github_url ?? "").toLowerCase().includes(".pdf") || typeName.toLowerCase().includes("reporte") || typeName.toLowerCase().includes("contrato");
+              const isPdf = (doc.github_url ?? "").toLowerCase().includes(".pdf");
               return (
                 <article className="panel doc-card" key={doc.id}>
                   {/* Status badge — absolute top-right */}
@@ -259,13 +262,13 @@ export default function PortalDocumentsPage() {
                     </div>
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <p className="eyebrow" style={{ marginBottom: 2 }}>{typeName}</p>
-                      <h3 style={{ margin: 0, fontSize: "0.95rem", lineHeight: 1.3 }}>{doc.title}</h3>
+                      <h3 style={{ margin: 0, fontSize: "0.95rem", lineHeight: 1.3, overflowWrap: "anywhere" }}>{doc.title}</h3>
                     </div>
                   </div>
 
                   {/* Meta */}
                   <p className="doc-meta" style={{ marginTop: 0, fontSize: "0.78rem" }}>
-                    📁 {projectMap.get(doc.project_id) || `Proyecto #${doc.project_id}`}
+                    {projectMap.get(doc.project_id) || `Proyecto #${doc.project_id}`}
                   </p>
                   {doc.summary && <p className="doc-summary" style={{ fontSize: "0.82rem", margin: 0 }}>{doc.summary}</p>}
 
@@ -276,15 +279,15 @@ export default function PortalDocumentsPage() {
                   />
 
                   {/* Actions */}
-                  <div style={{ display: "flex", gap: 8, marginTop: "auto", paddingTop: 4 }}>
-                    {doc.github_url && (
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: "auto", paddingTop: 4 }}>
+                    {((doc.github_url && isPdf) || (!doc.github_url && doc.preview_md)) && (
                       <button className="button button-primary button-sm" type="button"
                         onClick={() => setPreviewDoc(doc)} style={{ flex: 1, gap: 5 }}>
-                        {isPdf ? "Ver documento" : <><ExternalLink size={12} /> Abrir</>}
+                        Ver documento
                       </button>
                     )}
                     {doc.github_url && !isPdf && (
-                      <a className="button button-secondary button-sm" href={doc.github_url} target="_blank" rel="noreferrer" style={{ gap: 5 }}>
+                      <a className="button button-primary button-sm" href={doc.github_url} target="_blank" rel="noreferrer" style={{ flex: 1, gap: 5 }}>
                         <ExternalLink size={12} /> Abrir
                       </a>
                     )}
@@ -351,7 +354,7 @@ export default function PortalDocumentsPage() {
           onClose={closeEditor}
         >
           <form className="entity-form" onSubmit={handleSubmit}>
-            <select value={formProjectId} onChange={(event) => setFormProjectId(event.target.value)} required>
+            <select aria-label="Proyecto" value={formProjectId} onChange={(event) => setFormProjectId(event.target.value)} required>
               <option value="">Selecciona un proyecto</option>
               {projects.map((project) => (
                 <option key={project.id} value={project.id}>
@@ -359,7 +362,7 @@ export default function PortalDocumentsPage() {
                 </option>
               ))}
             </select>
-            <select value={formDocTypeId} onChange={(event) => setFormDocTypeId(event.target.value)} required>
+            <select aria-label="Tipo de documento" value={formDocTypeId} onChange={(event) => setFormDocTypeId(event.target.value)} required>
               <option value="">Selecciona un tipo de documento</option>
               {docTypes.map((docType) => (
                 <option key={docType.id} value={docType.id}>
@@ -367,24 +370,24 @@ export default function PortalDocumentsPage() {
                 </option>
               ))}
             </select>
-            <input placeholder="Título" value={formTitle} onChange={(event) => setFormTitle(event.target.value)} required />
-            <input placeholder="Resumen corto" value={formSummary} onChange={(event) => setFormSummary(event.target.value)} />
-            <input placeholder="Link GitHub" value={formGithub} onChange={(event) => setFormGithub(event.target.value)} />
-            <textarea placeholder="Preview Markdown" value={formPreview} onChange={(event) => setFormPreview(event.target.value)} rows={6} />
+            <input aria-label="Título" placeholder="Título" value={formTitle} onChange={(event) => setFormTitle(event.target.value)} required />
+            <input aria-label="Resumen corto" placeholder="Resumen corto" value={formSummary} onChange={(event) => setFormSummary(event.target.value)} />
+            <input aria-label="Enlace del documento" placeholder="Enlace del documento" value={formGithub} onChange={(event) => setFormGithub(event.target.value)} />
+            <textarea aria-label="Vista previa en Markdown" placeholder="Vista previa en Markdown" value={formPreview} onChange={(event) => setFormPreview(event.target.value)} rows={6} />
             <div className="table-row table-row-wide">
-              <select value={formVisibility} onChange={(event) => setFormVisibility(event.target.value)}>
-                <option value="internal">Internal</option>
-                <option value="client">Client</option>
+              <select aria-label="Visibilidad" value={formVisibility} onChange={(event) => setFormVisibility(event.target.value)}>
+                <option value="internal">Interno</option>
+                <option value="client">Cliente</option>
               </select>
-              <select value={formStatus} onChange={(event) => setFormStatus(event.target.value)}>
-                <option value="draft">Draft</option>
-                <option value="active">Active</option>
-                <option value="archived">Archived</option>
+              <select aria-label="Estado" value={formStatus} onChange={(event) => setFormStatus(event.target.value)}>
+                <option value="draft">Borrador</option>
+                <option value="active">Activo</option>
+                <option value="archived">Archivado</option>
               </select>
             </div>
             <div className="panel-actions">
               <button className="button button-primary" type="submit" disabled={saving}>
-                {saving ? "Guardando..." : editingDoc ? "Actualizar" : "Crear"}
+                {saving ? "Guardando…" : editingDoc ? "Actualizar" : "Crear"}
               </button>
               <button className="button button-ghost" type="button" onClick={closeEditor}>
                 Cancelar

@@ -7,14 +7,14 @@ Ninja Dev es el área de desarrollo de software de Ninja Tech para pymes peruana
 | Si necesitas… | Abre |
 | --- | --- |
 | Llevar una solicitud hasta soporte | [01 · Flujo de trabajo](01-FLUJO-DE-TRABAJO.md) |
- Preparar una reunión y dejar acuerdos | [02 · Reuniones con el cliente](02-REUNIONES-CON-EL-CLIENTE.md) |
- Crear entregables con plantillas | [03 · Documentos del proyecto](03-DOCUMENTOS-DEL-PROYECTO.md) |
- Elegir tecnología y justificarla | [04 · Stack recomendado](04-STACK-RECOMENDADO.md) |
- Publicar, respaldar y volver atrás | [05 · Despliegues](05-DESPLIEGUES.md) |
- Usar asistentes de IA sin exponer al cliente | [06 · Uso de IA](06-USO-DE-IA.md) |
- Estimar esfuerzo y armar un cálculo | [07 · Estimación y costos](07-ESTIMACION-Y-COSTOS.md) |
- Definir alcance de un plan y mantenimiento | [08 · Planes de servicio](08-PLANES-DE-SERVICIO.md) |
- Priorizar funciones futuras de la plataforma | [09 · Módulos propuestos](09-MODULOS-PROPUESTOS.md) |
+| Preparar una reunión y dejar acuerdos | [02 · Reuniones con el cliente](02-REUNIONES-CON-EL-CLIENTE.md) |
+| Crear entregables con plantillas | [03 · Documentos del proyecto](03-DOCUMENTOS-DEL-PROYECTO.md) |
+| Elegir tecnología y justificarla | [04 · Stack recomendado](04-STACK-RECOMENDADO.md) |
+| Publicar, respaldar y volver atrás | [05 · Despliegues](05-DESPLIEGUES.md) |
+| Usar asistentes de IA sin exponer al cliente | [06 · Uso de IA](06-USO-DE-IA.md) |
+| Estimar esfuerzo y armar un cálculo | [07 · Estimación y costos](07-ESTIMACION-Y-COSTOS.md) |
+| Definir alcance de un plan y mantenimiento | [08 · Planes de servicio](08-PLANES-DE-SERVICIO.md) |
+| Priorizar funciones futuras de la plataforma | [09 · Módulos propuestos](09-MODULOS-PROPUESTOS.md) |
 
 ## Regla de uso
 

@@ -4,6 +4,7 @@ import { Suspense, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { AuditItem, DashboardUser, exportAuditLogs, getAuditLogs, getUsers } from "@/lib/api";
+import { GraficoBarras } from "@/components/ui/grafico-barras";
 import { QK } from "@/lib/query-keys";
 import { notifyError } from "@/lib/alerts";
 import { getAuditActionLabel, getAuditEntityLabel } from "@/lib/audit-labels";
@@ -12,6 +13,8 @@ const ACTION_BADGE: Record<string, string> = {
   "client.created":       "badge-active",
   "client.updated":       "badge-pending",
   "client.deleted":       "badge-rejected",
+  "client.access_granted": "badge-active",
+  "client.access_revoked": "badge-rejected",
   "user.created":         "badge-active",
   "user.updated":         "badge-pending",
   "user.deleted":         "badge-rejected",
@@ -54,6 +57,9 @@ function AuditPageWithSearchParams() {
   return <AuditPageInner key={searchParams.toString()} />;
 }
 
+/** Lo que cabe en una página del servidor. */
+const MAX_EVENTOS = 1000;
+
 function AuditPageInner() {
   const searchParams = useSearchParams();
   const [filterAction, setFilterAction] = useState("");
@@ -61,9 +67,9 @@ function AuditPageInner() {
   const [filterEntityId, setFilterEntityId] = useState(() => searchParams.get("entity_id") ?? "");
   const [exporting, setExporting] = useState<"pdf" | "xlsx" | null>(null);
 
-  const { data: items = [], error: itemsError } = useQuery<AuditItem[]>({
+  const { data: items = [], error: itemsError, isLoading } = useQuery<AuditItem[]>({
     queryKey: QK.auditLogs(),
-    queryFn: () => getAuditLogs(),
+    queryFn: () => getAuditLogs(MAX_EVENTOS),
   });
 
   const { data: users = [] } = useQuery<DashboardUser[]>({
@@ -87,6 +93,12 @@ function AuditPageInner() {
     .filter((i) => !filterEntityId || String(i.entity_id ?? "") === filterEntityId)
     .sort((a, b) => (b.created_at ?? "").localeCompare(a.created_at ?? "")),
   [items, filterAction, filterEntity, filterEntityId]);
+
+  const frecuentes = useMemo(() => {
+    const conteo = new Map<string, number>();
+    for (const i of filtered) conteo.set(i.action, (conteo.get(i.action) ?? 0) + 1);
+    return [...conteo].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([accion, valor]) => ({ nombre: getAuditActionLabel(accion), valor }));
+  }, [filtered]);
 
   async function handleExport(format: "pdf" | "xlsx") {
     setExporting(format);
@@ -116,18 +128,22 @@ function AuditPageInner() {
 
       {error && <p className="form-error">{error instanceof Error ? error.message : "No se pudo cargar auditoría"}</p>}
 
+      {items.length >= MAX_EVENTOS ? (
+        <p className="muted-small" style={{ margin: 0 }}>Se muestran los {MAX_EVENTOS} eventos más recientes. Filtra y exporta para ver los anteriores.</p>
+      ) : null}
+
       <article className="panel filters-panel">
         <div className="filters-grid">
-          <select value={filterAction} onChange={(e) => setFilterAction(e.target.value)}>
+          <select aria-label="Acción" value={filterAction} onChange={(e) => setFilterAction(e.target.value)}>
             <option value="">Todas las acciones</option>
             {actionTypes.map((a) => <option key={a} value={a}>{getAuditActionLabel(a)}</option>)}
           </select>
-          <select value={filterEntity} onChange={(e) => setFilterEntity(e.target.value)}>
+          <select aria-label="Entidad" value={filterEntity} onChange={(e) => setFilterEntity(e.target.value)}>
             <option value="">Todas las entidades</option>
             {entityTypes.map((e) => <option key={e} value={e}>{getAuditEntityLabel(e)}</option>)}
           </select>
           <input
-            placeholder="ID específico"
+            aria-label="ID de la entidad" placeholder="ID específico"
             value={filterEntityId}
             onChange={(e) => setFilterEntityId(e.target.value.replace(/\D/g, ""))}
           />
@@ -147,14 +163,22 @@ function AuditPageInner() {
         </p>
       </article>
 
+      {filtered.length > 0 && (
+        <GraficoBarras forma="filas" titulo="Acciones más frecuentes" descripcion="De los eventos cargados, con los filtros de arriba" unidad="Eventos" datos={frecuentes} />
+      )}
+
       <article className="panel">
-        {items.length === 0 ? (
+        {isLoading ? (
+          <div className="empty-state">Cargando eventos…</div>
+        ) : error ? (
+          <div className="empty-state">Sin datos: la consulta falló.</div>
+        ) : items.length === 0 ? (
           <div className="empty-state">No hay eventos registrados.</div>
         ) : filtered.length === 0 ? (
           <div className="empty-state">Sin eventos para los filtros seleccionados.</div>
         ) : (
           <div className="table-like">
-            <div className="table-row table-head" style={{ gridTemplateColumns: "140px auto 1fr auto auto" }}>
+            <div className="table-row table-head !grid-cols-[140px_200px_minmax(0,1fr)_70px_160px] max-[900px]:!hidden">
               <span>Fecha</span>
               <span>Acción</span>
               <span>Entidad</span>
@@ -162,7 +186,7 @@ function AuditPageInner() {
               <span>Usuario</span>
             </div>
             {filtered.map((item) => (
-              <div className="table-row" key={item.id} style={{ gridTemplateColumns: "140px auto 1fr auto auto" }}>
+              <div className="table-row items-center !grid-cols-[140px_200px_minmax(0,1fr)_70px_160px] max-[900px]:!grid-cols-1" key={item.id}>
                 <span style={{ color: "var(--muted)", fontSize: "0.78rem", whiteSpace: "nowrap" }}>
                   {formatTs(item.created_at)}
                 </span>

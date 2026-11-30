@@ -19,7 +19,6 @@ class ServiceRead(ORMModel):
 
 
 class ServiceCreate(ORMModel):
-    organization_id: int
     title: str = Field(min_length=2, max_length=120)
     slug: str = Field(min_length=2, max_length=120)
     category: str | None = Field(default=None, max_length=80)

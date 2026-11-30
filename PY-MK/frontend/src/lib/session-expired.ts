@@ -23,6 +23,22 @@ export class SessionExpiredError extends Error {
   }
 }
 
+/** Respuesta de error de la API, con su código HTTP. */
+export class ApiError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
+/**
+ * El servidor rechazó al usuario (cuenta desactivada, sin acceso). Un corte de red o
+ * un error 5xx no lo es: no dice nada de la sesión y no debe cerrarla.
+ */
+export function esRechazoDeSesion(err: unknown): boolean {
+  return err instanceof ApiError && (err.status === 401 || err.status === 403);
+}
+
 /** Varias peticiones en paralelo fallan a la vez: una sola navegación basta. */
 const VENTANA_MS = 3000;
 let ultimoAviso = 0;

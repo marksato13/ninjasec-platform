@@ -21,7 +21,7 @@ import {
 } from "@/lib/role-utils";
 import { QK } from "@/lib/query-keys";
 
-const STATUS_OPTIONS = ["active", "inactive", "suspended", "prospect", "churned"];
+const STATUS_OPTIONS = ["prospect", "active", "paused"];
 const SECTOR_OPTIONS = ["Finanzas", "Salud", "Educación", "Retail", "Manufactura", "Gobierno", "Tecnología", "Otro"];
 
 export default function ClientsPage() {
@@ -30,6 +30,8 @@ export default function ClientsPage() {
   const isAdmin      = currentUser?.role === "admin" || isSuperAdmin;
   const queryClient  = useQueryClient();
   const [createOpen, setCreateOpen]   = useState(false);
+  const [busqueda, setBusqueda] = useState("");
+  const [estado, setEstado] = useState("");
   const [editClient, setEditClient]   = useState<DashboardClient | null>(null);
   const [editForm, setEditForm]       = useState<Partial<DashboardClient>>({});
   const [editSaving, setEditSaving]   = useState(false);
@@ -101,6 +103,12 @@ export default function ClientsPage() {
     }
   }
 
+  const texto = busqueda.trim().toLowerCase();
+  const visibles = clients.filter((c) =>
+    (!estado || c.commercial_status === estado) &&
+    (!texto || [c.company_name, c.sector, c.city].some((v) => v?.toLowerCase().includes(texto))),
+  );
+
   return (
     <section className="page-stack">
       <div className="section-heading">
@@ -135,8 +143,19 @@ export default function ClientsPage() {
           action={isAdmin ? { label: "Nuevo cliente", onClick: () => setCreateOpen(true) } : undefined}
         />
       ) : (
+        <>
+        <article className="panel filters-panel">
+          <div className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr))]">
+            <input className="input" type="search" aria-label="Buscar cliente" placeholder="Buscar por empresa, sector o ciudad" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} />
+            <select className="input" aria-label="Estado del cliente" value={estado} onChange={(e) => setEstado(e.target.value)}>
+              <option value="">Todos los estados</option>
+              {STATUS_OPTIONS.map((s) => <option key={s} value={s}>{formatClientStatus(s)}</option>)}
+            </select>
+          </div>
+        </article>
+        {visibles.length === 0 && <div className="empty-state">Ningún cliente coincide con la búsqueda.</div>}
         <div className="card-grid">
-          {clients.map((client) => (
+          {visibles.map((client) => (
             <article className="card client-card" key={client.id}>
               <div className="card-header">
                 <div
@@ -154,22 +173,18 @@ export default function ClientsPage() {
                     {formatClientStatus(client.commercial_status)}
                   </span>
                   {(client.devices_count ?? 0) > 0 && (
-                    <span className="badge" title={`${client.devices_count} dispositivos monitoreados`} style={{ background: "rgba(59,130,246,0.15)", color: "#a8c9ff", border: "1px solid rgba(59,130,246,0.3)" }}>
+                    <span className="badge" title={`${client.devices_count} dispositivos monitoreados`} style={{ background: "rgba(59,130,246,0.15)", color: "var(--text)", border: "1px solid rgba(59,130,246,0.3)" }}>
                       <Server size={11} style={{ marginRight: 4 }} />{client.devices_count}
                     </span>
                   )}
                   {(client.open_tickets_count ?? 0) > 0 && (
-                    <span className="badge" title={`${client.open_tickets_count} tickets abiertos`} style={{ background: "rgba(251,191,36,0.15)", color: "#f5d063", border: "1px solid rgba(251,191,36,0.3)" }}>
+                    <span className="badge" title={`${client.open_tickets_count} tickets abiertos`} style={{ background: "rgba(251,191,36,0.15)", color: "var(--text)", border: "1px solid rgba(251,191,36,0.3)" }}>
                       <TicketIcon size={11} style={{ marginRight: 4 }} />{client.open_tickets_count}
                     </span>
                   )}
                 </div>
               </div>
               <div className="card-meta">
-                <div>
-                  <span className="card-label">Sector</span>
-                  <span>{client.sector || "—"}</span>
-                </div>
                 <div>
                   <span className="card-label">Tamaño</span>
                   <span>{client.size || "—"}</span>
@@ -185,10 +200,6 @@ export default function ClientsPage() {
                     ) : "—"}
                   </span>
                 </div>
-                <div>
-                  <span className="card-label">Estado</span>
-                  <span>{formatClientStatus(client.commercial_status)}</span>
-                </div>
               </div>
               <div className="card-actions">
                 <Link className="button button-secondary" href={`/dashboard/clients/${client.id}`}>
@@ -203,6 +214,7 @@ export default function ClientsPage() {
             </article>
           ))}
         </div>
+        </>
       )}
 
       {/* Modal: crear cliente */}
@@ -226,13 +238,13 @@ export default function ClientsPage() {
               value={editForm.company_name ?? ""}
               onChange={(e) => setEditForm((f) => ({ ...f, company_name: e.target.value }))}
             />
-            <select
+            <select aria-label="Estado comercial"
               value={editForm.commercial_status ?? ""}
               onChange={(e) => setEditForm((f) => ({ ...f, commercial_status: e.target.value }))}
             >
               {STATUS_OPTIONS.map((s) => <option key={s} value={s}>{formatClientStatus(s)}</option>)}
             </select>
-            <select
+            <select aria-label="Sector"
               value={editForm.sector ?? ""}
               onChange={(e) => setEditForm((f) => ({ ...f, sector: e.target.value }))}
             >

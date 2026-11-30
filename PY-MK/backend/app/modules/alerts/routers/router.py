@@ -4,15 +4,13 @@ from datetime import date, datetime, timedelta
 
 from app.core.time_utils import utcnow
 
-from fastapi import APIRouter, Depends, WebSocket, WebSocketDisconnect
-from jwt import PyJWTError
+from fastapi import APIRouter, Depends, HTTPException, WebSocket, WebSocketDisconnect
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
-from app.common.deps.auth import CurrentUser, require_roles
+from app.common.deps.auth import CurrentUser, get_current_user, require_roles
 from app.common.deps.database import get_db
-from app.core.security import decode_access_token
 from app.db.models.client_site import ClientSite
 from app.db.models.device import Device
 from app.db.models.enums import FindingSeverity, FindingStatus, RoleCode, TicketStatus
@@ -20,7 +18,6 @@ from app.db.models.integration import Integration
 from app.db.models.organization_alert_threshold import OrganizationAlertThreshold
 from app.db.models.security_review import ReviewFinding, ReviewRecommendation, SecurityReview
 from app.db.models.support_ticket import SupportTicket
-from app.db.repositories.users import UserRepository
 from app.db.session import SessionLocal
 from app.modules.alerts.schemas import (
     AlertItem,
@@ -216,6 +213,7 @@ def refresh_alerts(
 # ---------------------------------------------------------------------------
 
 _WS_POLL_SECONDS = 12
+_WS_AUTH_SECONDS = 5
 _ALLOWED_WS_ROLES = {
     RoleCode.SUPER_ADMIN.value,
     RoleCode.ADMIN.value,
@@ -224,29 +222,30 @@ _ALLOWED_WS_ROLES = {
 
 
 def _resolve_ws_user(token: str) -> CurrentUser | None:
-    """Misma validación que get_current_user(), pero sin Depends() --
-    un WebSocket no tiene header Authorization, el token llega por query
-    param (?token=) y se valida acá antes de aceptar la conexión."""
+    """Valida con get_current_user(), la misma regla que las rutas HTTP."""
     db = SessionLocal()
     try:
-        payload = decode_access_token(token)
-        email = payload.get("sub")
-        if not email:
-            return None
-        user = UserRepository(db).get_by_email(email)
-        if not user or not user.is_active or user.role_code.value not in _ALLOWED_WS_ROLES:
-            return None
-        return CurrentUser(
-            id=user.id,
-            organization_id=user.organization_id,
-            email=user.email,
-            role=user.role_code.value,
-            full_name=user.full_name,
-        )
-    except PyJWTError:
+        user = get_current_user(token=token, db=db)
+    except HTTPException:
         return None
     finally:
         db.close()
+    return user if user.role in _ALLOWED_WS_ROLES else None
+
+
+async def _recibir_token(websocket: WebSocket) -> str | None:
+    """Primer mensaje: {"type": "auth", "token": "..."}.
+
+    El token no va en la URL porque las URLs quedan en registros e historiales.
+    """
+    try:
+        mensaje = await asyncio.wait_for(websocket.receive_json(), _WS_AUTH_SECONDS)
+    except (TimeoutError, ValueError, KeyError):
+        return None
+    if not isinstance(mensaje, dict) or mensaje.get("type") != "auth":
+        return None
+    token = mensaje.get("token")
+    return token if isinstance(token, str) and token else None
 
 
 def _alert_signature(alerts: list[AlertItem]) -> tuple:
@@ -258,13 +257,17 @@ def _alert_signature(alerts: list[AlertItem]) -> tuple:
 
 
 @router.websocket("/ws")
-async def alerts_websocket(websocket: WebSocket, token: str, client_id: int | None = None):
-    current_user = await run_in_threadpool(_resolve_ws_user, token)
+async def alerts_websocket(websocket: WebSocket, client_id: int | None = None):
+    await websocket.accept()
+    try:
+        token = await _recibir_token(websocket)
+    except WebSocketDisconnect:
+        return
+    current_user = await run_in_threadpool(_resolve_ws_user, token) if token else None
     if not current_user:
         await websocket.close(code=4401)
         return
 
-    await websocket.accept()
     last_signature: tuple | None = None
     try:
         while True:

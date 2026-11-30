@@ -26,6 +26,10 @@ const topbarTitles: Record<string, { title: string; subtitle: string }> = {
   "/dashboard/reports":            { title: "Reportes",              subtitle: "Exportes y consolidados" },
   "/dashboard/leads":              { title: "Leads",                 subtitle: "Captación y seguimiento comercial" },
   "/dashboard/work-windows":       { title: "Ventanas de trabajo",   subtitle: "Cambios autorizados por el cliente" },
+  "/dashboard/work-requests":      { title: "Solicitudes",           subtitle: "Pedidos de trabajo y sus cotizaciones" },
+  "/dashboard/quotes":             { title: "Cotización",            subtitle: "Ítems, vigencia y decisión" },
+  "/dashboard/work-orders":        { title: "Órdenes de trabajo",    subtitle: "Asignación, avance y cierre" },
+  "/dashboard/mis-ordenes":        { title: "Mis órdenes",           subtitle: "Lo que tienes que atender" },
   "/dashboard/mis-tareas":         { title: "Mis tareas",            subtitle: "Lo que tienes asignado" },
   "/dashboard/perfil":             { title: "Tu perfil",             subtitle: "Datos y contraseña" },
   "/dashboard/services":           { title: "Servicios",             subtitle: "Catálogo de servicios activos" },
@@ -40,7 +44,7 @@ const topbarTitles: Record<string, { title: string; subtitle: string }> = {
   "/dashboard/netdoctor":          { title: "NetDoctor",             subtitle: "Diagnóstico guiado de red" },
   "/dashboard/catalog-devices":    { title: "Catálogo de equipos",   subtitle: "Modelos, precios y ciclo de vida" },
   "/dashboard/hardening":          { title: "Hardening",             subtitle: "Evaluación de configuración" },
-  "/dashboard/soc-report":         { title: "Informe SOC",           subtitle: "Resumen para el cliente" },
+  "/dashboard/soc-report":         { title: "Informe SOC",           subtitle: "Índice de salud por cliente" },
   "/dashboard/formacion":          { title: "Formación",             subtitle: "Rutas hacia una certificación" },
   "/dashboard/settings":           { title: "Configuración",         subtitle: "Ajustes del sistema" },
 };
@@ -65,7 +69,7 @@ export function Topbar({ user, onMenuClick }: TopbarProps) {
         <button
           className="sidebar-toggle topbar-menu"
           type="button"
-          aria-label="Colapsar menu"
+          aria-label="Abrir o cerrar el menú"
           onClick={onMenuClick}
         >
           <span />
@@ -73,7 +77,7 @@ export function Topbar({ user, onMenuClick }: TopbarProps) {
           <span />
         </button>
         <div className="topbar__title">
-          <h2>{copy.title}</h2>
+          <h1>{copy.title}</h1>
           <span className="topbar__subtitle">{copy.subtitle}</span>
         </div>
       </div>
@@ -86,7 +90,7 @@ export function Topbar({ user, onMenuClick }: TopbarProps) {
           <Link className="user-chip" href="/dashboard/perfil" title="Tu perfil y contraseña">
             <span
               className="profile-avatar"
-              style={{ background: `hsl(${(user.name?.charCodeAt(0) ?? 200) % 360}, 50%, 40%)` }}
+              style={{ background: `hsl(${(user.name?.charCodeAt(0) ?? 200) % 360}, 50%, 30%)` }}
             >
               {getInitials(user.name || user.email)}
             </span>

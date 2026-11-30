@@ -16,7 +16,7 @@ import s from "@/components/ninja-dev/ninja-dev.module.css";
  */
 export default function MisSistemasPage() {
   const { data, isLoading, error } = useQuery({ queryKey: QK.clientSystems(undefined), queryFn: () => getClientSystems() });
-  const { data: desp } = useQuery({ queryKey: QK.deployments({}), queryFn: () => getDeployments({}) });
+  const { data: desp, isLoading: cargandoVersiones, error: errorVersiones } = useQuery({ queryKey: QK.deployments({}), queryFn: () => getDeployments({}) });
 
   const sistemas = data?.systems ?? [];
   const versiones = desp?.deployments ?? [];
@@ -36,7 +36,7 @@ export default function MisSistemasPage() {
       {isLoading ? (
         <div className="empty-state">Cargando…</div>
       ) : error ? (
-        <div className="empty-state">No se pudieron cargar tus sistemas: {mensajeError(error)}</div>
+        <div className="empty-state" role="alert">No se pudieron cargar tus sistemas: {mensajeError(error)}</div>
       ) : sistemas.length === 0 ? (
         <div className="empty-state">
           <AppWindow size={20} style={{ opacity: 0.6 }} />
@@ -91,7 +91,11 @@ export default function MisSistemasPage() {
             )}
 
             <h4 style={{ margin: "18px 0 6px", fontSize: "0.9rem" }}>Versiones publicadas</h4>
-            {suyas.length === 0 ? (
+            {cargandoVersiones ? (
+              <p className={s.vacio}>Cargando versiones…</p>
+            ) : errorVersiones ? (
+              <p className="form-error" role="alert">No se pudieron cargar las versiones.</p>
+            ) : suyas.length === 0 ? (
               <p className={s.vacio}>Todavía no hay versiones publicadas.</p>
             ) : suyas.map((d) => (
               <div key={d.id} className={s.item}>

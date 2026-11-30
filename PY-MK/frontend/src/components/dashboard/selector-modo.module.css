@@ -2,7 +2,7 @@
    violeta propio, el mismo que usa el tema "ninja-dev" del sistema visual. */
 .grupo {
   --linea-sec: var(--security, #10b981);
-  --linea-dev: #8b5cf6;
+  --linea-dev: var(--violeta);
   display: inline-flex;
   align-items: center;
   gap: 2px;

@@ -1,6 +1,7 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import type { KeyboardEvent, ReactNode } from "react";
 
 type ModalProps = {
   isOpen: boolean;
@@ -10,21 +11,90 @@ type ModalProps = {
   footer?: ReactNode;
 };
 
-export function Modal({ isOpen, title, onClose, children, footer }: ModalProps) {
-  if (!isOpen) return null;
+const ENFOCABLES =
+  'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex^="-"])';
+
+export function Modal({ isOpen, ...props }: ModalProps) {
+  return isOpen ? <ModalAbierto {...props} /> : null;
+}
+
+/*
+ * No usa <dialog>: su capa superior taparía las confirmaciones de SweetAlert2 que
+ * se abren sobre un modal. El teclado se atiende dentro del modal y no en el
+ * documento, para que Escape en una confirmación no cierre también lo de debajo.
+ */
+function ModalAbierto({ title, onClose, children, footer }: Omit<ModalProps, "isOpen">) {
+  const tituloId = useId();
+  const dialogo = useRef<HTMLDivElement>(null);
+  const pulsadoEnFondo = useRef(false);
+  // Se guarda al montar, antes de que un campo con autoFocus se lleve el foco.
+  const [origen] = useState(() => (typeof document === "undefined" ? null : document.activeElement));
+
+  useEffect(() => {
+    const nodo = dialogo.current;
+    if (nodo && !nodo.contains(document.activeElement)) nodo.focus({ preventScroll: true });
+    return () => {
+      const activo = document.activeElement;
+      const focoPerdido = !activo || activo === document.body || nodo?.contains(activo);
+      if (focoPerdido && origen instanceof HTMLElement && origen.isConnected) origen.focus({ preventScroll: true });
+    };
+  }, [origen]);
+
+  // Al guardar, el botón se deshabilita y el foco cae en el body: ahí no llega el
+  // onKeyDown del modal. Con una confirmación abierta el foco está en ella, no en el body.
+  useEffect(() => {
+    function alPerderFoco(event: globalThis.KeyboardEvent) {
+      if (event.target !== document.body || event.defaultPrevented) return;
+      const abiertos = document.querySelectorAll(".modal");
+      if (abiertos[abiertos.length - 1] !== dialogo.current) return;
+      if (event.key === "Escape") onClose();
+      if (event.key === "Tab") {
+        event.preventDefault();
+        dialogo.current?.focus();
+      }
+    }
+    document.addEventListener("keydown", alPerderFoco);
+    return () => document.removeEventListener("keydown", alPerderFoco);
+  }, [onClose]);
+
+  function alPulsarTecla(event: KeyboardEvent) {
+    if (event.key !== "Escape" || event.defaultPrevented || event.nativeEvent.isComposing) return;
+    event.stopPropagation();
+    onClose();
+  }
+
+  function enfocarUltimo() {
+    const visibles = Array.from(dialogo.current?.querySelectorAll<HTMLElement>(ENFOCABLES) ?? []).filter(
+      (el) => el.getClientRects().length > 0,
+    );
+    (visibles.at(-1) ?? dialogo.current)?.focus();
+  }
 
   return (
-    <div className="modal-backdrop" role="presentation" onClick={onClose}>
+    <div
+      className="modal-backdrop"
+      role="presentation"
+      onKeyDown={alPulsarTecla}
+      // Arrastrar desde un campo hasta el fondo, al seleccionar texto, no cierra.
+      onPointerDown={(event) => { pulsadoEnFondo.current = event.target === event.currentTarget; }}
+      onClick={(event) => {
+        event.stopPropagation();
+        if (event.target === event.currentTarget && pulsadoEnFondo.current) onClose();
+      }}
+    >
+      <div className="modal-borde" tabIndex={0} onFocus={enfocarUltimo} />
       <div
+        ref={dialogo}
         className="modal"
         role="dialog"
         aria-modal="true"
-        aria-label={title || "Dialogo"}
-        onClick={(event) => event.stopPropagation()}
+        aria-labelledby={title ? tituloId : undefined}
+        aria-label={title ? undefined : "Diálogo"}
+        tabIndex={-1}
       >
         <div className="modal-header">
           <div>
-            {title ? <h3>{title}</h3> : null}
+            {title ? <h3 id={tituloId}>{title}</h3> : null}
           </div>
           <button className="button button-ghost button-icon" type="button" onClick={onClose} aria-label="Cerrar">
             <svg viewBox="0 0 24 24" className="icon" aria-hidden="true">
@@ -35,6 +105,7 @@ export function Modal({ isOpen, title, onClose, children, footer }: ModalProps) 
         <div className="modal-body">{children}</div>
         {footer ? <div className="modal-footer">{footer}</div> : null}
       </div>
+      <div className="modal-borde" tabIndex={0} onFocus={() => dialogo.current?.focus()} />
     </div>
   );
 }

@@ -13,7 +13,7 @@ export function SiteFooter() {
       <div className="site-footer__inner">
         <div>
           <Image className="site-footer__logo" src="/brand/logo-ninja-tech.webp" alt="Ninja Tech" width={180} height={180} />
-          <h3>Ninja Tech</h3>
+          <h2 className="titulo-panel">Ninja Tech</h2>
           <p>
             {conApi
               ? "Plataforma y firma tecnológica orientada a integraciones API, reporting automatizado, dashboards y servicios especializados para infraestructura y ciberseguridad."
@@ -22,20 +22,20 @@ export function SiteFooter() {
         </div>
 
         <div>
-          <h4>Enlaces</h4>
+          <h3 className="text-[1em]">Enlaces</h3>
           <ul>
             <li><Link href="/servicios">Servicios</Link></li>
             <li><Link href="/proyectos">Proyectos</Link></li>
             {/* La solucion describe conectores por API: va con la capsula. */}
-            {conApi && <li><Link href="/solucion">Solucion</Link></li>}
-            <li><Link href="/agenda-demo">{conApi ? "Agenda Demo" : "Agenda reunión"}</Link></li>
-            <li><Link href="/colabora">Colabora</Link></li>
+            {conApi && <li><Link href="/solucion">Solución</Link></li>}
+            <li><Link href="/contacto">Contacto</Link></li>
+            {capsulaActiva("colabora") && <li><Link href="/colabora">Colabora</Link></li>}
           </ul>
         </div>
 
         {redes.length > 0 && (
           <div>
-            <h4>Síguenos</h4>
+            <h3 className="text-[1em]">Síguenos</h3>
             <ul>
               {redes.map((r) => (
                 <li key={r.nombre}>

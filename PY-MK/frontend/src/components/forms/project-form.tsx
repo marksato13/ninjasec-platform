@@ -96,7 +96,7 @@ export function ProjectForm({ onCreated }: ProjectFormProps) {
       return;
     }
 
-    const parsedClientId = Number(values.clientId);
+    const parsedClientId = values.clientId ? Number(values.clientId) : null;
     const parsedProjectTypeId = Number(values.projectTypeId);
     const parsedServiceId = values.serviceId ? Number(values.serviceId) : null;
     const parsedProductId = values.productId ? Number(values.productId) : null;
@@ -174,15 +174,15 @@ export function ProjectForm({ onCreated }: ProjectFormProps) {
       </div>
 
       <input placeholder="Nombre" {...register("name")} required />
-      <select {...register("clientId")} required>
-        <option value="">Selecciona un cliente</option>
+      <select aria-label="Cliente" {...register("clientId")}>
+        <option value="">Sin cliente por ahora</option>
         {clients.map((client) => (
           <option key={client.id} value={client.id}>
             {client.company_name}
           </option>
         ))}
       </select>
-      <select {...register("projectTypeId")} required>
+      <select aria-label="Tipo de proyecto" {...register("projectTypeId")} required>
         <option value="">Selecciona tipo de proyecto</option>
         {projectTypes.map((type) => (
           <option key={type.id} value={type.id}>
@@ -198,7 +198,7 @@ export function ProjectForm({ onCreated }: ProjectFormProps) {
           </option>
         ))}
       </select>
-      <select {...register("serviceId")}>
+      <select aria-label="Servicio" {...register("serviceId")}>
         <option value="">Selecciona un servicio (opcional)</option>
         {services.map((service) => (
           <option key={service.id} value={service.id}>
@@ -206,7 +206,7 @@ export function ProjectForm({ onCreated }: ProjectFormProps) {
           </option>
         ))}
       </select>
-      <select {...register("productId")}>
+      <select aria-label="Producto" {...register("productId")}>
         <option value="">Selecciona un producto (opcional)</option>
         {products.map((product) => (
           <option key={product.id} value={product.id}>
@@ -215,16 +215,16 @@ export function ProjectForm({ onCreated }: ProjectFormProps) {
         ))}
       </select>
       <textarea placeholder="Descripción" {...register("description")} rows={4} />
-      <select {...register("status")}>
+      <select aria-label="Estado" {...register("status")}>
         {statusOptions.map((option) => (
           <option key={option.value} value={option.value}>
             {option.label}
           </option>
         ))}
       </select>
-      <div className="table-row table-row-wide">
-        <input type="date" {...register("startDate")} />
-        <input type="date" {...register("endDate")} />
+      <div className="form-grid form-grid--2">
+        <label className="muted-small">Inicio<input type="date" {...register("startDate")} /></label>
+        <label className="muted-small">Fin previsto<input type="date" {...register("endDate")} /></label>
       </div>
       {firstError ? <p className="form-error">{firstError}</p> : null}
       <button className="button button-primary" type="submit" disabled={isSubmitting}>
