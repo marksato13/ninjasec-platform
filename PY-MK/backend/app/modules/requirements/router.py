@@ -56,7 +56,7 @@ Tipo = Literal["funcional", "no_funcional", "regla", "fuera"]
 Prioridad = Literal["imprescindible", "despues"]
 
 
-class ResumenIn(BaseModel):
+class RequisitosResumenIn(BaseModel):
     summary: str | None = Field(default=None, max_length=4000)
 
     @field_validator("summary")
@@ -79,7 +79,7 @@ class _Textos(BaseModel):
         return v
 
 
-class ItemIn(_Textos):
+class RequisitoIn(_Textos):
     kind: Tipo
     title: str = Field(max_length=200)
     detail: str | None = Field(default=None, max_length=4000)
@@ -87,7 +87,7 @@ class ItemIn(_Textos):
     source_note: str | None = Field(default=None, max_length=500)
 
 
-class ItemUpdate(_Textos):
+class RequisitoUpdate(_Textos):
     """Sin `kind`: el código lleva su prefijo y no debe cambiar de significado."""
 
     title: str | None = Field(default=None, max_length=200)
@@ -97,7 +97,7 @@ class ItemUpdate(_Textos):
     source_note: str | None = Field(default=None, max_length=500)
 
 
-class DecisionIn(BaseModel):
+class RequisitosDecisionIn(BaseModel):
     decision: Literal["aprobado", "observado"]
     note: str | None = Field(default=None, max_length=1000)
 
@@ -107,7 +107,7 @@ class DecisionIn(BaseModel):
         return _sin_secretos(v)
 
 
-class ItemClienteOut(BaseModel):
+class RequisitoClienteOut(BaseModel):
     id: int
     code: str
     kind: str
@@ -117,11 +117,11 @@ class ItemClienteOut(BaseModel):
     position: int
 
 
-class ItemEquipoOut(ItemClienteOut):
+class RequisitoEquipoOut(RequisitoClienteOut):
     source_note: str | None
 
 
-class VersionClienteOut(BaseModel):
+class RequisitosVersionClienteOut(BaseModel):
     id: int
     number: int
     status: str
@@ -129,28 +129,28 @@ class VersionClienteOut(BaseModel):
     client_note: str | None
     sent_at: datetime | None
     decided_at: datetime | None
-    items: list[ItemClienteOut]
+    items: list[RequisitoClienteOut]
 
 
-class VersionEquipoOut(VersionClienteOut):
+class RequisitosVersionEquipoOut(RequisitosVersionClienteOut):
     sent_by: int | None
     decided_by: int | None
     created_by: int | None
     created_at: datetime
-    items: list[ItemEquipoOut]
+    items: list[RequisitoEquipoOut]
 
 
-class VistaClienteOut(BaseModel):
+class RequisitosClienteOut(BaseModel):
     project_id: int
     can_write: bool
     can_send: bool
     can_decide: bool
     approved_number: int | None
-    versions: list[VersionClienteOut]
+    versions: list[RequisitosVersionClienteOut]
 
 
-class VistaEquipoOut(VistaClienteOut):
-    versions: list[VersionEquipoOut]
+class RequisitosEquipoOut(RequisitosClienteOut):
+    versions: list[RequisitosVersionEquipoOut]
 
 
 _NADA = HTTPException(status.HTTP_404_NOT_FOUND, "Requirement version not found")
@@ -210,7 +210,7 @@ def _item(db: Session, user: CurrentUser, item_id: int) -> tuple[RequirementItem
     return i, v, p
 
 
-def _vista(db: Session, user: CurrentUser, p: Project) -> VistaClienteOut | VistaEquipoOut:
+def _vista(db: Session, user: CurrentUser, p: Project) -> RequisitosClienteOut | RequisitosEquipoOut:
     equipo = _equipo(user)
     stmt = select(RequirementVersion).where(RequirementVersion.project_id == p.id)
     if not equipo:
@@ -224,13 +224,13 @@ def _vista(db: Session, user: CurrentUser, p: Project) -> VistaClienteOut | Vist
         ):
             por_version[i.version_id].append(i)
     aprobadas = [v.number for v in versiones if v.status == "aprobado"]
-    modelo_v, modelo_i = (VersionEquipoOut, ItemEquipoOut) if equipo else (VersionClienteOut, ItemClienteOut)
+    modelo_v, modelo_i = (RequisitosVersionEquipoOut, RequisitoEquipoOut) if equipo else (RequisitosVersionClienteOut, RequisitoClienteOut)
     filas = []
     for v in versiones:
         datos = {c: getattr(v, c) for c in modelo_v.model_fields if c != "items"}
         datos["items"] = [modelo_i.model_validate(i, from_attributes=True) for i in por_version[v.id]]
         filas.append(modelo_v(**datos))
-    return (VistaEquipoOut if equipo else VistaClienteOut)(
+    return (RequisitosEquipoOut if equipo else RequisitosClienteOut)(
         project_id=p.id,
         can_write=equipo,
         can_send=user.role in _ADMINS,
@@ -251,13 +251,13 @@ def _auditar(db: Session, user: CurrentUser, v: RequirementVersion, accion: str,
     )
 
 
-@router.get("/projects/{project_id}", response_model=VistaEquipoOut | VistaClienteOut)
+@router.get("/projects/{project_id}", response_model=RequisitosEquipoOut | RequisitosClienteOut)
 def ver_requisitos(project_id: int, user: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)):
     return _vista(db, user, _proyecto(db, user, project_id))
 
 
-@router.post("/projects/{project_id}/versions", response_model=VistaEquipoOut, status_code=status.HTTP_201_CREATED)
-def abrir_version(project_id: int, payload: ResumenIn, user: CurrentUser = Depends(get_current_user),
+@router.post("/projects/{project_id}/versions", response_model=RequisitosEquipoOut, status_code=status.HTTP_201_CREATED)
+def abrir_version(project_id: int, payload: RequisitosResumenIn, user: CurrentUser = Depends(get_current_user),
                   db: Session = Depends(get_db)):
     p = _proyecto(db, user, project_id)
     _solo_equipo(user)
@@ -287,8 +287,8 @@ def abrir_version(project_id: int, payload: ResumenIn, user: CurrentUser = Depen
     return _vista(db, user, p)
 
 
-@router.put("/versions/{version_id}", response_model=VistaEquipoOut)
-def editar_resumen(version_id: int, payload: ResumenIn, user: CurrentUser = Depends(get_current_user),
+@router.put("/versions/{version_id}", response_model=RequisitosEquipoOut)
+def editar_resumen(version_id: int, payload: RequisitosResumenIn, user: CurrentUser = Depends(get_current_user),
                    db: Session = Depends(get_db)):
     v, p = _version(db, user, version_id)
     _solo_equipo(user)
@@ -298,7 +298,7 @@ def editar_resumen(version_id: int, payload: ResumenIn, user: CurrentUser = Depe
     return _vista(db, user, p)
 
 
-@router.delete("/versions/{version_id}", response_model=VistaEquipoOut)
+@router.delete("/versions/{version_id}", response_model=RequisitosEquipoOut)
 def quitar_borrador(version_id: int, user: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)):
     """Devuelve la vista (no 204): el cliente HTTP del panel siempre espera JSON."""
     v, p = _version(db, user, version_id)
@@ -313,7 +313,7 @@ def quitar_borrador(version_id: int, user: CurrentUser = Depends(get_current_use
     return _vista(db, user, p)
 
 
-@router.post("/versions/{version_id}/send", response_model=VistaEquipoOut)
+@router.post("/versions/{version_id}/send", response_model=RequisitosEquipoOut)
 def enviar(version_id: int, user: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)):
     v, p = _version(db, user, version_id)
     if user.role not in _ADMINS:
@@ -330,8 +330,8 @@ def enviar(version_id: int, user: CurrentUser = Depends(get_current_user), db: S
     return _vista(db, user, p)
 
 
-@router.post("/versions/{version_id}/decision", response_model=VistaClienteOut)
-def decidir(version_id: int, payload: DecisionIn, user: CurrentUser = Depends(get_current_user),
+@router.post("/versions/{version_id}/decision", response_model=RequisitosClienteOut)
+def decidir(version_id: int, payload: RequisitosDecisionIn, user: CurrentUser = Depends(get_current_user),
             db: Session = Depends(get_db)):
     v, p = _version(db, user, version_id)
     if user.role != _CLIENTE:
@@ -348,8 +348,8 @@ def decidir(version_id: int, payload: DecisionIn, user: CurrentUser = Depends(ge
     return _vista(db, user, p)
 
 
-@router.post("/versions/{version_id}/items", response_model=VistaEquipoOut, status_code=status.HTTP_201_CREATED)
-def crear_item(version_id: int, payload: ItemIn, user: CurrentUser = Depends(get_current_user),
+@router.post("/versions/{version_id}/items", response_model=RequisitosEquipoOut, status_code=status.HTTP_201_CREATED)
+def crear_item(version_id: int, payload: RequisitoIn, user: CurrentUser = Depends(get_current_user),
                db: Session = Depends(get_db)):
     v, p = _version(db, user, version_id)
     _solo_equipo(user)
@@ -372,8 +372,8 @@ def crear_item(version_id: int, payload: ItemIn, user: CurrentUser = Depends(get
     return _vista(db, user, p)
 
 
-@router.put("/items/{item_id}", response_model=VistaEquipoOut)
-def editar_item(item_id: int, payload: ItemUpdate, user: CurrentUser = Depends(get_current_user),
+@router.put("/items/{item_id}", response_model=RequisitosEquipoOut)
+def editar_item(item_id: int, payload: RequisitoUpdate, user: CurrentUser = Depends(get_current_user),
                 db: Session = Depends(get_db)):
     i, v, p = _item(db, user, item_id)
     _solo_equipo(user)
@@ -388,7 +388,7 @@ def editar_item(item_id: int, payload: ItemUpdate, user: CurrentUser = Depends(g
     return _vista(db, user, p)
 
 
-@router.delete("/items/{item_id}", response_model=VistaEquipoOut)
+@router.delete("/items/{item_id}", response_model=RequisitosEquipoOut)
 def quitar_item(item_id: int, user: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)):
     i, v, p = _item(db, user, item_id)
     _solo_equipo(user)
