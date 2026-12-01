@@ -119,6 +119,7 @@ LIBRES = frozenset({
     "study_plans", "study_modules", "compliance_frameworks", "compliance_controls", "hardening_rules", "threats",
     "vulnerabilities", "netdoctor_issues", "catalog_devices", "catalog_device_links", "catalog_device_summaries",
     "cve_inventory_cache", "ip_reputation_cache", "solutions",
+    "workflow_template_versions", "workflow_template_steps",
 })
 
 _T = Base.metadata.tables

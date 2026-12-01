@@ -30,6 +30,7 @@ SE_CONSERVAN = frozenset({
     "doc_types", "nav_visibility", "organization_alert_thresholds", "study_plans", "study_modules",
     "compliance_frameworks", "compliance_controls", "hardening_rules", "threats", "vulnerabilities", "netdoctor_issues",
     "catalog_devices", "catalog_device_links", "catalog_device_summaries", "cve_inventory_cache", "ip_reputation_cache",
+    "workflow_template_versions", "workflow_template_steps",
 })
 
 # Se vacían. La prueba exige que toda tabla nueva entre en una de las dos listas.

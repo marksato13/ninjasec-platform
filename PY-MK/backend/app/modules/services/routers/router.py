@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.common.deps.auth import CurrentUser, get_current_user_optional, require_roles
@@ -12,6 +13,7 @@ from app.db.models.project import Project
 from app.db.models.project_type import ProjectType
 from app.db.models.service import Service
 from app.db.models.service_request import ServiceRequest
+from app.db.models.workflow_template import WorkflowTemplateVersion
 from app.db.models.enums import ProjectStatus, RoleCode, ServiceRequestStatus
 from app.db.repositories.base import Repository
 from app.modules.audit.services.audit_service import AuditService
@@ -86,8 +88,15 @@ def delete_service(
         raise HTTPException(status_code=404, detail="Service not found")
     if service.organization_id != current_user.organization_id:
         raise HTTPException(status_code=404, detail="Service not found")
+    en_uso = "Ese servicio está en uso: desactívalo en lugar de borrarlo"
+    if db.scalar(select(WorkflowTemplateVersion.id).where(WorkflowTemplateVersion.service_id == service_id).limit(1)):
+        raise HTTPException(status_code=409, detail=en_uso)
     db.delete(service)
-    db.flush()
+    try:
+        db.flush()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=409, detail=en_uso) from None
     AuditService(db).record(
         current_user.organization_id,
         "service.deleted",
