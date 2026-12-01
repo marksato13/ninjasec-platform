@@ -129,6 +129,8 @@ export function Requisitos({ projectId, modo }: { projectId: number; modo: "equi
     mutationFn: ({ hacer }: { hacer: () => Promise<VistaRequisitos>; hecho: string; alTerminar?: () => void }) => hacer(),
     onSuccess: (v, { hecho, alTerminar }) => {
       queryClient.setQueryData(clave, v);
+      queryClient.invalidateQueries({ queryKey: QK.acceptanceCoverage(projectId) });
+      if (modo === "equipo") queryClient.invalidateQueries({ queryKey: QK.acceptance(projectId) });
       notifySuccess(hecho);
       alTerminar?.();
     },
