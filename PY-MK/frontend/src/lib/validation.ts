@@ -11,7 +11,7 @@ export const userFormSchema = z
   .object({
     fullName: z.string().min(2, "Ingresa el nombre completo"),
     email: z.string().email("Correo invalido"),
-    password: z.string().min(6, "Minimo 6 caracteres"),
+    password: z.string().min(8, "Mínimo 8 caracteres").max(128, "Máximo 128 caracteres"),
     role: z.enum(["admin", "collaborator", "client"]),
     jobTitle: z.string().optional(),
     customJobTitle: z.string().optional(),

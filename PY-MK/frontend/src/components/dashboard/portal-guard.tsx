@@ -37,6 +37,10 @@ export function PortalGuard({ children }: { children: ReactNode }) {
     async function validate() {
       try {
         const me = await getMe();
+        if (me.must_change_password) {
+          router.replace("/clave");
+          return;
+        }
         if (!isPortalRole(me.role)) {
           router.replace("/dashboard");
           return;
