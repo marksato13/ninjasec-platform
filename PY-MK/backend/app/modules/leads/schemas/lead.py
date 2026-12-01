@@ -16,6 +16,7 @@ class LeadRead(ORMModel):
     phone: str | None = None
     message: str | None = None
     converted_client_id: int | None = None
+    line_id: int | None = None
     created_at: datetime | None = None
 
 
