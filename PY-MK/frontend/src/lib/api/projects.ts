@@ -53,3 +53,11 @@ export type RelacionProyecto = { id: number; kind: TipoRelacion; label: string; 
 export async function getProjectLinks(id: number): Promise<RelacionProyecto[]> { return request<RelacionProyecto[]>(`/projects/${id}/links`); }
 export async function createProjectLink(id: number, datos: { to_project_id: number; kind: TipoRelacion; note: string | null }): Promise<RelacionProyecto> { return request<RelacionProyecto>(`/projects/${id}/links`, { method: "POST", body: JSON.stringify(datos) }); }
 export async function deleteProjectLink(id: number, linkId: number): Promise<void> { return request<void>(`/projects/${id}/links/${linkId}`, { method: "DELETE" }); }
+
+/** Repositorios donde se trabaja el proyecto. El cliente no los ve. */
+export type RepositorioProyecto = { id: number; name: string; url: string };
+export const getProjectRepositories = (projectId: number) => request<RepositorioProyecto[]>(`/projects/${projectId}/repositories`);
+export const createProjectRepository = (projectId: number, d: { name: string; url: string }) =>
+  request<RepositorioProyecto>(`/projects/${projectId}/repositories`, { method: "POST", body: JSON.stringify(d) });
+export const deleteProjectRepository = (projectId: number, id: number) =>
+  request<void>(`/projects/${projectId}/repositories/${id}`, { method: "DELETE" });

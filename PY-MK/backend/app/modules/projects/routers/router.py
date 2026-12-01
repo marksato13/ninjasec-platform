@@ -35,6 +35,7 @@ _CON_DATOS = {
     "payment_milestones": "pagos", "acceptance_cases": "pruebas de aceptación",
     "requirement_versions": "requisitos", "work_windows": "ventanas", "project_updates": "avances",
     "project_requirements": "habilidades", "project_recommendations": "recomendaciones", "project_devices": "equipos",
+    "project_repositories": "repositorios",
 }
 
 

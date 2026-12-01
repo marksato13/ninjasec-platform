@@ -161,6 +161,7 @@ export const QK = {
   tareasPorValidar: ()                         => ["growth", "pending-tasks"]     as const,
 
   solutions:        ()                         => ["solutions"]                   as const,
+  projectRepositories: (id: number)            => ["project-repositories", id]    as const,
   ideas:            ()                         => ["project-ideas"]               as const,
   relatedProjects:  (id: number)               => ["solutions", "related", id]    as const,
 
