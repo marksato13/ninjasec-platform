@@ -5,6 +5,7 @@ import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 
 import { createUser, DashboardUser, getMe } from "@/lib/api";
+import { getStoredUser } from "@/lib/auth";
 import { notifyError, notifySuccess } from "@/lib/alerts";
 import { JOB_TITLE_OPTIONS } from "@/lib/constants";
 import { userFormSchema, type UserFormValues } from "@/lib/validation";
@@ -33,6 +34,8 @@ export function UserForm({ onCreated }: UserFormProps) {
   });
 
   const [organizationId, setOrganizationId] = useState<number | null>(null);
+  const esSuperAdmin = getStoredUser()?.role === "super_admin";
+  const rol = useWatch({ control, name: "role" });
   const jobTitleValue = useWatch({ control, name: "jobTitle" });
   const firstError = useMemo(() => Object.values(errors)[0]?.message, [errors]);
 
@@ -86,10 +89,12 @@ export function UserForm({ onCreated }: UserFormProps) {
       </select>
       {jobTitleValue === "Otro" ? <input placeholder="Especifica el cargo" {...register("customJobTitle")} /> : null}
       <select aria-label="Rol" {...register("role")}>
-        <option value="admin">Admin</option>
-        <option value="collaborator">Collaborator</option>
-        <option value="client">Client</option>
+        {esSuperAdmin ? <option value="admin">Admin</option> : null}
+        <option value="collaborator">Colaborador</option>
+        <option value="client">Cliente</option>
       </select>
+      {!esSuperAdmin && rol === "collaborator" ? <p className="muted-small">Quedará en tus líneas.</p> : null}
+      {!esSuperAdmin && rol === "client" ? <p className="muted-small">Después dale acceso a su empresa desde la ficha del cliente.</p> : null}
       {firstError ? <p className="form-error">{firstError}</p> : null}
       <button className="button button-primary" type="submit" disabled={isSubmitting}>
         {isSubmitting ? "Guardando..." : "Crear usuario"}

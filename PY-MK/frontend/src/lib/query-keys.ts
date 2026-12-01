@@ -77,6 +77,7 @@ export const QK = {
   projectTeamCerts: (id: number)               => ["certifications", "project", id] as const,
 
   // Menus editables por rol
+  misLineas:       ()                          => ["business-lines", "me", getStoredUser()?.id ?? null] as const,
   navMe:           ()                          => ["nav", "me", getStoredUser()?.id ?? null] as const,
   navConfig:       ()                          => ["nav", "config"]              as const,
   businessLines:   ()                          => ["business-lines"]             as const,

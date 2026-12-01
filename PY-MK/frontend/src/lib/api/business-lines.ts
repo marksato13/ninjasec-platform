@@ -37,6 +37,11 @@ export async function getAlcanceUsuario(userId: number): Promise<AlcanceUsuario>
   return request<AlcanceUsuario>(`/business-lines/access/${userId}/clients`);
 }
 
+/** Las líneas encendidas de quien pregunta. */
+export async function getMisLineas(): Promise<LineaNegocio[]> {
+  return request<LineaNegocio[]>("/business-lines/me");
+}
+
 export async function getLineas(): Promise<LineaNegocio[]> {
   return request<LineaNegocio[]>("/business-lines/");
 }
@@ -62,7 +67,7 @@ export async function setAccesoLineas(userId: number, lineIds: number[]): Promis
 }
 
 export type Clasificado = {
-  entity: "client" | "project" | "service" | "lead" | "request" | "ticket";
+  entity: "client" | "project" | "service" | "lead" | "request" | "ticket" | "application";
   id: number;
   name: string;
   line_ids: number[];

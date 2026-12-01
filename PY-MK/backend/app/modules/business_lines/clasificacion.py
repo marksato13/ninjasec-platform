@@ -12,7 +12,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import delete, select
+from sqlalchemy import delete, or_, select
 from sqlalchemy.orm import Session
 
 from app.common.deps.auth import CurrentUser, require_roles
@@ -20,6 +20,7 @@ from app.common.deps.database import get_db
 from app.db.models.business_line import BusinessLine, ClientLine
 from app.db.models.client import Client
 from app.db.models.enums import RoleCode
+from app.db.models.job_application import JobApplication
 from app.db.models.lead import Lead
 from app.db.models.project import Project
 from app.db.models.service import Service
@@ -31,7 +32,7 @@ router = APIRouter(prefix="/business-lines/classification", tags=["business-line
 
 _SUPER_ADMIN = require_roles(RoleCode.SUPER_ADMIN.value)
 
-Entidad = Literal["client", "project", "service", "lead", "request", "ticket"]
+Entidad = Literal["client", "project", "service", "lead", "request", "ticket", "application"]
 
 _MODELOS = {
     "client": (Client, Client.company_name),
@@ -40,6 +41,7 @@ _MODELOS = {
     "lead": (Lead, Lead.contact_name),
     "request": (WorkRequest, WorkRequest.title),
     "ticket": (SupportTicket, SupportTicket.title),
+    "application": (JobApplication, JobApplication.full_name),
 }
 
 
@@ -54,6 +56,14 @@ class LineasIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     line_ids: list[int] = Field(max_length=100)
+
+
+def _de_la_organizacion(modelo, org: int):
+    if modelo is JobApplication:
+        # No lleva organización: es de la de su línea. Sin línea, de quien la clasifique.
+        return or_(modelo.line_id.is_(None), modelo.line_id.in_(
+            select(BusinessLine.id).where(BusinessLine.organization_id == org)))
+    return modelo.organization_id == org
 
 
 def _lineas_actuales(db: Session, entity: str, fila) -> list[int]:
@@ -72,7 +82,7 @@ def listar(user: CurrentUser = Depends(_SUPER_ADMIN), db: Session = Depends(get_
     for entity, (modelo, nombre) in _MODELOS.items():
         columna = modelo.id if entity == "client" else modelo.line_id
         for id_, texto, linea in db.execute(select(modelo.id, nombre, columna).where(
-                modelo.organization_id == user.organization_id).order_by(nombre, modelo.id)):
+                _de_la_organizacion(modelo, user.organization_id)).order_by(nombre, modelo.id)):
             ids = de_cliente.get(id_, []) if entity == "client" else [linea] if linea else []
             salida.append(ClasificadoOut(entity=entity, id=id_, name=texto, line_ids=ids))
     return sorted(salida, key=lambda x: bool(x.line_ids))
@@ -85,7 +95,7 @@ def clasificar(
 ):
     modelo, nombre = _MODELOS[entity]
     fila = db.scalar(select(modelo).where(
-        modelo.id == entity_id, modelo.organization_id == user.organization_id).with_for_update())
+        modelo.id == entity_id, _de_la_organizacion(modelo, user.organization_id)).with_for_update())
     if fila is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No encontrado")
     ids = set(payload.line_ids)
