@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 
 from app.common.deps.auth import CurrentUser, get_current_user_optional, require_roles
 from app.common.deps.database import get_db
+from app.common.modulos_persona import apagados
 from app.common.rate_limit import rate_limit
 from app.db.models.client import Client
 from app.db.models.client_profile import ClientProfile
@@ -45,6 +46,8 @@ def list_services(
         stmt = stmt.where(Service.active.is_(True), Service.is_public.is_(True))
         if current_user is not None:
             stmt = stmt.where(Service.organization_id == current_user.organization_id)
+    if current_user is not None and "services" in apagados(db, current_user):
+        return [ServiceRead(id=s.id, title=s.title, slug="", is_public=s.is_public, active=s.active) for s in db.scalars(stmt)]
     return [ServiceRead.model_validate(item) for item in db.scalars(stmt).all()]
 
 

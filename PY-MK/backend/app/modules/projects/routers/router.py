@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.common.deps.auth import CurrentUser, require_roles
 from app.common.deps.database import get_db
+from app.common.modulos_persona import apagados
 from app.db.models.area import Area
 from app.db.models.client import Client
 from app.db.models.client_profile import ClientProfile
@@ -68,6 +69,8 @@ def list_projects(
         stmt = select(Project).where(
             Project.organization_id == current_user.organization_id
         )
+    if "projects" in apagados(db, current_user):
+        return [ProjectRead(id=p.id, organization_id=p.organization_id, name=p.name, status="") for p in db.scalars(stmt)]
     return [ProjectRead.model_validate(item) for item in db.scalars(stmt).all()]
 
 
