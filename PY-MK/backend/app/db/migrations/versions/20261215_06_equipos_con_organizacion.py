@@ -6,7 +6,7 @@ si un equipo apunta a dos organizaciones distintas o si no se puede saber cuál
 es la suya habiendo más de una. Al revertirla se pierde la organización de los equipos sin enlaces.
 
 Revision ID: 20261215_06
-Revises: 20261215_05
+Revises: 20261215_07
 """
 
 from __future__ import annotations
@@ -15,7 +15,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "20261215_06"
-down_revision: str | None = "20261215_05"
+down_revision: str | None = "20261215_07"
 branch_labels = None
 depends_on = None
 
