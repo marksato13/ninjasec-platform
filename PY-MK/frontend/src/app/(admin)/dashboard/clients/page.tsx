@@ -90,6 +90,10 @@ export default function ClientsPage() {
 
   async function handleSaveEdit() {
     if (!editClient) return;
+    if (editForm.tax_id && editForm.tax_id.length !== 11) {
+      notifyError("El RUC tiene 11 dígitos", "Corrígelo o déjalo vacío.");
+      return;
+    }
     setEditSaving(true);
     try {
       const updated = await updateClient(editClient.id, editForm);
@@ -246,9 +250,9 @@ export default function ClientsPage() {
               onChange={(e) => setEditForm((f) => ({ ...f, legal_name: e.target.value }))}
             />
             <input
-              aria-label="RUC" placeholder="RUC, 11 dígitos" inputMode="numeric" maxLength={11}
+              aria-label="RUC" placeholder="RUC, 11 dígitos" inputMode="numeric"
               value={editForm.tax_id ?? ""}
-              onChange={(e) => setEditForm((f) => ({ ...f, tax_id: e.target.value.replace(/\D/g, "") }))}
+              onChange={(e) => setEditForm((f) => ({ ...f, tax_id: e.target.value.replace(/\D/g, "").slice(0, 11) }))}
             />
             <select aria-label="Estado comercial"
               value={editForm.commercial_status ?? ""}

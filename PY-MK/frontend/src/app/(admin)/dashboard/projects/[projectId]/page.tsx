@@ -406,12 +406,6 @@ export default function ProjectDetailPage() {
         ))}
       </div>
 
-      {activeTab === "info" && isAdminRole(getStoredUser()?.role ?? "") ? (
-        <>
-          <RelacionesProyecto projectId={projectId} />
-          <ProyectosRelacionados projectId={projectId} />
-        </>
-      ) : null}
       {activeTab === "info" ? (
         <article className="panel">
           <div className="panel-head">
@@ -536,6 +530,12 @@ export default function ProjectDetailPage() {
         </article>
       ) : null}
 
+      {activeTab === "info" && isAdminRole(getStoredUser()?.role ?? "") ? (
+        <>
+          <RelacionesProyecto projectId={projectId} />
+          <ProyectosRelacionados projectId={projectId} />
+        </>
+      ) : null}
       {activeTab === "members" ? (
         <article className="panel">
           <div className="panel-head">

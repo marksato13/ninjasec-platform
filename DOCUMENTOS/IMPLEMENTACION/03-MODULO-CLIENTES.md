@@ -110,3 +110,4 @@
 | ~~03-P-04~~ | ~~Tab Revisiones — hallazgos por revisión~~ | ✅ **Implementado**: `findings_count` y `critical_findings_count` en `SecurityReviewRead`, columna en UI |
 | ~~03-P-05~~ | ~~`deleteClient()` sin botón en UI~~ | ✅ **Implementado** en sesión anterior |
 | ~~03-P-06~~ | ~~Crear migración Alembic para los campos city/country~~ | ✅ **Resuelto** (verificado 2026-08-06): `app/db/migrations/versions/20260522_01_pending_schema_updates.py:27-30` agrega `clients.city` y `clients.country` con guarda `_has_column()` idempotente |
+| ~~03-P-07~~ | ~~Nombre, razón social y RUC editables; alta sin correo~~ | ✅ **Implementado** (2026-12-01): `legal_name` y `tax_id` (migración `20261210_01`). Además el nombre editado no se guardaba, el alta exigía correo aunque quedara vacío, y guardaba el contacto en «tamaño» y su correo en «notas»: ahora crea el contacto |
