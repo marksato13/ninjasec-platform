@@ -34,7 +34,7 @@ SE_CONSERVAN = frozenset({
 
 # Se vacían. La prueba exige que toda tabla nueva entre en una de las dos listas.
 SE_VACIAN = frozenset({
-    "acceptance_cases", "application_assignments", "application_attachments", "application_events", "application_notes",
+    "acceptance_case_requirements", "acceptance_cases", "application_assignments", "application_attachments", "application_events", "application_notes",
     "application_reviews", "architecture_elements", "architecture_models", "architecture_relationships", "audit_logs",
     "audits", "client_contacts", "client_lines", "client_control_status", "client_profiles", "client_services", "client_sites",
     "client_system_deployments", "client_system_environments", "client_systems", "clients", "collaborator_profiles",

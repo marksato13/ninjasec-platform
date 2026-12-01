@@ -45,7 +45,7 @@ from app.db.models.project_tracking import ProjectDevice, ProjectUpdate
 from app.db.models.payment_milestone import PaymentMilestone
 from app.db.models.client_system import ClientSystem, ClientSystemEnvironment
 from app.db.models.client_system_deployment import ClientSystemDeployment
-from app.db.models.acceptance_case import AcceptanceCase
+from app.db.models.acceptance_case import AcceptanceCase, AcceptanceCaseRequirement
 from app.db.models.requirement_version import RequirementItem, RequirementVersion
 from app.db.models.project_type import ProjectType
 from app.db.models.report import Report

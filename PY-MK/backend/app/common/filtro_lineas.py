@@ -41,6 +41,7 @@ CON_LINEA = frozenset({"projects", "project_ideas", "leads", "work_requests", "s
 # Se ven si se ve aquello a lo que apuntan.
 POR_PADRE: dict[str, tuple[str, str]] = {
     "acceptance_cases": ("project_id", "projects"),
+    "acceptance_case_requirements": ("case_id", "acceptance_cases"),
     "payment_milestones": ("project_id", "projects"),
     "project_devices": ("project_id", "projects"),
     "project_docs": ("project_id", "projects"),

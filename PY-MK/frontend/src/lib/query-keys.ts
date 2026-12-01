@@ -105,6 +105,7 @@ export const QK = {
   clientSystem:    (id: number)                => ["client-systems", "detail", id] as const,
   deployments:     (f?: object)               => ["deployments", f]             as const,
   acceptance:      (projectId: number)         => ["acceptance", projectId]      as const,
+  acceptanceCoverage: (projectId: number)      => ["acceptance-coverage", projectId] as const,
   levantamiento:   (projectId: number)         => ["levantamiento", projectId]   as const,
 
   // Docs
