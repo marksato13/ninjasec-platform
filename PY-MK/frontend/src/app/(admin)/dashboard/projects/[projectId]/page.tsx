@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Pencil, Users } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -373,7 +373,7 @@ export default function ProjectDetailPage() {
           <div className="card-meta">
             <div>
               <span className="card-label">Cliente</span>
-              <span>{nombreDe(clientMap, project.client_id, clientsError, "Sin cliente")}</span>
+              <span>{project.client_id && !clientsError ? clientMap.get(project.client_id) ?? "Cliente de otra línea" : nombreDe(clientMap, project.client_id, clientsError, "Sin cliente")}</span>
             </div>
             <div>
               <span className="card-label">Tipo</span>
