@@ -40,7 +40,7 @@ export type UserEditFormValues = z.infer<typeof userEditFormSchema>;
 export const clientFormSchema = z.object({
   companyName: z.string().min(2, "Ingresa el nombre de la empresa"),
   contactName: z.string().optional(),
-  contactEmail: z.string().email("Correo invalido").optional(),
+  contactEmail: z.string().email("Correo inválido").or(z.literal("")).optional(),
   sector: z.string().optional(),
   city: z.string().optional(),
   country: z.string().optional(),
@@ -81,10 +81,16 @@ export const projectFormSchema = z
 export type ProjectFormValues = z.infer<typeof projectFormSchema>;
 
 export const projectEditFormSchema = z.object({
+  name: z.string().trim().min(2, "Escribe el nombre").max(160, "El nombre es muy largo"),
   status: z.enum(["planning", "active", "paused", "completed"]),
-  description: z.string().optional(),
+  description: z.string().trim().max(255, "La descripción admite 255 caracteres").optional(),
   startDate: z.string().optional(),
   endDate: z.string().optional(),
-});
+  budgetLabel: z.string().trim().max(80, "El presupuesto admite 80 caracteres").optional(),
+  projectTypeId: z.string().optional(),
+  areaId: z.string().optional(),
+  serviceId: z.string().optional(),
+  productId: z.string().optional(),
+}).refine((v) => v.serviceId || v.productId, { message: "Elige un servicio o un producto", path: ["serviceId"] });
 
 export type ProjectEditFormValues = z.infer<typeof projectEditFormSchema>;

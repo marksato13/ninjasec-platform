@@ -42,6 +42,7 @@ import { getStatusBadgeClass } from "@/lib/role-utils";
 import { getDocStatusLabel, getProjectStatusLabel } from "@/lib/labels";
 import { Modal } from "@/components/ui/modal";
 import { ProyectosRelacionados } from "@/components/proyectos/proyectos-relacionados";
+import { RelacionesProyecto } from "@/components/proyectos/relaciones";
 import { PrepararDocumento } from "@/components/docs/preparar-documento";
 import { ControlDocumento } from "@/components/docs/control-documento";
 import { WorkWindowsBoard } from "@/components/work-windows/work-windows-board";
@@ -76,6 +77,21 @@ const ASSIGNMENT_LABEL: Record<string, string> = { manual: "Manual", suggested: 
 function nombreDe(mapa: Map<number, string>, id: number | null | undefined, fallo: boolean, vacio: string) {
   if (!id) return vacio;
   return mapa.get(id) ?? (fallo ? "No se pudo cargar" : `#${id}`);
+}
+
+function valoresEdicion(p: ProjectItem) {
+  const id = (n?: number | null) => (n ? String(n) : "");
+  return {
+    name: p.name,
+    description: p.description ?? "",
+    startDate: p.start_date ?? "",
+    endDate: p.end_date ?? "",
+    budgetLabel: p.budget_label ?? "",
+    projectTypeId: id(p.project_type_id),
+    areaId: id(p.area_id),
+    serviceId: id(p.service_id),
+    productId: id(p.product_id),
+  };
 }
 
 function fecha(valor?: string | null) {
@@ -208,12 +224,7 @@ export default function ProjectDetailPage() {
     formState: { errors: editErrors, isSubmitting: editSubmitting },
   } = useForm<ProjectEditFormValues>({
     resolver: zodResolver(projectEditFormSchema),
-    defaultValues: {
-      status: "planning",
-      description: "",
-      startDate: "",
-      endDate: "",
-    },
+    defaultValues: { name: "", status: "planning" },
   });
   const firstEditError = useMemo(() => Object.values(editErrors)[0]?.message, [editErrors]);
 
@@ -222,10 +233,8 @@ export default function ProjectDetailPage() {
     const allowedStatuses = new Set(statusOptions.map((option) => option.value));
     const normalizedStatus = allowedStatuses.has(project.status) ? (project.status as ProjectEditFormValues["status"]) : "planning";
     resetEdit({
+      ...valoresEdicion(project),
       status: normalizedStatus,
-      description: project.description ?? "",
-      startDate: project.start_date ?? "",
-      endDate: project.end_date ?? "",
     });
   }, [project, resetEdit]);
 
@@ -234,10 +243,8 @@ export default function ProjectDetailPage() {
     const allowedStatuses = new Set(statusOptions.map((option) => option.value));
     const normalizedStatus = allowedStatuses.has(project.status) ? (project.status as ProjectEditFormValues["status"]) : "planning";
     resetEdit({
+      ...valoresEdicion(project),
       status: normalizedStatus,
-      description: project.description ?? "",
-      startDate: project.start_date ?? "",
-      endDate: project.end_date ?? "",
     });
     setEditMode(false);
   }
@@ -328,13 +335,21 @@ export default function ProjectDetailPage() {
 
   async function handleUpdate(values: ProjectEditFormValues) {
     try {
+      const id = (v?: string) => (v ? Number(v) : null);
       const updated = await updateProject(projectId, {
+        name: values.name,
         status: values.status,
         description: values.description?.trim() || null,
         start_date: values.startDate || null,
         end_date: values.endDate || null,
+        budget_label: values.budgetLabel?.trim() || null,
+        project_type_id: id(values.projectTypeId),
+        area_id: id(values.areaId),
+        service_id: id(values.serviceId),
+        product_id: id(values.productId),
       });
       setProject(updated);
+      queryClient.invalidateQueries({ queryKey: QK.projects() });
       setEditMode(false);
       notifySuccess("Proyecto actualizado");
     } catch (err) {
@@ -391,9 +406,6 @@ export default function ProjectDetailPage() {
         ))}
       </div>
 
-      {activeTab === "info" && isAdminRole(getStoredUser()?.role ?? "") ? (
-        <ProyectosRelacionados projectId={projectId} />
-      ) : null}
       {activeTab === "info" ? (
         <article className="panel">
           <div className="panel-head">
@@ -440,6 +452,10 @@ export default function ProjectDetailPage() {
               <span>{nombreDe(productMap, project.product_id, productsError, "Sin producto")}</span>
             </div>
             <div>
+              <span className="card-label">Presupuesto</span>
+              <span>{project.budget_label || "Sin definir"}</span>
+            </div>
+            <div>
               <span className="card-label">Inicio</span>
               <span>{fecha(project.start_date)}</span>
             </div>
@@ -454,6 +470,36 @@ export default function ProjectDetailPage() {
           </div>
           {editMode ? (
             <form className="entity-form" onSubmit={handleSubmitEdit(handleUpdate)}>
+              <label>Nombre<input {...registerEdit("name")} required maxLength={160} /></label>
+              <label>
+                Tipo
+                <select {...registerEdit("projectTypeId")}>
+                  <option value="">Sin cambiar</option>
+                  {projectTypes.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+                </select>
+              </label>
+              <label>
+                Área
+                <select {...registerEdit("areaId")}>
+                  <option value="">Sin cambiar</option>
+                  {areas.filter((x) => x.is_active || x.id === project.area_id).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+                </select>
+              </label>
+              <label>
+                Servicio
+                <select {...registerEdit("serviceId")}>
+                  <option value="">Ninguno</option>
+                  {services.map((x) => <option key={x.id} value={x.id}>{x.title}</option>)}
+                </select>
+              </label>
+              <label>
+                Producto
+                <select {...registerEdit("productId")}>
+                  <option value="">Ninguno</option>
+                  {products.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+                </select>
+              </label>
+              <label>Presupuesto<input {...registerEdit("budgetLabel")} maxLength={80} /></label>
               <select aria-label="Estado" {...registerEdit("status")}>
                 {statusOptions.map((option) => (
                   <option key={option.value} value={option.value}>
@@ -484,6 +530,12 @@ export default function ProjectDetailPage() {
         </article>
       ) : null}
 
+      {activeTab === "info" && isAdminRole(getStoredUser()?.role ?? "") ? (
+        <>
+          <RelacionesProyecto projectId={projectId} />
+          <ProyectosRelacionados projectId={projectId} />
+        </>
+      ) : null}
       {activeTab === "members" ? (
         <article className="panel">
           <div className="panel-head">
