@@ -46,6 +46,7 @@ import { RelacionesProyecto } from "@/components/proyectos/relaciones";
 import { RepositoriosProyecto } from "@/components/proyectos/repositorios";
 import { PlanProyecto } from "@/components/proyectos/plan";
 import { Evidencias } from "@/components/proyectos/evidencias";
+import { ProjectWorkOrders } from "@/components/ordenes/project-work-orders";
 import { PrepararDocumento } from "@/components/docs/preparar-documento";
 import { ControlDocumento } from "@/components/docs/control-documento";
 import { WorkWindowsBoard } from "@/components/work-windows/work-windows-board";
@@ -426,6 +427,7 @@ export default function ProjectDetailPage() {
         </article>
       ) : null}
 
+      {activeTab === "info" ? <ProjectWorkOrders projectId={projectId} /> : null}
       {activeTab === "info" && isAdminRole(getStoredUser()?.role ?? "") ? (
         <>
           <RelacionesProyecto projectId={projectId} />

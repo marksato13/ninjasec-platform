@@ -1,4 +1,4 @@
-import { request } from "./client";
+import { buildQuery, request } from "./client";
 
 /**
  * Solicitudes, cotizaciones y órdenes de trabajo (planificación 36).
@@ -45,6 +45,7 @@ export type Orden = {
 export type OrdenDetalle = Orden & {
   items: { kind: TipoItem; description: string; quantity: string }[]; events: EventoTrabajo[];
 };
+export type WorkOrderProject = { id: number; name: string };
 
 const enviar = <T>(ruta: string, cuerpo?: unknown, method = "POST") =>
   request<T>(ruta, { method, ...(cuerpo === undefined ? {} : { body: JSON.stringify(cuerpo) }) });
@@ -65,7 +66,13 @@ export const decideQuote = (id: number, decision: "approved" | "rejected", note?
 export const newQuoteVersion = (id: number) => enviar<CotizacionDetalle>(`/quotes/${id}/versions`);
 
 export const getWorkOrders = () => request<Orden[]>("/work-orders");
+export const getProjectWorkOrders = (projectId: number, signal?: AbortSignal) =>
+  request<Orden[]>(`/work-orders${buildQuery({ project_id: projectId })}`, { signal });
 export const getWorkOrder = (id: number) => request<OrdenDetalle>(`/work-orders/${id}`);
+export const getWorkOrderProjects = (id: number, signal?: AbortSignal) =>
+  request<WorkOrderProject[]>(`/work-orders/${id}/projects`, { signal });
+export const setWorkOrderProjects = (id: number, projectIds: number[]) =>
+  enviar<WorkOrderProject[]>(`/work-orders/${id}/projects`, { project_ids: projectIds }, "PUT");
 export const assignWorkOrder = (id: number, p: { assigned_to: number; scheduled_for: string | null }) =>
   enviar<OrdenDetalle>(`/work-orders/${id}/assign`, p);
 export const moveWorkOrder = (

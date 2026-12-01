@@ -36,6 +36,55 @@
 .totales { display: grid; gap: 4px; justify-items: end; font-variant-numeric: tabular-nums; }
 .historial { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
 .historial li { display: grid; gap: 2px; padding-left: 12px; border-left: 2px solid var(--line); min-width: 0; }
+
+.relatedPanel, .pickerForm {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--text);
+}
+.relatedHeading, .pickerActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.relatedHeading h3, .relatedPanel p, .pickerForm p { margin: 0; }
+.relatedList { list-style: none; margin: 0; padding: 0; }
+.relatedList li + li { border-top: 1px solid var(--line); }
+.relatedLink, .orderTitle, .projectOption { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.relatedLink { padding: 6px 4px; color: var(--text); text-decoration: underline; }
+.relatedLink:hover { background: var(--row-hover); }
+.relatedLink svg, .projectOption input { flex: none; }
+.orderLink { justify-content: space-between; flex-wrap: wrap; }
+.orderStatus {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 2px 8px;
+  background: var(--panel-strong);
+  font-size: 0.8125rem;
+}
+.relatedPanel .target, .relatedLink, .projectOption, .projectSearch, .projectPicker :global(.modal-header .button-icon) {
+  min-height: 44px;
+  min-width: 44px;
+}
+.relatedPanel .target { max-width: 100%; white-space: normal; }
+.relatedLink:focus-visible, .relatedPanel .target:focus-visible,
+.projectSearch:focus-visible, .projectOption:has(input:focus-visible), .projectPicker :global(.modal-header .button-icon:focus-visible) {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+.projectOptions { min-width: 0; margin: 0; padding: 4px; border: 0; }
+.projectOptions legend { padding: 0; font-weight: 600; }
+.projectOption { cursor: pointer; padding: 4px; }
+.projectOption input[type="checkbox"] { width: 18px; height: 18px; margin: 0; }
+.projectSearch { padding: 6px 10px; border: 1px solid var(--muted); border-radius: 8px; background: var(--panel-strong); }
+.pickerActions { justify-content: flex-end; }
+.relatedError { color: var(--danger); }
+
 @media (max-width: 760px) {
   .item { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .item > :first-child, .ancho { grid-column: 1 / -1; }
