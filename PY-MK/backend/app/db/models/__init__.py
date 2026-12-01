@@ -61,6 +61,7 @@ from app.db.models.security_review import (
 )
 from app.db.models.business_line import BusinessLine, UserLine
 from app.db.models.growth import LevelChange, TaskReview
+from app.db.models.solution import Solution, SolutionLead, SolutionProject
 from app.db.models.nav_visibility import NavVisibility
 from app.db.models.service import Service
 from app.db.models.service_request import ServiceRequest

@@ -121,7 +121,7 @@ export default function LeadsPipelinePage() {
     if (!selectedLead) return;
     setEditSaving(true);
     try {
-      const updated = await updateLead(selectedLead.id, editForm);
+      const updated = await updateLead(selectedLead.id, { ...editForm, email: editForm.email || undefined });
       queryClient.setQueryData<LeadItem[]>(QK.leads(), (prev = []) =>
         prev.map((l) => l.id === updated.id ? updated : l)
       );
@@ -211,7 +211,7 @@ export default function LeadsPipelinePage() {
     <section className="page-stack">
       {/* Header */}
       <div className="section-heading">
-        <div><p className="eyebrow">CRM</p><h2>Pipeline de leads</h2></div>
+        <div><p className="eyebrow">CRM</p><h2>Posibles clientes</h2></div>
         {isAdmin && (
           <button className="button button-primary" type="button" onClick={() => setCreateOpen(true)}>
             <Plus size={14} /> Nuevo lead
@@ -393,7 +393,7 @@ export default function LeadsPipelinePage() {
                         {/* Contact info */}
                         <div style={{ display: "flex", flexDirection: "column", gap: 2, marginBottom: 8 }}>
                           <div style={{ display: "flex", alignItems: "center", gap: 4, color: "var(--muted)", fontSize: "0.73rem" }}>
-                            <Mail size={10} /> {lead.email}
+                            <Mail size={10} /> {lead.email || "Sin correo"}
                           </div>
                           {lead.phone && (
                             <div style={{ display: "flex", alignItems: "center", gap: 4, color: "var(--muted)", fontSize: "0.73rem" }}>
