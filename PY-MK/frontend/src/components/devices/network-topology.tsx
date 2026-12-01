@@ -1,5 +1,7 @@
 "use client";
 
+import { ConMarca } from "@/components/ui/marca-icono";
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Background,
@@ -255,7 +257,7 @@ export function NetworkTopology({ clientId }: { clientId?: number }) {
             <div><dt>Tipo</dt><dd>{selected.device_type || "Otro"}</dd></div>
             <div><dt>Estado</dt><dd>{selected.status}</dd></div>
             <div><dt>Criticidad</dt><dd>{selected.criticality || "Sin clasificar"}</dd></div>
-            <div><dt>Fabricante</dt><dd>{[selected.vendor, selected.model].filter(Boolean).join(" · ") || "—"}</dd></div>
+            <div><dt>Fabricante</dt><dd>{selected.vendor ? <ConMarca nombre={[selected.vendor, selected.model].filter(Boolean).join(" · ")} marca={selected.vendor} size={14} /> : selected.model || "—"}</dd></div>
             <div><dt>Responsable</dt><dd>{selected.responsible_user_name || "—"}</dd></div>
             {!isClient && <div><dt>Dirección IP</dt><dd>{selected.ip_address || "—"}</dd></div>}
           </dl>
@@ -282,7 +284,7 @@ export function NetworkTopology({ clientId }: { clientId?: number }) {
         }
       >
         {pendingConnection && (
-          <div className="form-grid">
+          <div className="entity-form">
             <label>
               Origen
               <select value={pendingConnection.source} onChange={(e) => setPendingConnection((p) => p && { ...p, source: e.target.value })}>

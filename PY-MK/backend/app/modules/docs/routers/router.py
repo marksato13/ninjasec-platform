@@ -1,9 +1,11 @@
 import json
+from typing import Literal
 
 from app.core.time_utils import utcnow
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
 from fastapi.responses import FileResponse
+from pydantic import BaseModel, ConfigDict
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -23,7 +25,9 @@ from app.db.models.enums import (
 from app.db.models.project import Project
 from app.db.models.project_doc import ProjectDoc
 from app.db.models.project_member import ProjectMember
+from app.modules.acceptance.acta import acta_vigente, tipo_de_acta
 from app.modules.audit.services.audit_service import AuditService
+from app.modules.docs.plantillas import COMERCIALES, TIPOS_COMERCIALES, TITULOS, FaltaDato, crear_desde_plantilla
 from app.modules.docs.schemas import (
     DocTypeCreate,
     DocTypeRead,
@@ -54,6 +58,11 @@ def _get_project_member(
     )
 
 
+def _comercial(db: Session, doc_type_id: int) -> bool:
+    """Lleva montos: es de los admins y, una vez publicado, del cliente."""
+    return db.scalar(select(DocType.name).where(DocType.id == doc_type_id)) in TIPOS_COMERCIALES
+
+
 def _reabrir_decision(doc: ProjectDoc) -> None:
     """Una version nueva del documento anula la decision del cliente sobre la anterior."""
     doc.client_decision = None
@@ -78,7 +87,7 @@ def _get_accessible_doc(
             raise HTTPException(status_code=404, detail="Document not found")
     elif current_user.role == RoleCode.COLLABORATOR.value:
         member = _get_project_member(db, project.id, current_user.id)
-        if not member or (write and not member.can_publish_docs):
+        if not member or (write and not member.can_publish_docs) or _comercial(db, doc.doc_type_id):
             raise HTTPException(status_code=404, detail="Document not found")
     else:
         profile = _get_client_profile(db, current_user.id)
@@ -140,6 +149,9 @@ def update_doc_type(
     if not doc_type:
         raise HTTPException(status_code=404, detail="Doc type not found")
     updates = payload.model_dump(exclude_unset=True)
+    # Del nombre depende quién ve estos documentos.
+    if doc_type.name in TIPOS_COMERCIALES and updates.get("name", doc_type.name) != doc_type.name:
+        raise HTTPException(status_code=409, detail="Este tipo de documento no se puede renombrar.")
     if "scope" in updates:
         try:
             updates["scope"] = DocScope(updates["scope"])
@@ -169,7 +181,8 @@ def list_project_docs(
         stmt = stmt.where(Project.organization_id == current_user.organization_id)
     elif current_user.role == RoleCode.COLLABORATOR.value:
         stmt = stmt.join(ProjectMember, ProjectMember.project_id == Project.id).where(
-            ProjectMember.user_id == current_user.id
+            ProjectMember.user_id == current_user.id,
+            ProjectDoc.doc_type_id.not_in(select(DocType.id).where(DocType.name.in_(TIPOS_COMERCIALES))),
         )
     else:
         profile = _get_client_profile(db, current_user.id)
@@ -223,6 +236,8 @@ def create_project_doc(
     doc_type = db.scalar(select(DocType).where(DocType.id == payload.doc_type_id))
     if not doc_type:
         raise HTTPException(status_code=404, detail="Doc type not found")
+    if doc_type.name in TIPOS_COMERCIALES and current_user.role == RoleCode.COLLABORATOR.value:
+        raise HTTPException(status_code=403, detail="Insufficient permissions")
 
     try:
         visibility_value = DocVisibility(payload.visibility)
@@ -261,6 +276,57 @@ def create_project_doc(
         ),
     )
     return ProjectDocRead.model_validate(doc)
+
+
+class DesdePlantillaIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    project_id: int
+    template: Literal["propuesta", "alcance", "acta_inicio", "cotizacion"]
+
+
+@router.post("/project-docs/from-template", response_model=ProjectDocRead, status_code=status.HTTP_201_CREATED)
+def create_from_template(
+    payload: DesdePlantillaIn,
+    current_user: CurrentUser = Depends(
+        require_roles(RoleCode.SUPER_ADMIN.value, RoleCode.ADMIN.value, RoleCode.COLLABORATOR.value)
+    ),
+    db: Session = Depends(get_db),
+) -> ProjectDocRead:
+    """Crea el documento en borrador e interno. Publicarlo es otra acción, del equipo."""
+    # Bloquea el proyecto: dos personas a la vez no crean dos.
+    project = db.scalar(select(Project).where(
+        Project.id == payload.project_id, Project.organization_id == current_user.organization_id
+    ).with_for_update())
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found")
+    if current_user.role == RoleCode.COLLABORATOR.value:
+        member = _get_project_member(db, project.id, current_user.id)
+        if not member:
+            raise HTTPException(status_code=404, detail="Project not found")
+        if not member.can_publish_docs or payload.template in COMERCIALES:
+            raise HTTPException(status_code=403, detail="Insufficient permissions")
+    doc_type = tipo_de_acta(db, TITULOS[payload.template])
+    if acta_vigente(db, project.id, doc_type.id) is not None:
+        raise HTTPException(
+            status_code=409,
+            detail="Este proyecto ya tiene ese documento. Edítalo o deshabilítalo para preparar otro.",
+        )
+    try:
+        doc = crear_desde_plantilla(db, project, payload.template, doc_type.id, current_user.id)
+    except FaltaDato as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    AuditService(db).record(
+        project.organization_id,
+        "project_doc.generated",
+        "project_docs",
+        str(doc.id),
+        current_user.id,
+        metadata_json=json.dumps({"project_id": project.id, "template": payload.template}),
+    )
+    db.refresh(doc)
+    return ProjectDocRead.model_validate(doc)
+
 
 @router.post("/project-docs/{doc_id}/file", response_model=ProjectDocRead)
 async def upload_project_doc_file(
@@ -360,7 +426,7 @@ def update_project_doc(
         # Antes `project` quedaba sin asignar en esta rama: el cambio se guardaba y
         # la auditoria fallaba con 500. Y lo ajeno es 404, no 403.
         member = _get_project_member(db, doc.project_id, current_user.id)
-        if not member or not member.can_publish_docs:
+        if not member or not member.can_publish_docs or _comercial(db, doc.doc_type_id):
             raise HTTPException(status_code=404, detail="Document not found")
         project = db.scalar(select(Project).where(Project.id == doc.project_id))
 
@@ -467,6 +533,8 @@ def toggle_project_doc(
         member = _get_project_member(db, doc.project_id, current_user.id)
         if not member or not member.can_publish_docs:
             raise HTTPException(status_code=403, detail="Insufficient permissions")
+        if _comercial(db, doc.doc_type_id):
+            raise HTTPException(status_code=404, detail="Document not found")
 
     doc.enabled = payload.enabled
     doc.updated_by = current_user.id

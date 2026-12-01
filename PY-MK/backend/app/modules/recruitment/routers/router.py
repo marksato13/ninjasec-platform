@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from app.common.deps.auth import CurrentUser, require_roles
 from app.common.deps.database import get_db
 from app.common.email import avisar_postulacion_nueva
+from app.common.filtro_lineas import limite
 from app.common.rate_limit import rate_limit
 from app.common.storage import DOCUMENT_TYPES, storage
 from app.db.models.application_assignment import ApplicationAssignment
@@ -290,7 +291,9 @@ def assign_application_reviewer(
             User.organization_id == current_user.organization_id,
         )
     )
-    if not reviewer or reviewer.role_code == RoleCode.CLIENT:
+    lim = limite(db)
+    ajeno = lim is not None and reviewer is not None and reviewer.id not in set(db.scalars(lim.personas()))
+    if not reviewer or ajeno or reviewer.role_code == RoleCode.CLIENT:
         raise HTTPException(status_code=404, detail="Reviewer not found")
 
     existing = db.scalar(

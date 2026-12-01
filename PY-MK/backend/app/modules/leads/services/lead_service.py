@@ -44,7 +44,8 @@ class LeadService:
     def create(self, payload: LeadCreate) -> Lead:
         lead = Lead(
             **{**payload.model_dump(), "status": LeadStatus.NEW},
-            organization_id=self._site_organization_id(),
+            # Con sesión del equipo es de su organización; la línea la pone `filtro_lineas`.
+            organization_id=self.current_user.organization_id if self.current_user else self._site_organization_id(),
         )
         self.db.add(lead)
         self.db.commit()
@@ -128,7 +129,7 @@ class LeadService:
         )
         self.db.add(client)
         self.db.flush()
-        self.db.add(ClientContact(client_id=client.id, name=lead.contact_name, email=lead.email,
+        self.db.add(ClientContact(client_id=client.id, name=lead.contact_name, email=lead.email or None,
                                   phone=lead.phone, is_primary=True))
         lead.status = LeadStatus.CLOSED_WON
         lead.converted_client_id = client.id

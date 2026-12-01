@@ -3,16 +3,18 @@
 import Link from "next/link";
 import { UserSearch } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 
 import {
-  DashboardUser,
+  type DashboardUser,
   getJobApplications,
+  getMisLineas,
   getUsers,
   JobApplicationFilters,
-  JobApplicationItem,
 } from "@/lib/api";
 import { getStoredUser, isAdminRole } from "@/lib/auth";
 import { notifyError } from "@/lib/alerts";
+import { QK } from "@/lib/query-keys";
 import { EmptyState } from "@/components/ui/empty-state";
 import { getStatusBadgeClass } from "@/lib/role-utils";
 
@@ -62,51 +64,43 @@ function formatDate(value?: string | null) {
   });
 }
 
+const SIN_USUARIOS: DashboardUser[] = [];
+
 export default function DashboardApplicationsPage() {
-  const [items, setItems] = useState<JobApplicationItem[]>([]);
-  const [users, setUsers] = useState<DashboardUser[]>([]);
   const [filters, setFilters] = useState<FilterState>(defaultFilters);
   const [appliedFilters, setAppliedFilters] = useState<FilterState>(defaultFilters);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
 
   const sessionUser = useMemo(() => getStoredUser(), []);
   const hayFiltros = Object.values(appliedFilters).some(Boolean);
   const isAdmin = sessionUser ? isAdminRole(sessionUser.role) : false;
+  const { data: users = SIN_USUARIOS, error: errorUsuarios } = useQuery({ queryKey: QK.users(), queryFn: getUsers, enabled: isAdmin });
   const reviewerOptions = useMemo(
     () => users.filter((user) => user.role_code !== "client"),
     [users],
   );
 
-  useEffect(() => {
-    if (!isAdmin) return;
-    getUsers()
-      .then(setUsers)
-      .catch((err) => {
-        const message = err instanceof Error ? err.message : "No se pudo cargar revisores";
-        setError(message);
-      });
-  }, [isAdmin]);
+  const { data: lineas = [] } = useQuery({ queryKey: QK.misLineas(), queryFn: getMisLineas, enabled: isAdmin });
+  const nombreLinea = (id?: number | null) => (id ? lineas.find((l) => l.id === id)?.name ?? "Línea apagada" : "Sin línea");
+
+  const query: JobApplicationFilters = {};
+  if (appliedFilters.status) query.status = appliedFilters.status;
+  if (appliedFilters.desiredRole) query.desired_role = appliedFilters.desiredRole.trim();
+  if (appliedFilters.reviewerId) query.reviewer_id = Number(appliedFilters.reviewerId);
+  if (appliedFilters.dateFrom) query.date_from = appliedFilters.dateFrom;
+  if (appliedFilters.dateTo) query.date_to = appliedFilters.dateTo;
+  const { data: items = [], isLoading: loading, error: errorLista } = useQuery({
+    queryKey: QK.jobApplications(query),
+    queryFn: () => getJobApplications(query),
+    retry: false,
+  });
+
+  const falloLista = errorLista ? (errorLista instanceof Error ? errorLista.message : "No se pudieron cargar postulaciones") : "";
+  const error = falloLista
+    || (errorUsuarios ? (errorUsuarios instanceof Error ? errorUsuarios.message : "No se pudo cargar revisores") : "");
 
   useEffect(() => {
-    setLoading(true);
-    setError("");
-    setItems([]);
-    const query: JobApplicationFilters = {};
-    if (appliedFilters.status) query.status = appliedFilters.status;
-    if (appliedFilters.desiredRole) query.desired_role = appliedFilters.desiredRole.trim();
-    if (appliedFilters.reviewerId) query.reviewer_id = Number(appliedFilters.reviewerId);
-    if (appliedFilters.dateFrom) query.date_from = appliedFilters.dateFrom;
-    if (appliedFilters.dateTo) query.date_to = appliedFilters.dateTo;
-    getJobApplications(query)
-      .then(setItems)
-      .catch((err) => {
-        const message = err instanceof Error ? err.message : "No se pudieron cargar postulaciones";
-        setError(message);
-        notifyError("No se pudieron cargar", message);
-      })
-      .finally(() => setLoading(false));
-  }, [appliedFilters]);
+    if (falloLista) notifyError("No se pudieron cargar", falloLista);
+  }, [falloLista]);
 
   function handleApplyFilters() {
     setAppliedFilters(filters);
@@ -233,6 +227,10 @@ export default function DashboardApplicationsPage() {
                   <div>
                     <span className="card-label">Origen</span>
                     <span>{item.source || "-"}</span>
+                  </div>
+                  <div>
+                    <span className="card-label">Línea</span>
+                    <span>{isAdmin ? nombreLinea(item.line_id) : "-"}</span>
                   </div>
                   <div>
                     <span className="card-label">Fecha</span>

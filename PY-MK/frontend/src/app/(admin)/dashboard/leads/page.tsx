@@ -7,6 +7,8 @@ import { ChevronLeft, ChevronRight, FileText, Mail, Phone, Plus, Target, Trendin
 import { convertLead, createLead, deleteLead, getLeads, LeadItem, updateLead, updateLeadStatus } from "@/lib/api";
 import { confirmDelete, notifyError, notifySuccess } from "@/lib/alerts";
 import { getStoredUser } from "@/lib/auth";
+import { AvisoModo } from "@/components/dashboard/chip-linea";
+import { useLineas } from "@/lib/hooks/use-lineas";
 import { Modal } from "@/components/ui/modal";
 import { GraficoBarras } from "@/components/ui/grafico-barras";
 import { QK } from "@/lib/query-keys";
@@ -72,10 +74,12 @@ export default function LeadsPipelinePage() {
   const [dragLeadId, setDragLeadId] = useState<number | null>(null);
   const [dragOverColumn, setDragOverColumn] = useState<string | null>(null);
 
-  const { data: leads = [], isLoading, error } = useQuery({
+  const { data: todos, isLoading, error } = useQuery({
     queryKey: QK.leads(),
     queryFn: () => getLeads(),
   });
+  const { modo, nombre: nombreLinea, enModo } = useLineas();
+  const leads = useMemo(() => (todos ?? []).filter((l) => enModo(l.line_id)), [todos, enModo]);
 
   async function handleMove(lead: LeadItem, toStatus: string) {
     try {
@@ -121,7 +125,7 @@ export default function LeadsPipelinePage() {
     if (!selectedLead) return;
     setEditSaving(true);
     try {
-      const updated = await updateLead(selectedLead.id, editForm);
+      const updated = await updateLead(selectedLead.id, { ...editForm, email: editForm.email || undefined });
       queryClient.setQueryData<LeadItem[]>(QK.leads(), (prev = []) =>
         prev.map((l) => l.id === updated.id ? updated : l)
       );
@@ -211,7 +215,7 @@ export default function LeadsPipelinePage() {
     <section className="page-stack">
       {/* Header */}
       <div className="section-heading">
-        <div><p className="eyebrow">CRM</p><h2>Pipeline de leads</h2></div>
+        <div><p className="eyebrow">CRM</p><h2>Posibles clientes</h2><AvisoModo modo={modo} visibles={leads.length} total={todos?.length ?? 0} /></div>
         {isAdmin && (
           <button className="button button-primary" type="button" onClick={() => setCreateOpen(true)}>
             <Plus size={14} /> Nuevo lead
@@ -299,12 +303,12 @@ export default function LeadsPipelinePage() {
               }}>
                 {/* Column header */}
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
-                  <span style={{ fontWeight: 700, fontSize: "0.82rem", color: col.color, textTransform: "uppercase", letterSpacing: "0.05em" }}>
+                  <span style={{ fontWeight: 700, fontSize: "0.82rem", color: "var(--text)", textTransform: "uppercase", letterSpacing: "0.05em" }}>
                     {col.label}
                   </span>
                   <span style={{
-                    background: col.color,
-                    color: "#fff",
+                    background: `color-mix(in srgb, ${col.color} 22%, transparent)`,
+                    color: "var(--text)",
                     borderRadius: 20,
                     padding: "1px 8px",
                     fontSize: "0.72rem",
@@ -334,7 +338,7 @@ export default function LeadsPipelinePage() {
                   }}
                 >
                   {(grouped[col.key] ?? []).length === 0 && (
-                    <div style={{ color: "var(--muted)", fontSize: "0.78rem", textAlign: "center", padding: "16px 0", opacity: 0.6 }}>
+                    <div style={{ color: "var(--muted)", fontSize: "0.78rem", textAlign: "center", padding: "16px 0" }}>
                       Sin leads
                     </div>
                   )}
@@ -366,9 +370,9 @@ export default function LeadsPipelinePage() {
                         {/* Card header */}
                         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 6 }}>
                           <div style={{ flex: 1, minWidth: 0 }}>
-                            <div style={{ fontWeight: 600, fontSize: "0.85rem", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                              {interestIcon(lead.interest_area)} {lead.company_name || lead.contact_name}
-                            </div>
+                            <button type="button" className="block w-full cursor-pointer truncate border-0 bg-transparent p-0 text-left text-[0.85rem] font-semibold text-[color:inherit]">
+                              <span aria-hidden="true">{interestIcon(lead.interest_area)}</span> {lead.company_name || lead.contact_name}
+                            </button>
                             {lead.company_name && (
                               <div style={{ color: "var(--muted)", fontSize: "0.75rem", marginTop: 1 }}>{lead.contact_name}</div>
                             )}
@@ -378,8 +382,8 @@ export default function LeadsPipelinePage() {
                               fontSize: "0.68rem",
                               fontWeight: 700,
                               color: age.color,
-                              background: `${age.color}18`,
-                              border: `1px solid ${age.color}44`,
+                              background: `color-mix(in srgb, ${age.color} 8%, transparent)`,
+                              border: `1px solid color-mix(in srgb, ${age.color} 35%, transparent)`,
                               borderRadius: 6,
                               padding: "1px 5px",
                               whiteSpace: "nowrap",
@@ -390,10 +394,12 @@ export default function LeadsPipelinePage() {
                           )}
                         </div>
 
+                        {nombreLinea(lead.line_id) ? <span className="tag" style={{ marginBottom: 6 }}>{nombreLinea(lead.line_id)}</span> : null}
+
                         {/* Contact info */}
                         <div style={{ display: "flex", flexDirection: "column", gap: 2, marginBottom: 8 }}>
                           <div style={{ display: "flex", alignItems: "center", gap: 4, color: "var(--muted)", fontSize: "0.73rem" }}>
-                            <Mail size={10} /> {lead.email}
+                            <Mail size={10} /> {lead.email || "Sin correo"}
                           </div>
                           {lead.phone && (
                             <div style={{ display: "flex", alignItems: "center", gap: 4, color: "var(--muted)", fontSize: "0.73rem" }}>
@@ -402,7 +408,7 @@ export default function LeadsPipelinePage() {
                           )}
                           {lead.interest_area && (
                             <div style={{ color: "var(--muted)", fontSize: "0.73rem", marginTop: 2 }}>
-                              <span style={{ color: col.color, fontWeight: 500 }}>{lead.interest_area}</span>
+                              <span style={{ color: "var(--text)", fontWeight: 500 }}>{lead.interest_area}</span>
                             </div>
                           )}
                         </div>
@@ -419,8 +425,8 @@ export default function LeadsPipelinePage() {
                                 title={`Mover a ${nextCol?.label ?? nextStatus}`}
                                 onClick={(e) => { e.stopPropagation(); handleMove(lead, nextStatus); }}
                                 style={{
-                                  background: isBack ? "var(--row)" : nextCol?.color ?? col.color,
-                                  color: isBack ? "var(--muted)" : "#fff",
+                                  background: isBack ? "var(--row)" : `color-mix(in srgb, ${nextCol?.color ?? col.color} 16%, transparent)`,
+                                  color: isBack ? "var(--muted)" : "var(--text)",
                                   border: `1px solid ${isBack ? "var(--line)" : (nextCol?.color ?? col.color)}`,
                                   borderRadius: 6,
                                   padding: "3px 7px",

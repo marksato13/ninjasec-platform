@@ -38,6 +38,7 @@ import {
   getCollaborators,
   getLeads,
   getMe,
+  getMisMenus,
   getProjects,
   getRisks,
   getSecurityReviews,
@@ -57,6 +58,7 @@ import { fechaLarga, nombreDeUsuario, saludoSegunHora } from "./inicio/formato";
 import { PrimerosPasos, type Paso } from "./inicio/primeros-pasos";
 import styles from "./inicio/inicio.module.css";
 import { VistaDev, VistaSec } from "./inicio/vista-linea";
+import { useLineas } from "@/lib/hooks/use-lineas";
 
 const TICKET_ABIERTO = new Set(["open", "in_progress", "pending"]);
 const PROYECTO_VIVO = new Set(["planning", "active", "paused"]);
@@ -66,6 +68,7 @@ const Panorama = dynamic(() => import("./inicio/panorama"), { ssr: false });
 const TELEMETRIA = capsulaActiva("telemetria");
 
 export function DashboardShell() {
+  const menus = useQuery({ queryKey: QK.navMe(), queryFn: getMisMenus, staleTime: 60_000 });
   const yo = useQuery<AuthUser>({ queryKey: QK.me(), queryFn: getMe });
   const solicitudes = useQuery<ServiceRequestItem[]>({ queryKey: QK.serviceRequests(), queryFn: getServiceRequests });
   const leads = useQuery<LeadItem[]>({ queryKey: QK.leads(), queryFn: getLeads });
@@ -79,16 +82,18 @@ export function DashboardShell() {
   const alertas = useQuery<AlertItem[]>({ queryKey: QK.alerts(undefined), queryFn: () => getAlerts(), enabled: TELEMETRIA });
 
   // Modo Ninja Sec / Ninja Dev (plan 34): filtra lo que se muestra, no lo que se puede hacer.
-  // Lo comercial (solicitudes y leads) es común a las dos líneas y no se filtra.
   const modo = useModo();
+  const { enModo } = useLineas();
   const revisiones = useQuery<SecurityReviewItem[]>({ queryKey: QK.reviews(undefined), queryFn: () => getSecurityReviews(), enabled: modo === "sec" });
   const riesgos = useQuery<RiskItem[]>({ queryKey: QK.risks(undefined), queryFn: () => getRisks(), enabled: modo === "sec" });
 
   const nombre = nombreDeUsuario(yo.data?.full_name ?? yo.data?.name);
 
   // ── El embudo ───────────────────────────────────────────────
-  const nuevas = (solicitudes.data ?? []).filter((s) => s.status === "NEW").length;
-  const leadsAbiertos = (leads.data ?? []).filter((l) => !LEAD_CERRADO.has(l.status));
+  const solicitudesDelModo = (solicitudes.data ?? []).filter((s) => enModo(s.line_id));
+  const nuevas = solicitudesDelModo.filter((s) => s.status === "NEW").length;
+  const leadsDelModo = (leads.data ?? []).filter((l) => enModo(l.line_id));
+  const leadsAbiertos = leadsDelModo.filter((l) => !LEAD_CERRADO.has(l.status));
   const leadsNuevos = leadsAbiertos.filter((l) => l.status === "NEW").length;
   const areaPorId = mapaDeAreas(areas.data);
   const proyectosDelModo = (proyectos.data ?? []).filter((p) => proyectoEnModo(p, areaPorId, modo));
@@ -96,7 +101,7 @@ export function DashboardShell() {
   const porArea = { sec: 0, dev: 0, otra: 0 };
   for (const p of vivos) porArea[lineaDeProyecto(p, areaPorId) ?? "otra"] += 1;
   const clienteEnModo = clientesEnModo(proyectos.data, areaPorId, modo);
-  const abiertos = (tickets.data ?? []).filter((t) => TICKET_ABIERTO.has(t.status) && clienteEnModo(t.client_id));
+  const abiertos = (tickets.data ?? []).filter((t) => TICKET_ABIERTO.has(t.status) && (t.line_id ? enModo(t.line_id) : clienteEnModo(t.client_id)));
   const sinAsignar = abiertos.filter((t) => !t.assigned_to).length;
   const clientesActivos = (clientes.data ?? []).filter((c) => c.commercial_status === "active" && clienteEnModo(c.id)).length;
   const clientesDeProyectos = new Set(proyectosDelModo.map((p) => p.client_id).filter((id): id is number => Boolean(id)));
@@ -106,7 +111,7 @@ export function DashboardShell() {
       clave: "solicitudes",
       etiqueta: "Solicitudes",
       href: "/dashboard/services",
-      valor: solicitudes.data?.length,
+      valor: solicitudes.data ? solicitudesDelModo.length : undefined,
       detalle: nuevas ? `${nuevas} sin revisar` : "Ninguna por revisar",
       error: solicitudes.isError,
       cargando: solicitudes.isLoading,
@@ -151,7 +156,7 @@ export function DashboardShell() {
 
   // ── La bandeja de pendientes ────────────────────────────────
   const pendientes: Pendiente[] = [];
-  for (const s of solicitudes.data ?? []) {
+  for (const s of solicitudesDelModo) {
     if (s.status !== "NEW") continue;
     pendientes.push({
       clave: `sol-${s.id}`,
@@ -162,7 +167,7 @@ export function DashboardShell() {
       href: "/dashboard/services",
     });
   }
-  for (const l of leads.data ?? []) {
+  for (const l of leadsDelModo) {
     if (l.status !== "NEW") continue;
     pendientes.push({
       clave: `lead-${l.id}`,
@@ -228,10 +233,10 @@ export function DashboardShell() {
 
       {faltaAlgo ? <PrimerosPasos pasos={pasos} /> : null}
 
-      <Embudo etapas={etapas} />
+      <Embudo etapas={etapas.filter((x) => !menus.data?.blocked?.includes(x.href))} />
 
       <Panorama
-        leads={leads}
+        leads={{ data: leads.data && leadsDelModo, isLoading: leads.isLoading, isError: leads.isError }}
         proyectos={{ data: proyectos.data && proyectosDelModo, isLoading: proyectos.isLoading || areas.isLoading, isError: proyectos.isError }}
         tickets={{ data: tickets.data && abiertos, isLoading: tickets.isLoading, isError: tickets.isError }}
         conProyectos={modo !== "dev"}

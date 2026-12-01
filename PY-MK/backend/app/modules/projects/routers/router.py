@@ -1,9 +1,14 @@
+import json
+
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.common.deps.auth import CurrentUser, require_roles
 from app.common.deps.database import get_db
+from app.common.filtro_lineas import gestiona
+from app.common.modulos_persona import apagados
+from app.db.base import Base
 from app.db.models.area import Area
 from app.db.models.client import Client
 from app.db.models.client_profile import ClientProfile
@@ -14,9 +19,36 @@ from app.db.models.product import Product
 from app.db.models.enums import ProjectStatus, RoleCode
 from app.db.models.service import Service
 from app.db.repositories.base import Repository
-from app.modules.projects.schemas import ProjectCreate, ProjectRead, ProjectUpdate
+from app.modules.audit.services.audit_service import AuditService
+from app.modules.projects.schemas import (
+    ProjectClientAssign,
+    ProjectCreate,
+    ProjectRead,
+    ProjectUpdate,
+)
 
 router = APIRouter(prefix="/projects", tags=["projects"])
+
+# Lo que se perdería (o impediría el borrado) al eliminar un proyecto.
+_CON_DATOS = {
+    "project_members": "equipo", "project_docs": "documentos", "project_tasks": "tareas",
+    "payment_milestones": "pagos", "acceptance_cases": "pruebas de aceptación",
+    "requirement_versions": "requisitos", "work_windows": "ventanas", "project_updates": "avances",
+    "project_requirements": "habilidades", "project_recommendations": "recomendaciones", "project_devices": "equipos",
+    "project_repositories": "repositorios", "project_plans": "plan", "project_evidence": "evidencias",
+}
+
+
+def _cliente_propio_o_404(db: Session, current_user: CurrentUser, client_id: int) -> Client:
+    client = db.scalar(
+        select(Client).where(
+            Client.id == client_id,
+            Client.organization_id == current_user.organization_id,
+        )
+    )
+    if not client:
+        raise HTTPException(status_code=404, detail="Client not found")
+    return client
 
 
 @router.get("/", response_model=list[ProjectRead])
@@ -48,6 +80,8 @@ def list_projects(
         stmt = select(Project).where(
             Project.organization_id == current_user.organization_id
         )
+    if "projects" in apagados(db, current_user):
+        return [ProjectRead(id=p.id, organization_id=p.organization_id, name=p.name, status="") for p in db.scalars(stmt)]
     return [ProjectRead.model_validate(item) for item in db.scalars(stmt).all()]
 
 
@@ -61,8 +95,6 @@ def create_project(
 ) -> ProjectRead:
     if payload.organization_id != current_user.organization_id:
         raise HTTPException(status_code=403, detail="Organization access denied")
-    if not payload.client_id:
-        raise HTTPException(status_code=400, detail="Client is required")
     if not payload.project_type_id:
         raise HTTPException(status_code=400, detail="Project type is required")
     if not payload.service_id and not payload.product_id:
@@ -74,14 +106,8 @@ def create_project(
     if not project_type:
         raise HTTPException(status_code=404, detail="Project type not found")
 
-    client = db.scalar(
-        select(Client).where(
-            Client.id == payload.client_id,
-            Client.organization_id == current_user.organization_id,
-        )
-    )
-    if not client:
-        raise HTTPException(status_code=404, detail="Client not found")
+    if payload.client_id is not None:
+        _cliente_propio_o_404(db, current_user, payload.client_id)
 
     area_id = None
     service_id = payload.service_id
@@ -154,7 +180,67 @@ def create_project(
         end_date=payload.end_date,
     )
     db.add(project)
-    db.commit()
+    db.flush()
+    # record() hace el commit: el proyecto y su auditoría se guardan juntos.
+    AuditService(db).record(
+        current_user.organization_id,
+        "project.created",
+        "projects",
+        str(project.id),
+        current_user.id,
+        metadata_json=json.dumps({"client_id": project.client_id}),
+    )
+    db.refresh(project)
+    return ProjectRead.model_validate(project)
+
+
+@router.put("/{project_id}/client", response_model=ProjectRead)
+def assign_project_client(
+    project_id: int,
+    payload: ProjectClientAssign,
+    current_user: CurrentUser = Depends(
+        require_roles(RoleCode.SUPER_ADMIN.value, RoleCode.ADMIN.value)
+    ),
+    db: Session = Depends(get_db),
+) -> ProjectRead:
+    """Asigna el cliente de un proyecto que no tiene. No permite cambiarlo.
+
+    Cambiarlo entregaría al nuevo cliente los documentos y pagos del anterior.
+    """
+    project = db.scalar(
+        select(Project).where(
+            Project.id == project_id,
+            Project.organization_id == current_user.organization_id,
+        )
+    )
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found")
+    if not gestiona(db, project):
+        raise HTTPException(status_code=403, detail="Solo lo asigna quien lleva la línea del proyecto")
+    client = _cliente_propio_o_404(db, current_user, payload.client_id)
+
+    # La condición va en el UPDATE: con dos asignaciones a la vez, solo gana una.
+    asignado = db.execute(
+        update(Project)
+        .where(
+            Project.id == project.id,
+            Project.organization_id == current_user.organization_id,
+            Project.client_id.is_(None),
+        )
+        .values(client_id=client.id)
+        .execution_options(synchronize_session=False)
+    )
+    if asignado.rowcount != 1:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="El proyecto ya tiene cliente y no se puede cambiar")
+    AuditService(db).record(
+        current_user.organization_id,
+        "project.client_assigned",
+        "projects",
+        str(project.id),
+        current_user.id,
+        metadata_json=json.dumps({"client_id": client.id}),
+    )
     db.refresh(project)
     return ProjectRead.model_validate(project)
 
@@ -211,8 +297,19 @@ def delete_project(
         raise HTTPException(status_code=404, detail="Project not found")
     if project.organization_id != current_user.organization_id:
         raise HTTPException(status_code=404, detail="Project not found")
+    if not gestiona(db, project):
+        raise HTTPException(status_code=403, detail="Solo lo elimina quien lleva la línea del proyecto")
+    db.execute(select(Project.id).where(Project.id == project.id).with_for_update())
+    tablas = Base.metadata.tables
+    con = [nombre for t, nombre in _CON_DATOS.items()
+           if db.execute(select(tablas[t].c.project_id).where(tablas[t].c.project_id == project.id).limit(1)).first()]
+    if con:
+        raise HTTPException(status_code=409, detail=f"El proyecto tiene {', '.join(con)}. Ponlo en Completado o quita antes esos datos.")
     db.delete(project)
-    db.commit()
+    db.flush()
+    AuditService(db).record(
+        current_user.organization_id, "project.deleted", "projects", str(project_id), current_user.id,
+    )
     return {"message": "Project deleted"}
 
 
@@ -245,18 +342,48 @@ def update_project(
                     status_code=400,
                     detail="Project cannot be active without collaborators",
                 )
+        cambia_estado = project.status != status_value
         project.status = status_value
+    else:
+        cambia_estado = False
 
-    if payload.name is not None:
-        project.name = payload.name
-    if payload.description is not None:
-        project.description = payload.description
-    if payload.start_date is not None:
-        project.start_date = payload.start_date
-    if payload.end_date is not None:
-        project.end_date = payload.end_date
+    datos = payload.model_dump(exclude_unset=True, exclude={"status"})
+    # Enviar vacío borra lo opcional; el nombre, el tipo y el área no admiten vacío.
+    datos = {k: v for k, v in datos.items() if v is not None or k not in ("name", "project_type_id", "area_id")}
+    if datos.get("project_type_id") is not None and not db.scalar(select(ProjectType.id).where(
+        ProjectType.id == datos["project_type_id"],
+        (ProjectType.organization_id == current_user.organization_id) | ProjectType.organization_id.is_(None),
+    )):
+        raise HTTPException(status_code=404, detail="Project type not found")
+    if datos.get("area_id") is not None and datos["area_id"] != project.area_id and not db.scalar(select(Area.id).where(
+        Area.id == datos["area_id"], Area.is_active.is_(True),
+        (Area.organization_id == current_user.organization_id) | Area.organization_id.is_(None),
+    )):
+        raise HTTPException(status_code=404, detail="Area not found")
+    for campo, modelo in (("service_id", Service), ("product_id", Product)):
+        if datos.get(campo) is not None and not db.scalar(select(modelo.id).where(
+            modelo.id == datos[campo], modelo.organization_id == current_user.organization_id,
+        )):
+            raise HTTPException(status_code=404, detail=f"{modelo.__name__} not found")
+    final = {k: datos.get(k, getattr(project, k)) for k in ("service_id", "product_id", "start_date", "end_date")}
+    if ("service_id" in datos or "product_id" in datos) and not final["service_id"] and not final["product_id"]:
+        raise HTTPException(status_code=422, detail="El proyecto necesita un servicio o un producto")
+    if ("start_date" in datos or "end_date" in datos) and final["start_date"] and final["end_date"] and (
+        final["end_date"] < final["start_date"]
+    ):
+        raise HTTPException(status_code=422, detail="El fin no puede ser anterior al inicio")
+    cambios = sorted(k for k, v in datos.items() if getattr(project, k) != v)
+    for k in cambios:
+        setattr(project, k, datos[k])
+    if cambia_estado:
+        cambios.append("status")
 
     db.add(project)
-    db.commit()
+    if cambios:
+        # record() hace el commit: el cambio y su auditoría se guardan juntos.
+        AuditService(db).record(
+            current_user.organization_id, "project.updated", "projects", str(project.id), current_user.id,
+            metadata_json=json.dumps({"fields": cambios}),
+        )
     db.refresh(project)
     return ProjectRead.model_validate(project)

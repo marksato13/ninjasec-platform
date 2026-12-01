@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { type CSSProperties, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import {
@@ -114,7 +114,7 @@ export default function MenusPage() {
           <p className="eyebrow">Configuración</p>
           <h2>Menús por rol</h2>
         </div>
-        <div style={{ display: "flex", gap: 8 }}>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
           <button
             type="button"
             className="button button-ghost button-sm"
@@ -143,14 +143,13 @@ export default function MenusPage() {
         </p>
       </article>
 
-      <div className="tab-list" role="tablist">
+      <div className="tab-list">
         {SUPERFICIES.map((s) => (
           <button
             key={s.id}
             type="button"
-            role="tab"
-            aria-selected={superficie === s.id}
-            className={`button button-sm ${superficie === s.id ? "button-primary" : "button-ghost"}`}
+            aria-pressed={superficie === s.id}
+            className={`tab ${superficie === s.id ? "tab-active" : ""}`}
             onClick={() => setSuperficie(s.id)}
           >
             {s.titulo}
@@ -162,12 +161,12 @@ export default function MenusPage() {
       </p>
 
       {isLoading && <div className="state-panel">Cargando…</div>}
-      {error && <div className="form-error">No se pudo cargar la configuración.</div>}
+      {error && <p className="form-error" role="alert">No se pudo cargar la configuración: {error.message}</p>}
 
       {actual && (
         <article className="panel">
           <div className="table-like">
-            <div className="table-row table-head" style={{ gridTemplateColumns: columnas }}>
+            <div className="table-row table-head ![grid-template-columns:var(--columnas)] max-[1100px]:!hidden" style={{ "--columnas": columnas } as CSSProperties}>
               <span>Opción</span>
               {actual.audiencias.map((a) => (
                 <span key={a} style={{ textAlign: "center" }}>{AUDIENCIA[a] ?? a}</span>
@@ -178,7 +177,7 @@ export default function MenusPage() {
               <div key={g.nombre}>
                 <div
                   className="table-row"
-                  style={{ gridTemplateColumns: "1fr", background: "var(--row)", fontWeight: 600 }}
+                  style={{ gridTemplateColumns: "minmax(0, 1fr)", background: "var(--row)", fontWeight: 600 }}
                 >
                   <span className="muted-small">{g.nombre}</span>
                 </div>
@@ -186,9 +185,9 @@ export default function MenusPage() {
                   const apagada = o.capsula !== null && !o.capsula_encendida;
                   return (
                     <div
-                      className="table-row"
+                      className={`table-row items-center ![grid-template-columns:var(--columnas)] max-[1100px]:![grid-template-columns:minmax(0,1fr)] ${apagada ? "text-[color:var(--muted)]" : ""}`}
                       key={o.clave}
-                      style={{ gridTemplateColumns: columnas, opacity: apagada ? 0.55 : 1 }}
+                      style={{ "--columnas": columnas } as CSSProperties}
                     >
                       <span>
                         {o.etiqueta}{" "}
@@ -206,12 +205,12 @@ export default function MenusPage() {
                       {actual.audiencias.map((a) => {
                         if (!o.permitidas.includes(a)) {
                           return (
-                            <span key={a} style={{ textAlign: "center" }} className="muted-small">—</span>
+                            <span key={a} className="muted-small text-center max-[1100px]:hidden">—</span>
                           );
                         }
                         const fija = o.obligatoria_para.includes(a);
                         return (
-                          <span key={a} style={{ textAlign: "center" }}>
+                          <label key={a} className="flex min-h-[32px] items-center justify-center gap-2.5 max-[1100px]:justify-start">
                             <input
                               type="checkbox"
                               checked={efectivo(o, a)}
@@ -220,7 +219,8 @@ export default function MenusPage() {
                               aria-label={`${o.etiqueta} para ${AUDIENCIA[a] ?? a}`}
                               onChange={() => alternar(o, a)}
                             />
-                          </span>
+                            <span className="hidden max-[1100px]:inline">{AUDIENCIA[a] ?? a}</span>
+                          </label>
                         );
                       })}
                     </div>

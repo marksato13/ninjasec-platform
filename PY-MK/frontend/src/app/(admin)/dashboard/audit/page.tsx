@@ -13,6 +13,8 @@ const ACTION_BADGE: Record<string, string> = {
   "client.created":       "badge-active",
   "client.updated":       "badge-pending",
   "client.deleted":       "badge-rejected",
+  "client.access_granted": "badge-active",
+  "client.access_revoked": "badge-rejected",
   "user.created":         "badge-active",
   "user.updated":         "badge-pending",
   "user.deleted":         "badge-rejected",
@@ -55,6 +57,9 @@ function AuditPageWithSearchParams() {
   return <AuditPageInner key={searchParams.toString()} />;
 }
 
+/** Lo que cabe en una página del servidor. */
+const MAX_EVENTOS = 1000;
+
 function AuditPageInner() {
   const searchParams = useSearchParams();
   const [filterAction, setFilterAction] = useState("");
@@ -64,7 +69,7 @@ function AuditPageInner() {
 
   const { data: items = [], error: itemsError, isLoading } = useQuery<AuditItem[]>({
     queryKey: QK.auditLogs(),
-    queryFn: () => getAuditLogs(),
+    queryFn: () => getAuditLogs(MAX_EVENTOS),
   });
 
   const { data: users = [] } = useQuery<DashboardUser[]>({
@@ -122,6 +127,10 @@ function AuditPageInner() {
       </div>
 
       {error && <p className="form-error">{error instanceof Error ? error.message : "No se pudo cargar auditoría"}</p>}
+
+      {items.length >= MAX_EVENTOS ? (
+        <p className="muted-small" style={{ margin: 0 }}>Se muestran los {MAX_EVENTOS} eventos más recientes. Filtra y exporta para ver los anteriores.</p>
+      ) : null}
 
       <article className="panel filters-panel">
         <div className="filters-grid">

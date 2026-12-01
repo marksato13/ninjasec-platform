@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import DateTime, Enum, String
+from sqlalchemy import DateTime, Enum, ForeignKey, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.time_utils import utcnow
@@ -24,6 +24,8 @@ class JobApplication(Base):
         default=JobApplicationStatus.NEW,
     )
     source: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    # Sin línea solo la ve quien lo ve todo.
+    line_id: Mapped[int | None] = mapped_column(ForeignKey("business_lines.id"), nullable=True, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
     assignments = relationship("ApplicationAssignment", back_populates="application")

@@ -94,30 +94,29 @@ db.commit()
 
 Cambiar la contraseña inmediatamente después del primer login.
 
-### Backups
+### Respaldos
 
-`docker-compose.prod.yml` ya monta `./backups:/backups` en el contenedor de Postgres, pero **no hay ningún job automático que escriba ahí todavía** — es un punto de montaje, no una funcionalidad. Backup manual mientras no se automatice:
+El servicio `respaldos` vuelca la base cada 24 horas, comprueba cada copia y guarda 14 días en `infra/backups`. Ver `PY-MK/infra/respaldos/README.md`.
+
+Para una copia comprobada antes de publicar, en la VM:
 
 ```bash
-docker compose -f docker-compose.prod.yml exec postgres \
-  pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB" | gzip > backups/ninjasec_$(date +%Y%m%d).sql.gz
+sudo docker restart ninjasec-respaldos && sleep 20 && sudo docker logs --tail 6 ninjasec-respaldos
 ```
 
-Automatizar esto con un cron simple en el host (o un contenedor sidecar) es trabajo de código, no de este documento — queda como pendiente explícito, no implícito.
+Tiene que terminar con `verificado` y `OK`.
 
 ### Actualizar a una versión nueva
 
-```bash
-git pull
-docker compose -f docker-compose.prod.yml --env-file .env up -d --build
-# El backend corre las migraciones nuevas automáticamente al reiniciar.
-```
+La VM revisa `main` cada 5 minutos (`ninjasec-actualizar.timer`) y ejecuta `infra/actualizar.sh`. Publicar es fusionar `develop` en `main`.
+
+⚠️ Si la versión trae migraciones, la reversión automática **no** sirve: el código anterior no arranca con la base ya migrada (`Can't locate revision`). Haz antes la copia de arriba y, si algo falla, interviene a mano.
 
 ### Límites reales de esta opción
 
 - **Disponibilidad = disponibilidad del servidor.** Sin proveedor gestionado, un corte de luz/internet en el sitio tumba el servicio. Aceptable para un MVP o una PYME; no para un SLA de alta disponibilidad.
 - **El operador es responsable de parches del SO, Docker y renovación de DNS dinámico** (DuckDNS requiere refrescar el registro periódicamente — automatizable con un cron de una línea, no incluido en el stack todavía).
-- **Sin backups automáticos** (ver arriba) hasta que se implemente.
+- **Las copias quedan en el mismo servidor**: conviene llevarlas también fuera.
 
 ---
 
@@ -142,7 +141,7 @@ Explícitamente fuera del alcance de este documento — son decisiones o accione
 
 - **#19** (rotar secretos de producción comprometidos) — acción humana, no asignable a la flota.
 - **Registrar el dominio/subdominio real** y las cuentas del proveedor elegido (Oracle Cloud, DuckDNS) — requiere que el usuario decida y ejecute, no algo que este documento pueda hacer por él.
-- **Automatizar backups** — trabajo de código real (cron o sidecar), no de este documento.
+- ~~**Automatizar backups**~~ — hecho en #146: servicio `respaldos`.
 - **Renovación automática de DuckDNS** — un cron de una línea, mismo caso.
 
 ---

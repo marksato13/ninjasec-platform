@@ -2,9 +2,8 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
+import { useMemo, useState } from "react";
+import { Pencil, Users } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import {
@@ -34,35 +33,41 @@ import {
   ServiceItem,
   SkillItem,
   DashboardUser,
-  updateProject,
 } from "@/lib/api";
 import { notifyError, notifySuccess } from "@/lib/alerts";
+import { getStoredUser, isAdminRole } from "@/lib/auth";
 import { getStatusBadgeClass } from "@/lib/role-utils";
 import { getDocStatusLabel, getProjectStatusLabel } from "@/lib/labels";
 import { Modal } from "@/components/ui/modal";
+import { ProyectosRelacionados } from "@/components/proyectos/proyectos-relacionados";
+import { EditarProyecto } from "@/components/proyectos/editar-proyecto";
+import { EquipoProyecto } from "@/components/proyectos/equipo-proyecto";
+import { RelacionesProyecto } from "@/components/proyectos/relaciones";
+import { RepositoriosProyecto } from "@/components/proyectos/repositorios";
+import { PlanProyecto } from "@/components/proyectos/plan";
+import { Evidencias } from "@/components/proyectos/evidencias";
+import { PrepararDocumento } from "@/components/docs/preparar-documento";
 import { ControlDocumento } from "@/components/docs/control-documento";
 import { WorkWindowsBoard } from "@/components/work-windows/work-windows-board";
+import { AsignarCliente } from "@/components/dashboard/asignar-cliente";
 import { PruebasAceptacion } from "@/components/uat/pruebas-aceptacion";
-import { projectEditFormSchema, type ProjectEditFormValues } from "@/lib/validation";
+import { Requisitos } from "@/components/requisitos/requisitos";
 import { QK } from "@/lib/query-keys";
 
-type TabKey = "info" | "members" | "docs" | "skills" | "recommendations" | "windows" | "acceptance";
+type TabKey = "info" | "plan" | "evidence" | "repositories" | "requirements" | "members" | "docs" | "skills" | "recommendations" | "windows" | "acceptance";
 
 const tabs: { key: TabKey; label: string }[] = [
   { key: "info", label: "Información" },
+  { key: "plan", label: "Plan" },
+  { key: "evidence", label: "Evidencias" },
+  { key: "repositories", label: "Repositorios" },
+  { key: "requirements", label: "Requisitos" },
   { key: "members", label: "Miembros" },
   { key: "docs", label: "Documentos" },
   { key: "skills", label: "Habilidades" },
   { key: "recommendations", label: "Recomendaciones" },
   { key: "windows", label: "Ventanas" },
   { key: "acceptance", label: "Aceptación" },
-];
-
-const statusOptions = [
-  { value: "planning", label: "Planificación" },
-  { value: "active", label: "Activo" },
-  { value: "paused", label: "Pausado" },
-  { value: "completed", label: "Completado" },
 ];
 
 const ASSIGNMENT_LABEL: Record<string, string> = { manual: "Manual", suggested: "Sugerida", auto: "Automática" };
@@ -83,6 +88,7 @@ export default function ProjectDetailPage() {
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState<TabKey>("info");
   const [editMode, setEditMode] = useState(false);
+  const [equipoAbierto, setEquipoAbierto] = useState(false);
 
   // Local override state for inline mutations
   const [localProject, setLocalProject] = useState<ProjectItem | null>(null);
@@ -195,47 +201,6 @@ export default function ProjectDetailPage() {
   const [savingRequirement, setSavingRequirement] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
 
-  const {
-    register: registerEdit,
-    handleSubmit: handleSubmitEdit,
-    reset: resetEdit,
-    formState: { errors: editErrors, isSubmitting: editSubmitting },
-  } = useForm<ProjectEditFormValues>({
-    resolver: zodResolver(projectEditFormSchema),
-    defaultValues: {
-      status: "planning",
-      description: "",
-      startDate: "",
-      endDate: "",
-    },
-  });
-  const firstEditError = useMemo(() => Object.values(editErrors)[0]?.message, [editErrors]);
-
-  useEffect(() => {
-    if (!project) return;
-    const allowedStatuses = new Set(statusOptions.map((option) => option.value));
-    const normalizedStatus = allowedStatuses.has(project.status) ? (project.status as ProjectEditFormValues["status"]) : "planning";
-    resetEdit({
-      status: normalizedStatus,
-      description: project.description ?? "",
-      startDate: project.start_date ?? "",
-      endDate: project.end_date ?? "",
-    });
-  }, [project, resetEdit]);
-
-  function cancelEdit() {
-    if (!project) return;
-    const allowedStatuses = new Set(statusOptions.map((option) => option.value));
-    const normalizedStatus = allowedStatuses.has(project.status) ? (project.status as ProjectEditFormValues["status"]) : "planning";
-    resetEdit({
-      status: normalizedStatus,
-      description: project.description ?? "",
-      startDate: project.start_date ?? "",
-      endDate: project.end_date ?? "",
-    });
-    setEditMode(false);
-  }
-
   const clientMap = useMemo(() => new Map(clients.map((item) => [item.id, item.company_name])), [clients]);
   const areaMap = useMemo(() => new Map(areas.map((item) => [item.id, item.name])), [areas]);
   const typeMap = useMemo(() => new Map(projectTypes.map((item) => [item.id, item.name])), [projectTypes]);
@@ -320,22 +285,6 @@ export default function ProjectDetailPage() {
     }
   }
 
-  async function handleUpdate(values: ProjectEditFormValues) {
-    try {
-      const updated = await updateProject(projectId, {
-        status: values.status,
-        description: values.description?.trim() || null,
-        start_date: values.startDate || null,
-        end_date: values.endDate || null,
-      });
-      setProject(updated);
-      setEditMode(false);
-      notifySuccess("Proyecto actualizado");
-    } catch (err) {
-      notifyError("No se pudo actualizar", err instanceof Error ? err.message : undefined);
-    }
-  }
-
   function parseReason(reason?: string | null) {
     if (!reason) return null;
     try {
@@ -352,6 +301,10 @@ export default function ProjectDetailPage() {
   if (error || !project) {
     return <div className="state-panel state-error" role="alert">{error || "Proyecto no encontrado"}</div>;
   }
+
+  const user = getStoredUser();
+  const isAdmin = isAdminRole(user?.role ?? "");
+  const canSeeTeamTabs = isAdmin || user?.role === "collaborator";
 
   return (
     <section className="page-stack">
@@ -371,11 +324,29 @@ export default function ProjectDetailPage() {
         </div>
       </div>
 
+      <Modal isOpen={editMode} title={`Editar ${project.name}`} onClose={() => setEditMode(false)}>
+        <EditarProyecto
+          proyecto={project}
+          areas={areas}
+          tipos={projectTypes}
+          servicios={services}
+          productos={products}
+          onGuardado={(nuevo) => {
+            setProject(nuevo);
+            queryClient.invalidateQueries({ queryKey: QK.projects() });
+            setEditMode(false);
+          }}
+          onCancelar={() => setEditMode(false)}
+        />
+      </Modal>
+      <Modal isOpen={equipoAbierto} title={`Equipo de ${project.name}`} onClose={() => setEquipoAbierto(false)}>
+        <EquipoProyecto proyectoId={project.id} onCambio={() => setLocalMembers(null)} />
+      </Modal>
       <div className="tab-list">
-        {tabs.map((tab) => (
+        {tabs.filter((tab) => (tab.key !== "plan" && tab.key !== "evidence") || canSeeTeamTabs).map((tab) => (
           <button
             key={tab.key}
-            className={`tab ${activeTab === tab.key ? "tab-active" : ""}`}
+            className={`tab min-h-11 ${activeTab === tab.key ? "tab-active" : ""}`}
             type="button"
             aria-pressed={activeTab === tab.key}
             onClick={() => setActiveTab(tab.key)}
@@ -393,15 +364,26 @@ export default function ProjectDetailPage() {
               <h3>Información general</h3>
             </div>
             <div className="panel-actions">
-              <button className="button button-ghost" type="button" onClick={() => setEditMode((current) => !current)}>
-                {editMode ? "Cerrar" : "Editar"}
+              <button className="button button-ghost" type="button" onClick={() => setEditMode(true)}>
+                <Pencil size={16} aria-hidden="true" /> Editar
               </button>
             </div>
           </div>
+          {!project.client_id && isAdminRole(getStoredUser()?.role ?? "") ? (
+            <AsignarCliente
+              projectId={project.id}
+              clients={clients}
+              error={clientsError}
+              onAssigned={(actualizado) => {
+                setProject(actualizado);
+                queryClient.setQueryData(QK.project(projectId), actualizado);
+              }}
+            />
+          ) : null}
           <div className="card-meta">
             <div>
               <span className="card-label">Cliente</span>
-              <span>{nombreDe(clientMap, project.client_id, clientsError, "Sin cliente")}</span>
+              <span>{project.client_id && !clientsError ? clientMap.get(project.client_id) ?? "Cliente de otra línea" : nombreDe(clientMap, project.client_id, clientsError, "Sin cliente")}</span>
             </div>
             <div>
               <span className="card-label">Tipo</span>
@@ -420,6 +402,10 @@ export default function ProjectDetailPage() {
               <span>{nombreDe(productMap, project.product_id, productsError, "Sin producto")}</span>
             </div>
             <div>
+              <span className="card-label">Presupuesto</span>
+              <span>{project.budget_label || "Sin definir"}</span>
+            </div>
+            <div>
               <span className="card-label">Inicio</span>
               <span>{fecha(project.start_date)}</span>
             </div>
@@ -432,31 +418,7 @@ export default function ProjectDetailPage() {
               <span>{fecha(project.updated_at)}</span>
             </div>
           </div>
-          {editMode ? (
-            <form className="entity-form" onSubmit={handleSubmitEdit(handleUpdate)}>
-              <select aria-label="Estado" {...registerEdit("status")}>
-                {statusOptions.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-              <textarea aria-label="Descripción" placeholder="Descripción" rows={4} {...registerEdit("description")} />
-              <div className="table-row table-row-wide">
-                <input type="date" aria-label="Inicio" {...registerEdit("startDate")} />
-                <input type="date" aria-label="Fin" {...registerEdit("endDate")} />
-              </div>
-              {firstEditError ? <p className="form-error">{firstEditError}</p> : null}
-              <div className="panel-actions">
-                <button className="button button-primary" type="submit" disabled={editSubmitting}>
-                  {editSubmitting ? "Guardando..." : "Guardar"}
-                </button>
-                <button className="button button-ghost" type="button" onClick={cancelEdit}>
-                  Cancelar
-                </button>
-              </div>
-            </form>
-          ) : project.description ? (
+          {project.description ? (
             <p className="card-subtitle">{project.description}</p>
           ) : (
             <p className="card-subtitle">Sin descripción</p>
@@ -464,6 +426,17 @@ export default function ProjectDetailPage() {
         </article>
       ) : null}
 
+      {activeTab === "info" && isAdminRole(getStoredUser()?.role ?? "") ? (
+        <>
+          <RelacionesProyecto projectId={projectId} />
+          <ProyectosRelacionados projectId={projectId} />
+        </>
+      ) : null}
+      {activeTab === "repositories" ? <RepositoriosProyecto projectId={projectId} /> : null}
+      {activeTab === "plan" && canSeeTeamTabs && user && (
+        <PlanProyecto key={projectId} projectId={projectId} serviceId={project.service_id ?? null} userId={user.id} admin={isAdmin} />
+      )}
+      {activeTab === "evidence" && canSeeTeamTabs && <Evidencias key={projectId} projectId={projectId} modo="equipo" />}
       {activeTab === "members" ? (
         <article className="panel">
           <div className="panel-head">
@@ -472,6 +445,9 @@ export default function ProjectDetailPage() {
               <h3>Miembros asignados</h3>
             </div>
             <div className="panel-actions">
+              <button className="button button-ghost" type="button" onClick={() => setEquipoAbierto(true)}>
+                <Users size={16} aria-hidden="true" /> Gestionar equipo
+              </button>
               <button className="button button-primary" type="button" onClick={() => setMemberOpen(true)}>
                 Asignar miembro
               </button>
@@ -510,6 +486,7 @@ export default function ProjectDetailPage() {
               <h3>Documentos vinculados</h3>
             </div>
           </div>
+          <PrepararDocumento projectId={projectId} docs={docs} />
           {docsError ? (
             <p className="form-error" role="alert">No se pudieron cargar los documentos.</p>
           ) : docs.length === 0 ? (
@@ -579,6 +556,8 @@ export default function ProjectDetailPage() {
       ) : null}
 
       {activeTab === "windows" ? <WorkWindowsBoard mode="staff" projectId={projectId} /> : null}
+
+      {activeTab === "requirements" ? <Requisitos projectId={projectId} modo="equipo" /> : null}
 
       {activeTab === "acceptance" ? <PruebasAceptacion projectId={projectId} modo="equipo" /> : null}
 

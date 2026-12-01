@@ -19,7 +19,7 @@ export function PortalHeader({ onToggleSidebar }: { onToggleSidebar?: () => void
   return (
     <header className="portal-header">
       <div className="portal-header__title">
-        <strong style={{ fontSize: "0.95rem" }}>Portal de clientes</strong>
+        <h1>Portal de clientes</h1>
         <span style={{ color: "var(--muted)", fontSize: "0.8rem" }}>Ninja Tech</span>
       </div>
 

@@ -9,9 +9,12 @@
  */
 
 import { Code2, LayoutGrid, ShieldCheck } from "lucide-react";
-import { useId } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useEffect, useId } from "react";
 
-import { type Modo, NOMBRE_MODO, setModo, useModo } from "@/lib/modo";
+import { getMisMenus } from "@/lib/api";
+import { type Modo, NOMBRE_MODO, setFamilias, setModo, useModo } from "@/lib/modo";
+import { QK } from "@/lib/query-keys";
 
 import styles from "./selector-modo.module.css";
 
@@ -24,6 +27,15 @@ const OPCIONES: { modo: Modo; Icono: typeof LayoutGrid }[] = [
 export function SelectorModo() {
   const modo = useModo();
   const nombre = useId();
+  const { data } = useQuery({ queryKey: QK.navMe(), queryFn: getMisMenus, staleTime: 60_000 });
+  const familias = data?.families;
+
+  useEffect(() => {
+    if (familias) setFamilias(familias);
+  }, [familias]);
+
+  // Con una sola familia no hay nada que elegir: el servidor ya da solo lo suyo.
+  if (!familias || familias.length < 2) return null;
 
   return (
     <fieldset className={styles.grupo} data-modo={modo}>

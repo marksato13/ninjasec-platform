@@ -1,8 +1,8 @@
 "use client";
 
 import type { CSSProperties } from "react";
-import { useEffect, useMemo, useState } from "react";
-import { useForm } from "react-hook-form";
+import { useMemo, useState } from "react";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -11,6 +11,7 @@ import { confirmDeleteStrict, notifyError, notifySuccess } from "@/lib/alerts";
 import { getStoredUser } from "@/lib/auth";
 import { QK } from "@/lib/query-keys";
 import { UserForm } from "@/components/forms/user-form";
+import { EnlaceClave } from "@/components/usuarios/enlace-clave";
 import { JOB_TITLE_OPTIONS } from "@/lib/constants";
 import {
   formatRoleLabel,
@@ -74,7 +75,7 @@ export default function UsersPage() {
     handleSubmit: handleSubmitEdit,
     reset: resetEdit,
     setValue: setEditValue,
-    watch: watchEdit,
+    control: controlEdit,
     formState: { errors: editErrors, isSubmitting: editSubmitting },
   } = useForm<UserEditFormValues>({
     resolver: zodResolver(userEditFormSchema),
@@ -85,8 +86,8 @@ export default function UsersPage() {
       isActive: true,
     },
   });
-  const editJobTitleValue = watchEdit("jobTitle");
-  const editActiveValue = watchEdit("isActive");
+  const editJobTitleValue = useWatch({ control: controlEdit, name: "jobTitle" });
+  const editActiveValue = useWatch({ control: controlEdit, name: "isActive" });
   const firstEditError = useMemo(() => Object.values(editErrors)[0]?.message, [editErrors]);
 
   const queryClient = useQueryClient();
@@ -97,12 +98,9 @@ export default function UsersPage() {
 
   const users = useMemo(() => data ?? [], [data]);
 
-  useEffect(() => {
-    if (queryError) {
-      setError(queryError instanceof Error ? queryError.message : "No se pudo cargar usuarios");
-    }
-  }, [queryError]);
-
+  const errorCarga = queryError
+    ? queryError instanceof Error ? queryError.message : "No se pudo cargar usuarios"
+    : "";
 
   function formatDate(value?: string | null) {
     if (!value) return "-";
@@ -247,11 +245,12 @@ export default function UsersPage() {
     if (!confirmed) return;
     const results = await Promise.allSettled(ids.map((id) => deleteUser(id)));
     const failed = results.filter((r) => r.status === "rejected").length;
+    const borrados = ids.filter((_, i) => results[i].status === "fulfilled");
     queryClient.setQueryData(QK.users(), (current?: DashboardUser[]) =>
-      current ? current.filter((item) => !ids.includes(item.id)) : []
+      current ? current.filter((item) => !borrados.includes(item.id)) : []
     );
     bulk.clear();
-    if (failed > 0) notifyError("Algunos usuarios no se pudieron eliminar", `${failed} de ${ids.length} fallaron`);
+    if (failed > 0) notifyError("Algunos usuarios no se pudieron eliminar", `${failed} de ${ids.length} siguen en la lista. Si tienen datos asociados, desactívalos.`);
     else notifySuccess("Usuarios eliminados");
   }
 
@@ -304,7 +303,7 @@ export default function UsersPage() {
             </div>
           </div>
 
-          {error ? <p className="form-error">{error}</p> : null}
+          {error || errorCarga ? <p className="form-error">{error || errorCarga}</p> : null}
 
           <div className="panel filters-panel">
             <div className="filters-grid">
@@ -388,7 +387,7 @@ export default function UsersPage() {
                             <div><span className="card-label">Cargo</span><span>{user.job_title || "Sin cargo"}</span></div>
                             <div><span className="card-label">Acceso</span><span>{getAccessLabel(user.role_code)}</span></div>
                             <div><span className="card-label">Último acceso</span>
-                              <span style={{ color: user.last_login_at ? "var(--fg)" : "var(--muted)" }}>
+                              <span style={{ color: user.last_login_at ? "var(--text)" : "var(--muted)" }}>
                                 {lastLoginLabel(user.last_login_at) ?? "Nunca"}
                               </span>
                             </div>
@@ -397,6 +396,7 @@ export default function UsersPage() {
                           <div className="card-actions">
                             <button className="button button-secondary" type="button" onClick={() => openView(user)}>Ver</button>
                             <button className="button button-ghost" type="button" onClick={() => startEdit(user)}>Editar</button>
+                            {isSuperAdmin && <EnlaceClave user={user} />}
                             {isSuperAdmin && <button className="button button-danger button-sm" type="button" onClick={() => handleDelete(user.id)}>Eliminar</button>}
                           </div>
                         </article>
@@ -445,6 +445,7 @@ export default function UsersPage() {
                   <span className="muted-small">{lastLoginLabel(user.last_login_at) ?? "Nunca"}</span>
                   <span className="panel-actions">
                     <button className="button button-ghost button-sm" type="button" onClick={() => startEdit(user)}>Editar</button>
+                    {isSuperAdmin && <EnlaceClave user={user} />}
                     {isSuperAdmin && <button className="button button-danger button-sm" type="button" onClick={() => handleDelete(user.id)}>Eliminar</button>}
                   </span>
                 </div>

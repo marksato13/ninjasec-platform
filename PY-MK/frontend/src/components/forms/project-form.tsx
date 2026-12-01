@@ -1,5 +1,7 @@
 "use client";
 
+import { ConMarca } from "@/components/ui/marca-icono";
+
 import { useEffect, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -96,7 +98,7 @@ export function ProjectForm({ onCreated }: ProjectFormProps) {
       return;
     }
 
-    const parsedClientId = Number(values.clientId);
+    const parsedClientId = values.clientId ? Number(values.clientId) : null;
     const parsedProjectTypeId = Number(values.projectTypeId);
     const parsedServiceId = values.serviceId ? Number(values.serviceId) : null;
     const parsedProductId = values.productId ? Number(values.productId) : null;
@@ -161,7 +163,7 @@ export function ProjectForm({ onCreated }: ProjectFormProps) {
               className={`template-picker__option ${selectedTemplate?.id === template.id ? "template-picker__option--active" : ""}`}
               onClick={() => applyTemplate(template)}
             >
-              <strong>{template.name}</strong>
+              <strong>{template.id === "implementacion-siem" ? <ConMarca nombre={template.name} marca="Wazuh" /> : template.name}</strong>
               <span className="muted-small">{template.checklist.length} tareas iniciales</span>
             </button>
           ))}
@@ -174,15 +176,15 @@ export function ProjectForm({ onCreated }: ProjectFormProps) {
       </div>
 
       <input placeholder="Nombre" {...register("name")} required />
-      <select {...register("clientId")} required>
-        <option value="">Selecciona un cliente</option>
+      <select aria-label="Cliente" {...register("clientId")}>
+        <option value="">Sin cliente por ahora</option>
         {clients.map((client) => (
           <option key={client.id} value={client.id}>
             {client.company_name}
           </option>
         ))}
       </select>
-      <select {...register("projectTypeId")} required>
+      <select aria-label="Tipo de proyecto" {...register("projectTypeId")} required>
         <option value="">Selecciona tipo de proyecto</option>
         {projectTypes.map((type) => (
           <option key={type.id} value={type.id}>
@@ -198,16 +200,16 @@ export function ProjectForm({ onCreated }: ProjectFormProps) {
           </option>
         ))}
       </select>
-      <select {...register("serviceId")}>
-        <option value="">Selecciona un servicio (opcional)</option>
+      <select aria-label="Servicio" {...register("serviceId")}>
+        <option value="">Servicio (elige servicio o producto)</option>
         {services.map((service) => (
           <option key={service.id} value={service.id}>
             {service.title}
           </option>
         ))}
       </select>
-      <select {...register("productId")}>
-        <option value="">Selecciona un producto (opcional)</option>
+      <select aria-label="Producto" {...register("productId")}>
+        <option value="">Producto (elige servicio o producto)</option>
         {products.map((product) => (
           <option key={product.id} value={product.id}>
             {product.name}
@@ -215,16 +217,16 @@ export function ProjectForm({ onCreated }: ProjectFormProps) {
         ))}
       </select>
       <textarea placeholder="Descripción" {...register("description")} rows={4} />
-      <select {...register("status")}>
+      <select aria-label="Estado" {...register("status")}>
         {statusOptions.map((option) => (
           <option key={option.value} value={option.value}>
             {option.label}
           </option>
         ))}
       </select>
-      <div className="table-row table-row-wide">
-        <input type="date" {...register("startDate")} />
-        <input type="date" {...register("endDate")} />
+      <div className="form-grid form-grid--2">
+        <label className="muted-small">Inicio<input type="date" {...register("startDate")} /></label>
+        <label className="muted-small">Fin previsto<input type="date" {...register("endDate")} /></label>
       </div>
       {firstError ? <p className="form-error">{firstError}</p> : null}
       <button className="button button-primary" type="submit" disabled={isSubmitting}>

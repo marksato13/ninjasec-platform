@@ -45,7 +45,8 @@ from app.db.models.project_tracking import ProjectDevice, ProjectUpdate
 from app.db.models.payment_milestone import PaymentMilestone
 from app.db.models.client_system import ClientSystem, ClientSystemEnvironment
 from app.db.models.client_system_deployment import ClientSystemDeployment
-from app.db.models.acceptance_case import AcceptanceCase
+from app.db.models.acceptance_case import AcceptanceCase, AcceptanceCaseRequirement
+from app.db.models.requirement_version import RequirementItem, RequirementVersion
 from app.db.models.project_type import ProjectType
 from app.db.models.report import Report
 from app.db.models.report_run import ReportRun
@@ -58,6 +59,17 @@ from app.db.models.security_review import (
     ReviewRecommendation,
     SecurityReview,
 )
+from app.db.models.business_line import BusinessLine, ClientLine, UserLine
+from app.db.models.project_link import ProjectLink
+from app.db.models.user_module_block import UserModuleBlock
+from app.db.models.password_link import PasswordLink
+from app.db.models.growth import LevelChange, TaskReview
+from app.db.models.project_idea import ProjectIdea
+from app.db.models.project_plan import ProjectPlan, ProjectPlanStep
+from app.db.models.project_evidence import ProjectEvidence
+from app.db.models.project_repository import ProjectRepository
+from app.db.models.workflow_template import WorkflowTemplateStep, WorkflowTemplateVersion
+from app.db.models.solution import Solution, SolutionLead, SolutionProject
 from app.db.models.nav_visibility import NavVisibility
 from app.db.models.service import Service
 from app.db.models.service_request import ServiceRequest
@@ -129,6 +141,10 @@ __all__ = [
     "ReviewChecklistItem",
     "ReviewFinding",
     "ReviewRecommendation",
+    "BusinessLine",
+    "UserLine",
+    "UserModuleBlock",
+    "PasswordLink",
     "NavVisibility",
     "ProjectDevice",
     "ProjectUpdate",
@@ -137,6 +153,8 @@ __all__ = [
     "ClientSystemEnvironment",
     "ClientSystemDeployment",
     "AcceptanceCase",
+    "RequirementItem",
+    "RequirementVersion",
     "Role",
     "SecurityReview",
     "Service",

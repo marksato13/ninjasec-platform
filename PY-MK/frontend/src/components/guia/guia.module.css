@@ -1,7 +1,7 @@
 /* Guía de lectura: índice fijo a la izquierda y texto a una medida cómoda.
    El acento es el violeta de Ninja Dev, el mismo del selector de modo. */
 .guia {
-  --acento: #8b5cf6;
+  --acento: var(--violeta);
   display: grid;
   grid-template-columns: minmax(200px, 240px) minmax(0, 1fr);
   gap: 40px;

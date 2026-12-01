@@ -3,6 +3,7 @@ from fastapi.security import OAuth2PasswordBearer
 from jwt import ExpiredSignatureError, InvalidTokenError
 from sqlalchemy.orm import Session
 
+from app.common import filtro_lineas, modulos_persona
 from app.common.deps.database import get_db
 from app.core.security import decode_access_token
 from app.db.models.enums import UserStatus
@@ -10,12 +11,16 @@ from app.db.repositories.users import UserRepository
 from app.modules.auth.schemas import CurrentUser
 
 
+# Lo único que puede hacer quien debe cambiar su contraseña temporal.
+_CON_CLAVE_TEMPORAL = frozenset({"/api/v1/auth/me", "/api/v1/auth/change-password", "/api/v1/auth/logout"})
+
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login")
 
 
 def get_current_user(
-    token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)
+    token: str = Depends(oauth2_scheme), db: Session = Depends(get_db), request: Request = None
 ) -> CurrentUser:
+    """Sin `request` (el WebSocket de alertas) no hay ruta que comprobar."""
     credentials_error = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail="Could not validate credentials",
@@ -37,7 +42,8 @@ def get_current_user(
         raise credentials_error from exc
 
     user = UserRepository(db).get_by_email(email)
-    if not user:
+    # Un token sin versión es anterior a este control y vale como versión 0.
+    if not user or payload.get("tv", 0) != user.token_version:
         raise credentials_error
 
     if not user.is_active or user.status != UserStatus.ACTIVE:
@@ -46,13 +52,21 @@ def get_current_user(
             detail="User account is inactive",
         )
 
-    return CurrentUser(
+    if user.must_change_password and (request is None or request.scope["path"] not in _CON_CLAVE_TEMPORAL):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Debes cambiar tu contraseña temporal")
+
+    actual = CurrentUser(
         id=user.id,
         organization_id=user.organization_id,
         email=user.email,
         role=user.role_code.value,
         full_name=user.full_name,
+        must_change_password=user.must_change_password,
     )
+    if request is not None:
+        modulos_persona.exigir(db, actual, request)
+    filtro_lineas.aplicar(db, actual)
+    return actual
 
 
 def get_current_user_optional(
@@ -72,7 +86,7 @@ def get_current_user_optional(
         return None
     token = token.strip()
     try:
-        return get_current_user(token=token, db=db)
+        return get_current_user(token=token, db=db, request=request)
     except HTTPException:
         return None
 

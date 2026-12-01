@@ -7,6 +7,7 @@ from fastapi import HTTPException
 from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session, selectinload
 
+from app.common.alcance import ve_cliente, ve_integracion
 from app.db.models.client import Client
 from app.db.models.client_profile import ClientProfile
 from app.db.models.client_site import ClientSite
@@ -53,7 +54,7 @@ class TopologyService:
 
     def build(self, client_id: int) -> TopologyResponse:
         client = self.db.get(Client, client_id)
-        if not client or client.organization_id != self.current_user.organization_id:
+        if not client or not ve_cliente(self.db, self.current_user, client_id):
             raise HTTPException(status_code=404, detail="Client not found")
 
         is_client = self.current_user.role == RoleCode.CLIENT.value
@@ -157,7 +158,7 @@ class TopologyService:
         if not source:
             raise HTTPException(status_code=404, detail=f"Device {device_id} not found")
         integration = self.db.get(Integration, source.integration_id) if source.integration_id else None
-        if not integration or integration.organization_id != self.current_user.organization_id:
+        if not integration or not ve_integracion(self.db, self.current_user, integration.id):
             raise HTTPException(status_code=404, detail=f"Device {device_id} not found")
 
         siblings = list(self.db.scalars(

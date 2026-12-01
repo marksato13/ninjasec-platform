@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.common.alcance import limitar
 from app.common.deps.auth import CurrentUser, require_roles
 from app.common.deps.database import get_db
 from app.db.models.collection_snapshot import CollectionSnapshot
@@ -28,4 +29,5 @@ def list_snapshots(
         .join(Integration, CollectionSnapshot.integration_id == Integration.id)
         .where(Integration.organization_id == current_user.organization_id)
     )
+    stmt = limitar(stmt, current_user, Integration.client_id)
     return [SnapshotRead.model_validate(item) for item in db.scalars(stmt).all()]

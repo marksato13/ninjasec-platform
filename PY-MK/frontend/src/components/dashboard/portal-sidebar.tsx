@@ -3,6 +3,7 @@
 import {
   AppWindow,
   CalendarClock,
+  ClipboardList,
   FileText,
   FolderKanban,
   HelpCircle,
@@ -35,6 +36,7 @@ const clientNavItems: NavItem[] = [
   { label: "Documentos", href: "/portal/documents", icon: IC(FileText) },
   { label: "Tickets",    href: "/portal/tickets",   icon: IC(HelpCircle) },
   { label: "Servicios",  href: "/portal/services",  icon: IC(Package) },
+  { label: "Trabajos y cotizaciones", href: "/portal/work-orders", icon: IC(ClipboardList) },
   { label: "Ventanas de trabajo", href: "/portal/work-windows", icon: IC(CalendarClock) },
   { label: "Perfil",     href: "/portal/profile",   icon: IC(User) },
 ];
@@ -121,7 +123,8 @@ export function PortalSidebar({ isOpen = false, isCollapsed = false, onClose }: 
           <div
             className="profile-avatar"
             style={{
-              background: `hsl(${(user.name?.charCodeAt(0) ?? 200) % 360}, 55%, 42%)`,
+              background: `hsl(${(user.name?.charCodeAt(0) ?? 200) % 360}, 50%, 30%)`,
+              color: "#fff",
               flexShrink: 0,
             }}
           >

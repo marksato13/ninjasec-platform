@@ -1,5 +1,7 @@
 "use client";
 
+import { ConMarca } from "@/components/ui/marca-icono";
+
 import { useState } from "react";
 import { AlertTriangle } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -480,7 +482,7 @@ export default function DashboardDevicesPage() {
                     {TELEMETRIA && <div><span className="card-label">Cliente</span><span>{clientName(device.integration_id)}</span></div>}
                     {TELEMETRIA && <div><span className="card-label">Consola</span><span>{integrationName(device.integration_id)}</span></div>}
                     {siteName(device.site_id) && <div><span className="card-label">Sede</span><span>{siteName(device.site_id)}</span></div>}
-                    {device.vendor && <div><span className="card-label">Fabricante</span><span>{device.vendor}{device.model ? ` · ${device.model}` : ""}</span></div>}
+                    {device.vendor && <div><span className="card-label">Fabricante</span><ConMarca nombre={`${device.vendor}${device.model ? ` · ${device.model}` : ""}`} marca={device.vendor} size={14} /></div>}
                     {userName(device.responsible_user_id) && (
                       <div><span className="card-label">Responsable</span><span>{userName(device.responsible_user_id)}</span></div>
                     )}
@@ -566,21 +568,21 @@ export default function DashboardDevicesPage() {
             <div style={{ gridColumn: "1 / -1", padding: "6px 0 2px", fontSize: "0.72rem", fontWeight: 700, color: "var(--muted)", letterSpacing: "0.05em", textTransform: "uppercase" }}>
               Gestión de activos (ISO 27001 A.8)
             </div>
-            <select
+            <select aria-label="Criticidad"
               value={editItem.criticality || ""}
               onChange={(e) => setEditItem({ ...editItem, criticality: (e.target.value || null) as DeviceCriticality | null })}
             >
               <option value="">Criticidad</option>
               {CRITICALITY_OPTIONS.map((c) => <option key={c} value={c}>{CRITICALITY_LABEL[c]}</option>)}
             </select>
-            <select
+            <select aria-label="Clasificación de datos"
               value={editItem.data_classification || ""}
               onChange={(e) => setEditItem({ ...editItem, data_classification: (e.target.value || null) as DeviceDataClassification | null })}
             >
               <option value="">Clasificación de datos</option>
               {CLASSIFICATION_OPTIONS.map((c) => <option key={c} value={c}>{CLASSIFICATION_LABEL[c]}</option>)}
             </select>
-            <select
+            <select aria-label="Responsable del activo"
               value={editItem.responsible_user_id ?? ""}
               onChange={(e) => setEditItem({ ...editItem, responsible_user_id: e.target.value ? Number(e.target.value) : null })}
             >

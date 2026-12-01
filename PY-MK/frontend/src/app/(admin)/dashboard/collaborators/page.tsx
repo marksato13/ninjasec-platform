@@ -409,7 +409,7 @@ export default function DashboardCollaboratorsPage() {
                         title={c.is_expired ? `${c.issuer || ""} — vencida el ${c.expires_at?.slice(0, 10)}` : (c.issuer || "")}
                         style={c.is_expired
                           ? { background: "rgba(148,163,184,0.12)", color: "var(--muted)", border: "1px solid rgba(148,163,184,0.25)", textDecoration: "line-through" }
-                          : { background: "rgba(52,211,153,0.16)", color: "#9fe7c7", border: "1px solid rgba(52,211,153,0.3)" }}
+                          : { background: "rgba(52,211,153,0.16)", color: "var(--success)", border: "1px solid rgba(52,211,153,0.3)" }}
                       >
                         <Award size={10} style={{ marginRight: 4 }} />
                         {c.name.length > 22 ? c.name.slice(0, 22) + "…" : c.name}
@@ -426,7 +426,7 @@ export default function DashboardCollaboratorsPage() {
 
                 {skills.length > 0 && (
                   <div className="card-tags">
-                    {visSkills.map((sk) => <span className="tag" key={sk}><ConMarca nombre={sk} size={13} /></span>)}
+                    {visSkills.map((sk) => <span className="tag max-w-full whitespace-normal" key={sk}><ConMarca nombre={sk} size={13} /></span>)}
                     {skills.length > 4 && (
                       <button
                         type="button"
@@ -508,7 +508,7 @@ export default function DashboardCollaboratorsPage() {
                   <span style={{ fontSize: "0.82rem" }}>{profile.position_title || "—"}</span>
                   <span className="muted-small">{profile.seniority || "—"}</span>
                   <span style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
-                    {skills.slice(0, 2).map((sk) => <span className="tag" key={sk} style={{ fontSize: "0.68rem" }}><ConMarca nombre={sk} size={11} /></span>)}
+                    {skills.slice(0, 2).map((sk) => <span className="tag max-w-full whitespace-normal" key={sk} style={{ fontSize: "0.68rem" }}><ConMarca nombre={sk} size={11} /></span>)}
                     {skills.length > 2 && <span style={{ fontSize: "0.68rem", color: "var(--muted)" }}>+{skills.length - 2}</span>}
                   </span>
                   <span style={{ fontWeight: 600, fontSize: "0.75rem", color }}>{availLabel(profile.availability_status)}</span>
@@ -562,7 +562,7 @@ export default function DashboardCollaboratorsPage() {
             <option value="Seguridad">Seguridad</option>
           </select>
           <div style={{ gridColumn: "1 / -1", display: "flex", alignItems: "center", gap: 10 }}>
-            <input
+            <input aria-label="Foto de perfil"
               type="file"
               accept="image/png,image/jpeg,image/webp"
               onChange={(e) => handlePhotoUpload(e.target.files?.[0] ?? null)}

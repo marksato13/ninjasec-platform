@@ -7,7 +7,6 @@ import { AlertTriangle, FileBarChart2, Server, Shield, Ticket, TrendingUp } from
 import { useQuery } from "@tanstack/react-query";
 
 import {
-  ClientAccessItem,
   ClientContactItem,
   ClientServiceItem,
   ClientSiteItem,
@@ -15,7 +14,6 @@ import {
   DeviceItem,
   exportConsolidatedReportPdf,
   getClient,
-  getClientAccess,
   getClientContacts,
   getClientServices,
   getClientSites,
@@ -39,11 +37,14 @@ import {
   deleteClientService,
 } from "@/lib/api";
 import { getStoredUser, isAdminRole } from "@/lib/auth";
+import { consolaConectada, estadoConsola, fechaCorta } from "@/lib/consolas";
+import { AvisoSimulado } from "@/components/ui/aviso-simulado";
 import { capsulaActiva } from "@/lib/capsulas";
 import { confirmDelete, notifyError, notifySuccess } from "@/lib/alerts";
 import { formatClientStatus, getStatusBadgeClass } from "@/lib/role-utils";
 import { getDeviceStatusLabel, getReviewStatusLabel, getSeverityLabel, getTicketStatusLabel } from "@/lib/labels";
 import { QK } from "@/lib/query-keys";
+import { AccesoCliente } from "@/components/dashboard/acceso-cliente";
 import { SistemasLista } from "@/components/ninja-dev/sistemas-lista";
 
 // Las consolas (integrations) y la puntuacion por host son de la capsula de
@@ -104,13 +105,7 @@ export default function ClientDetailPage() {
     enabled: !!clientId,
   });
 
-  const { data: access = [], isError: accessError } = useQuery<ClientAccessItem[]>({
-    queryKey: QK.clientAccess(clientId),
-    queryFn: () => getClientAccess(clientId),
-    enabled: !!clientId && puedeEditar,
-  });
-
-  const { data: integrations = [] } = useQuery<IntegrationItem[]>({
+  const { data: integrations = [], isError: integrationsError } = useQuery<IntegrationItem[]>({
     queryKey: QK.integrations(clientId),
     queryFn: () => getIntegrations(clientId),
     enabled: !!clientId && TELEMETRIA,
@@ -312,7 +307,7 @@ export default function ClientDetailPage() {
         const hoy = new Date().toLocaleDateString("en-CA");
         const fallos = [devicesError && "los equipos", ticketsError && "los tickets", clientServicesError && "los servicios"].filter(Boolean).join(", ");
         const openTickets = tickets.filter((t) => t.status === "open" || t.status === "in_progress" || t.status === "pending");
-        const activeIntegrations = integrations.filter((i) => i.status === "active" || i.effective_status === "active").length;
+        const activeIntegrations = integrations.filter(consolaConectada).length;
         const pendingDevices = devices.filter((d) => d.status === "pending_review").length;
         const expiredServices = activeClientServices.filter((s) => s.ends_at && s.ends_at < hoy).length;
         const hasIssues = openTickets.length > 0 || pendingDevices > 0 || expiredServices > 0;
@@ -365,13 +360,13 @@ export default function ClientDetailPage() {
               <article className="metric-card panel">
                 <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                   <Shield size={16} style={{ color: "var(--security)", opacity: 0.7 }} />
-                  <span className="eyebrow" style={{ margin: 0 }}>Consolas activas</span>
+                  <span className="eyebrow" style={{ margin: 0 }}>Consolas conectadas</span>
                 </div>
                 <strong style={{ fontSize: "2rem", color: activeIntegrations > 0 ? "var(--success)" : "var(--muted)" }}>
-                  {activeIntegrations}
+                  {integrationsError ? "—" : activeIntegrations}
                 </strong>
                 <span style={{ color: "var(--muted)", fontSize: "0.8rem" }}>
-                  {integrations.length} consola{integrations.length !== 1 ? "s" : ""} total
+                  {integrationsError ? "No se pudo cargar" : `${integrations.length} en total, datos simulados`}
                 </span>
               </article>
               )}
@@ -420,6 +415,8 @@ export default function ClientDetailPage() {
           <div className="card-meta">
             <div><span className="card-label">Empresa</span><span>{client.company_name}</span></div>
             <div><span className="card-label">Estado</span><span>{formatClientStatus(client.commercial_status)}</span></div>
+            <div><span className="card-label">Razón social</span><span>{client.legal_name || "-"}</span></div>
+            <div><span className="card-label">RUC</span><span>{client.tax_id || "-"}</span></div>
             <div><span className="card-label">Sector</span><span>{client.sector || "-"}</span></div>
             <div><span className="card-label">Tamaño</span><span>{client.size || "-"}</span></div>
             <div><span className="card-label">Notas</span><span>{client.notes || "-"}</span></div>
@@ -486,23 +483,13 @@ export default function ClientDetailPage() {
         </article>
       ) : null}
 
-      {activeTab === "access" ? (
-        <article className="panel">
-          <div className="table-like">
-            <div className="table-row table-head table-row-wide"><span>Usuario</span><span>Email</span><span>Cargo</span><span>Acceso</span></div>
-            {accessError ? <p className="form-error" role="alert">No se pudo cargar el acceso de este cliente.</p> : access.length === 0 ? <div className="empty-state">Nadie de este cliente tiene acceso.</div> : null}
-            {access.map((item) => (
-              <div className="table-row table-row-wide" key={item.user_id}>
-                <span>{item.full_name}</span><span>{item.email}</span>
-                <span>{item.position_title || "—"}</span><span>{item.access_level || "—"}</span>
-              </div>
-            ))}
-          </div>
-        </article>
-      ) : null}
+      {activeTab === "access" && puedeEditar ? <AccesoCliente clientId={clientId} /> : null}
 
       {TELEMETRIA && activeTab === "integrations" ? (
-        <article className="panel">
+        <article className="panel page-stack">
+          <AvisoSimulado>Los conectores todavía no contactan las consolas.</AvisoSimulado>
+          {integrationsError ? <p className="state-error" role="alert">No se pudieron cargar las consolas.</p> : null}
+          {!integrationsError && integrations.length === 0 ? <div className="empty-state">Este cliente no tiene consolas.</div> : null}
           <div className="card-grid">
             {integrations.map((item) => (
               <article className="card" key={item.id}>
@@ -512,10 +499,7 @@ export default function ClientDetailPage() {
                     <span className="card-subtitle">{item.connector_type}</span>
                   </div>
                   <div className="card-badges">
-                    <span className={`badge ${getStatusBadgeClass(item.effective_status || item.status)}`}>
-                      {item.effective_status || item.status}
-                    </span>
-                    {item.is_license_expired && <span className="badge badge-rejected">Licencia vencida</span>}
+                    <span className={`badge ${estadoConsola(item).badge}`}>{estadoConsola(item).label}</span>
                   </div>
                 </div>
                 <div className="card-meta">
@@ -523,7 +507,7 @@ export default function ClientDetailPage() {
                     <div>
                       <span className="card-label">Vence licencia</span>
                       <span style={{ color: item.is_license_expired ? "var(--danger)" : "var(--text)", fontWeight: item.is_license_expired ? 600 : 400 }}>
-                        {new Date(item.license_expires_at).toLocaleDateString("es-PE")}
+                        {fechaCorta(item.license_expires_at)}
                       </span>
                     </div>
                   )}

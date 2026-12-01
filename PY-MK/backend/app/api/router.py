@@ -23,6 +23,10 @@ from app.modules.integrations.routers.router import router as integrations_route
 from app.modules.leads.routers.router import router as leads_router
 from app.modules.organizations.routers.router import router as organizations_router
 from app.modules.projects.routers.router import router as projects_router
+from app.modules.projects.routers.links import router as project_links_router
+from app.modules.projects.routers.evidence import router as project_evidence_router
+from app.modules.projects.routers.repositories import router as project_repositories_router
+from app.modules.projects.routers.plan import router as project_plan_router
 from app.modules.projects.routers.extras import router as project_extras_router
 from app.modules.projects.routers.tasks import router as project_tasks_router
 from app.modules.security_reviews.routers.router import router as security_reviews_router
@@ -39,6 +43,13 @@ from app.modules.services.routers.router import router as services_router
 from app.modules.support_tickets.routers.router import router as support_tickets_router
 from app.modules.work_windows.routers.router import router as work_windows_router
 from app.modules.users.routers.router import router as users_router
+from app.modules.business_lines.router import router as business_lines_router
+from app.modules.business_lines.clasificacion import router as clasificacion_router
+from app.modules.business_lines.modulos import router as modulos_router
+from app.modules.growth.router import router as growth_router
+from app.modules.ideas.router import router as ideas_router
+from app.modules.workflow_templates.router import router as workflow_templates_router
+from app.modules.solutions.router import router as solutions_router
 from app.modules.navigation.router import router as navigation_router
 from app.modules.study.router import router as study_router
 from app.modules.tracking.router import router as tracking_router
@@ -46,6 +57,8 @@ from app.modules.payments.router import router as payments_router
 from app.modules.client_systems.router import router as client_systems_router
 from app.modules.deployments.router import router as deployments_router
 from app.modules.acceptance.router import router as acceptance_router
+from app.modules.requirements.router import router as requirements_router
+from app.modules.work_orders.routers.router import quotes_router, work_orders_router, work_requests_router
 from app.modules.certifications.routers.router import equipo_router as team_certifications_router
 from app.modules.certifications.routers.router import router as certifications_router
 
@@ -81,12 +94,23 @@ _registrar(dashboard_router)
 _registrar(organizations_router)
 _registrar(users_router)
 _registrar(navigation_router)
+_registrar(business_lines_router)
+_registrar(clasificacion_router)
+_registrar(modulos_router)
+_registrar(growth_router)
+_registrar(solutions_router)
+_registrar(ideas_router)
+_registrar(workflow_templates_router)
 _registrar(study_router)
 _registrar(tracking_router)
 _registrar(payments_router)
 _registrar(client_systems_router)
 _registrar(deployments_router)
 _registrar(acceptance_router)
+_registrar(requirements_router)
+_registrar(work_requests_router)
+_registrar(quotes_router)
+_registrar(work_orders_router)
 _registrar(clients_router)
 _registrar(client_sites_router)
 _registrar(client_contacts_router)
@@ -103,6 +127,10 @@ _registrar(skills_router)
 _registrar(certifications_router)
 _registrar(team_certifications_router)
 _registrar(projects_router)
+_registrar(project_links_router)
+_registrar(project_repositories_router)
+_registrar(project_evidence_router)
+_registrar(project_plan_router)
 _registrar(project_extras_router)
 _registrar(project_tasks_router)
 _registrar(services_router)

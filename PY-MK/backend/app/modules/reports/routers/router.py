@@ -1,6 +1,7 @@
 import io
 from datetime import datetime
 
+from app.common.alcance import limitar
 from app.core.time_utils import utcnow
 
 import openpyxl
@@ -215,6 +216,7 @@ def list_report_runs(
             .join(Report, ReportRun.report_id == Report.id)
             .where(Report.organization_id == current_user.organization_id)
         )
+        stmt = limitar(stmt, current_user, Report.client_id)
     return [ReportRunRead.model_validate(item) for item in db.scalars(stmt).all()]
 
 
@@ -273,6 +275,7 @@ def list_reports(
         stmt = select(Report).where(
             Report.organization_id == current_user.organization_id
         )
+        stmt = limitar(stmt, current_user, Report.client_id)
     return [ReportRead.model_validate(item) for item in db.scalars(stmt).all()]
 
 

@@ -1,5 +1,7 @@
 "use client";
 
+import { ConMarca } from "@/components/ui/marca-icono";
+
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, Monitor, Network, Router, Server } from "lucide-react";
@@ -251,7 +253,7 @@ export default function PortalInventoryPage() {
                     </span>
                   </span>
                   <span style={{ fontSize: "0.82rem" }}>
-                    {device.vendor && <div>{device.vendor}</div>}
+                    {device.vendor && <div><ConMarca nombre={device.vendor} size={14} /></div>}
                     {device.model  && <div style={{ color: "var(--muted)", fontSize: "0.75rem" }}>{device.model}</div>}
                     {!device.vendor && !device.model && <span style={{ color: "var(--muted)" }}>—</span>}
                   </span>

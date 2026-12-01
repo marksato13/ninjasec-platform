@@ -18,6 +18,12 @@ def test_tipos_entorno_coherentes():
     assert typing.get_args(router.Tipo) == modelo.TIPOS_ENTORNO
 
 
+def test_metodologias_y_flujos_coherentes():
+    """La API y el modelo aceptan las mismas metodologías y flujos de ramas."""
+    assert typing.get_args(router.Metodologia) == modelo.METODOLOGIAS
+    assert typing.get_args(router.FlujoRamas) == modelo.FLUJOS_RAMAS
+
+
 def test_funcion_en_trabaja_correctamente():
     """Verifica que la función _en genere las restricciones CHECK correctamente."""
     assert modelo._en(("a", "b")) == "'a', 'b'"

@@ -4,6 +4,7 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.common.alcance import ve_cliente
 from app.db.models.client import Client
 from app.db.models.compliance import (
     ClientControlStatus,
@@ -25,7 +26,7 @@ class ComplianceService:
 
     def _client_or_404(self, client_id: int) -> Client:
         client = self.db.get(Client, client_id)
-        if not client or client.organization_id != self.current_user.organization_id:
+        if not client or not ve_cliente(self.db, self.current_user, client_id):
             raise HTTPException(status_code=404, detail="Client not found")
         return client
 

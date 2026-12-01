@@ -63,6 +63,9 @@ const DEVICE_STATUS_LABEL: Record<string, string> = {
   // Lo pone el backend al eliminar un equipo (device_service).
   retired: "Retirado",
   unknown: "Desconocido",
+  // Los escriben los conectores simulados al recoger datos.
+  healthy: "Operativo",
+  warning: "Con avisos",
 };
 
 export function getDeviceStatusLabel(value: string): string {
@@ -121,3 +124,42 @@ export function getDocStatusLabel(value: string): string {
   const normalized = value?.toLowerCase?.() ?? "";
   return DOC_STATUS_LABEL[normalized] ?? value;
 }
+
+export const WORKFLOW_PHASES = [
+  "diagnostico", "planificacion", "implementacion", "transferencia", "acompanamiento",
+] as const;
+
+export type WorkflowPhase = (typeof WORKFLOW_PHASES)[number];
+
+export const WORKFLOW_PHASE_LABELS: Record<WorkflowPhase, string> = {
+  diagnostico: "Diagnóstico",
+  planificacion: "Planificación",
+  implementacion: "Implementación",
+  transferencia: "Transferencia",
+  acompanamiento: "Acompañamiento",
+};
+
+export const EVIDENCE_STEPS = [
+  "levantamiento", "requisitos", "prototipo", "diseno", "codigo", "pruebas", "despliegue", "entrega",
+] as const;
+
+export type EvidenceStep = (typeof EVIDENCE_STEPS)[number];
+
+export const EVIDENCE_STEP_LABELS: Record<EvidenceStep, string> = {
+  levantamiento: "Levantamiento",
+  requisitos: "Requisitos",
+  prototipo: "Prototipo",
+  diseno: "Diseño",
+  codigo: "Código",
+  pruebas: "Pruebas",
+  despliegue: "Despliegue",
+  entrega: "Entrega",
+};
+
+export const PLAN_FORMALITIES = ["basica", "media", "alta"] as const;
+
+export const PLAN_FORMALITY_LABELS: Record<(typeof PLAN_FORMALITIES)[number], string> = {
+  basica: "Básica",
+  media: "Media",
+  alta: "Alta",
+};

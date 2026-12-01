@@ -12,7 +12,7 @@
 }
 
 .vista[data-linea="dev"] {
-  --linea: #8b5cf6;
+  --linea: var(--violeta);
 }
 
 .titulo {

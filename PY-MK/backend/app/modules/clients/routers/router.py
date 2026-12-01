@@ -8,8 +8,16 @@ from sqlalchemy.orm import Session
 
 from app.common.deps.auth import CurrentUser, require_roles
 from app.common.deps.database import get_db
+from app.common.modulos_persona import apagados
 from app.db.models.enums import RoleCode
-from app.modules.clients.schemas import ClientAccessRead, ClientCreate, ClientRead, ClientUpdate
+from app.modules.clients.schemas import (
+    ClientAccessCandidate,
+    ClientAccessCreate,
+    ClientAccessRead,
+    ClientCreate,
+    ClientRead,
+    ClientUpdate,
+)
 from app.modules.clients.services.client_service import ClientService
 
 router = APIRouter(prefix="/clients", tags=["clients"])
@@ -99,7 +107,11 @@ def list_clients(
     ),
     db: Session = Depends(get_db),
 ) -> list[ClientRead]:
-    return [ClientRead.model_validate(item) for item in ClientService(db, current_user).list()]
+    clientes = ClientService(db, current_user).list()
+    if "clients" in apagados(db, current_user):
+        return [ClientRead(id=c.id, organization_id=c.organization_id, company_name=c.company_name, commercial_status="")
+                for c in clientes]
+    return [ClientRead.model_validate(item) for item in clientes]
 
 
 @router.post("/", response_model=ClientRead, status_code=status.HTTP_201_CREATED)
@@ -150,6 +162,46 @@ def list_client_access(
     db: Session = Depends(get_db),
 ) -> list[ClientAccessRead]:
     return ClientService(db, current_user).list_access(client_id)
+
+
+@router.get("/{client_id}/access/candidates", response_model=list[ClientAccessCandidate])
+def list_client_access_candidates(
+    client_id: int,
+    current_user: CurrentUser = Depends(
+        require_roles(RoleCode.SUPER_ADMIN.value, RoleCode.ADMIN.value)
+    ),
+    db: Session = Depends(get_db),
+) -> list[ClientAccessCandidate]:
+    return ClientService(db, current_user).list_access_candidates(client_id)
+
+
+@router.post(
+    "/{client_id}/access",
+    response_model=ClientAccessRead,
+    status_code=status.HTTP_201_CREATED,
+)
+def grant_client_access(
+    client_id: int,
+    payload: ClientAccessCreate,
+    current_user: CurrentUser = Depends(
+        require_roles(RoleCode.SUPER_ADMIN.value, RoleCode.ADMIN.value)
+    ),
+    db: Session = Depends(get_db),
+) -> ClientAccessRead:
+    return ClientService(db, current_user).grant_access(client_id, payload)
+
+
+@router.delete("/{client_id}/access/{user_id}")
+def revoke_client_access(
+    client_id: int,
+    user_id: int,
+    current_user: CurrentUser = Depends(
+        require_roles(RoleCode.SUPER_ADMIN.value, RoleCode.ADMIN.value)
+    ),
+    db: Session = Depends(get_db),
+) -> dict[str, str]:
+    ClientService(db, current_user).revoke_access(client_id, user_id)
+    return {"message": "Acceso retirado"}
 
 
 @router.delete("/{client_id}")

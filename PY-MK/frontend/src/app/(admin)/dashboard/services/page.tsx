@@ -23,6 +23,7 @@ import {
 } from "@/lib/api";
 import { confirmDelete, notifyError, notifySuccess } from "@/lib/alerts";
 import { getStoredUser } from "@/lib/auth";
+import { useLineas } from "@/lib/hooks/use-lineas";
 import { QK } from "@/lib/query-keys";
 import { Modal } from "@/components/ui/modal";
 import { AvisoModo, ChipLinea } from "@/components/dashboard/chip-linea";
@@ -89,11 +90,14 @@ export default function DashboardServicesPage() {
   const activos = services.filter((s) => s.active);
   const activosDelModo = activos.filter((s) => visibleEnModo(lineaDeArea(s.area_id, areasPorId), modo));
 
-  const { data: requests = [] } = useQuery<ServiceRequestItem[]>({
+  const { data: todasSolicitudes } = useQuery<ServiceRequestItem[]>({
     queryKey: QK.serviceRequests(),
     queryFn: () => getServiceRequests(),
     enabled: isAdmin,
   });
+
+  const { nombre: nombreLinea, enModo } = useLineas();
+  const requests = useMemo(() => (todasSolicitudes ?? []).filter((r) => enModo(r.line_id)), [todasSolicitudes, enModo]);
 
   const { data: projectTypes = [] } = useQuery<ProjectTypeItem[]>({
     queryKey: QK.projectTypes(),
@@ -299,7 +303,7 @@ export default function DashboardServicesPage() {
                 )}
 
                 {service.description && (
-                  <p style={{ fontSize: "0.8rem", margin: 0, lineHeight: 1.5, color: "var(--fg)" }}>
+                  <p style={{ fontSize: "0.8rem", margin: 0, lineHeight: 1.5, color: "var(--text)" }}>
                     {service.description}
                   </p>
                 )}
@@ -357,7 +361,7 @@ export default function DashboardServicesPage() {
       {isAdmin && (
         <article className="panel" ref={requestsRef} style={{ scrollMarginTop: 80 }}>
           <div className="panel-head">
-            <div><p className="eyebrow">Gestión</p><h3>Solicitudes recibidas</h3></div>
+            <div><p className="eyebrow">Gestión</p><h3>Solicitudes recibidas</h3><AvisoModo modo={modo} visibles={requests.length} total={todasSolicitudes?.length ?? 0} /></div>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center" }}>
               {filterServiceId !== null && (
                 <button className="button button-ghost button-sm" type="button" onClick={() => setFilterServiceId(null)} style={{ gap: 6 }}>
@@ -397,7 +401,7 @@ export default function DashboardServicesPage() {
                       <div style={{ fontWeight: 600, fontSize: "0.85rem" }}>{req.requester_name}</div>
                       <div style={{ color: "var(--muted)", fontSize: "0.73rem" }}>{req.requester_email}</div>
                     </span>
-                    <span style={{ fontSize: "0.82rem" }}>{serviceMap[req.service_id] ?? `#${req.service_id}`}</span>
+                    <span style={{ fontSize: "0.82rem" }}>{serviceMap[req.service_id] ?? `#${req.service_id}`}{nombreLinea(req.line_id) ? <><br /><span className="tag">{nombreLinea(req.line_id)}</span></> : null}</span>
                     <span className="muted-small">
                       {req.message || "—"}
                     </span>
@@ -440,12 +444,12 @@ export default function DashboardServicesPage() {
               {convertReq.requester_name} pidió <strong>{serviceMap[convertReq.service_id] ?? `el servicio #${convertReq.service_id}`}</strong>.
               El proyecto se crea en planificación, con el área del servicio, y la solicitud queda cerrada y enlazada.
             </p>
-            <select value={convertForm.project_type_id} onChange={(e) => setConvertForm((f) => ({ ...f, project_type_id: e.target.value }))}>
+            <select aria-label="Tipo de proyecto" value={convertForm.project_type_id} onChange={(e) => setConvertForm((f) => ({ ...f, project_type_id: e.target.value }))}>
               <option value="">Tipo de proyecto *</option>
               {projectTypes.filter((t) => t.is_active).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
             </select>
             {!convertReq.client_id && (
-              <select value={convertForm.client_id} onChange={(e) => setConvertForm((f) => ({ ...f, client_id: e.target.value }))}>
+              <select aria-label="Cliente" value={convertForm.client_id} onChange={(e) => setConvertForm((f) => ({ ...f, client_id: e.target.value }))}>
                 <option value="">Cliente * (llegó del formulario público)</option>
                 {clients.map((c) => <option key={c.id} value={c.id}>{c.company_name}</option>)}
               </select>

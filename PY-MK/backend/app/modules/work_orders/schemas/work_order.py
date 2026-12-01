@@ -1,0 +1,175 @@
+"""Entradas y salidas de órdenes de trabajo. El técnico no recibe montos (R-14)."""
+
+from __future__ import annotations
+
+from datetime import date, datetime
+from decimal import Decimal
+from typing import Literal
+
+from pydantic import BaseModel, Field, field_validator
+
+from app.modules.client_systems.router import _sin_secretos
+
+
+class _Limpio(BaseModel):
+    @field_validator("title", "description", "note", check_fields=False)
+    @classmethod
+    def _sin_claves(cls, v: str | None) -> str | None:
+        return _sin_secretos(v)
+
+
+class WorkRequestIn(_Limpio):
+    # Lo decide el servidor cuando quien pide es el cliente.
+    client_id: int | None = None
+    site_id: int | None = None
+    title: str = Field(max_length=200)
+    description: str | None = Field(default=None, max_length=4000)
+    priority: Literal["low", "medium", "high", "critical"] = "medium"
+
+    @field_validator("title")
+    @classmethod
+    def _con_texto(cls, v: str | None) -> str:
+        if not v or len(v) < 3:
+            raise ValueError("Escribe al menos 3 caracteres.")
+        return v
+
+
+class WorkRequestStatusIn(_Limpio):
+    status: Literal["reviewing", "discarded"]
+    note: str | None = Field(default=None, max_length=1000)
+
+
+class QuoteItemIn(_Limpio):
+    kind: Literal["labor", "material", "travel"]
+    description: str = Field(max_length=300)
+    quantity: Decimal = Field(gt=0, le=100_000, max_digits=10, decimal_places=2)
+    unit_price: Decimal = Field(ge=0, le=10_000_000, max_digits=12, decimal_places=2)
+
+    @field_validator("description")
+    @classmethod
+    def _con_texto(cls, v: str | None) -> str:
+        if not v:
+            raise ValueError("Describe el ítem.")
+        return v
+
+
+class QuoteIn(BaseModel):
+    """Borrador completo: los montos los calcula el servidor."""
+
+    items: list[QuoteItemIn] = Field(max_length=100)
+    valid_until: date
+    currency: Literal["PEN", "USD"] = "PEN"
+    with_igv: bool = True
+
+
+class QuoteDecisionIn(_Limpio):
+    decision: Literal["approved", "rejected"]
+    note: str | None = Field(default=None, max_length=1000)
+
+
+class WorkOrderAssignIn(BaseModel):
+    assigned_to: int
+    scheduled_for: datetime | None = None
+
+
+class WorkOrderStatusIn(_Limpio):
+    status: Literal["in_progress", "on_hold", "completed", "accepted", "closed", "cancelled"]
+    note: str | None = Field(default=None, max_length=1000)
+    # Solo el equipo puede dejar una nota que el cliente no ve.
+    internal: bool = False
+
+
+class WorkEventOut(BaseModel):
+    from_status: str | None
+    to_status: str
+    note: str | None
+    created_at: datetime
+
+
+class WorkRequestOut(BaseModel):
+    id: int
+    client_id: int
+    site_id: int | None
+    title: str
+    description: str | None
+    priority: str
+    status: str
+    line_id: int | None
+    created_at: datetime
+
+
+class WorkRequestDetailOut(WorkRequestOut):
+    events: list[WorkEventOut]
+
+
+class QuoteItemOut(BaseModel):
+    kind: str
+    description: str
+    quantity: Decimal
+    unit_price: Decimal
+    line_total: Decimal
+
+
+class QuoteOut(BaseModel):
+    id: int
+    request_id: int
+    number: str
+    version: int
+    status: str
+    currency: str
+    subtotal: Decimal
+    tax: Decimal
+    total: Decimal
+    valid_until: date
+    sent_at: datetime | None
+    decided_at: datetime | None
+    decision_note: str | None
+    work_order_id: int | None
+
+
+class QuoteDetailOut(QuoteOut):
+    items: list[QuoteItemOut]
+    events: list[WorkEventOut]
+
+
+class WorkOrderItemOut(BaseModel):
+    """Lo que hay que hacer, sin precios."""
+
+    kind: str
+    description: str
+    quantity: Decimal
+
+
+class WorkOrderOut(BaseModel):
+    id: int
+    number: str
+    status: str
+    client_id: int
+    client_name: str
+    site_name: str | None
+    site_address: str | None
+    title: str
+    scheduled_for: datetime | None
+    started_at: datetime | None
+    completed_at: datetime | None
+    accepted_at: datetime | None
+    closed_at: datetime | None
+    completion_note: str | None
+
+
+class WorkOrderTeamOut(WorkOrderOut):
+    line_id: int | None
+    assigned_to: int | None
+    assignee_name: str | None
+    contact_name: str | None
+    contact_phone: str | None
+
+
+class WorkOrderDetailOut(WorkOrderOut):
+    items: list[WorkOrderItemOut]
+    events: list[WorkEventOut]
+
+
+class WorkOrderTeamDetailOut(WorkOrderTeamOut):
+    items: list[WorkOrderItemOut]
+    events: list[WorkEventOut]

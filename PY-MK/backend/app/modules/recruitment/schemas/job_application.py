@@ -16,6 +16,7 @@ class JobApplicationRead(ORMModel):
     cv_url: str | None = None
     portfolio_url: str | None = None
     source: str | None = None
+    line_id: int | None = None
     created_at: datetime | None = None
 
 

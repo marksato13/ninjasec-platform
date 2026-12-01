@@ -11,6 +11,7 @@ import {
   getAllProjectMembers,
   getAreas,
   getClients,
+  getMisLineas,
   getProducts,
   getProjectTypes,
   getProjects,
@@ -24,7 +25,7 @@ import {
 } from "@/lib/api";
 import { FolderKanban, LayoutGrid, List as ListIcon } from "lucide-react";
 import { EmptyState } from "@/components/ui/empty-state";
-import { AvisoModo, ChipLinea } from "@/components/dashboard/chip-linea";
+import { AvisoModo } from "@/components/dashboard/chip-linea";
 import { lineaDeProyecto, mapaDeAreas, proyectoEnModo } from "@/lib/lineas";
 import { useModo } from "@/lib/modo";
 
@@ -33,7 +34,9 @@ import { getStoredUser } from "@/lib/auth";
 import { QK } from "@/lib/query-keys";
 import { ProjectForm } from "@/components/forms/project-form";
 import { Modal } from "@/components/ui/modal";
-import { getStatusBadgeClass } from "@/lib/role-utils";
+import { EditarProyecto } from "@/components/proyectos/editar-proyecto";
+import { EquipoProyecto } from "@/components/proyectos/equipo-proyecto";
+import { fechaCorta, TarjetaProyecto } from "@/components/proyectos/tarjeta-proyecto";
 import { getProjectStatusLabel } from "@/lib/labels";
 
 // Clave propia: esta página guarda un objeto y QK.projects() guarda una lista. Compartirla rompía el
@@ -43,8 +46,8 @@ const CLAVE = [...QK.projects(), "pagina"] as const;
 export default function DashboardProjectsPage() {
   const [error, setError] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
-  const [viewOpen, setViewOpen] = useState(false);
-  const [viewProject, setViewProject] = useState<ProjectItem | null>(null);
+  const [ventana, setVentana] = useState<{ que: "ver" | "editar" | "equipo"; id: number } | null>(null);
+  const cerrar = () => setVentana(null);
   const [statusFilter, setStatusFilter] = useState("all");
   const [viewMode, setViewMode] = useState<"list" | "kanban">("list");
   const [typeFilter, setTypeFilter] = useState("all");
@@ -119,10 +122,10 @@ export default function DashboardProjectsPage() {
   const products = data?.products ?? emptyProducts;
 
 
-  async function handleDelete(projectId: number) {
+  async function handleDelete({ id: projectId, name }: ProjectItem) {
     const confirmed = await confirmDelete({
-      title: "¿Eliminar este proyecto?",
-      text: "Esta acción eliminará el proyecto de forma permanente.",
+      title: `¿Eliminar «${name}»?`,
+      text: "No se puede deshacer. Si tiene equipo, pagos, requisitos u otros datos, no se eliminará.",
     });
     if (!confirmed) return;
     try {
@@ -154,11 +157,23 @@ export default function DashboardProjectsPage() {
   const productMap = useMemo(() => new Map(products.map((item) => [item.id, item.name])), [products]);
 
   const STATUS_COLOR: Record<string, string> = {
-    planning:  "#3B82F6",
+    planning:  "var(--primary)",
     active:    "var(--success)",
     paused:    "var(--warning)",
     completed: "var(--muted)",
   };
+
+  const { data: misLineas = [] } = useQuery({ queryKey: QK.misLineas(), queryFn: getMisLineas, enabled: isAdmin });
+  const gestiona = (p: ProjectItem) => isSuperAdmin || (isAdmin && (!p.line_id || misLineas.some((x) => x.id === p.line_id)));
+  // Un asignado de otra línea ve el proyecto, pero no la ficha del cliente.
+  const nombreCliente = (p: ProjectItem) => (p.client_id ? clientMap.get(p.client_id) ?? "Cliente de otra línea" : "Sin cliente");
+  const abierto = ventana ? items.find((p) => p.id === ventana.id) ?? null : null;
+
+  function guardarEnCache(nuevo: ProjectItem) {
+    queryClient.setQueryData<NonNullable<typeof data>>(CLAVE, (c) => c && { ...c, projects: c.projects.map((p) => (p.id === nuevo.id ? nuevo : p)) });
+    queryClient.invalidateQueries({ queryKey: QK.projects(), exact: true });
+    queryClient.invalidateQueries({ queryKey: QK.project(nuevo.id) });
+  }
 
   // Modo Ninja Sec / Ninja Dev (plan 34): solo filtra la vista.
   const modo = useModo();
@@ -253,94 +268,27 @@ export default function DashboardProjectsPage() {
           </div>
           {error || loadError ? <p className="form-error">{error || loadError}</p> : null}
           {(() => {
-            const renderCard = (item: ProjectItem) => {
-              const members = membersByProject[item.id] ?? [];
-              return (
-                <article className="card project-card" key={item.id}
-                  style={{ borderLeft: `3px solid ${STATUS_COLOR[(item.status ?? "").toLowerCase()] ?? "var(--line)"}` }}>
-                  <div className="card-header">
-                    <div className="card-title">
-                      <strong>{item.name}</strong>
-                      <span className="card-subtitle">{clientMap.get(item.client_id || 0) || "Cliente sin asignar"}</span>
-                    </div>
-                    <div className="card-badges">
-                      <span className={`badge ${getStatusBadgeClass(item.status)}`}>{getProjectStatusLabel(item.status)}</span>
-                    </div>
-                  </div>
-                  {(item.start_date || item.end_date || item.budget_label) && (
-                    <div style={{ display: "flex", gap: 12, fontSize: "0.78rem", color: "var(--muted)", flexWrap: "wrap" }}>
-                      {item.start_date && <span>Inicio {item.start_date.slice(0, 10)}</span>}
-                      {item.end_date   && <span>Fin {item.end_date.slice(0, 10)}</span>}
-                      {item.budget_label && (
-                        <span style={{ color: "var(--primary)", fontWeight: 600 }}>{item.budget_label}</span>
-                      )}
-                    </div>
-                  )}
-                  <p className="card-subtitle">{item.description || "Sin descripción"}</p>
-                  <div className="card-tags">
-                    <ChipLinea linea={lineaDeProyecto(item, areasPorId)} />
-                    {item.project_type_id ? <span className="tag">{typeMap.get(item.project_type_id) || `Tipo #${item.project_type_id}`}</span> : null}
-                    {item.area_id ? <span className="tag">{areaMap.get(item.area_id) || `Area #${item.area_id}`}</span> : null}
-                    {item.service_id ? <span className="tag">{serviceMap.get(item.service_id) || `Servicio #${item.service_id}`}</span> : null}
-                    {item.product_id ? <span className="tag">{productMap.get(item.product_id) || `Producto #${item.product_id}`}</span> : null}
-                  </div>
-                  {members.length > 0 && (
-                    <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                      <div style={{ display: "flex" }}>
-                        {members.slice(0, 4).map((m, idx) => {
-                          const initials = (m.user_name || `U${m.user_id}`).split(" ").map((p) => p[0]).join("").slice(0, 2).toUpperCase();
-                          return (
-                            <span key={m.id} title={m.user_name || ""} style={{
-                              width: 26, height: 26, borderRadius: 999,
-                              background: `hsl(${(m.user_id * 47) % 360} 70% 45%)`,
-                              color: "#fff", fontSize: "0.65rem", fontWeight: 700,
-                              display: "grid", placeItems: "center",
-                              border: "2px solid var(--panel)",
-                              marginLeft: idx === 0 ? 0 : -8,
-                            }}>
-                              {initials}
-                            </span>
-                          );
-                        })}
-                      </div>
-                      <span style={{ fontSize: "0.72rem", color: "var(--muted)" }}>
-                        {members.length} miembro{members.length !== 1 ? "s" : ""}
-                      </span>
-                    </div>
-                  )}
-                  {isAdmin && (
-                    <select
-                      aria-label={`Estado de ${item.name}`}
-                      value={(item.status ?? "").toLowerCase()}
-                      onChange={(e) => handleStatusChange(item.id, e.target.value)}
-                      style={{ fontSize: "0.78rem", padding: "5px 8px" }}
-                    >
-                      <option value="planning">Planificación</option>
-                      <option value="active">Activo</option>
-                      <option value="paused">En pausa</option>
-                      <option value="completed">Completado</option>
-                    </select>
-                  )}
-                  <div className="card-actions">
-                    <button
-                      className="button button-secondary"
-                      type="button"
-                      onClick={() => { setViewProject(item); setViewOpen(true); }}
-                    >
-                      Ver
-                    </button>
-                    <Link className="button button-primary" href={`/dashboard/projects/${item.id}`}>
-                      Ver detalle
-                    </Link>
-                    {isSuperAdmin && (
-                      <button className="button button-danger button-sm" type="button" onClick={() => handleDelete(item.id)}>
-                        Eliminar
-                      </button>
-                    )}
-                  </div>
-                </article>
-              );
-            };
+            const renderCard = (item: ProjectItem) => (
+              <TarjetaProyecto
+                key={item.id}
+                proyecto={item}
+                cliente={nombreCliente(item)}
+                familia={lineaDeProyecto(item, areasPorId)}
+                etiquetas={[
+                  typeMap.get(item.project_type_id || 0), areaMap.get(item.area_id || 0),
+                  serviceMap.get(item.service_id || 0), productMap.get(item.product_id || 0),
+                ].filter((x): x is string => !!x)}
+                equipo={membersByProject[item.id] ?? []}
+                edita={isAdmin}
+                gestiona={gestiona(item)}
+                elimina={isSuperAdmin}
+                onVer={() => setVentana({ que: "ver", id: item.id })}
+                onEditar={() => setVentana({ que: "editar", id: item.id })}
+                onEquipo={() => setVentana({ que: "equipo", id: item.id })}
+                onEliminar={() => handleDelete(item)}
+                onEstado={(estado) => handleStatusChange(item.id, estado)}
+              />
+            );
 
             if (isLoading) {
               return <div className="empty-state">Cargando proyectos...</div>;
@@ -367,30 +315,30 @@ export default function DashboardProjectsPage() {
                 { key: "completed", label: "Completados" },
               ];
               return (
-                <div style={{ display: "grid", gridTemplateColumns: `repeat(${KANBAN_COLUMNS.length}, minmax(260px, 1fr))`, gap: 12, overflowX: "auto" }}>
+                <div role="region" aria-label="Tablero de proyectos" tabIndex={0} style={{ display: "grid", gridTemplateColumns: `repeat(${KANBAN_COLUMNS.length}, minmax(260px, 1fr))`, gap: 12, overflowX: "auto" }}>
                   {KANBAN_COLUMNS.map((col) => {
                     const colItems = filteredItems.filter((i) => (i.status ?? "").toLowerCase() === col.key);
                     const color = STATUS_COLOR[col.key] ?? "var(--line)";
                     return (
                       <div key={col.key} style={{
-                        background: `${color}10`,
-                        border: `1px solid ${color}33`,
+                        background: `color-mix(in srgb, ${color} 6%, transparent)`,
+                        border: `1px solid color-mix(in srgb, ${color} 20%, transparent)`,
                         borderTop: `3px solid ${color}`,
                         borderRadius: 12,
                         padding: "12px 10px",
                         minHeight: 200,
                       }}>
                         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
-                          <span style={{ fontWeight: 700, fontSize: "0.82rem", color, textTransform: "uppercase", letterSpacing: "0.05em" }}>
+                          <span style={{ fontWeight: 700, fontSize: "0.82rem", color: "var(--text)", textTransform: "uppercase", letterSpacing: "0.05em" }}>
                             {col.label}
                           </span>
-                          <span style={{ background: color, color: "#fff", borderRadius: 20, padding: "1px 8px", fontSize: "0.72rem", fontWeight: 700 }}>
+                          <span style={{ background: `color-mix(in srgb, ${color} 18%, transparent)`, color: "var(--text)", borderRadius: 20, padding: "1px 8px", fontSize: "0.72rem", fontWeight: 700 }}>
                             {colItems.length}
                           </span>
                         </div>
                         <div style={{ display: "grid", gap: 10 }}>
                           {colItems.length === 0 ? (
-                            <span style={{ color: "var(--muted)", fontSize: "0.78rem", textAlign: "center", opacity: 0.6, padding: "16px 0" }}>Sin proyectos</span>
+                            <span style={{ color: "var(--muted)", fontSize: "0.78rem", textAlign: "center", padding: "16px 0" }}>Sin proyectos</span>
                           ) : (
                             colItems.map((item) => renderCard(item))
                           )}
@@ -402,7 +350,7 @@ export default function DashboardProjectsPage() {
               );
             }
             return (
-              <div className="card-grid">
+              <div className="card-grid" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(min(320px, 100%), 1fr))" }}>
                 {filteredItems.map((item) => renderCard(item))}
               </div>
             );
@@ -437,49 +385,51 @@ export default function DashboardProjectsPage() {
             }}
           />
         </Modal>
-        <Modal isOpen={viewOpen && !!viewProject} title="Detalle del proyecto" onClose={() => setViewOpen(false)}>
-          {viewProject ? (
+        <Modal
+          isOpen={!!abierto}
+          title={abierto ? (ventana?.que === "editar" ? `Editar ${abierto.name}` : ventana?.que === "equipo" ? `Equipo de ${abierto.name}` : abierto.name) : undefined}
+          onClose={cerrar}
+          footer={abierto && ventana?.que === "ver" ? (
+            <>
+              {isAdmin ? <button className="button button-ghost" type="button" onClick={() => setVentana({ que: "editar", id: abierto.id })}>Editar</button> : null}
+              <Link className="button button-primary" href={`/dashboard/projects/${abierto.id}`}>Abrir proyecto</Link>
+            </>
+          ) : undefined}
+        >
+          {abierto && ventana?.que === "editar" ? (
+            <EditarProyecto
+              key={abierto.id}
+              proyecto={abierto}
+              areas={areas}
+              tipos={projectTypes}
+              servicios={services}
+              productos={products}
+              onGuardado={(nuevo) => { guardarEnCache(nuevo); cerrar(); }}
+              onCancelar={cerrar}
+            />
+          ) : null}
+          {abierto && ventana?.que === "equipo" ? <EquipoProyecto proyectoId={abierto.id} /> : null}
+          {abierto && ventana?.que === "ver" ? (
             <div className="card-meta">
-              <div>
-                <span className="card-label">Nombre</span>
-                <span>{viewProject.name}</span>
-              </div>
-              <div>
-                <span className="card-label">Estado</span>
-                <span>{getProjectStatusLabel(viewProject.status)}</span>
-              </div>
-              <div>
-                <span className="card-label">Cliente</span>
-                <span>{clientMap.get(viewProject.client_id || 0) || "Sin cliente"}</span>
-              </div>
-              <div>
-                <span className="card-label">Tipo</span>
-                <span>{typeMap.get(viewProject.project_type_id || 0) || "Sin tipo"}</span>
-              </div>
-              <div>
-                <span className="card-label">Area</span>
-                <span>{areaMap.get(viewProject.area_id || 0) || "Sin area"}</span>
-              </div>
-              <div>
-                <span className="card-label">Servicio</span>
-                <span>{serviceMap.get(viewProject.service_id || 0) || "Sin servicio"}</span>
-              </div>
-              <div>
-                <span className="card-label">Producto</span>
-                <span>{productMap.get(viewProject.product_id || 0) || "Sin producto"}</span>
-              </div>
-              <div>
-                <span className="card-label">Inicio</span>
-                <span>{viewProject.start_date || "-"}</span>
-              </div>
-              <div>
-                <span className="card-label">Fin</span>
-                <span>{viewProject.end_date || "-"}</span>
-              </div>
-              <div>
-                <span className="card-label">Descripción</span>
-                <span>{viewProject.description || "Sin descripción"}</span>
-              </div>
+              {([
+                ["Estado", getProjectStatusLabel(abierto.status)],
+                ["Línea", abierto.line_name || "Sin línea"],
+                ["Cliente", nombreCliente(abierto)],
+                ["Tipo", typeMap.get(abierto.project_type_id || 0) || "Sin tipo"],
+                ["Área", areaMap.get(abierto.area_id || 0) || "Sin área"],
+                ["Servicio", serviceMap.get(abierto.service_id || 0) || "Sin servicio"],
+                ["Producto", productMap.get(abierto.product_id || 0) || "Sin producto"],
+                ["Presupuesto", abierto.budget_label || "Por completar"],
+                ["Inicio", fechaCorta(abierto.start_date) || "Por completar"],
+                ["Fin", fechaCorta(abierto.end_date) || "Por completar"],
+                ["Equipo", (membersByProject[abierto.id] ?? []).map((m) => m.user_name).filter(Boolean).join(", ") || "Sin asignar"],
+                ["Descripción", abierto.description || "Sin descripción"],
+              ] as const).map(([k, v]) => (
+                <div key={k}>
+                  <span className="card-label">{k}</span>
+                  <span>{v}</span>
+                </div>
+              ))}
             </div>
           ) : null}
         </Modal>
