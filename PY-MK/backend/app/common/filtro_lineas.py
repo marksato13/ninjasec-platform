@@ -204,6 +204,20 @@ def solo_personas(db: Session, stmt: Select, columna) -> Select:
     return stmt if lim is None else stmt.where(columna.in_(lim.personas()))
 
 
+def familias_de(db: Session, user) -> frozenset[str]:
+    """Familias (sec, dev) en las que trabaja. Un admin con todas las líneas, o quien no es admin, en las dos."""
+    ambas = frozenset({"sec", "dev"})
+    if user.role != RoleCode.ADMIN.value:
+        return ambas
+    activas = dict(db.execute(select(BusinessLine.id, BusinessLine.family).where(
+        BusinessLine.organization_id == user.organization_id, BusinessLine.is_active.is_(True))).all())
+    suyas = set(db.scalars(select(UserLine.line_id).where(UserLine.user_id == user.id))) & set(activas)
+    if suyas == set(activas):
+        return ambas
+    # Una línea sin familia sirve a las dos.
+    return frozenset(f for x in suyas for f in ((activas[x],) if activas[x] else ambas))
+
+
 def limite_de(db: Session, user) -> Limite | None:
     """El de una persona; None si lo ve todo o no es admin. `user`: id, organization_id y role."""
     if user.role != RoleCode.ADMIN.value:

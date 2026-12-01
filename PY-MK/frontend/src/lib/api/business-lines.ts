@@ -86,6 +86,8 @@ export type AccesoModulos = {
   is_active: boolean;
   /** Códigos de los módulos apagados. */
   blocked: string[];
+  /** Sin acceso por no ser de sus líneas. */
+  by_line: string[];
 };
 export const getAccesosModulos = () => request<{ modules: ModuloPersona[]; users: AccesoModulos[] }>("/module-access");
 export const setModulosApagados = (userId: number, blocked: string[]) =>
