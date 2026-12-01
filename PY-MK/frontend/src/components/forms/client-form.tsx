@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 
-import { createClient, DashboardClient, getMe } from "@/lib/api";
+import { createClient, createClientContact, DashboardClient, getMe } from "@/lib/api";
 import { notifyError, notifySuccess } from "@/lib/alerts";
 import { clientFormSchema, type ClientFormValues } from "@/lib/validation";
 
@@ -54,10 +54,17 @@ export function ClientForm({ onCreated }: ClientFormProps) {
         commercial_status: values.status,
         city: values.city?.trim() || undefined,
         country: values.country?.trim() || undefined,
-        size: values.contactName?.trim() || undefined,
-        notes: values.contactEmail?.trim() || undefined,
       });
       onCreated(created);
+      const nombre = values.contactName?.trim();
+      const correo = values.contactEmail?.trim();
+      if (nombre || correo) {
+        try {
+          await createClientContact({ client_id: created.id, name: nombre || correo || "", email: correo || null, is_primary: true });
+        } catch (err) {
+          notifyError("El cliente se creó, pero no su contacto", err instanceof Error ? err.message : undefined);
+        }
+      }
       reset();
       notifySuccess("Cliente creado", "El cliente fue registrado correctamente.");
     } catch (err) {

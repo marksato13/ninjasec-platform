@@ -47,6 +47,8 @@ export default function ClientsPage() {
     setEditClient(client);
     setEditForm({
       company_name:      client.company_name,
+      legal_name:        client.legal_name ?? "",
+      tax_id:            client.tax_id ?? "",
       commercial_status: client.commercial_status,
       sector:            client.sector ?? "",
       size:              client.size ?? "",
@@ -234,9 +236,19 @@ export default function ClientsPage() {
         {editClient ? (
           <div className="entity-form">
             <input
-              placeholder="Nombre de empresa"
+              aria-label="Nombre de empresa" placeholder="Nombre de empresa" maxLength={160}
               value={editForm.company_name ?? ""}
               onChange={(e) => setEditForm((f) => ({ ...f, company_name: e.target.value }))}
+            />
+            <input
+              aria-label="Razón social" placeholder="Razón social" maxLength={200}
+              value={editForm.legal_name ?? ""}
+              onChange={(e) => setEditForm((f) => ({ ...f, legal_name: e.target.value }))}
+            />
+            <input
+              aria-label="RUC" placeholder="RUC, 11 dígitos" inputMode="numeric" maxLength={11}
+              value={editForm.tax_id ?? ""}
+              onChange={(e) => setEditForm((f) => ({ ...f, tax_id: e.target.value.replace(/\D/g, "") }))}
             />
             <select aria-label="Estado comercial"
               value={editForm.commercial_status ?? ""}

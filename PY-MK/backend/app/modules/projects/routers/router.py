@@ -315,18 +315,48 @@ def update_project(
                     status_code=400,
                     detail="Project cannot be active without collaborators",
                 )
+        cambia_estado = project.status != status_value
         project.status = status_value
+    else:
+        cambia_estado = False
 
-    if payload.name is not None:
-        project.name = payload.name
-    if payload.description is not None:
-        project.description = payload.description
-    if payload.start_date is not None:
-        project.start_date = payload.start_date
-    if payload.end_date is not None:
-        project.end_date = payload.end_date
+    datos = payload.model_dump(exclude_unset=True, exclude={"status"})
+    # Enviar vacío borra lo opcional; el nombre, el tipo y el área no admiten vacío.
+    datos = {k: v for k, v in datos.items() if v is not None or k not in ("name", "project_type_id", "area_id")}
+    if datos.get("project_type_id") is not None and not db.scalar(select(ProjectType.id).where(
+        ProjectType.id == datos["project_type_id"],
+        (ProjectType.organization_id == current_user.organization_id) | ProjectType.organization_id.is_(None),
+    )):
+        raise HTTPException(status_code=404, detail="Project type not found")
+    if datos.get("area_id") is not None and datos["area_id"] != project.area_id and not db.scalar(select(Area.id).where(
+        Area.id == datos["area_id"], Area.is_active.is_(True),
+        (Area.organization_id == current_user.organization_id) | Area.organization_id.is_(None),
+    )):
+        raise HTTPException(status_code=404, detail="Area not found")
+    for campo, modelo in (("service_id", Service), ("product_id", Product)):
+        if datos.get(campo) is not None and not db.scalar(select(modelo.id).where(
+            modelo.id == datos[campo], modelo.organization_id == current_user.organization_id,
+        )):
+            raise HTTPException(status_code=404, detail=f"{modelo.__name__} not found")
+    final = {k: datos.get(k, getattr(project, k)) for k in ("service_id", "product_id", "start_date", "end_date")}
+    if ("service_id" in datos or "product_id" in datos) and not final["service_id"] and not final["product_id"]:
+        raise HTTPException(status_code=422, detail="El proyecto necesita un servicio o un producto")
+    if ("start_date" in datos or "end_date" in datos) and final["start_date"] and final["end_date"] and (
+        final["end_date"] < final["start_date"]
+    ):
+        raise HTTPException(status_code=422, detail="El fin no puede ser anterior al inicio")
+    cambios = sorted(k for k, v in datos.items() if getattr(project, k) != v)
+    for k in cambios:
+        setattr(project, k, datos[k])
+    if cambia_estado:
+        cambios.append("status")
 
     db.add(project)
-    db.commit()
+    if cambios:
+        # record() hace el commit: el cambio y su auditoría se guardan juntos.
+        AuditService(db).record(
+            current_user.organization_id, "project.updated", "projects", str(project.id), current_user.id,
+            metadata_json=json.dumps({"fields": cambios}),
+        )
     db.refresh(project)
     return ProjectRead.model_validate(project)

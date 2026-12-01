@@ -1,4 +1,7 @@
 from datetime import date, datetime
+from typing import Annotated
+
+from pydantic import StringConstraints
 
 from app.common.schemas.base import ORMModel
 
@@ -42,9 +45,15 @@ class ProjectClientAssign(ORMModel):
 
 
 class ProjectUpdate(ORMModel):
-    name: str | None = None
-    description: str | None = None
+    """Solo se tocan los campos enviados. El cliente no se cambia aquí."""
+
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=160)] | None = None
+    description: Annotated[str, StringConstraints(strip_whitespace=True, max_length=255)] | None = None
     status: str | None = None
     start_date: date | None = None
     end_date: date | None = None
-    budget_label: str | None = None
+    budget_label: Annotated[str, StringConstraints(strip_whitespace=True, max_length=80)] | None = None
+    project_type_id: int | None = None
+    area_id: int | None = None
+    service_id: int | None = None
+    product_id: int | None = None
