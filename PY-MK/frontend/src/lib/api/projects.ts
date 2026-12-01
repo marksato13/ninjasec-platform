@@ -15,7 +15,7 @@ export async function getProject(id: number): Promise<ProjectItem> { return requ
 export async function createProject(payload: { organization_id: number; client_id?: number | null; project_type_id?: number | null; service_id?: number | null; product_id?: number | null; area_id?: number | null; name: string; description?: string | null; status?: string; start_date?: string | null; end_date?: string | null; budget_label?: string | null }): Promise<ProjectItem> { return request<ProjectItem>("/projects/", { method: "POST", body: JSON.stringify(payload) }); }
 /** Solo funciona si el proyecto todavía no tiene cliente. */
 export async function assignProjectClient(id: number, clientId: number): Promise<ProjectItem> { return request<ProjectItem>(`/projects/${id}/client`, { method: "PUT", body: JSON.stringify({ client_id: clientId }) }); }
-export async function updateProject(id: number, payload: { name?: string | null; description?: string | null; status?: string | null; start_date?: string | null; end_date?: string | null; budget_label?: string | null }): Promise<ProjectItem> { return request<ProjectItem>(`/projects/${id}`, { method: "PUT", body: JSON.stringify(payload) }); }
+export async function updateProject(id: number, payload: { name?: string | null; description?: string | null; status?: string | null; start_date?: string | null; end_date?: string | null; budget_label?: string | null; project_type_id?: number | null; area_id?: number | null; service_id?: number | null; product_id?: number | null }): Promise<ProjectItem> { return request<ProjectItem>(`/projects/${id}`, { method: "PUT", body: JSON.stringify(payload) }); }
 export async function deleteProject(id: number): Promise<{ message: string }> { return request<{ message: string }>(`/projects/${id}`, { method: "DELETE" }); }
 
 export async function getAreas(): Promise<AreaItem[]> { return request<AreaItem[]>("/areas"); }
@@ -46,3 +46,9 @@ export async function deleteProjectTask(id: number): Promise<{ message: string }
 export async function updateMyTaskStatus(id: number, status: "pending" | "in_progress" | "done"): Promise<ProjectTaskItem> {
   return request<ProjectTaskItem>(`/project-tasks/${id}/status`, { method: "PATCH", body: JSON.stringify({ status }) });
 }
+
+export type TipoRelacion = "migration" | "depends_on" | "continues" | "part_of" | "maintains" | "related";
+export type RelacionProyecto = { id: number; kind: TipoRelacion; label: string; outgoing: boolean; project_id: number; project_name: string; project_status: string; note: string | null };
+export async function getProjectLinks(id: number): Promise<RelacionProyecto[]> { return request<RelacionProyecto[]>(`/projects/${id}/links`); }
+export async function createProjectLink(id: number, datos: { to_project_id: number; kind: TipoRelacion; note: string | null }): Promise<RelacionProyecto> { return request<RelacionProyecto>(`/projects/${id}/links`, { method: "POST", body: JSON.stringify(datos) }); }
+export async function deleteProjectLink(id: number, linkId: number): Promise<void> { return request<void>(`/projects/${id}/links/${linkId}`, { method: "DELETE" }); }
