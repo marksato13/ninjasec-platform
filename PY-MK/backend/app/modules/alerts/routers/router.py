@@ -11,6 +11,8 @@ from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
 from app.common.filtro_lineas import aplicar as aplicar_lineas
+from app.common.modulos_persona import apagados
+from app.core.modulos import POR_ALERTA
 from app.common.deps.auth import CurrentUser, get_current_user, require_roles
 from app.common.deps.database import get_db
 from app.db.models.client_site import ClientSite
@@ -113,6 +115,9 @@ def compute_active_alerts(
             db, user, client_id, now, thresholds.overdue_days
         )
     )
+
+    sin_acceso = apagados(db, user)
+    alerts = [a for a in alerts if POR_ALERTA.get(a.entity_type) not in sin_acceso]
 
     # Ordenar: critical primero, luego warning, luego info
     _order = {"critical": 0, "warning": 1, "info": 2}

@@ -75,3 +75,18 @@ export async function getClasificacion(): Promise<Clasificado[]> {
 export async function clasificarPorLinea(entity: Clasificado["entity"], id: number, lineIds: number[]): Promise<Clasificado> {
   return request<Clasificado>(`/business-lines/classification/${entity}/${id}`, { method: "PUT", body: JSON.stringify({ line_ids: lineIds }) });
 }
+
+// ── Módulos por persona ──────────────────────────────────────────────────────
+export type ModuloPersona = { code: string; label: string; roles: string[] };
+export type AccesoModulos = {
+  user_id: number;
+  full_name: string;
+  email: string;
+  role_code: string;
+  is_active: boolean;
+  /** Códigos de los módulos apagados. */
+  blocked: string[];
+};
+export const getAccesosModulos = () => request<{ modules: ModuloPersona[]; users: AccesoModulos[] }>("/module-access");
+export const setModulosApagados = (userId: number, blocked: string[]) =>
+  request<AccesoModulos>(`/module-access/${userId}`, { method: "PUT", body: JSON.stringify({ blocked }) });

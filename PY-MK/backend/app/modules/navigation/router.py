@@ -25,8 +25,10 @@ from sqlalchemy.orm import Session
 
 from app.common.deps.auth import CurrentUser, get_current_user, require_roles
 from app.common.deps.database import get_db
+from app.common.modulos_persona import apagados
 from app.core.config import settings
 from app.core.features import esta_activa
+from app.core.modulos import POR_CODIGO
 from app.core.navegacion import (
     SUPERFICIES,
     Opcion,
@@ -150,12 +152,18 @@ def mis_menus(
     db: Session = Depends(get_db),
 ) -> dict:
     rol = current_user.role
-    salida: dict = {"role": rol, "staff": None, "portal": None}
+    # Las rutas de los módulos que el super_admin apagó a esta persona.
+    sin_acceso = sorted(
+        m for c in apagados(db, current_user) if c in POR_CODIGO for m in POR_CODIGO[c].menus
+    )
+    salida: dict = {"role": rol, "staff": None, "portal": None, "blocked": sin_acceso}
     for superficie in ("staff", "portal"):
         if rol in SUPERFICIES[superficie]:
             salida[superficie] = _claves_visibles(
                 db, current_user.organization_id, superficie, rol
             )
+    if salida["staff"] is not None:
+        salida["staff"] = [x for x in salida["staff"] if x not in sin_acceso]
     return salida
 
 

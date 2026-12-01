@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.common.deps.auth import CurrentUser, require_roles
 from app.common.deps.database import get_db
+from app.common.modulos_persona import apagados
 from app.db.models.enums import RoleCode
 from app.modules.clients.schemas import (
     ClientAccessCandidate,
@@ -106,7 +107,11 @@ def list_clients(
     ),
     db: Session = Depends(get_db),
 ) -> list[ClientRead]:
-    return [ClientRead.model_validate(item) for item in ClientService(db, current_user).list()]
+    clientes = ClientService(db, current_user).list()
+    if "clients" in apagados(db, current_user):
+        return [ClientRead(id=c.id, organization_id=c.organization_id, company_name=c.company_name, commercial_status="")
+                for c in clientes]
+    return [ClientRead.model_validate(item) for item in clientes]
 
 
 @router.post("/", response_model=ClientRead, status_code=status.HTTP_201_CREATED)

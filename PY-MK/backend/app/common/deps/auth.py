@@ -3,7 +3,7 @@ from fastapi.security import OAuth2PasswordBearer
 from jwt import ExpiredSignatureError, InvalidTokenError
 from sqlalchemy.orm import Session
 
-from app.common import filtro_lineas
+from app.common import filtro_lineas, modulos_persona
 from app.common.deps.database import get_db
 from app.core.security import decode_access_token
 from app.db.models.enums import UserStatus
@@ -15,8 +15,9 @@ oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login")
 
 
 def get_current_user(
-    token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)
+    token: str = Depends(oauth2_scheme), db: Session = Depends(get_db), request: Request = None
 ) -> CurrentUser:
+    """Sin `request` (el WebSocket de alertas) no hay ruta que comprobar."""
     credentials_error = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail="Could not validate credentials",
@@ -54,6 +55,8 @@ def get_current_user(
         role=user.role_code.value,
         full_name=user.full_name,
     )
+    if request is not None:
+        modulos_persona.exigir(db, actual, request)
     filtro_lineas.aplicar(db, actual)
     return actual
 
@@ -75,7 +78,7 @@ def get_current_user_optional(
         return None
     token = token.strip()
     try:
-        return get_current_user(token=token, db=db)
+        return get_current_user(token=token, db=db, request=request)
     except HTTPException:
         return None
 

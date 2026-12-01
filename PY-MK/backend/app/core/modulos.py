@@ -1,0 +1,91 @@
+"""Módulos que el super_admin puede apagar a una persona.
+
+Cada primer tramo de ruta (`/api/v1/<tramo>`) está en un módulo o en LIBRES: lo exige
+`tests/test_modulos_por_persona.py`. Lo que no se apaga queda como diga el rol.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from app.core.navegacion import opcion
+
+
+@dataclass(frozen=True)
+class Modulo:
+    code: str
+    label: str
+    menus: tuple[str, ...]
+    tramos: tuple[str, ...]
+
+    @property
+    def roles(self) -> tuple[str, ...]:
+        """Roles asignables que pueden usar alguna de sus pantallas."""
+        permitidos = {r for m in self.menus for r in opcion("staff", m).permitidas}
+        return tuple(r for r in ("admin", "collaborator") if r in permitidos)
+
+
+def _m(code: str, label: str, menus: str, tramos: str) -> Modulo:
+    return Modulo(code, label, tuple(f"/dashboard/{x}" for x in menus.split()), tuple(tramos.split()))
+
+
+MODULOS: tuple[Modulo, ...] = (
+    _m("clients", "Clientes", "clients", "clients client-sites client-contacts client-services"),
+    _m("leads", "Posibles clientes", "leads", "leads"),
+    _m("solutions", "Soluciones", "soluciones", "solutions"),
+    _m("services", "Servicios", "services", "services"),
+    _m("quotes", "Solicitudes y cotizaciones", "work-requests", "work-requests quotes"),
+    _m("projects", "Proyectos", "projects",
+       "projects project-members project-requirements project-recommendations project-docs tracking requirements "
+       "acceptance-cases payment-milestones"),
+    _m("tasks", "Mis tareas", "mis-tareas", "project-tasks"),
+    _m("work-orders", "Órdenes de trabajo", "work-orders mis-ordenes", "work-orders"),
+    _m("tickets", "Tickets", "support-tickets", "support-tickets"),
+    _m("work-windows", "Ventanas de trabajo", "work-windows", "work-windows"),
+    _m("reviews", "Revisiones", "security-reviews", "security-reviews"),
+    _m("devices", "Dispositivos", "devices", "devices device-configs device-connections"),
+    _m("integrations", "Integraciones", "integrations", "integrations collection"),
+    _m("risks", "Riesgos", "risks", "risks risk-scoring"),
+    _m("hardening", "Hardening", "hardening", "hardening"),
+    _m("vulnerabilities", "Vulnerabilidades", "vulnerabilities", "vulnerability-inventory"),
+    _m("sgsi", "Guía SGSI", "sgsi", "compliance audits architecture"),
+    _m("netdoctor", "NetDoctor", "netdoctor", "netdoctor"),
+    _m("catalog-devices", "Catálogo de equipos", "catalog-devices", "catalog"),
+    _m("soc-report", "Informe SOC", "soc-report", "health-score"),
+    _m("systems", "Sistemas", "sistemas", "client-systems"),
+    _m("deployments", "Despliegues", "despliegues", "deployments"),
+    _m("collaborators", "Colaboradores", "collaborators", "collaborators"),
+    _m("training", "Formación", "formacion", "study growth skills user-certifications"),
+    _m("users", "Usuarios", "users", "users"),
+    _m("applications", "Postulaciones", "applications", "job-applications"),
+    _m("reports", "Reportes", "reports", "reports dashboard"),
+)
+
+# Sesión, menús y catálogos que usan todas las pantallas. Las alertas se filtran por dentro.
+# Auditoría y accesos son del super_admin, a quien no se le apaga nada.
+LIBRES = frozenset({
+    "auth", "navigation", "module-access", "business-lines", "organizations", "areas", "project-types", "products",
+    "doc-types", "alerts", "audit-logs", "capsulas", "",
+})
+
+# Con el módulo apagado, su listado sigue sirviendo para elegir por el nombre.
+SOLO_NOMBRE = frozenset({"clients", "projects", "users", "services"})
+
+POR_CODIGO = {m.code: m for m in MODULOS}
+POR_TRAMO = {t: m.code for m in MODULOS for t in m.tramos}
+# Módulo al que pertenece cada tipo de alerta.
+POR_ALERTA = {
+    "integration": "integrations", "review_finding": "reviews", "device": "devices", "support_ticket": "tickets",
+}
+
+_BASE = "/api/v1/"
+
+
+def modulo_de(metodo: str, ruta: str) -> str | None:
+    """Módulo que hace falta para esta petición. None: no depende de ninguno."""
+    if not ruta.startswith(_BASE):
+        return None
+    tramo, _, resto = ruta[len(_BASE):].partition("/")
+    if metodo == "GET" and not resto and tramo in SOLO_NOMBRE:
+        return None
+    return POR_TRAMO.get(tramo)
