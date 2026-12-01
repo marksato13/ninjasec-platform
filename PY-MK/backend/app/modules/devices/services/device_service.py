@@ -157,7 +157,12 @@ class DeviceService:
 
     def _flush_visible(self, device: Device) -> None:
         """Un admin limitado a sus líneas no guarda un equipo que después no vería."""
-        self.db.flush()
+        try:
+            self.db.flush()
+        except ValueError:
+            # Un enlace antiguo a otra organización: no se confirma que existe.
+            self.db.rollback()
+            raise HTTPException(status_code=422, detail="Quita o cambia también el otro enlace del equipo.") from None
         if limite(self.db) is not None and not ve_equipo(self.db, self.current_user, device.id):
             self.db.rollback()
             raise HTTPException(status_code=422, detail="Elige una sede o una integración de tus líneas.")
@@ -185,7 +190,9 @@ class DeviceService:
         return device
 
     def update(self, device_id: int, payload: DeviceUpdate) -> Device:
-        device = Repository(self.db).get_by_id(Device, device_id)
+        # Bloqueado: dos cambios a la vez no dejan un par de enlaces que ninguno comprobó.
+        device = self.db.scalar(select(Device).where(Device.id == device_id)
+                                .with_for_update().execution_options(populate_existing=True))
         if not device:
             raise HTTPException(status_code=404, detail="Device not found")
         self._assert_same_org(device)

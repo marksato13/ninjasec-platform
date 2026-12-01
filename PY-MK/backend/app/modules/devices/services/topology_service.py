@@ -74,10 +74,8 @@ class TopologyService:
         device_ids = [d.id for d in devices]
         nodes: list[TopologyNode] = []
         for d in devices:
-            owner_name: str | None = None
-            if d.responsible_user_id:
-                user = self.db.get(User, d.responsible_user_id)
-                owner_name = user.full_name if user and user.organization_id == d.organization_id else None
+            user = self.db.get(User, d.responsible_user_id) if d.responsible_user_id else None
+            owner = user if user and user.organization_id == d.organization_id else None
             nodes.append(TopologyNode(
                 id=d.id,
                 label=d.hostname,
@@ -89,8 +87,8 @@ class TopologyService:
                 criticality=d.criticality,
                 data_classification=d.data_classification,
                 site_id=d.site_id,
-                responsible_user_id=d.responsible_user_id,
-                responsible_user_name=owner_name,
+                responsible_user_id=owner.id if owner else None,
+                responsible_user_name=owner.full_name if owner else None,
                 integration_id=d.integration_id,
             ))
 

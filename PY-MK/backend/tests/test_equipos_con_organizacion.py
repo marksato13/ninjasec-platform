@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import importlib
+from types import SimpleNamespace
 
 import pytest
 import sqlalchemy as sa
 
+from app.db.models.business_line import BusinessLine, ClientLine, UserLine
 from app.db.models.device import Device
 from app.db.models.enums import RoleCode, UserStatus
 from app.db.models.integration import Integration
@@ -14,8 +16,10 @@ from app.db.models.organization import Organization
 from app.db.models.role import Role
 from app.db.models.user import User
 from app.modules.collection.services.collection_service import CollectionService
+from app.modules.device_catalog.routers.router import _instance_count
 from tests.conftest import API
 from tests.test_fuga_multitenant_equipos_hallazgos import _auth, _org_con_datos, ajena, propia  # noqa: F401
+from tests.work_orders_util import usuario
 
 def _cruzado(db, hostname, org, **enlaces):
     """Como lo dejaría algo que no pasa por el ORM."""
@@ -100,7 +104,48 @@ def test_el_responsable_es_de_la_organizacion(http_client, admin_token, db, prop
     db.execute(sa.update(Device).where(Device.id == ident).values(**cuerpo))
     db.commit()
     r = http_client.get(f"{API}/devices/topology", params={"client_id": cliente}, headers=h)
-    assert r.status_code == 200 and "Ajeno 108" not in r.text, r.text
+    nodo = next(n for n in r.json()["nodes"] if n["id"] == ident)
+    assert nodo["responsible_user_id"] is None and nodo["responsible_user_name"] is None
+
+
+def test_quitar_un_enlace_de_un_equipo_mal_enlazado_da_422(http_client, admin_token, db, propia, ajena):  # noqa: F811
+    ident = _cruzado(db, "viejo-108", propia["org"].id, site_id=propia["sede"].id,
+                     integration_id=ajena["integracion"].id).id
+    h = _auth(admin_token)
+    assert http_client.patch(f"{API}/devices/{ident}", json={"site_id": None}, headers=h).status_code == 422
+    assert http_client.patch(f"{API}/devices/{ident}", json={"integration_id": None}, headers=h).status_code == 200
+
+
+def test_un_admin_de_una_linea_no_guarda_lo_que_no_veria(http_client, db, seed_data):
+    org = Organization(name="Líneas 108", slug="lineas-108")
+    db.add(org)
+    db.flush()
+    sec, dev = (BusinessLine(organization_id=org.id, code=f"{n}-108", name=n, family=n, is_active=True)
+                for n in ("sec", "dev"))
+    db.add_all([sec, dev])
+    db.flush()
+    datos = _org_con_datos(db, "Lineas", org=org)
+    db.add(ClientLine(client_id=datos["sede"].client_id, line_id=sec.id))
+    u, h = usuario(db, http_client, org.id, RoleCode.ADMIN)
+    db.add(UserLine(user_id=u.id, line_id=sec.id))
+    db.commit()
+    ident, sede = datos["equipo"].id, datos["sede"].id
+    assert http_client.post(f"{API}/devices/", json={"hostname": "suelto"}, headers=h).status_code == 422
+    r = http_client.post(f"{API}/devices/", json={"hostname": "con-sede", "site_id": sede}, headers=h)
+    assert r.status_code in (200, 201), r.text
+    r = http_client.patch(f"{API}/devices/{ident}", json={"site_id": None, "integration_id": None}, headers=h)
+    assert r.status_code == 422
+    fila = db.execute(sa.select(Device.__table__.c.site_id).where(Device.__table__.c.id == ident)).scalar()
+    assert fila == sede
+
+
+def test_el_catalogo_cuenta_solo_lo_que_ve_el_colaborador(db, seed_data, propia):  # noqa: F811
+    db.add(Device(hostname="cat-108", vendor="Marca108", model="M1", organization_id=propia["org"].id))
+    db.commit()
+    quien = {r: SimpleNamespace(id=seed_data[k].id, organization_id=propia["org"].id, role=r)
+             for r, k in (("admin", "admin"), ("collaborator", "collab"))}
+    assert _instance_count(db, quien["admin"], "Marca108", "M1") == 1
+    assert _instance_count(db, quien["collaborator"], "Marca108", "M1") == 0
 
 
 def test_un_equipo_no_enlaza_dos_clientes(http_client, admin_token, db, propia):  # noqa: F811
