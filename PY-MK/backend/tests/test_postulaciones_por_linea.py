@@ -109,16 +109,16 @@ def test_solo_asigna_revisores_que_ve(http_client, e):
 
 
 def test_el_super_admin_las_clasifica(http_client, e):
-    url = f"{API}/business-lines/classification"
-    lista = {x["id"]: x for x in http_client.get(url, headers=e.h["sup"]).json() if x["entity"] == "application"}
+    url = f"{API}/business-lines/classification/applications"
+    lista = {x["id"]: x for x in http_client.get(url, headers=e.h["sup"]).json()}
     assert lista[e.a["sin"]]["line_ids"] == [] and lista[e.a["sec"]]["line_ids"] == [e.sec]
     assert e.a["ajena"] not in lista
-    r = http_client.put(f"{url}/application/{e.a['sin']}", json={"line_ids": [e.dev]}, headers=e.h["sup"])
+    r = http_client.put(f"{url}/{e.a['sin']}", json={"line_ids": [e.dev]}, headers=e.h["sup"])
     assert r.status_code == 200 and r.json()["line_ids"] == [e.dev]
     assert _ve(http_client, e, "dev") == {"dev", "sin"}
-    assert http_client.put(f"{url}/application/{e.a['ajena']}", json={"line_ids": [e.dev]}, headers=e.h["sup"]).status_code == 404
-    assert http_client.put(f"{url}/application/{e.a['sin']}", json={"line_ids": [e.ajena]}, headers=e.h["sup"]).status_code == 404
-    assert http_client.put(f"{url}/application/{e.a['dev']}", json={"line_ids": []}, headers=e.h["dev"]).status_code == 403
+    assert http_client.put(f"{url}/{e.a['ajena']}", json={"line_ids": [e.dev]}, headers=e.h["sup"]).status_code == 404
+    assert http_client.put(f"{url}/{e.a['sin']}", json={"line_ids": [e.ajena]}, headers=e.h["sup"]).status_code == 404
+    assert http_client.put(f"{url}/{e.a['dev']}", json={"line_ids": []}, headers=e.h["dev"]).status_code == 403
 
 
 def test_la_publica_nace_sin_linea(http_client, db, e):

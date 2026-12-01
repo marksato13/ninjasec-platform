@@ -32,7 +32,7 @@ router = APIRouter(prefix="/business-lines/classification", tags=["business-line
 
 _SUPER_ADMIN = require_roles(RoleCode.SUPER_ADMIN.value)
 
-Entidad = Literal["client", "project", "service", "lead", "request", "ticket", "application"]
+Entidad = Literal["client", "project", "service", "lead", "request", "ticket"]
 
 _MODELOS = {
     "client": (Client, Client.company_name),
@@ -41,12 +41,17 @@ _MODELOS = {
     "lead": (Lead, Lead.contact_name),
     "request": (WorkRequest, WorkRequest.title),
     "ticket": (SupportTicket, SupportTicket.title),
-    "application": (JobApplication, JobApplication.full_name),
 }
 
 
 class ClasificadoOut(BaseModel):
     entity: Entidad
+    id: int
+    name: str
+    line_ids: list[int]
+
+
+class PostulacionClasificadaOut(BaseModel):
     id: int
     name: str
     line_ids: list[int]
@@ -88,12 +93,36 @@ def listar(user: CurrentUser = Depends(_SUPER_ADMIN), db: Session = Depends(get_
     return sorted(salida, key=lambda x: bool(x.line_ids))
 
 
+@router.get("/applications", response_model=list[PostulacionClasificadaOut])
+def listar_postulaciones(user: CurrentUser = Depends(_SUPER_ADMIN), db: Session = Depends(get_db)):
+    """Las postulaciones van aparte: su tabla no lleva organización."""
+    filas = db.execute(select(JobApplication.id, JobApplication.full_name, JobApplication.line_id).where(
+        _de_la_organizacion(JobApplication, user.organization_id)).order_by(JobApplication.full_name, JobApplication.id))
+    salida = [PostulacionClasificadaOut(id=i, name=n, line_ids=[x] if x else []) for i, n, x in filas]
+    return sorted(salida, key=lambda x: bool(x.line_ids))
+
+
+# Antes que `/{entity}/{entity_id}`, que también casaría.
+@router.put("/applications/{application_id}", response_model=PostulacionClasificadaOut)
+def clasificar_postulacion(
+    application_id: int, payload: LineasIn,
+    user: CurrentUser = Depends(_SUPER_ADMIN), db: Session = Depends(get_db),
+):
+    fila = _guardar(db, user, "application", JobApplication, application_id, payload)
+    return PostulacionClasificadaOut(id=application_id, name=fila.full_name, line_ids=sorted(set(payload.line_ids)))
+
+
 @router.put("/{entity}/{entity_id}", response_model=ClasificadoOut)
 def clasificar(
     entity: Entidad, entity_id: int, payload: LineasIn,
     user: CurrentUser = Depends(_SUPER_ADMIN), db: Session = Depends(get_db),
 ):
     modelo, nombre = _MODELOS[entity]
+    fila = _guardar(db, user, entity, modelo, entity_id, payload)
+    return ClasificadoOut(entity=entity, id=entity_id, name=getattr(fila, nombre.key), line_ids=sorted(set(payload.line_ids)))
+
+
+def _guardar(db: Session, user: CurrentUser, entity: str, modelo, entity_id: int, payload: LineasIn):
     fila = db.scalar(select(modelo).where(
         modelo.id == entity_id, _de_la_organizacion(modelo, user.organization_id)).with_for_update())
     if fila is None:
@@ -117,4 +146,4 @@ def clasificar(
         AuditService(db).record(
             user.organization_id, f"{entity}.line_updated", modelo.__tablename__, str(entity_id), user.id,
             metadata_json=json.dumps({"before": sorted(antes), "after": sorted(ids)}))
-    return ClasificadoOut(entity=entity, id=entity_id, name=getattr(fila, nombre.key), line_ids=sorted(ids))
+    return fila
