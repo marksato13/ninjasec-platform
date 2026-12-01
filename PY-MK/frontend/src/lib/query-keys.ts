@@ -149,6 +149,11 @@ export const QK = {
   workOrders:      ()                          => ["work-orders"]                 as const,
   workOrder:       (id: number)                => ["work-orders", id]             as const,
 
+  niveles:          ()                         => ["growth", "levels"]            as const,
+  miProgreso:       ()                         => ["growth", "me"]                as const,
+  progresoEquipo:   ()                         => ["growth", "team"]              as const,
+  tareasPorValidar: ()                         => ["growth", "pending-tasks"]     as const,
+
   // Claves raíz para invalidar por prefijo
   ticketsAll: () => ["tickets"] as const,
   workWindowsAll: () => ["work-windows"] as const,
