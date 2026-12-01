@@ -36,6 +36,7 @@ class CollectionService:
             hostname = str(item.get("hostname", "unknown-device"))
             device = self.db.scalar(
                 select(Device).where(
+                    Device.organization_id == integration.organization_id,
                     Device.integration_id == integration.id,
                     Device.hostname == hostname,
                 )

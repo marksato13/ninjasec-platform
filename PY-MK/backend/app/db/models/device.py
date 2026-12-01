@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, Index, String, event, select
+from sqlalchemy import DateTime, ForeignKey, Index, String, event, inspect, select
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -49,16 +49,37 @@ class Device(Base):
     responsible_user = relationship("User", foreign_keys=[responsible_user_id])
 
 
-@event.listens_for(Device, "before_insert")
-def _poner_organizacion(_mapper, conexion, equipo) -> None:
-    """Sin organización explícita, la de su integración o la del cliente de su sede."""
-    if equipo.organization_id is not None:
-        return
-    t = Base.metadata.tables
+def _organizaciones(conexion, equipo) -> set[int]:
+    """Las de su integración y del cliente de su sede."""
+    t, salida = Base.metadata.tables, set()
     if equipo.integration_id is not None:
         i = t["integrations"]
-        equipo.organization_id = conexion.scalar(select(i.c.organization_id).where(i.c.id == equipo.integration_id))
-    elif equipo.site_id is not None:
+        salida.add(conexion.scalar(select(i.c.organization_id).where(i.c.id == equipo.integration_id)))
+    if equipo.site_id is not None:
         s, c = t["client_sites"], t["clients"]
-        equipo.organization_id = conexion.scalar(
-            select(c.c.organization_id).join(s, s.c.client_id == c.c.id).where(s.c.id == equipo.site_id))
+        salida.add(conexion.scalar(
+            select(c.c.organization_id).join(s, s.c.client_id == c.c.id).where(s.c.id == equipo.site_id)))
+    return salida - {None}
+
+
+def _comprobar(conexion, equipo) -> None:
+    if _organizaciones(conexion, equipo) - {equipo.organization_id}:
+        raise ValueError("El equipo, su integración y su sede deben ser de la misma organización")
+
+
+@event.listens_for(Device, "before_insert")
+def _al_crear(_mapper, conexion, equipo) -> None:
+    """Sin organización explícita, la de su integración o la del cliente de su sede."""
+    if equipo.organization_id is None:
+        orgs = _organizaciones(conexion, equipo)
+        if len(orgs) == 1:
+            equipo.organization_id = orgs.pop()
+            return
+    _comprobar(conexion, equipo)
+
+
+@event.listens_for(Device, "before_update")
+def _al_cambiar(_mapper, conexion, equipo) -> None:
+    attrs = inspect(equipo).attrs
+    if any(attrs[c].history.has_changes() for c in ("organization_id", "integration_id", "site_id")):
+        _comprobar(conexion, equipo)

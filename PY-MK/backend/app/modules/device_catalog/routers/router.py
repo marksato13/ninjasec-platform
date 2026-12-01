@@ -4,11 +4,14 @@ from sqlalchemy.orm import Session
 
 from app.common.deps.auth import CurrentUser, require_roles
 from app.common.deps.database import get_db
+from app.common.alcance import condicion_equipos
 from app.db.models.catalog_device import CatalogDevice
 from app.db.models.catalog_device_link import CatalogDeviceLink
 from app.db.models.catalog_device_summary import CatalogDeviceSummary
+from app.db.models.client_site import ClientSite
 from app.db.models.device import Device
 from app.db.models.enums import RoleCode
+from app.db.models.integration import Integration
 from app.db.repositories.base import Repository
 from app.modules.audit.services.audit_service import AuditService
 from app.modules.device_catalog.schemas import (
@@ -45,8 +48,10 @@ def _instance_count(db: Session, current_user: CurrentUser, brand: str, model: s
     aislamiento por organización que DeviceService._base_stmt()."""
     stmt = (
         select(func.count(Device.id))
+        .outerjoin(Integration, Device.integration_id == Integration.id)
+        .outerjoin(ClientSite, Device.site_id == ClientSite.id)
         .where(
-            Device.organization_id == current_user.organization_id,
+            condicion_equipos(current_user),
             func.lower(Device.vendor) == brand.lower(),
             func.lower(Device.model) == model.lower(),
         )

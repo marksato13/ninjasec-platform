@@ -4,12 +4,14 @@ from fastapi import HTTPException
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, selectinload
 
+from app.common.filtro_lineas import limite
 from app.common.alcance import condicion_equipos, ve_equipo, ve_integracion, ve_sede
 from app.db.models.client_profile import ClientProfile
 from app.db.models.client_site import ClientSite
 from app.db.models.device import Device
 from app.db.models.enums import RoleCode
 from app.db.models.integration import Integration
+from app.db.models.user import User
 from app.db.repositories.base import Repository
 from app.modules.audit.services.audit_service import AuditService
 from app.modules.devices.schemas import DeviceCreate, DeviceUpdate
@@ -138,14 +140,39 @@ class DeviceService:
         if not ve_sede(self.db, self.current_user, site_id):
             raise HTTPException(status_code=404, detail="Site not found")
 
+    def _assert_responsible_in_org(self, user_id: int | None) -> None:
+        if user_id is None:
+            return
+        if self.db.scalar(select(User.id).where(
+                User.id == user_id, User.organization_id == self.current_user.organization_id)) is None:
+            raise HTTPException(status_code=404, detail="User not found")
+
+    def _assert_one_client(self, integration_id: int | None, site_id: int | None) -> None:
+        """Con enlaces a dos clientes, los dos verían el mismo equipo."""
+        if integration_id is None or site_id is None:
+            return
+        integration, site = self.db.get(Integration, integration_id), self.db.get(ClientSite, site_id)
+        if integration and site and integration.client_id not in (None, site.client_id):
+            raise HTTPException(status_code=422, detail="La sede y la integración son de clientes distintos.")
+
+    def _flush_visible(self, device: Device) -> None:
+        """Un admin limitado a sus líneas no guarda un equipo que después no vería."""
+        self.db.flush()
+        if limite(self.db) is not None and not ve_equipo(self.db, self.current_user, device.id):
+            self.db.rollback()
+            raise HTTPException(status_code=422, detail="Elige una sede o una integración de tus líneas.")
+
     def create(self, payload: DeviceCreate) -> Device:
         if payload.integration_id is not None:
             if not ve_integracion(self.db, self.current_user, payload.integration_id):
                 raise HTTPException(status_code=404, detail="Integration not found")
         self._assert_site_in_org(payload.site_id)
+        self._assert_responsible_in_org(payload.responsible_user_id)
+        self._assert_one_client(payload.integration_id, payload.site_id)
 
         device = Device(organization_id=self.current_user.organization_id, **payload.model_dump())
         self.db.add(device)
+        self._flush_visible(device)
         self.db.commit()
         self.db.refresh(device)
         self._audit.record(
@@ -170,10 +197,17 @@ class DeviceService:
             if not ve_integracion(self.db, self.current_user, data["integration_id"]):
                 raise HTTPException(status_code=404, detail="Integration not found")
 
+        if data.get("responsible_user_id") != device.responsible_user_id:
+            self._assert_responsible_in_org(data.get("responsible_user_id"))
+        if {"site_id", "integration_id"} & set(data):
+            self._assert_one_client(data.get("integration_id", device.integration_id),
+                                    data.get("site_id", device.site_id))
+
         for field, value in data.items():
             setattr(device, field, value)
 
         self.db.add(device)
+        self._flush_visible(device)
         self.db.commit()
         self.db.refresh(device)
         self._audit.record(

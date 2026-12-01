@@ -77,7 +77,7 @@ class TopologyService:
             owner_name: str | None = None
             if d.responsible_user_id:
                 user = self.db.get(User, d.responsible_user_id)
-                owner_name = user.full_name if user else None
+                owner_name = user.full_name if user and user.organization_id == d.organization_id else None
             nodes.append(TopologyNode(
                 id=d.id,
                 label=d.hostname,
