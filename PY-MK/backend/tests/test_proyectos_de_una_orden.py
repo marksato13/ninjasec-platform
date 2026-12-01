@@ -110,12 +110,12 @@ def test_un_proyecto_con_ordenes_no_se_borra(c):
 
 
 def test_un_admin_de_una_linea_no_toca_los_enlaces_que_no_ve(db, c):
+    oid = c.orden()  # Antes de que haya líneas: después, sin ninguna no ve nada.
     sec, dev = (BusinessLine(organization_id=c.org, code=f"{n}-{c.org}", name=n, family=n, is_active=True)
                 for n in ("sec", "dev"))
     db.add_all([sec, dev])
     db.commit()
     sec_id, dev_id = sec.id, dev.id
-    oid = c.orden()
     a, oculto = _proyecto(c, "A", c.cliente, dev_id), _proyecto(c, "Oculto", c.cliente, sec_id)
     solicitud = db.scalar(select(WorkRequest).join(Quote, Quote.request_id == WorkRequest.id)
                           .join(WorkOrder, WorkOrder.quote_id == Quote.id).where(WorkOrder.id == oid))
