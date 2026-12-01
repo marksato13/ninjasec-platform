@@ -4,60 +4,56 @@ import Image from "next/image";
 import { FormEvent, useState } from "react";
 
 import { requestPublic } from "@/lib/api/client";
+import { etiquetaFuente, leerOrigen } from "@/lib/marketing";
 
-type LeadFormProps = {
-  title: string;
-  endpoint: string;
-  submitLabel: string;
-  payloadType: "lead" | "contact";
+type Motivo = "reunion" | "consulta";
+
+// `fuente` es el valor que ya guardaban las dos páginas anteriores: los leads viejos y nuevos se
+// siguen contando juntos.
+const MOTIVOS: Record<Motivo, { texto: string; interes: string; fuente: string; enviar: string }> = {
+  reunion: { texto: "Agendar una reunión", interes: "Reunión", fuente: "website", enviar: "Solicitar reunión" },
+  consulta: { texto: "Hacer una consulta", interes: "Contacto general", fuente: "website-contact", enviar: "Enviar consulta" },
 };
 
-export function LeadForm({ title, endpoint, submitLabel, payloadType }: LeadFormProps) {
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [company, setCompany] = useState("");
-  const [phone, setPhone] = useState("");
-  const [interestArea, setInterestArea] = useState("");
-  const [message, setMessage] = useState("");
+const VACIO = { name: "", email: "", company: "", phone: "", interest: "", message: "" };
+
+export function LeadForm() {
+  const [motivo, setMotivo] = useState<Motivo>("reunion");
+  const [datos, setDatos] = useState(VACIO);
   const [status, setStatus] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const [loading, setLoading] = useState(false);
+
+  const campo = (clave: keyof typeof VACIO) => ({
+    value: datos[clave],
+    onChange: (e: { target: { value: string } }) => setDatos((d) => ({ ...d, [clave]: e.target.value })),
+  });
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setLoading(true);
     setStatus(null);
 
-    const fallbackInterest = payloadType === "lead" ? "Demo comercial" : "Contacto general";
-    const sourceTag = payloadType === "lead" ? "website" : "website-contact";
-
-    const payload = {
-      company_name: company || null,
-      contact_name: name,
-      email,
-      phone: phone || null,
-      interest_area: interestArea || fallbackInterest,
-      message: message || null,
-      source: sourceTag,
-    };
-
+    const m = MOTIVOS[motivo];
     try {
-      // Path normalization: accept "leads", "leads/", "/leads" → "/leads"
-      const path = "/" + endpoint.replace(/^\/+|\/+$/g, "");
-      await requestPublic<unknown>(path, {
+      await requestPublic<unknown>("/leads", {
         method: "POST",
-        body: JSON.stringify(payload),
+        body: JSON.stringify({
+          company_name: datos.company || null,
+          contact_name: datos.name,
+          email: datos.email,
+          phone: datos.phone || null,
+          interest_area: datos.interest || m.interes,
+          message: datos.message || null,
+          // Con ?origen=tiktok-03 queda «website:tiktok-03»: así se sabe qué pieza trajo el contacto.
+          source: etiquetaFuente(m.fuente, leerOrigen()),
+        }),
       });
-      setStatus({ kind: "ok", text: "Solicitud registrada. Te contactaremos en breve." });
-      setName("");
-      setEmail("");
-      setCompany("");
-      setPhone("");
-      setInterestArea("");
-      setMessage("");
+      setStatus({ kind: "ok", text: "Recibimos tu mensaje. Te escribiremos al correo que nos dejaste." });
+      setDatos(VACIO);
     } catch (error) {
       setStatus({
         kind: "error",
-        text: error instanceof Error ? error.message : "No se pudo registrar la solicitud",
+        text: error instanceof Error ? error.message : "No se pudo enviar. Revisa tu conexión y vuelve a intentarlo.",
       });
     } finally {
       setLoading(false);
@@ -65,22 +61,30 @@ export function LeadForm({ title, endpoint, submitLabel, payloadType }: LeadForm
   }
 
   return (
-    <form className="public-form" onSubmit={handleSubmit}>
-      <h3>{title}</h3>
-      <input placeholder="Nombre completo *"   value={name}    onChange={(e) => setName(e.target.value)}    required />
-      <input placeholder="Correo *" type="email" value={email}   onChange={(e) => setEmail(e.target.value)}   required />
-      <input placeholder="Empresa"             value={company} onChange={(e) => setCompany(e.target.value)} />
-      <input placeholder="Teléfono"            value={phone}   onChange={(e) => setPhone(e.target.value)}   />
-      <input placeholder="Área de interés (firewall, IDS, auditoría...)" value={interestArea} onChange={(e) => setInterestArea(e.target.value)} />
-      <textarea placeholder="Describe tu necesidad *" value={message} onChange={(e) => setMessage(e.target.value)} rows={5} required />
-      {status ? (
-        <p className={status.kind === "ok" ? "form-success" : "form-error"}>{status.text}</p>
-      ) : null}
-      {status?.kind === "ok" ? (
-        <Image src="/brand/anim/celebra-envio.webp" alt="Kuro celebrando que tu mensaje llegó" width={120} height={120} unoptimized />
-      ) : null}
-      <button className="button button-primary" type="submit" disabled={loading}>
-        {loading ? "Enviando..." : submitLabel}
+    <form className="public-form contacto__form" onSubmit={handleSubmit}>
+      <fieldset className="opciones">
+        <legend>¿Qué prefieres?</legend>
+        {(Object.keys(MOTIVOS) as Motivo[]).map((m) => (
+          <label key={m} className="opciones__item">
+            <input type="radio" name="motivo" value={m} checked={motivo === m} onChange={() => setMotivo(m)} />
+            <span>{MOTIVOS[m].texto}</span>
+          </label>
+        ))}
+      </fieldset>
+      <label>Nombre completo<input autoComplete="name" required {...campo("name")} /></label>
+      <label>Correo<input type="email" autoComplete="email" required {...campo("email")} /></label>
+      <label>Empresa (opcional)<input autoComplete="organization" {...campo("company")} /></label>
+      <label>Teléfono (opcional)<input type="tel" autoComplete="tel" {...campo("phone")} /></label>
+      <label className="contacto__ancho">Área de interés (opcional)<input placeholder="Firewall, auditoría, sistema a medida…" {...campo("interest")} /></label>
+      <label className="contacto__ancho">¿Qué necesitas?<textarea rows={5} required {...campo("message")} /></label>
+      <div className="contacto__ancho" aria-live="polite">
+        {status ? <p className={status.kind === "ok" ? "form-success" : "form-error"}>{status.text}</p> : null}
+        {status?.kind === "ok" ? (
+          <Image src="/brand/anim/celebra-envio.webp" alt="" width={120} height={120} unoptimized />
+        ) : null}
+      </div>
+      <button className="button button-primary contacto__ancho" type="submit" disabled={loading}>
+        {loading ? "Enviando…" : MOTIVOS[motivo].enviar}
       </button>
     </form>
   );

@@ -9,12 +9,14 @@ import { getStoredUser } from "@/lib/auth";
 import { QK } from "@/lib/query-keys";
 import { MatrizEquipo } from "@/components/formacion/matriz-equipo";
 import { MisCertificaciones } from "@/components/formacion/mis-certificaciones";
+import { MiNivel } from "@/components/formacion/mi-nivel";
 import { MisSkills } from "@/components/formacion/mis-skills";
+import { NivelesEquipo } from "@/components/formacion/niveles-equipo";
 import { RutasEstudio } from "@/components/formacion/rutas-estudio";
 import { Tecnologias } from "@/components/formacion/tecnologias";
 import { Validar } from "@/components/formacion/validar";
 
-type Pestania = "certificaciones" | "skills" | "tecnologias" | "rutas" | "validar" | "equipo";
+type Pestania = "certificaciones" | "skills" | "tecnologias" | "rutas" | "nivel" | "niveles" | "validar" | "equipo";
 
 /**
  * Formacion: las credenciales del equipo, no un aula.
@@ -42,6 +44,8 @@ function Formacion() {
     { id: "skills", label: "Mis skills", visible: true },
     { id: "tecnologias", label: "Tecnologías", visible: true },
     { id: "rutas", label: "Rutas de estudio", visible: true },
+    { id: "nivel", label: "Mi nivel", visible: user?.role === "collaborator" },
+    { id: "niveles", label: "Niveles", visible: esAdmin },
     {
       id: "validar",
       label: pendientes.data?.pending ? `Validar (${pendientes.data.pending})` : "Validar",
@@ -92,6 +96,8 @@ function Formacion() {
         {activa === "skills" && <MisSkills userId={user?.id} />}
         {activa === "tecnologias" && <Tecnologias />}
         {activa === "rutas" &&<RutasEstudio userId={user?.id} />}
+        {activa === "nivel" && <MiNivel />}
+        {activa === "niveles" && esAdmin && <NivelesEquipo puedeCorregir={esSuper} />}
         {activa === "validar" && esAdmin && <Validar puedeValidar={esSuper} />}
         {activa === "equipo" && esAdmin && <MatrizEquipo />}
       </div>

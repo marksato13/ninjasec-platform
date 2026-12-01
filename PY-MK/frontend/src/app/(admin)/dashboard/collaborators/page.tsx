@@ -83,6 +83,9 @@ function resolvePhotoUrl(photoUrl?: string | null): string | null {
 }
 
 // ── Component ────────────────────────────────────────────────────────────────
+// Clave propia: aquí se guarda un objeto; QK.collaborators() guarda una lista (la usa el inicio).
+const CLAVE = [...QK.collaborators(), "pagina"] as const;
+
 export default function DashboardCollaboratorsPage() {
   const currentUser    = getStoredUser();
   const isSuperAdmin   = currentUser?.role === "super_admin";
@@ -106,7 +109,7 @@ export default function DashboardCollaboratorsPage() {
   const [expandedSkills, setExpandedSkills] = useState<Record<number, boolean>>({});
 
   const { data, isLoading, error } = useQuery({
-    queryKey: QK.collaborators(),
+    queryKey: CLAVE,
     queryFn: async () => {
       const [profiles, users] = await Promise.all([getCollaborators(), getUsers()]);
       return { profiles, users };
@@ -115,7 +118,7 @@ export default function DashboardCollaboratorsPage() {
 
   // P-02: certificaciones por colaborador
   const { data: certifications = [] } = useQuery<UserCertificationItem[]>({
-    queryKey: ["user-certifications", "all"],
+    queryKey: QK.userCertificationsAll(),
     queryFn: () => getUserCertifications(),
   });
   const certsByUser = useMemo(() => {
@@ -174,7 +177,7 @@ export default function DashboardCollaboratorsPage() {
     if (!ok) return;
     try {
       await deleteCollaborator(profileId);
-      queryClient.setQueryData<typeof data>(QK.collaborators(), (prev) =>
+      queryClient.setQueryData<typeof data>(CLAVE, (prev) =>
         prev ? { ...prev, profiles: prev.profiles.filter((p) => p.id !== profileId) } : prev
       );
       notifySuccess("Colaborador eliminado");
@@ -192,7 +195,7 @@ export default function DashboardCollaboratorsPage() {
     if (!ok) return;
     const results = await Promise.allSettled(ids.map((id) => deleteCollaborator(id)));
     const failed = results.filter((r) => r.status === "rejected").length;
-    queryClient.setQueryData<typeof data>(QK.collaborators(), (prev) =>
+    queryClient.setQueryData<typeof data>(CLAVE, (prev) =>
       prev ? { ...prev, profiles: prev.profiles.filter((p) => !ids.includes(p.id)) } : prev
     );
     bulk.clear();
@@ -226,7 +229,7 @@ export default function DashboardCollaboratorsPage() {
         photo_url:           editForm.photo_url           || null,
         skills_json:         skillsArray.length ? JSON.stringify(skillsArray) : null,
       });
-      queryClient.setQueryData<typeof data>(QK.collaborators(), (prev) =>
+      queryClient.setQueryData<typeof data>(CLAVE, (prev) =>
         prev ? { ...prev, profiles: prev.profiles.map((p) => p.id === editProfile.id ? updated : p) } : prev
       );
       notifySuccess("Perfil actualizado");
@@ -243,7 +246,7 @@ export default function DashboardCollaboratorsPage() {
       const updated = await uploadCollaboratorPhoto(editProfile.id, file);
       setEditProfile(updated);
       setEditForm((f) => ({ ...f, photo_url: updated.photo_url ?? "" }));
-      queryClient.setQueryData<typeof data>(QK.collaborators(), (prev) =>
+      queryClient.setQueryData<typeof data>(CLAVE, (prev) =>
         prev ? { ...prev, profiles: prev.profiles.map((p) => p.id === updated.id ? updated : p) } : prev
       );
       notifySuccess("Foto subida");
@@ -314,18 +317,18 @@ export default function DashboardCollaboratorsPage() {
       {/* Filters */}
       <article className="panel filters-panel">
         <div className="filters-grid">
-          <select value={filterAvail} onChange={(e) => setFilterAvail(e.target.value)}>
+          <select aria-label="Todas las disponibilidades" value={filterAvail} onChange={(e) => setFilterAvail(e.target.value)}>
             <option value="">Todas las disponibilidades</option>
             <option value="available">● Disponible</option>
             <option value="busy">● Ocupado</option>
             <option value="partial">● Parcial</option>
             <option value="off">● No disponible</option>
           </select>
-          <select value={filterSeniority} onChange={(e) => setFilterSeniority(e.target.value)}>
+          <select aria-label="Todos los seniority" value={filterSeniority} onChange={(e) => setFilterSeniority(e.target.value)}>
             <option value="">Todos los seniority</option>
             {seniorityOptions.map((s) => <option key={s} value={s}>{s}</option>)}
           </select>
-          <select value={filterArea} onChange={(e) => setFilterArea(e.target.value)}>
+          <select aria-label="Todas las áreas" value={filterArea} onChange={(e) => setFilterArea(e.target.value)}>
             <option value="">Todas las áreas</option>
             {areaOptions.map((a) => <option key={a} value={a}>{a}</option>)}
           </select>
@@ -406,7 +409,7 @@ export default function DashboardCollaboratorsPage() {
                         title={c.is_expired ? `${c.issuer || ""} — vencida el ${c.expires_at?.slice(0, 10)}` : (c.issuer || "")}
                         style={c.is_expired
                           ? { background: "rgba(148,163,184,0.12)", color: "var(--muted)", border: "1px solid rgba(148,163,184,0.25)", textDecoration: "line-through" }
-                          : { background: "rgba(52,211,153,0.16)", color: "#9fe7c7", border: "1px solid rgba(52,211,153,0.3)" }}
+                          : { background: "rgba(52,211,153,0.16)", color: "var(--success)", border: "1px solid rgba(52,211,153,0.3)" }}
                       >
                         <Award size={10} style={{ marginRight: 4 }} />
                         {c.name.length > 22 ? c.name.slice(0, 22) + "…" : c.name}
@@ -423,7 +426,7 @@ export default function DashboardCollaboratorsPage() {
 
                 {skills.length > 0 && (
                   <div className="card-tags">
-                    {visSkills.map((sk) => <span className="tag" key={sk}><ConMarca nombre={sk} size={13} /></span>)}
+                    {visSkills.map((sk) => <span className="tag max-w-full whitespace-normal" key={sk}><ConMarca nombre={sk} size={13} /></span>)}
                     {skills.length > 4 && (
                       <button
                         type="button"
@@ -475,7 +478,7 @@ export default function DashboardCollaboratorsPage() {
             />
           )}
           <div className="table-like">
-            <div className="table-row table-head" style={{ gridTemplateColumns: "24px 32px 1fr 140px 100px 120px 80px auto" }}>
+            <div className="table-row table-head !grid-cols-[24px_32px_minmax(0,1fr)_140px_100px_120px_100px_170px] max-[1100px]:!hidden">
               {isSuperAdmin ? (
                 <input type="checkbox" checked={bulk.allSelected} onChange={bulk.toggleAll} aria-label="Seleccionar todos los colaboradores" />
               ) : <span />}
@@ -493,7 +496,7 @@ export default function DashboardCollaboratorsPage() {
               const skills = parseSkills(profile.skills_json);
               const color  = availColor(profile.availability_status);
               return (
-                <div className="table-row" key={profile.id} style={{ gridTemplateColumns: "24px 32px 1fr 140px 100px 120px 80px auto", alignItems: "center" }}>
+                <div className="table-row items-center [overflow-wrap:anywhere] !grid-cols-[24px_32px_minmax(0,1fr)_140px_100px_120px_100px_170px] max-[1100px]:!grid-cols-[24px_32px_minmax(0,1fr)] max-[1100px]:[&>:nth-child(n+4)]:!col-start-3" key={profile.id}>
                   {isSuperAdmin ? (
                     <input type="checkbox" checked={bulk.isSelected(profile.id)} onChange={() => bulk.toggle(profile.id)} aria-label={`Seleccionar ${name}`} />
                   ) : <span />}
@@ -505,7 +508,7 @@ export default function DashboardCollaboratorsPage() {
                   <span style={{ fontSize: "0.82rem" }}>{profile.position_title || "—"}</span>
                   <span className="muted-small">{profile.seniority || "—"}</span>
                   <span style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
-                    {skills.slice(0, 2).map((sk) => <span className="tag" key={sk} style={{ fontSize: "0.68rem" }}><ConMarca nombre={sk} size={11} /></span>)}
+                    {skills.slice(0, 2).map((sk) => <span className="tag max-w-full whitespace-normal" key={sk} style={{ fontSize: "0.68rem" }}><ConMarca nombre={sk} size={11} /></span>)}
                     {skills.length > 2 && <span style={{ fontSize: "0.68rem", color: "var(--muted)" }}>+{skills.length - 2}</span>}
                   </span>
                   <span style={{ fontWeight: 600, fontSize: "0.75rem", color }}>{availLabel(profile.availability_status)}</span>
@@ -527,7 +530,7 @@ export default function DashboardCollaboratorsPage() {
       <Modal isOpen={createOpen} title="Nuevo colaborador" onClose={() => setCreateOpen(false)}>
         <CollaboratorForm
           onCreated={(profile) => {
-            queryClient.setQueryData<typeof data>(QK.collaborators(), (prev) =>
+            queryClient.setQueryData<typeof data>(CLAVE, (prev) =>
               prev ? { ...prev, profiles: [...prev.profiles, profile] } : prev
             );
             setCreateOpen(false);
@@ -538,19 +541,19 @@ export default function DashboardCollaboratorsPage() {
       {/* ── EDIT MODAL ── */}
       <Modal isOpen={!!editProfile} title={`Editar — ${usersById[editProfile?.user_id ?? 0]?.full_name ?? "Colaborador"}`} onClose={() => setEditProfile(null)}>
         <div className="entity-form">
-          <input value={editForm.position_title} onChange={(e) => setEditForm((f) => ({ ...f, position_title: e.target.value }))} placeholder="Cargo / posición" />
-          <select value={editForm.availability_status} onChange={(e) => setEditForm((f) => ({ ...f, availability_status: e.target.value }))}>
+          <input aria-label="Cargo / posición" value={editForm.position_title} onChange={(e) => setEditForm((f) => ({ ...f, position_title: e.target.value }))} placeholder="Cargo / posición" />
+          <select aria-label="Disponibilidad" value={editForm.availability_status} onChange={(e) => setEditForm((f) => ({ ...f, availability_status: e.target.value }))}>
             <option value="">Disponibilidad</option>
             <option value="available">● Disponible</option>
             <option value="busy">● Ocupado</option>
             <option value="partial">● Parcial</option>
             <option value="off">● No disponible</option>
           </select>
-          <select value={editForm.seniority} onChange={(e) => setEditForm((f) => ({ ...f, seniority: e.target.value }))}>
+          <select aria-label="Seniority" value={editForm.seniority} onChange={(e) => setEditForm((f) => ({ ...f, seniority: e.target.value }))}>
             <option value="">Seniority</option>
             {["Junior", "Mid", "Senior", "Lead", "Principal"].map((s) => <option key={s} value={s}>{s}</option>)}
           </select>
-          <select value={editForm.area} onChange={(e) => setEditForm((f) => ({ ...f, area: e.target.value }))}>
+          <select aria-label="Área sin asignar" value={editForm.area} onChange={(e) => setEditForm((f) => ({ ...f, area: e.target.value }))}>
             <option value="">Área — sin asignar</option>
             <option value="Operaciones">Operaciones</option>
             <option value="Comercial">Comercial</option>
@@ -559,7 +562,7 @@ export default function DashboardCollaboratorsPage() {
             <option value="Seguridad">Seguridad</option>
           </select>
           <div style={{ gridColumn: "1 / -1", display: "flex", alignItems: "center", gap: 10 }}>
-            <input
+            <input aria-label="Foto de perfil"
               type="file"
               accept="image/png,image/jpeg,image/webp"
               onChange={(e) => handlePhotoUpload(e.target.files?.[0] ?? null)}
@@ -567,9 +570,9 @@ export default function DashboardCollaboratorsPage() {
             />
             {uploadingPhoto && <span className="muted-small">Subiendo...</span>}
           </div>
-          <input value={editForm.photo_url} onChange={(e) => setEditForm((f) => ({ ...f, photo_url: e.target.value }))} placeholder="URL de foto (https://...)" />
-          <input value={editForm.skills_json} onChange={(e) => setEditForm((f) => ({ ...f, skills_json: e.target.value }))} placeholder="Skills (separadas por coma: Python, AWS, Cisco)" />
-          <textarea value={editForm.bio} onChange={(e) => setEditForm((f) => ({ ...f, bio: e.target.value }))} placeholder="Bio / descripción profesional" rows={3} />
+          <input aria-label="URL de foto (https://...)" value={editForm.photo_url} onChange={(e) => setEditForm((f) => ({ ...f, photo_url: e.target.value }))} placeholder="URL de foto (https://...)" />
+          <input aria-label="Skills (separadas por coma: Python, AWS, Cisco)" value={editForm.skills_json} onChange={(e) => setEditForm((f) => ({ ...f, skills_json: e.target.value }))} placeholder="Skills (separadas por coma: Python, AWS, Cisco)" />
+          <textarea aria-label="Bio / descripción profesional" value={editForm.bio} onChange={(e) => setEditForm((f) => ({ ...f, bio: e.target.value }))} placeholder="Bio / descripción profesional" rows={3} />
           <button className="button button-primary" type="button" onClick={saveEdit}>Guardar cambios</button>
         </div>
       </Modal>

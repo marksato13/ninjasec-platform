@@ -1,5 +1,7 @@
 "use client";
 
+import { ConMarca, ListaMarcas } from "@/components/ui/marca-icono";
+
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -27,7 +29,7 @@ import { confirmAction, notifyError, notifySuccess } from "@/lib/alerts";
 import { QK } from "@/lib/query-keys";
 import { Modal } from "@/components/ui/modal";
 import { DesplieguesBoard } from "./despliegues-board";
-import { ENTORNO, ESTADO_SISTEMA, PLAN_SOPORTE, fechaCorta, mensajeError, textoVence } from "./etiquetas";
+import { ENTORNO, ESTADO_SISTEMA, FLUJO_RAMAS, METODOLOGIA, PLAN_SOPORTE, fechaCorta, mensajeError, textoVence } from "./etiquetas";
 import { FormSistema } from "./form-sistema";
 import s from "./ninja-dev.module.css";
 
@@ -76,17 +78,16 @@ export function FichaSistema({ id }: { id: number }) {
 
   function aplicar(f: Ficha) {
     queryClient.setQueryData(QK.clientSystem(id), f);
-    queryClient.invalidateQueries({ queryKey: ["client-systems"] });
+    queryClient.invalidateQueries({ queryKey: QK.clientSystemsAll() });
   }
 
   async function guardar(payload: SistemaIn) {
     setSaving(true);
     try {
       // El cliente de un sistema no se cambia.
-      const { name, description, stack, repository_url, status, warranty_until, support_plan, origin_project_id } = payload;
-      aplicar(await updateClientSystem(id, {
-        name, description, stack, repository_url, status, warranty_until, support_plan, origin_project_id,
-      }));
+      const { client_id: _cliente, ...cambios } = payload;
+      void _cliente;
+      aplicar(await updateClientSystem(id, cambios));
       notifySuccess("Sistema actualizado");
       setEditOpen(false);
     } catch (err) {
@@ -105,7 +106,7 @@ export function FichaSistema({ id }: { id: number }) {
     if (!ok) return;
     try {
       await deleteClientSystem(id);
-      queryClient.invalidateQueries({ queryKey: ["client-systems"] });
+      queryClient.invalidateQueries({ queryKey: QK.clientSystemsAll() });
       notifySuccess("Sistema borrado");
       router.push("/dashboard/sistemas");
     } catch (err) {
@@ -203,7 +204,13 @@ export function FichaSistema({ id }: { id: number }) {
         </div>
         <dl className={s.dl}>
           <dt className="muted-small">Qué hace</dt><dd>{sistema.description || "—"}</dd>
-          <dt className="muted-small">Stack</dt><dd>{sistema.stack || "—"}</dd>
+          <dt className="muted-small">Stack</dt><dd><ListaMarcas texto={sistema.stack || "—"} /></dd>
+          <dt className="muted-small">Metodología</dt><dd>{sistema.methodology ? METODOLOGIA[sistema.methodology] : "—"}</dd>
+          <dt className="muted-small">Flujo de ramas</dt><dd>{sistema.branch_flow ? FLUJO_RAMAS[sistema.branch_flow] : "—"}</dd>
+          <dt className="muted-small">Decisión técnica</dt>
+          <dd style={{ overflowWrap: "anywhere" }}>
+            {sistema.decision_url ? <a href={sistema.decision_url} target="_blank" rel="noreferrer noopener"><ConMarca nombre={sistema.decision_url} url={sistema.decision_url} /></a> : "—"}
+          </dd>
           <dt className="muted-small">Plan de soporte</dt><dd>{PLAN_SOPORTE[sistema.support_plan]}</dd>
           <dt className="muted-small">Garantía hasta</dt>
           <dd>
@@ -213,8 +220,8 @@ export function FichaSistema({ id }: { id: number }) {
           <dt className="muted-small">Repositorio</dt>
           <dd>
             {sistema.repository_url ? (
-              <a href={sistema.repository_url} target="_blank" rel="noreferrer noopener" style={{ display: "inline-flex", gap: 4, alignItems: "center" }}>
-                {sistema.repository_url} <ExternalLink size={12} />
+              <a href={sistema.repository_url} target="_blank" rel="noreferrer noopener" className="max-w-full min-w-0" style={{ display: "inline-flex", gap: 4, alignItems: "center" }}>
+                <ConMarca nombre={sistema.repository_url} url={sistema.repository_url} /> <ExternalLink size={12} aria-hidden="true" className="shrink-0" />
               </a>
             ) : "—"}
           </dd>
@@ -247,9 +254,9 @@ export function FichaSistema({ id }: { id: number }) {
                   {e.visible_to_client === false && <span className="muted-small">Oculto al cliente</span>}
                 </div>
                 {e.url ? (
-                  <a href={e.url} target="_blank" rel="noreferrer noopener" className={s.celda} style={{ overflowWrap: "anywhere" }}>{e.url}</a>
+                  <a href={e.url} target="_blank" rel="noreferrer noopener" className={s.celda}><ConMarca nombre={e.url} url={e.url} /></a>
                 ) : <span className="muted-small">Sin URL</span>}
-                <span className={s.celda}>{e.hosting || "Hosting sin indicar"}</span>
+                <span className={s.celda}><ConMarca nombre={e.hosting || "Hosting sin indicar"} size={14} /></span>
                 <span className={e.expiring_soon && e.domain_expires_at ? s.aviso : "muted-small"}>
                   Dominio: {fechaCorta(e.domain_expires_at)}{e.domain_expires_at ? ` · ${textoVence(e.domain_expires_at)}` : ""}
                 </span>

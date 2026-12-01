@@ -4,6 +4,7 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.common.alcance import clientes_visibles
 from app.db.models.client import Client
 from app.db.models.device import Device
 from app.db.models.risk import Risk, RiskAsset, Threat, Vulnerability
@@ -25,19 +26,19 @@ class RiskService:
         self.audit = AuditService(db)
 
     def _client(self, client_id: int) -> Client:
-        client = self.db.scalar(select(Client).where(Client.id == client_id, Client.organization_id == self.current_user.organization_id))
+        client = self.db.scalar(select(Client).where(Client.id == client_id, Client.id.in_(clientes_visibles(self.current_user))))
         if not client:
             raise HTTPException(404, "Cliente no encontrado")
         return client
 
     def _asset(self, asset_id: int) -> RiskAsset:
-        asset = self.db.scalar(select(RiskAsset).join(Client).where(RiskAsset.id == asset_id, Client.organization_id == self.current_user.organization_id))
+        asset = self.db.scalar(select(RiskAsset).join(Client).where(RiskAsset.id == asset_id, Client.id.in_(clientes_visibles(self.current_user))))
         if not asset:
             raise HTTPException(404, "Activo de riesgo no encontrado")
         return asset
 
     def _risk(self, risk_id: int) -> Risk:
-        risk = self.db.scalar(select(Risk).join(Client).where(Risk.id == risk_id, Client.organization_id == self.current_user.organization_id))
+        risk = self.db.scalar(select(Risk).join(Client).where(Risk.id == risk_id, Client.id.in_(clientes_visibles(self.current_user))))
         if not risk:
             raise HTTPException(404, "Riesgo no encontrado")
         return risk
@@ -77,7 +78,7 @@ class RiskService:
         return inherent, residual
 
     def list_assets(self, client_id: int | None = None) -> list[RiskAsset]:
-        stmt = select(RiskAsset).join(Client).where(Client.organization_id == self.current_user.organization_id)
+        stmt = select(RiskAsset).join(Client).where(Client.id.in_(clientes_visibles(self.current_user)))
         if client_id is not None:
             self._client(client_id)
             stmt = stmt.where(RiskAsset.client_id == client_id)
@@ -104,7 +105,7 @@ class RiskService:
         self.audit.record(self.current_user.organization_id, "risk_asset.deleted", "risk_assets", str(asset_id), self.current_user.id)
 
     def list_risks(self, client_id: int | None = None) -> list[Risk]:
-        stmt = select(Risk).join(Client).where(Client.organization_id == self.current_user.organization_id)
+        stmt = select(Risk).join(Client).where(Client.id.in_(clientes_visibles(self.current_user)))
         if client_id is not None:
             self._client(client_id); stmt = stmt.where(Risk.client_id == client_id)
         return list(self.db.scalars(stmt.order_by(Risk.id)).all())

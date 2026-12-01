@@ -158,13 +158,13 @@ export function ConfigVisualizer({ devices, clientId }: Props) {
           el archivo no se envía al servidor salvo que decidas guardarlo abajo.
         </p>
         <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
-          <select value={deviceId} onChange={(e) => setDeviceId(e.target.value)}>
+          <select aria-label="Dispositivo asociado" style={{ flex: "1 1 220px", minWidth: 0, maxWidth: "100%" }} value={deviceId} onChange={(e) => setDeviceId(e.target.value)}>
             <option value="">Asociar a un dispositivo (opcional para solo visualizar)</option>
             {devices.map((d) => (
               <option key={d.id} value={d.id}>{d.hostname}</option>
             ))}
           </select>
-          <input
+          <input aria-label="Archivo de configuración"
             ref={fileInputRef}
             type="file"
             accept=".txt,.cfg,.conf"
@@ -174,7 +174,7 @@ export function ConfigVisualizer({ devices, clientId }: Props) {
               if (file) handleFile(file);
             }}
           />
-          <button type="button" className="button-secondary" onClick={() => fileInputRef.current?.click()}>
+          <button type="button" className="button button-secondary" onClick={() => fileInputRef.current?.click()}>
             <UploadCloud size={16} /> {fileName || "Elegir archivo"}
           </button>
         </div>
@@ -196,14 +196,14 @@ export function ConfigVisualizer({ devices, clientId }: Props) {
                 <p className="eyebrow">Resumen</p>
                 <h3 style={{ fontWeight: 500, fontSize: "0.95rem" }}>{summarizeConfig(result)}</h3>
               </div>
-              <div style={{ display: "flex", gap: 8 }}>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
                 {deviceId && (
-                  <button type="button" className="button-secondary" disabled={deducing} onClick={handleDeduce}>
+                  <button type="button" className="button button-secondary" disabled={deducing} onClick={handleDeduce}>
                     {deducing ? "Analizando…" : "Aplicar a la topología"}
                   </button>
                 )}
                 {deviceId && (
-                  <button type="button" className="button-primary" disabled={saving} onClick={handleSave}>
+                  <button type="button" className="button button-primary" disabled={saving} onClick={handleSave}>
                     {saving ? "Guardando…" : "Guardar en el dispositivo"}
                   </button>
                 )}
@@ -242,11 +242,11 @@ export function ConfigVisualizer({ devices, clientId }: Props) {
           <article className="panel">
             <p className="eyebrow">Interfaces</p>
             <div className="table-like">
-              <div className="table-row table-head" style={{ gridTemplateColumns: "1.2fr 1fr 1fr 1fr 1.5fr" }}>
+              <div className="table-row table-head !grid-cols-[1.2fr_1fr_1fr_1fr_1.5fr] max-[900px]:!hidden">
                 <span>Interfaz</span><span>Modo</span><span>VLAN</span><span>IP</span><span>Descripción</span>
               </div>
               {result.interfaces.map((iface) => (
-                <div className="table-row" key={iface.name} style={{ gridTemplateColumns: "1.2fr 1fr 1fr 1fr 1.5fr" }}>
+                <div className="table-row !grid-cols-[1.2fr_1fr_1fr_1fr_1.5fr] max-[900px]:!grid-cols-[minmax(0,1fr)] [overflow-wrap:anywhere]" key={iface.name}>
                   <span style={{ fontWeight: 600 }}>{iface.name}</span>
                   <span>
                     <span className={`badge ${iface.adminStatus === "down" ? "badge-archived" : "badge-active"}`}>
@@ -271,7 +271,7 @@ export function ConfigVisualizer({ devices, clientId }: Props) {
           </article>
 
           {(result.vlans.length > 0 || result.staticRoutes.length > 0) && (
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
+            <div className="grid gap-4 grid-cols-2 max-[900px]:grid-cols-1 [&>*]:min-w-0 [overflow-wrap:anywhere]">
               <article className="panel">
                 <p className="eyebrow">VLANs</p>
                 {result.vlans.length === 0 ? (
@@ -303,15 +303,15 @@ export function ConfigVisualizer({ devices, clientId }: Props) {
         <article className="panel">
           <p className="eyebrow">Exportar diagrama de topología</p>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <button type="button" className="button-secondary" disabled={exporting === "svg"} onClick={() => handleExport("svg")}>{exporting === "svg" ? "Exportando…" : "SVG"}</button>
-            <button type="button" className="button-secondary" disabled={exporting === "png"} onClick={() => handleExport("png")}>{exporting === "png" ? "Exportando…" : "PNG"}</button>
-            <button type="button" className="button-secondary" disabled={exporting === "pdf"} onClick={() => handleExport("pdf")}>{exporting === "pdf" ? "Exportando…" : "PDF"}</button>
-            <button type="button" className="button-secondary" disabled={exporting === "drawio"} onClick={() => handleExport("drawio")}>{exporting === "drawio" ? "Exportando…" : "drawio"}</button>
+            <button type="button" className="button button-secondary" disabled={exporting === "svg"} onClick={() => handleExport("svg")}>{exporting === "svg" ? "Exportando…" : "SVG"}</button>
+            <button type="button" className="button button-secondary" disabled={exporting === "png"} onClick={() => handleExport("png")}>{exporting === "png" ? "Exportando…" : "PNG"}</button>
+            <button type="button" className="button button-secondary" disabled={exporting === "pdf"} onClick={() => handleExport("pdf")}>{exporting === "pdf" ? "Exportando…" : "PDF"}</button>
+            <button type="button" className="button button-secondary" disabled={exporting === "drawio"} onClick={() => handleExport("drawio")}>{exporting === "drawio" ? "Exportando…" : "drawio"}</button>
           </div>
         </article>
       )}
 
-      <article className="panel" style={{ opacity: 0.75 }}>
+      <article className="panel">
         <p className="eyebrow">Comandos soportados</p>
         <p style={{ fontSize: "0.78rem", color: "var(--muted)" }}>
           Solo Cisco IOS. Sintaxis fuera de esta lista dentro de un bloque <code>interface</code> o{" "}
@@ -328,7 +328,7 @@ export function ConfigVisualizer({ devices, clientId }: Props) {
         title="Conexiones deducidas del parseo"
         onClose={() => setCandidates(null)}
         footer={
-          <button type="button" className="button-primary" disabled={applying || selectedCandidates.size === 0} onClick={handleApply}>
+          <button type="button" className="button button-primary" disabled={applying || selectedCandidates.size === 0} onClick={handleApply}>
             {applying ? "Aplicando…" : `Crear ${selectedCandidates.size} conexión${selectedCandidates.size === 1 ? "" : "es"}`}
           </button>
         }
@@ -339,9 +339,9 @@ export function ConfigVisualizer({ devices, clientId }: Props) {
         </p>
         {candidates && candidates.length === 0 && <p>No se encontraron candidatos.</p>}
         {candidates?.map((c) => (
-          <label key={c.target_device_id} style={{ display: "flex", gap: 10, alignItems: "flex-start", padding: "8px 0", borderBottom: "1px solid var(--border)" }}>
+          <label key={c.target_device_id} style={{ display: "flex", gap: 10, alignItems: "flex-start", padding: "8px 0", borderBottom: "1px solid var(--line)" }}>
             <input type="checkbox" checked={selectedCandidates.has(c.target_device_id)} onChange={() => toggleCandidate(c.target_device_id)} style={{ marginTop: 3 }} />
-            <span>
+            <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>
               <strong>{c.target_hostname}</strong>
               <br />
               <span style={{ fontSize: "0.8rem", color: "var(--muted)" }}>{c.reason}</span>

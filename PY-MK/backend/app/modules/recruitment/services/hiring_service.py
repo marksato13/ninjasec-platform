@@ -5,7 +5,9 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.common.filtro_lineas import limite
 from app.core.security import hash_password
+from app.db.models.business_line import UserLine
 from app.db.models.collaborator_profile import CollaboratorProfile
 from app.db.models.enums import RoleCode, UserStatus
 from app.db.models.job_application import JobApplication
@@ -61,6 +63,11 @@ class HiringService:
         )
         self.db.add_all([user, profile])
         try:
+            self.db.flush()
+            # Entra en la línea de su postulación; si no la tiene, en las de quien lo acepta.
+            lim = limite(self.db)
+            lineas = [application.line_id] if application.line_id else sorted(lim.lineas) if lim else []
+            self.db.add_all([UserLine(user_id=user.id, line_id=x) for x in lineas])
             self.db.flush()
         except IntegrityError as exc:
             self.db.rollback()

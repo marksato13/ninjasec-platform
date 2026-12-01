@@ -2,17 +2,19 @@ import asyncio
 import logging
 from datetime import date, datetime, timedelta
 
+from app.common.alcance import condicion_equipos, limitar
 from app.core.time_utils import utcnow
 
-from fastapi import APIRouter, Depends, WebSocket, WebSocketDisconnect
-from jwt import PyJWTError
+from fastapi import APIRouter, Depends, HTTPException, WebSocket, WebSocketDisconnect
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
-from app.common.deps.auth import CurrentUser, require_roles
+from app.common.filtro_lineas import aplicar as aplicar_lineas
+from app.common.modulos_persona import apagados
+from app.core.modulos import POR_ALERTA
+from app.common.deps.auth import CurrentUser, get_current_user, require_roles
 from app.common.deps.database import get_db
-from app.core.security import decode_access_token
 from app.db.models.client_site import ClientSite
 from app.db.models.device import Device
 from app.db.models.enums import FindingSeverity, FindingStatus, RoleCode, TicketStatus
@@ -20,7 +22,6 @@ from app.db.models.integration import Integration
 from app.db.models.organization_alert_threshold import OrganizationAlertThreshold
 from app.db.models.security_review import ReviewFinding, ReviewRecommendation, SecurityReview
 from app.db.models.support_ticket import SupportTicket
-from app.db.repositories.users import UserRepository
 from app.db.session import SessionLocal
 from app.modules.alerts.schemas import (
     AlertItem,
@@ -94,25 +95,29 @@ router.add_api_route(
 # ---------------------------------------------------------------------------
 
 def compute_active_alerts(
-    db: Session, org_id: int, client_id: int | None = None
+    db: Session, user: CurrentUser, client_id: int | None = None
 ) -> list[AlertItem]:
-    """Recalcula el conjunto de alertas activas de una organización.
+    """Recalcula el conjunto de alertas activas de una organización, dentro del alcance del usuario.
 
     Compartido por GET /alerts/active y el WebSocket de push (02-P-05) --
     una sola fuente de verdad para el motor derivado, sin tabla.
     """
+    org_id = user.organization_id
     now = utcnow()
     alerts: list[AlertItem] = []
     thresholds = get_alert_thresholds(db, org_id)
 
-    alerts.extend(_license_expired_alerts(db, org_id, client_id, now))
-    alerts.extend(_critical_finding_alerts(db, org_id, client_id, now))
-    alerts.extend(_critical_device_offline_alerts(db, org_id, client_id, now))
+    alerts.extend(_license_expired_alerts(db, user, client_id, now))
+    alerts.extend(_critical_finding_alerts(db, user, client_id, now))
+    alerts.extend(_critical_device_offline_alerts(db, user, client_id, now))
     alerts.extend(
         _ticket_overdue_alerts(
-            db, org_id, client_id, now, thresholds.overdue_days
+            db, user, client_id, now, thresholds.overdue_days
         )
     )
+
+    sin_acceso = apagados(db, user)
+    alerts = [a for a in alerts if POR_ALERTA.get(a.entity_type) not in sin_acceso]
 
     # Ordenar: critical primero, luego warning, luego info
     _order = {"critical": 0, "warning": 1, "info": 2}
@@ -132,7 +137,7 @@ def get_active_alerts(
     ),
     db: Session = Depends(get_db),
 ) -> list[AlertItem]:
-    return compute_active_alerts(db, current_user.organization_id, client_id)
+    return compute_active_alerts(db, current_user, client_id)
 
 
 # ---------------------------------------------------------------------------
@@ -216,6 +221,7 @@ def refresh_alerts(
 # ---------------------------------------------------------------------------
 
 _WS_POLL_SECONDS = 12
+_WS_AUTH_SECONDS = 5
 _ALLOWED_WS_ROLES = {
     RoleCode.SUPER_ADMIN.value,
     RoleCode.ADMIN.value,
@@ -224,29 +230,30 @@ _ALLOWED_WS_ROLES = {
 
 
 def _resolve_ws_user(token: str) -> CurrentUser | None:
-    """Misma validación que get_current_user(), pero sin Depends() --
-    un WebSocket no tiene header Authorization, el token llega por query
-    param (?token=) y se valida acá antes de aceptar la conexión."""
+    """Valida con get_current_user(), la misma regla que las rutas HTTP."""
     db = SessionLocal()
     try:
-        payload = decode_access_token(token)
-        email = payload.get("sub")
-        if not email:
-            return None
-        user = UserRepository(db).get_by_email(email)
-        if not user or not user.is_active or user.role_code.value not in _ALLOWED_WS_ROLES:
-            return None
-        return CurrentUser(
-            id=user.id,
-            organization_id=user.organization_id,
-            email=user.email,
-            role=user.role_code.value,
-            full_name=user.full_name,
-        )
-    except PyJWTError:
+        user = get_current_user(token=token, db=db)
+    except HTTPException:
         return None
     finally:
         db.close()
+    return user if user.role in _ALLOWED_WS_ROLES else None
+
+
+async def _recibir_token(websocket: WebSocket) -> str | None:
+    """Primer mensaje: {"type": "auth", "token": "..."}.
+
+    El token no va en la URL porque las URLs quedan en registros e historiales.
+    """
+    try:
+        mensaje = await asyncio.wait_for(websocket.receive_json(), _WS_AUTH_SECONDS)
+    except (TimeoutError, ValueError, KeyError):
+        return None
+    if not isinstance(mensaje, dict) or mensaje.get("type") != "auth":
+        return None
+    token = mensaje.get("token")
+    return token if isinstance(token, str) and token else None
 
 
 def _alert_signature(alerts: list[AlertItem]) -> tuple:
@@ -258,20 +265,26 @@ def _alert_signature(alerts: list[AlertItem]) -> tuple:
 
 
 @router.websocket("/ws")
-async def alerts_websocket(websocket: WebSocket, token: str, client_id: int | None = None):
-    current_user = await run_in_threadpool(_resolve_ws_user, token)
+async def alerts_websocket(websocket: WebSocket, client_id: int | None = None):
+    await websocket.accept()
+    try:
+        token = await _recibir_token(websocket)
+    except WebSocketDisconnect:
+        return
+    current_user = await run_in_threadpool(_resolve_ws_user, token) if token else None
     if not current_user:
         await websocket.close(code=4401)
         return
 
-    await websocket.accept()
     last_signature: tuple | None = None
     try:
         while True:
             db = SessionLocal()
             try:
+                # Cada vuelta abre otra sesión: el límite se vuelve a calcular.
+                await run_in_threadpool(aplicar_lineas, db, current_user)
                 alerts = await run_in_threadpool(
-                    compute_active_alerts, db, current_user.organization_id, client_id
+                    compute_active_alerts, db, current_user, client_id
                 )
             finally:
                 db.close()
@@ -283,6 +296,11 @@ async def alerts_websocket(websocket: WebSocket, token: str, client_id: int | No
                     {"type": "alerts", "data": [a.model_dump(mode="json") for a in alerts]}
                 )
             await asyncio.sleep(_WS_POLL_SECONDS)
+            # La sesión pudo cerrarse (contraseña nueva, cuenta desactivada).
+            current_user = await run_in_threadpool(_resolve_ws_user, token)
+            if not current_user:
+                await websocket.close(code=4401)
+                return
     except WebSocketDisconnect:
         pass
     except Exception:
@@ -299,15 +317,16 @@ async def alerts_websocket(websocket: WebSocket, token: str, client_id: int | No
 
 def _license_expired_alerts(
     db: Session,
-    org_id: int,
+    user: CurrentUser,
     client_id: int | None,
     now: datetime,
 ) -> list[AlertItem]:
     stmt = select(Integration).where(
-        Integration.organization_id == org_id,
+        Integration.organization_id == user.organization_id,
         Integration.license_expires_at.isnot(None),
         Integration.license_expires_at < date.today(),
     )
+    stmt = limitar(stmt, user, Integration.client_id)
     if client_id:
         stmt = stmt.where(Integration.client_id == client_id)
 
@@ -327,7 +346,7 @@ def _license_expired_alerts(
 
 def _critical_finding_alerts(
     db: Session,
-    org_id: int,
+    user: CurrentUser,
     client_id: int | None,
     now: datetime,
 ) -> list[AlertItem]:
@@ -336,11 +355,12 @@ def _critical_finding_alerts(
         select(ReviewFinding)
         .join(SecurityReview, ReviewFinding.review_id == SecurityReview.id)
         .where(
-            SecurityReview.organization_id == org_id,
+            SecurityReview.organization_id == user.organization_id,
             ReviewFinding.severity.in_([FindingSeverity.CRITICAL, FindingSeverity.HIGH]),
             ReviewFinding.status == FindingStatus.OPEN,
         )
     )
+    stmt = limitar(stmt, user, SecurityReview.client_id)
     if client_id:
         stmt = stmt.where(SecurityReview.client_id == client_id)
 
@@ -383,7 +403,7 @@ def _critical_finding_alerts(
 
 def _critical_device_offline_alerts(
     db: Session,
-    org_id: int,
+    user: CurrentUser,
     client_id: int | None,
     now: datetime,
 ) -> list[AlertItem]:
@@ -397,10 +417,7 @@ def _critical_device_offline_alerts(
         .where(
             Device.status == "offline",
             Device.criticality == "critical",
-            or_(
-                Integration.organization_id == org_id,
-                ClientSite.client.has(organization_id=org_id),
-            ),
+            condicion_equipos(user),
         )
     )
     if client_id:
@@ -426,17 +443,18 @@ def _critical_device_offline_alerts(
 
 def _ticket_overdue_alerts(
     db: Session,
-    org_id: int,
+    user: CurrentUser,
     client_id: int | None,
     now: datetime,
     overdue_days: int,
 ) -> list[AlertItem]:
     cutoff = utcnow() - timedelta(days=overdue_days)
     stmt = select(SupportTicket).where(
-        SupportTicket.organization_id == org_id,
+        SupportTicket.organization_id == user.organization_id,
         SupportTicket.status.in_([TicketStatus.OPEN, TicketStatus.IN_PROGRESS]),
         SupportTicket.opened_at < cutoff,
     )
+    stmt = limitar(stmt, user, SupportTicket.client_id)
     if client_id:
         stmt = stmt.where(SupportTicket.client_id == client_id)
 

@@ -1,10 +1,11 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 
-import type { DashboardClient, EstadoSistema, PlanSoporte, ProjectItem, SistemaCliente, SistemaIn } from "@/lib/api";
+import type { DashboardClient, EstadoSistema, FlujoRamas, Metodologia, PlanSoporte, ProjectItem, SistemaCliente, SistemaIn } from "@/lib/api";
 import { notifyError } from "@/lib/alerts";
-import { ESTADO_SISTEMA, PLAN_SOPORTE } from "./etiquetas";
+import { ESTADO_SISTEMA, FLUJO_RAMAS, METODOLOGIA, PLAN_SOPORTE, STACK_SUGERIDO } from "./etiquetas";
 import s from "./ninja-dev.module.css";
 
 type Props = {
@@ -25,6 +26,9 @@ export function FormSistema({ sistema, clientId, clients, projects, saving, onSu
     description: sistema?.description ?? "",
     stack: sistema?.stack ?? "",
     repository_url: sistema?.repository_url ?? "",
+    methodology: (sistema?.methodology ?? "") as Metodologia | "",
+    branch_flow: (sistema?.branch_flow ?? "") as FlujoRamas | "",
+    decision_url: sistema?.decision_url ?? "",
     status: (sistema?.status ?? "en_construccion") as EstadoSistema,
     warranty_until: sistema?.warranty_until ?? "",
     support_plan: (sistema?.support_plan ?? "ninguno") as PlanSoporte,
@@ -44,6 +48,9 @@ export function FormSistema({ sistema, clientId, clients, projects, saving, onSu
       description: f.description.trim() || null,
       stack: f.stack.trim() || null,
       repository_url: f.repository_url.trim() || null,
+      methodology: f.methodology || null,
+      branch_flow: f.branch_flow || null,
+      decision_url: f.decision_url.trim() || null,
       status: f.status,
       warranty_until: f.warranty_until || null,
       support_plan: f.support_plan,
@@ -69,7 +76,46 @@ export function FormSistema({ sistema, clientId, clients, projects, saving, onSu
         placeholder="Qué hace, en una línea que entienda el cliente"
         rows={2}
       />
-      <input value={f.stack} onChange={set("stack")} placeholder="Stack (p. ej. Next.js + FastAPI + PostgreSQL)" maxLength={200} />
+      <label className="muted-small">
+        Stack de partida según el tipo de proyecto
+        <select
+          value=""
+          onChange={(e) => {
+            const stack = e.target.value;
+            if (stack) setF((x) => ({ ...x, stack }));
+          }}
+        >
+          <option value="">Elegir para rellenar…</option>
+          {STACK_SUGERIDO.map((x) => <option key={x.tipo} value={x.stack}>{x.tipo}</option>)}
+        </select>
+      </label>
+      <label className="muted-small">
+        Stack elegido
+        <input value={f.stack} onChange={set("stack")} placeholder="Next.js + FastAPI + PostgreSQL" maxLength={160} />
+      </label>
+      <div className={s.dosColumnas}>
+        <label className="muted-small">
+          Metodología
+          <select value={f.methodology} onChange={set("methodology")}>
+            <option value="">Sin elegir</option>
+            {(Object.keys(METODOLOGIA) as Metodologia[]).map((k) => <option key={k} value={k}>{METODOLOGIA[k]}</option>)}
+          </select>
+        </label>
+        <label className="muted-small">
+          Flujo de ramas
+          <select value={f.branch_flow} onChange={set("branch_flow")}>
+            <option value="">Sin elegir</option>
+            {(Object.keys(FLUJO_RAMAS) as FlujoRamas[]).map((k) => <option key={k} value={k}>{FLUJO_RAMAS[k]}</option>)}
+          </select>
+        </label>
+      </div>
+      <label className="muted-small">
+        Por qué se eligió (enlace a la decisión; no lo ve el cliente)
+        <input type="url" value={f.decision_url} onChange={set("decision_url")} placeholder="https://…" maxLength={500} />
+      </label>
+      <p className="muted-small" style={{ margin: 0 }}>
+        Cuándo conviene cada opción: <Link href="/dashboard/ninja-dev">Guía Ninja Dev</Link>.
+      </p>
       <input value={f.repository_url} onChange={set("repository_url")} placeholder="Repositorio (no lo ve el cliente)" maxLength={500} />
       <div className={s.dosColumnas}>
         <label className="muted-small">

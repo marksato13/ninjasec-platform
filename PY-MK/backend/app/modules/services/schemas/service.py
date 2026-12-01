@@ -19,7 +19,6 @@ class ServiceRead(ORMModel):
 
 
 class ServiceCreate(ORMModel):
-    organization_id: int
     title: str = Field(min_length=2, max_length=120)
     slug: str = Field(min_length=2, max_length=120)
     category: str | None = Field(default=None, max_length=80)
@@ -40,6 +39,8 @@ class ServiceRequestRead(ORMModel):
     message: str | None = None
     client_id: int | None = None
     project_id: int | None = None
+    # La del servicio. Solo la recibe el equipo.
+    line_id: int | None = None
     # Era `str`: la base devuelve datetime y crear cualquier solicitud daba 500
     # despues de guardarla. En JSON sigue saliendo como texto ISO 8601.
     created_at: datetime | None = None

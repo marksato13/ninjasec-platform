@@ -1,9 +1,12 @@
+import { getStoredUser } from "@/lib/auth";
+
 // Centralized TanStack Query key factory
 // Usage: queryKey: QK.users()  |  queryClient.invalidateQueries({ queryKey: QK.users() })
 
 export const QK = {
   // Auth
   me:              ()                          => ["me"]                         as const,
+  myProfile:       ()                          => ["me", "profile"]              as const,
 
   // Users
   users:           ()                          => ["users"]                      as const,
@@ -11,11 +14,15 @@ export const QK = {
 
   // Clients
   clients:         ()                          => ["clients"]                    as const,
+  allClientSites:  ()                          => ["clients", "sites", "all"]    as const,
   client:          (id: number)                => ["clients", id]                as const,
   clientSites:     (clientId: number)          => ["clients", clientId, "sites"]      as const,
   clientContacts:  (clientId: number)          => ["clients", clientId, "contacts"]   as const,
   clientServices:  (clientId: number)          => ["clients", clientId, "services"]   as const,
   clientAccess:    (clientId: number)          => ["clients", clientId, "access"]     as const,
+  // Prefijo propio: quien entra o sale de una empresa cambia la lista de todas.
+  clientAccessCandidatesAll: ()                => ["client-access-candidates"]  as const,
+  clientAccessCandidates: (clientId: number)   => ["client-access-candidates", clientId] as const,
 
   // Collaborators
   collaborators:   ()                          => ["collaborators"]              as const,
@@ -26,7 +33,7 @@ export const QK = {
 
   // Integrations
   integrations:    (clientId?: number)         => ["integrations", clientId]     as const,
-  integration:     (id: number)               => ["integrations", id]           as const,
+  integration:     (id: number)               => ["integration", id]            as const,
 
   // Security Reviews
   reviews:         (f?: object)               => ["reviews", f]                 as const,
@@ -70,8 +77,15 @@ export const QK = {
   projectTeamCerts: (id: number)               => ["certifications", "project", id] as const,
 
   // Menus editables por rol
-  navMe:           ()                          => ["nav", "me"]                  as const,
+  misLineas:       ()                          => ["business-lines", "me", getStoredUser()?.id ?? null] as const,
+  navMe:           ()                          => ["nav", "me", getStoredUser()?.id ?? null] as const,
   navConfig:       ()                          => ["nav", "config"]              as const,
+  businessLines:   ()                          => ["business-lines"]             as const,
+  projectLinks: (id: number)                   => ["project-links", id]          as const,
+  moduleAccess: ()                             => ["module-access"]              as const,
+  lineClassification: ()                       => ["business-lines-classification"] as const,
+  businessLinesAccess: ()                      => ["business-lines-access"]      as const,
+  businessLinesScope: (id: number)             => ["business-lines-scope", id]   as const,
 
   // Formacion
   studyPlans:      ()                          => ["study", "plans"]           as const,
@@ -81,6 +95,8 @@ export const QK = {
 
   // Seguimiento de proyectos
   tracking:        (id: number)                => ["tracking", id]               as const,
+  projectEvidence: (id: number)                => ["project-evidence", id, getStoredUser()?.id ?? null] as const,
+  projectPlan:     (id: number)                => ["project-plan", id]           as const,
   paymentMilestones: (id: number)              => ["payment-milestones", id]     as const,
 
   // Ventanas de trabajo
@@ -91,6 +107,8 @@ export const QK = {
   clientSystem:    (id: number)                => ["client-systems", "detail", id] as const,
   deployments:     (f?: object)               => ["deployments", f]             as const,
   acceptance:      (projectId: number)         => ["acceptance", projectId]      as const,
+  acceptanceCoverage: (projectId: number)      => ["acceptance-coverage", projectId] as const,
+  levantamiento:   (projectId: number)         => ["levantamiento", projectId]   as const,
 
   // Docs
   docTypes:        ()                          => ["doc-types"]                  as const,
@@ -132,4 +150,33 @@ export const QK = {
   // Catálogo de equipos
   catalogDevices:  (filters?: Record<string, unknown>) => ["catalog-devices", filters] as const,
   catalogDevice:   (id: number)                => ["catalog-device", id]          as const,
+
+  // Órdenes de trabajo (plan 36)
+  workRequests:    ()                          => ["work-requests"]               as const,
+  quotes:          ()                          => ["quotes"]                      as const,
+  quote:           (id: number)                => ["quotes", id]                  as const,
+  workOrders:      ()                          => ["work-orders"]                 as const,
+  workOrder:       (id: number)                => ["work-orders", id]             as const,
+
+  niveles:          ()                         => ["growth", "levels"]            as const,
+  miProgreso:       ()                         => ["growth", "me"]                as const,
+  progresoEquipo:   ()                         => ["growth", "team"]              as const,
+  tareasPorValidar: ()                         => ["growth", "pending-tasks"]     as const,
+
+  solutions:        ()                         => ["solutions"]                   as const,
+  projectRepositories: (id: number)            => ["project-repositories", id]    as const,
+  workflowTemplates: ()                        => ["workflow-templates"]         as const,
+  repositoryStructures: ()                    => ["repository-structures"]      as const,
+  ideas:            ()                         => ["project-ideas"]               as const,
+  relatedProjects:  (id: number)               => ["solutions", "related", id]    as const,
+
+  // Claves raíz para invalidar por prefijo
+  ticketsAll: () => ["tickets"] as const,
+  workWindowsAll: () => ["work-windows"] as const,
+  clientSystemsAll: () => ["client-systems"] as const,
+  deploymentsAll: () => ["deployments"] as const,
+  studyAll: () => ["study"] as const,
+  myTasks: () => ["portal-my-tasks"] as const,
+  lastExports: () => ["last-exports"] as const,
+  userCertificationsAll: () => ["user-certifications", "all"] as const,
 } as const;

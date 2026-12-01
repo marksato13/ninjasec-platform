@@ -83,8 +83,8 @@ OPCIONES: tuple[Opcion, ...] = (
     # Describe conectores por API: va con la capsula de telemetria.
     Opcion("public", "/solucion", "Solución", "Sitio web", ("visitor",), capsula="telemetria"),
     _pub("/contacto", "Contacto"),
-    _pub("/agenda-demo", "Agenda reunión"),
-    _pub("/colabora", "Colabora"),
+    # Con la capsula apagada no sale en el menu y la pagina responde 404.
+    Opcion("public", "/colabora", "Colabora", "Sitio web", ("visitor",), capsula="colabora"),
     # Sin Login nadie podria entrar al panel para deshacer el cambio.
     _pub("/login", "Login", fija=True),
     # --- Panel del equipo ---------------------------------------------------
@@ -108,11 +108,16 @@ OPCIONES: tuple[Opcion, ...] = (
     _staff("/dashboard/despliegues", "Despliegues", "Ninja Dev"),
     _staff("/dashboard/ninja-dev", "Guía Ninja Dev", "Ninja Dev"),
     _staff("/dashboard/mis-tareas", "Mis tareas", "Operación"),
+    _staff("/dashboard/work-requests", "Solicitudes y cotizaciones", "Comercial", _ADMINS),
+    _staff("/dashboard/work-orders", "Órdenes de trabajo", "Operación", _ADMINS),
+    _staff("/dashboard/mis-ordenes", "Mis órdenes", "Operación", ("collaborator",)),
     _staff("/dashboard/support-tickets", "Tickets", "Operación"),
     _staff("/dashboard/work-windows", "Ventanas de trabajo", "Operación"),
     _staff("/dashboard/clients", "Clientes", "Comercial"),
     _staff("/dashboard/collaborators", "Colaboradores", "Equipo"),
-    _staff("/dashboard/leads", "Leads", "Comercial", _ADMINS),
+    _staff("/dashboard/leads", "Posibles clientes", "Comercial", _ADMINS),
+    _staff("/dashboard/soluciones", "Soluciones", "Comercial", _ADMINS),
+    _staff("/dashboard/ideas", "Ideas de proyecto", "Comercial", _ADMINS),
     _staff("/dashboard/services", "Servicios", "Comercial", _ADMINS),
     _staff("/dashboard/formacion", "Formación", "Equipo"),
     _staff("/dashboard/users", "Usuarios", "Equipo", _ADMINS),
@@ -130,6 +135,7 @@ OPCIONES: tuple[Opcion, ...] = (
     _portal("/portal/inventory", "Inventario", ("client",)),
     _portal("/portal/documents", "Documentos", ("client",)),
     _portal("/portal/tickets", "Tickets", ("client",)),
+    _portal("/portal/work-orders", "Trabajos y cotizaciones", ("client",)),
     _portal("/portal/work-windows", "Ventanas de trabajo", ("client",)),
     _portal("/portal/services", "Servicios", ("client",)),
     _portal("/portal/profile", "Perfil", ("client",)),

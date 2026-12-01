@@ -168,7 +168,7 @@ export default function DashboardReportsPage() {
   });
 
   const { data: lastExports = {} } = useQuery<Record<string, string | null>>({
-    queryKey: ["last-exports"],
+    queryKey: QK.lastExports(),
     queryFn: () => getLastExports(),
   });
 
@@ -194,7 +194,7 @@ export default function DashboardReportsPage() {
 
   function trackExport(type: string) {
     const now = new Date().toISOString();
-    queryClient.setQueryData<Record<string, string | null>>(["last-exports"], (prev = {}) => ({
+    queryClient.setQueryData<Record<string, string | null>>(QK.lastExports(), (prev = {}) => ({
       ...prev,
       [type]: now,
     }));
@@ -221,20 +221,20 @@ export default function DashboardReportsPage() {
       {/* Global filters panel */}
       <article className="panel" style={{ padding: "16px 20px" }}>
         <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 6, flex: "1 1 200px" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 6, flex: "1 1 200px", minWidth: 0 }}>
             <label style={{ color: "var(--muted)", fontSize: "0.78rem", whiteSpace: "nowrap" }}>Cliente</label>
-            <select value={clientId} onChange={(e) => setClientId(e.target.value)} style={{ flex: 1 }}>
+            <select aria-label="Cliente" value={clientId} onChange={(e) => setClientId(e.target.value)} style={{ flex: 1, minWidth: 0 }}>
               <option value="">Todos los clientes</option>
               {clients.map((c) => <option key={c.id} value={c.id}>{c.company_name}</option>)}
             </select>
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
             <label className="muted-small">Desde</label>
-            <input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} style={{ width: 140 }} />
+            <input aria-label="Desde" type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} style={{ width: 140 }} />
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
             <label className="muted-small">Hasta</label>
-            <input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} style={{ width: 140 }} />
+            <input aria-label="Hasta" type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} style={{ width: 140 }} />
           </div>
           {(clientId || dateFrom || dateTo) && (
             <button className="button button-ghost" type="button" onClick={() => { setClientId(""); setDateFrom(""); setDateTo(""); }}>
@@ -256,7 +256,7 @@ export default function DashboardReportsPage() {
           display: "flex", alignItems: "center", gap: 8,
           padding: "10px 16px", borderRadius: 10,
           background: "rgba(59,130,246,0.07)", border: "1px solid rgba(59,130,246,0.2)",
-          fontSize: "0.82rem", color: "var(--primary)",
+          fontSize: "0.82rem", color: "var(--text)",
         }}>
           <FileBarChart2 size={14} />
           Selecciona un cliente para habilitar el reporte consolidado PDF
@@ -264,7 +264,7 @@ export default function DashboardReportsPage() {
       )}
 
       {/* Report cards grid */}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))", gap: 16 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 300px), 1fr))", gap: 16 }}>
 
         <ReportCard
           icon={<FileBarChart2 size={22} />}
@@ -358,7 +358,7 @@ export default function DashboardReportsPage() {
             </div>
           </div>
 
-          <label style={{ display: "grid", gap: 4, fontSize: "0.72rem", color: "var(--muted)" }}>
+          <label style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 4, fontSize: "0.72rem", color: "var(--muted)" }}>
             Revisión
             <select value={selectedReviewId} onChange={(e) => setSelectedReviewId(e.target.value)}>
               <option value="">— Selecciona una revisión —</option>

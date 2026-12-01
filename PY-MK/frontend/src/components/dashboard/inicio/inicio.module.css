@@ -351,8 +351,8 @@ a.step:focus-visible {
   }
 }
 
-.stepDone {
-  opacity: 0.6;
+.stepDone .stepTitle {
+  color: var(--muted);
 }
 
 .stepCheck {

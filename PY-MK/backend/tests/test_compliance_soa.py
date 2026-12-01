@@ -7,6 +7,9 @@ import pytest
 from app.db.models.client import Client
 from app.db.models.compliance import ComplianceControl, ComplianceFramework
 from app.db.models.organization import Organization
+from app.db.models.project import Project
+from app.db.models.project_member import ProjectMember
+from app.db.models.user import User
 from app.db.seed import seed_compliance_catalog
 
 API = "/api/v1"
@@ -165,10 +168,16 @@ def test_colaborador_consulta_pero_no_edita(db, http_client, collaborator_token,
     client = _client(db, seed_data["org"].id, "colaborador")
     _, control = _framework_and_first_control(db)
 
-    listed = http_client.get(
-        f"{API}/compliance/controls?client_id={client.id}", headers=_auth(collaborator_token)
-    )
-    assert listed.status_code == 200
+    url = f"{API}/compliance/controls?client_id={client.id}"
+    # Sin trabajo con ese cliente no existe para él.
+    assert http_client.get(url, headers=_auth(collaborator_token)).status_code == 404
+    yo = db.query(User).filter(User.id == http_client.get(f"{API}/auth/me", headers=_auth(collaborator_token)).json()["id"]).one()
+    proyecto = Project(organization_id=client.organization_id, name="Proyecto", client_id=client.id)
+    db.add(proyecto)
+    db.flush()
+    db.add(ProjectMember(project_id=proyecto.id, user_id=yo.id))
+    db.commit()
+    assert http_client.get(url, headers=_auth(collaborator_token)).status_code == 200
 
     denied = http_client.put(
         f"{API}/compliance/controls/{control.id}?client_id={client.id}",

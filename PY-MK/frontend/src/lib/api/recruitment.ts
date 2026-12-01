@@ -1,6 +1,6 @@
 import { request, buildQuery } from "./client";
 
-export type JobApplicationItem = { id: number; full_name: string; email: string; status: string; desired_role?: string | null; phone?: string | null; skills_summary?: string | null; cv_url?: string | null; portfolio_url?: string | null; source?: string | null; created_at?: string | null };
+export type JobApplicationItem = { id: number; full_name: string; email: string; status: string; desired_role?: string | null; phone?: string | null; skills_summary?: string | null; cv_url?: string | null; portfolio_url?: string | null; source?: string | null; line_id?: number | null; created_at?: string | null };
 export type ApplicationAssignmentItem = { id: number; application_id: number; reviewer_user_id: number; assigned_by_user_id: number; role?: string | null; assigned_at?: string | null };
 export type ApplicationReviewItem = { id: number; application_id: number; reviewer_user_id: number; score: number; recommendation: string; notes?: string | null; created_at?: string | null };
 export type ApplicationNoteItem = { id: number; application_id: number; author_user_id: number; note: string; visibility: string; created_at?: string | null };

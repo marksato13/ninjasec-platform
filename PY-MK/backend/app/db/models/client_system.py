@@ -20,6 +20,8 @@ from app.db.base import Base
 ESTADOS_SISTEMA = ("en_construccion", "en_produccion", "en_mantenimiento", "retirado")
 PLANES_SOPORTE = ("ninguno", "basico", "profesional", "a_medida")
 TIPOS_ENTORNO = ("dev", "staging", "prod")
+METODOLOGIAS = ("kanban", "scrum", "por_fases")
+FLUJOS_RAMAS = ("gitflow", "trunk")
 
 
 def _en(valores: tuple[str, ...]) -> str:
@@ -40,6 +42,8 @@ class ClientSystem(Base):
     __table_args__ = (
         CheckConstraint(f"status IN ({_en(ESTADOS_SISTEMA)})", name="status"),
         CheckConstraint(f"support_plan IN ({_en(PLANES_SOPORTE)})", name="support_plan"),
+        CheckConstraint(f"methodology IS NULL OR methodology IN ({_en(METODOLOGIAS)})", name="methodology"),
+        CheckConstraint(f"branch_flow IS NULL OR branch_flow IN ({_en(FLUJOS_RAMAS)})", name="branch_flow"),
         Index("ix_client_systems_client", "organization_id", "client_id"),
     )
 
@@ -51,6 +55,10 @@ class ClientSystem(Base):
     stack: Mapped[str | None] = mapped_column(String(160), nullable=True)
     repository_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
     """Interno: el cliente no lo ve."""
+    methodology: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    branch_flow: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    decision_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    """Dónde está escrito por qué se eligió el stack (ADR). Los tres son internos."""
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="en_construccion")
     warranty_until: Mapped[date | None] = mapped_column(Date, nullable=True)
     support_plan: Mapped[str] = mapped_column(String(20), nullable=False, default="ninguno")

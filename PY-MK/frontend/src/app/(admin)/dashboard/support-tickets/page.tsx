@@ -5,7 +5,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AvisoModo } from "@/components/dashboard/chip-linea";
 import { getAreas, getProjects } from "@/lib/api";
 import { clientesEnModo, mapaDeAreas } from "@/lib/lineas";
-import { useModo } from "@/lib/modo";
+import { useLineas } from "@/lib/hooks/use-lineas";
 
 import {
   createSupportTicket,
@@ -96,14 +96,14 @@ export default function SupportTicketsPage() {
     queryFn: () => getSupportTickets(ticketFilters),
   });
 
-  // Modo Ninja Sec / Ninja Dev (plan 34). Los tickets no tienen proyecto: siguen la
-  // línea de los proyectos de su cliente; un cliente sin proyectos cuenta para las dos.
-  const modo = useModo();
+  // Modo Ninja Sec / Ninja Dev (plan 34). Manda la línea del ticket; sin ella, la de los
+  // proyectos de su cliente, y un cliente sin proyectos cuenta para las dos.
+  const { modo, nombre: nombreLinea, enModo } = useLineas();
   const { data: proyectosModo } = useQuery({ queryKey: ["modo", "proyectos"], queryFn: getProjects, enabled: modo !== "todo" });
   const { data: areasModo } = useQuery({ queryKey: QK.areas(), queryFn: getAreas, enabled: modo !== "todo" });
   const clienteEnModo = clientesEnModo(proyectosModo, mapaDeAreas(areasModo), modo);
   // El listado no filtra por tipo en la API: se filtra aquí.
-  const tickets = ticketsTodos.filter((t) => clienteEnModo(t.client_id) && (!kindFilter || (t.kind ?? "incidencia") === kindFilter));
+  const tickets = ticketsTodos.filter((t) => (t.line_id ? enModo(t.line_id) : clienteEnModo(t.client_id)) && (!kindFilter || (t.kind ?? "incidencia") === kindFilter));
 
   // Nombres de los sistemas para la etiqueta de cada fila, y los del cliente elegido al crear.
   const { data: todosLosSistemas } = useQuery({ queryKey: QK.clientSystems(), queryFn: () => getClientSystems() });
@@ -250,13 +250,10 @@ export default function SupportTicketsPage() {
       ) : null}
 
       <article className="panel filters-panel">
-        <div className="filters-grid">
-          <select value={filters.client_id} onChange={(e) => setFilters((current) => ({ ...current, client_id: e.target.value }))}>{" "}<option value="">Todos los clientes</option>{clients.map((client) => <option key={client.id} value={client.id}>{client.company_name}</option>)}</select>
-          <select value={filters.priority} onChange={(e) => setFilters((current) => ({ ...current, priority: e.target.value }))}><option value="">Todas las prioridades</option>{["low", "medium", "high", "critical"].map((item) => <option key={item} value={item}>{getSeverityLabel(item)}</option>)}</select>
-          <select aria-label="Tipo" value={kindFilter} onChange={(e) => setKindFilter(e.target.value as "" | TicketKind)}><option value="">Incidencias y cambios</option><option value="incidencia">Solo incidencias</option><option value="cambio">Solo solicitudes de cambio</option></select>
-          <button className="button button-secondary" type="button" onClick={() => load()}>Aplicar</button>
-        </div>
-        <div className="filters-dates">
+        <div className="filtros-tickets">
+          <label>Cliente<select value={filters.client_id} onChange={(e) => setFilters((current) => ({ ...current, client_id: e.target.value }))}><option value="">Todos</option>{clients.map((client) => <option key={client.id} value={client.id}>{client.company_name}</option>)}</select></label>
+          <label>Prioridad<select value={filters.priority} onChange={(e) => setFilters((current) => ({ ...current, priority: e.target.value }))}><option value="">Todas</option>{["low", "medium", "high", "critical"].map((item) => <option key={item} value={item}>{getSeverityLabel(item)}</option>)}</select></label>
+          <label>Tipo<select value={kindFilter} onChange={(e) => setKindFilter(e.target.value as "" | TicketKind)}><option value="">Incidencias y cambios</option><option value="incidencia">Solo incidencias</option><option value="cambio">Solo solicitudes de cambio</option></select></label>
           <label>Desde<input type="date" value={filters.date_from} onChange={(e) => setFilters((current) => ({ ...current, date_from: e.target.value }))} /></label>
           <label>Hasta<input type="date" value={filters.date_to} onChange={(e) => setFilters((current) => ({ ...current, date_to: e.target.value }))} /></label>
         </div>
@@ -275,7 +272,7 @@ export default function SupportTicketsPage() {
             <button key={s} className={`tab ${activeStatus === s ? "tab-active" : ""}`} type="button" onClick={() => setActiveStatus(s)}>
               {getTicketStatusLabel(s)}
               {count > 0 && <span className="pill" style={{ marginLeft: 6 }}>{count}</span>}
-              {overdueCount > 0 && <span style={{ marginLeft: 4, color: "var(--danger)", fontSize: "0.7rem", fontWeight: 700 }}>⚠{overdueCount}</span>}
+              {overdueCount > 0 && <span style={{ marginLeft: 6, fontSize: "0.75rem", fontWeight: 700 }}>{overdueCount} {overdueCount === 1 ? "vencido" : "vencidos"}</span>}
             </button>
           );
         })}
@@ -291,7 +288,7 @@ export default function SupportTicketsPage() {
       )}
       <article className="panel">
         <div className="table-like">
-          <div className="table-row table-head" style={{ gridTemplateColumns: "28px 60px 1fr 140px auto auto auto" }}>
+          <div className="table-row table-row-tickets table-head">
             {isSuperAdmin ? (
               <input type="checkbox" checked={bulk.allSelected} onChange={bulk.toggleAll} aria-label="Seleccionar todos los tickets" />
             ) : <span />}
@@ -301,24 +298,31 @@ export default function SupportTicketsPage() {
             <EmptyState
               icon={Inbox}
               title="Bandeja al día"
-              description={`No hay tickets con estado “${activeStatus}”. Crea uno a mano o a partir de un hallazgo.`}
+              description={`No hay tickets con estado «${getTicketStatusLabel(activeStatus)}». Crea uno a mano o a partir de un hallazgo.`}
               action={{ label: "Crear ticket", onClick: () => setCreateOpen(true) }}
             />
           ) : (
             tickets.map((ticket) => {
               const overdue = isOverdue(ticket);
               return (
-                <div className="table-row" key={ticket.id} style={{ gridTemplateColumns: "28px 60px 1fr 140px auto auto auto", borderLeft: overdue ? "3px solid var(--danger)" : "3px solid transparent" }}>
+                <div className="table-row table-row-tickets" key={ticket.id} style={{ borderLeft: overdue ? "3px solid var(--danger)" : "3px solid transparent" }}>
                   {isSuperAdmin ? (
                     <input type="checkbox" checked={bulk.isSelected(ticket.id)} onChange={() => bulk.toggle(ticket.id)} aria-label={`Seleccionar ticket ${ticket.id}`} />
                   ) : <span />}
                   <span className="muted-small">#{ticket.id}</span>
                   <span style={{ display: "grid", gap: 4, minWidth: 0 }}>
-                    <button className="button button-ghost" type="button" style={{ textAlign: "left", fontSize: "0.88rem", justifySelf: "start" }} onClick={async () => setDetail(await getSupportTicket(ticket.id))}>
+                    <button className="button button-ghost" type="button" style={{ textAlign: "left", fontSize: "0.88rem", justifySelf: "start" }} onClick={async () => {
+                      try {
+                        setDetail(await getSupportTicket(ticket.id));
+                      } catch (err) {
+                        notifyError("No se pudo abrir el ticket", err instanceof Error ? err.message : undefined);
+                      }
+                    }}>
                       {ticket.title}
                     </button>
                     <span style={{ display: "flex", flexWrap: "wrap", gap: 4, paddingLeft: 12 }}>
                       <BadgeTipo kind={ticket.kind} />
+                      {nombreLinea(ticket.line_id) ? <span className="tag">{nombreLinea(ticket.line_id)}</span> : null}
                       {nombreSistema(ticket.system_id) ? <span className="badge badge-draft">{nombreSistema(ticket.system_id)}</span> : null}
                       {ticket.kind === "cambio" ? <BadgeFase ticket={ticket} /> : <AvisoGarantia ticket={ticket} />}
                     </span>
@@ -342,7 +346,7 @@ export default function SupportTicketsPage() {
 
       <Modal isOpen={createOpen} title="Crear ticket" onClose={() => setCreateOpen(false)}>
         <div className="entity-form">
-          <select value={form.client_id} onChange={(e) => setForm((current) => ({ ...current, client_id: e.target.value, system_id: "" }))}><option value="">Cliente</option>{clients.map((client) => <option key={client.id} value={client.id}>{client.company_name}</option>)}</select>
+          <select aria-label="Cliente" value={form.client_id} onChange={(e) => setForm((current) => ({ ...current, client_id: e.target.value, system_id: "" }))}><option value="">Cliente</option>{clients.map((client) => <option key={client.id} value={client.id}>{client.company_name}</option>)}</select>
           <select aria-label="Tipo" value={form.kind} onChange={(e) => setForm((current) => ({ ...current, kind: e.target.value as TicketKind }))}>
             <option value="incidencia">Incidencia: algo falla</option>
             <option value="cambio">Solicitud de cambio: algo nuevo sobre un sistema</option>
@@ -353,11 +357,11 @@ export default function SupportTicketsPage() {
               {(sistemasDelForm?.systems ?? []).filter((s) => s.status !== "retirado").map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
             </select>
           ) : null}
-          <input value={form.title} onChange={(e) => setForm((current) => ({ ...current, title: e.target.value }))} placeholder="Titulo" />
-          <textarea value={form.description} onChange={(e) => setForm((current) => ({ ...current, description: e.target.value }))} placeholder="Descripcion" rows={4} />
-          <select value={form.priority} onChange={(e) => setForm((current) => ({ ...current, priority: e.target.value }))}>{["low","medium","high","critical"].map((item) => <option key={item} value={item}>{getSeverityLabel(item)}</option>)}</select>
-          <select value={form.category} onChange={(e) => setForm((current) => ({ ...current, category: e.target.value }))}><option value="support">Soporte</option><option value="incident">Incidente</option><option value="request">Solicitud</option><option value="maintenance">Mantenimiento</option></select>
-          {isAdmin && <select value={form.assigned_to} onChange={(e) => setForm((current) => ({ ...current, assigned_to: e.target.value }))}><option value="">Asignado a</option>{users.map((user) => <option key={user.id} value={user.id}>{user.full_name}</option>)}</select>}
+          <input value={form.title} onChange={(e) => setForm((current) => ({ ...current, title: e.target.value }))} placeholder="Título" />
+          <textarea value={form.description} onChange={(e) => setForm((current) => ({ ...current, description: e.target.value }))} placeholder="Descripción" rows={4} />
+          <select aria-label="Prioridad" value={form.priority} onChange={(e) => setForm((current) => ({ ...current, priority: e.target.value }))}>{["low","medium","high","critical"].map((item) => <option key={item} value={item}>{getSeverityLabel(item)}</option>)}</select>
+          <select aria-label="Categoría" value={form.category} onChange={(e) => setForm((current) => ({ ...current, category: e.target.value }))}><option value="support">Soporte</option><option value="incident">Incidente</option><option value="request">Solicitud</option><option value="maintenance">Mantenimiento</option></select>
+          {isAdmin && <select aria-label="Responsable" value={form.assigned_to} onChange={(e) => setForm((current) => ({ ...current, assigned_to: e.target.value }))}><option value="">Asignado a</option>{users.map((user) => <option key={user.id} value={user.id}>{user.full_name}</option>)}</select>}
           <button className="button button-primary" type="button" disabled={!form.client_id || !form.title || (form.kind === "cambio" && !form.system_id)} onClick={async () => { if (!form.client_id || !form.title) return; if (form.kind === "cambio" && !form.system_id) return; try { await createSupportTicket({ client_id: Number(form.client_id), title: form.title, description: form.description || null, category: form.category, priority: form.priority, assigned_to: form.assigned_to ? Number(form.assigned_to) : null, kind: form.kind, system_id: form.system_id ? Number(form.system_id) : null }); notifySuccess(form.kind === "cambio" ? "Solicitud de cambio creada" : "Ticket creado"); setCreateOpen(false); setForm((current) => ({ ...current, title: "", description: "", system_id: "" })); queryClient.invalidateQueries({ queryKey: ["tickets"] }); } catch (err) { notifyError("No se pudo crear", err instanceof Error ? err.message : undefined); } }}>Guardar</button>
         </div>
       </Modal>
@@ -399,10 +403,7 @@ export default function SupportTicketsPage() {
             <label style={{ display: "grid", gap: 6, fontSize: "0.78rem", color: "var(--muted)" }}>
               Prioridad del ticket
               <select value={findingPriority} onChange={(e) => setFindingPriority(e.target.value)}>
-                <option value="low">Low</option>
-                <option value="medium">Medium</option>
-                <option value="high">High</option>
-                <option value="critical">Critical</option>
+                {["low", "medium", "high", "critical"].map((item) => <option key={item} value={item}>{getSeverityLabel(item)}</option>)}
               </select>
             </label>
           ) : null}
@@ -423,7 +424,7 @@ export default function SupportTicketsPage() {
       </Modal>
 
       <Modal isOpen={!!detail} title={detail ? `Ticket #${detail.id}` : "Detalle"} onClose={() => setDetail(null)}>
-        {detail ? <div className="page-stack"><div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}><BadgeTipo kind={detail.kind} />{nombreSistema(detail.system_id) ? <span className="badge badge-draft">{nombreSistema(detail.system_id)}</span> : null}<AvisoGarantia ticket={detail} /></div>{detail.description ? <p className="doc-summary" style={{ margin: 0 }}>{detail.description}</p> : null}{detail.kind === "cambio" ? <CambioEquipo key={detail.id} ticket={detail} esAdmin={isAdmin} onActualizado={(t) => setDetail({ ...detail, ...t })} /> : null}<div className="card-meta"><div><span className="card-label">Cliente</span><span>{clientName(detail.client_id)}</span></div><div><span className="card-label">Asignado</span><span>{userName(detail.assigned_to)}</span></div><div><span className="card-label">Apertura</span><span>{detail.opened_at}</span></div><div><span className="card-label">Resolucion</span><span>{detail.resolution || "-"}</span></div></div><div className="entity-form"><select value={detail.status} onChange={(e) => setDetail({ ...detail, status: e.target.value })}>{statuses.map((item) => <option key={item} value={item}>{getTicketStatusLabel(item)}</option>)}</select>{isAdmin && <select value={detail.assigned_to || ""} onChange={(e) => setDetail({ ...detail, assigned_to: e.target.value ? Number(e.target.value) : null })}><option value="">Sin asignar</option>{users.map((user) => <option key={user.id} value={user.id}>{user.full_name}</option>)}</select>}<textarea value={detail.resolution || ""} onChange={(e) => setDetail({ ...detail, resolution: e.target.value })} rows={3} placeholder="Resolucion" /><button className="button button-primary" type="button" onClick={async () => { try { const updated = await updateSupportTicket(detail.id, { status: detail.status, assigned_to: detail.assigned_to, resolution: detail.resolution }); setDetail({ ...detail, ...updated }); load(); } catch (err) { notifyError("No se pudo actualizar", err instanceof Error ? err.message : undefined); } }}>Guardar cambios</button><button className="button button-secondary" type="button" onClick={async () => { const event = await createSupportTicketEvent(detail.id, { event_type: "manual_note", notes: "Seguimiento manual" }); setDetail({ ...detail, events: [...detail.events, event] }); }}>Agregar evento</button>{isSuperAdmin && <button className="button button-danger button-sm" type="button" onClick={async () => { const confirmed = await confirmDelete({ title: `¿Eliminar Ticket #${detail.id}?`, text: "Esta acción no se puede deshacer." }); if (!confirmed) return; try { await deleteSupportTicket(detail.id); notifySuccess("Ticket eliminado"); setDetail(null); load(); } catch (err) { notifyError("No se pudo eliminar", err instanceof Error ? err.message : undefined); } }}>Eliminar ticket</button>}</div><div className="table-like"><div className="table-row table-head"><span>Evento</span><span>Detalle</span><span>Fecha</span></div>{detail.events.map((event) => <div className="table-row" key={event.id}><span>{eventoTicket(event.event_type)}</span><span>{event.notes || `${event.from_status || ""} ${event.to_status || ""}`}</span><span>{event.created_at}</span></div>)}</div></div> : null}
+        {detail ? <div className="page-stack"><div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}><BadgeTipo kind={detail.kind} />{nombreSistema(detail.system_id) ? <span className="badge badge-draft">{nombreSistema(detail.system_id)}</span> : null}<AvisoGarantia ticket={detail} /></div>{detail.description ? <p className="doc-summary" style={{ margin: 0 }}>{detail.description}</p> : null}{detail.kind === "cambio" ? <CambioEquipo key={detail.id} ticket={detail} esAdmin={isAdmin} onActualizado={(t) => setDetail({ ...detail, ...t })} /> : null}<div className="card-meta"><div><span className="card-label">Cliente</span><span>{clientName(detail.client_id)}</span></div><div><span className="card-label">Asignado</span><span>{userName(detail.assigned_to)}</span></div><div><span className="card-label">Apertura</span><span>{detail.opened_at}</span></div><div><span className="card-label">Resolución</span><span>{detail.resolution || "-"}</span></div></div><div className="entity-form"><select aria-label="Estado" value={detail.status} onChange={(e) => setDetail({ ...detail, status: e.target.value })}>{statuses.map((item) => <option key={item} value={item}>{getTicketStatusLabel(item)}</option>)}</select>{isAdmin && <select aria-label="Responsable" value={detail.assigned_to || ""} onChange={(e) => setDetail({ ...detail, assigned_to: e.target.value ? Number(e.target.value) : null })}><option value="">Sin asignar</option>{users.map((user) => <option key={user.id} value={user.id}>{user.full_name}</option>)}</select>}<textarea value={detail.resolution || ""} onChange={(e) => setDetail({ ...detail, resolution: e.target.value })} rows={3} placeholder="Resolución" /><button className="button button-primary" type="button" onClick={async () => { try { const updated = await updateSupportTicket(detail.id, { status: detail.status, assigned_to: detail.assigned_to, resolution: detail.resolution }); setDetail({ ...detail, ...updated }); load(); } catch (err) { notifyError("No se pudo actualizar", err instanceof Error ? err.message : undefined); } }}>Guardar cambios</button><button className="button button-secondary" type="button" onClick={async () => { const event = await createSupportTicketEvent(detail.id, { event_type: "manual_note", notes: "Seguimiento manual" }); setDetail({ ...detail, events: [...detail.events, event] }); }}>Agregar evento</button>{isSuperAdmin && <button className="button button-danger button-sm" type="button" onClick={async () => { const confirmed = await confirmDelete({ title: `¿Eliminar Ticket #${detail.id}?`, text: "Esta acción no se puede deshacer." }); if (!confirmed) return; try { await deleteSupportTicket(detail.id); notifySuccess("Ticket eliminado"); setDetail(null); load(); } catch (err) { notifyError("No se pudo eliminar", err instanceof Error ? err.message : undefined); } }}>Eliminar ticket</button>}</div><div className="table-like"><div className="table-row table-head"><span>Evento</span><span>Detalle</span><span>Fecha</span></div>{detail.events.map((event) => <div className="table-row" key={event.id}><span>{eventoTicket(event.event_type)}</span><span>{event.notes || `${event.from_status || ""} ${event.to_status || ""}`}</span><span>{event.created_at}</span></div>)}</div></div> : null}
       </Modal>
     </section>
   );

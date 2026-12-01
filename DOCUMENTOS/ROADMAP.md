@@ -77,7 +77,7 @@ Detalles en `PLANIFICACION/33-PLATAFORMA-ENTREGA-Y-AUTOMATIZACION.md`.
 
 | Orden | Trabajo | Esfuerzo | Por qué ahora |
 |---|---|---|---|
-| 1 | **23-P1** Diagrama de topología (UI) | 1 sesión | 🔥 El backend está 100% hecho y **nadie lo consume**. Máximo retorno del roadmap |
+| ~~1~~ | ~~**23-P1** Diagrama de topología (UI)~~ | ~~1 sesión~~ | ~~🔥 El backend está 100% hecho y **nadie lo consume**. Máximo retorno del roadmap~~ ✅ Hecho: ver `IMPLEMENTACION/23-MODULO-TOPOLOGIA.md` (2026-11-25) |
 | 2 | **23-P2** Editor de conexiones | 0.5 sesión | Completa el módulo y lo hace usable |
 | 3 | ~~`20-P-01`/`20-P-02` CRUD de catálogos en UI~~ | — | ✅ **Cerrado 2026-08-09**: `/dashboard/settings` ya permite crear, editar y desactivar áreas y tipos de proyecto; la desactivación consulta `/usage` y exige confirmación cuando hay dependencias |
 | 4 | `16-P-01` Export del audit log a PDF/XLSX | 0.5 sesión | Requisito del curso de Auditoría y de E5 |
@@ -216,7 +216,9 @@ Son excelentes demos de portafolio (revisado y ampliado 2026-08-09 contra `ideas
 | 3 — Producto | ~13.5 | Sin fecha |
 | 4 — Alto riesgo | — | Condicionada |
 
-**Siguiente paso: Tanda 1**, empezando por `23-P1` (UI de topología) — el backend está hecho y nadie lo consume.
+~~**Siguiente paso: Tanda 1**, empezando por `23-P1` (UI de topología) — el backend está hecho y nadie lo consume.~~
+
+✅ Hecho: ver `IMPLEMENTACION/23-MODULO-TOPOLOGIA.md` (2026-11-25).
 La **0-bis** puede esperar mientras el entorno se siga recreando, pero **no puede saltarse antes del deploy self-hosted**.
 
 ---

@@ -3,15 +3,16 @@
 import { useEffect, useRef, useState } from "react";
 
 import { AlertItem } from "@/lib/api";
-import { getStoredToken } from "@/lib/auth";
+import { getStoredToken, isTokenExpired } from "@/lib/auth";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8024/api/v1";
 const RECONNECT_DELAY_MS = 4_000;
 const CONNECT_TIMEOUT_MS = 5_000;
+// El servidor no aceptó el token: reintentar con el mismo no sirve.
+const CLOSE_UNAUTHORIZED = 4401;
 
 function buildWsUrl(clientId?: number): string | null {
-  const token = getStoredToken();
-  if (!token || typeof window === "undefined") return null;
+  if (typeof window === "undefined") return null;
 
   let base: string;
   if (API_BASE.startsWith("http")) {
@@ -21,9 +22,8 @@ function buildWsUrl(clientId?: number): string | null {
     base = `${protocol}://${window.location.host}${API_BASE}`;
   }
 
-  const qs = new URLSearchParams({ token });
-  if (clientId) qs.set("client_id", String(clientId));
-  return `${base}/alerts/ws?${qs.toString()}`;
+  // El token nunca va en la URL: queda en registros e historiales.
+  return `${base}/alerts/ws${clientId ? `?client_id=${clientId}` : ""}`;
 }
 
 /**
@@ -50,7 +50,8 @@ export function useAlertsSocket(enabled: boolean, clientId?: number) {
 
     function connect() {
       const url = buildWsUrl(clientId);
-      if (!url) return;
+      const token = getStoredToken();
+      if (!url || !token || isTokenExpired(token)) return;
 
       let ws: WebSocket;
       try {
@@ -66,13 +67,14 @@ export function useAlertsSocket(enabled: boolean, clientId?: number) {
 
       ws.onopen = () => {
         if (timeoutRef.current) clearTimeout(timeoutRef.current);
-        setConnected(true);
+        ws.send(JSON.stringify({ type: "auth", token }));
       };
 
       ws.onmessage = (event) => {
         try {
           const parsed = JSON.parse(event.data);
           if (parsed?.type === "alerts" && Array.isArray(parsed.data)) {
+            setConnected(true);
             setPushedAlerts(parsed.data);
           }
         } catch {
@@ -80,9 +82,9 @@ export function useAlertsSocket(enabled: boolean, clientId?: number) {
         }
       };
 
-      ws.onclose = () => {
+      ws.onclose = (event) => {
         setConnected(false);
-        if (closedByUsRef.current) return;
+        if (closedByUsRef.current || event.code === CLOSE_UNAUTHORIZED) return;
         reconnectRef.current = setTimeout(connect, RECONNECT_DELAY_MS);
       };
 

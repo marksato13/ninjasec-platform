@@ -1,19 +1,73 @@
-from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select
+from datetime import UTC
+
+from fastapi import APIRouter, Depends, HTTPException, Response, status
+from sqlalchemy import delete, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.common.deps.auth import CurrentUser, require_roles
 from app.common.deps.database import get_db
+from app.common.filtro_lineas import limite
+from app.common.modulos_persona import apagados
 from app.core.security import hash_password
+from app.db.base import Base
+from app.db.models.business_line import UserLine
 from app.db.models.enums import RoleCode, UserStatus
+from app.db.models.password_link import PasswordLink
 from app.db.models.role import Role
 from app.db.models.user import User
+from app.db.models.user_module_block import UserModuleBlock
 from app.db.repositories.base import Repository
 from app.db.repositories.users import UserRepository
 from app.modules.audit.services.audit_service import AuditService
+from app.modules.auth.services.clave_service import crear_enlace
 from app.modules.users.schemas import UserCreate, UserRead, UserUpdate
+from app.modules.users.schemas.user import PasswordLinkRead
 
 router = APIRouter(prefix="/users", tags=["users"])
+
+_CON_DATOS = HTTPException(
+    status.HTTP_409_CONFLICT,
+    "Este usuario tiene datos asociados. Desactívalo en lugar de borrarlo.",
+)
+
+
+def _protege_ultimo_super_admin(db: Session, user: User) -> None:
+    """Siempre queda al menos un super_admin que pueda entrar.
+
+    Bloquea las filas de todos ellos: si dos se quitan a la vez, uno espera y
+    vuelve a contar.
+    """
+    activos = db.scalars(
+        select(User.id).where(
+            User.organization_id == user.organization_id,
+            User.role_code == RoleCode.SUPER_ADMIN,
+            User.is_active.is_(True),
+            User.status == UserStatus.ACTIVE,
+        ).order_by(User.id).with_for_update()
+    ).all()
+    if list(activos) == [user.id]:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "Es el único super admin activo. Nombra otro antes de cambiarlo.",
+        )
+
+
+def _tiene_datos(db: Session, user_id: int) -> bool:
+    """¿Alguna tabla apunta a este usuario?
+
+    No basta con esperar el error de la base: el ORM vacía solo las referencias
+    que admiten nulo (la auditoría perdería quién hizo cada cosa) y otras se
+    borrarían en cascada.
+    """
+    for tabla in Base.metadata.tables.values():
+        if tabla.name in ("user_lines", "user_module_blocks", "password_links"):
+            continue  # es un permiso, no un dato: se va con el usuario
+        for columna in tabla.columns:
+            if any(fk.column.table.name == "users" for fk in columna.foreign_keys):
+                if db.execute(select(columna).where(columna == user_id).limit(1)).first() is not None:
+                    return True
+    return False
 
 
 @router.get("/", response_model=list[UserRead])
@@ -23,10 +77,14 @@ def list_users(
     ),
     db: Session = Depends(get_db),
 ) -> list[UserRead]:
-    return [
-        UserRead.model_validate(user)
-        for user in UserRepository(db).list_users(current_user.organization_id)
-    ]
+    usuarios = UserRepository(db).list_users(current_user.organization_id)
+    if (lim := limite(db)) is not None:
+        visibles = set(db.scalars(lim.personas()))
+        usuarios = [u for u in usuarios if u.id in visibles]
+    if "users" in apagados(db, current_user):
+        return [UserRead(id=u.id, full_name=u.full_name, email="", role_code=u.role_code.value, is_active=u.is_active)
+                for u in usuarios]
+    return [UserRead.model_validate(user) for user in usuarios]
 
 
 @router.post("/", response_model=UserRead, status_code=status.HTTP_201_CREATED)
@@ -51,6 +109,11 @@ def create_user(
             status_code=403, detail="Only super_admin can create admin or super_admin users"
         )
 
+    lim = limite(db)
+    if lim is not None and not lim.lineas:
+        # Dejaría una cuenta que ni quien la creó podría ver.
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "No tienes ninguna línea asignada.")
+
     repository = UserRepository(db)
     if repository.get_by_email(payload.email):
         raise HTTPException(status_code=400, detail="Email already exists")
@@ -69,8 +132,13 @@ def create_user(
         status=UserStatus.ACTIVE,
         job_title=payload.job_title,
         is_active=True,
+        must_change_password=True,  # la contraseña la puso otra persona
     )
     db.add(user)
+    if lim is not None and payload.role_code == RoleCode.COLLABORATOR.value:
+        # Quien crea un colaborador con líneas limitadas se lo lleva a las suyas.
+        db.flush()
+        db.add_all([UserLine(user_id=user.id, line_id=x) for x in sorted(lim.lineas)])
     db.commit()
     db.refresh(user)
     is_privileged = payload.role_code in (RoleCode.SUPER_ADMIN.value, RoleCode.ADMIN.value)
@@ -98,6 +166,9 @@ def update_user(
     if not user or user.organization_id != current_user.organization_id:
         raise HTTPException(status_code=404, detail="User not found")
 
+    if (lim := limite(db)) is not None and user.id not in set(db.scalars(lim.personas())):
+        raise HTTPException(status_code=404, detail="User not found")
+
     # Admin no puede editar a super_admin ni a otros admin (solo a su propio registro)
     if current_user.role == RoleCode.ADMIN.value:
         target_role = user.role_code.value if user.role_code else None
@@ -107,6 +178,15 @@ def update_user(
             raise HTTPException(status_code=403, detail="Admin cannot modify other admin users")
 
     data = payload.model_dump(exclude_unset=True)
+
+    # Estos campos no admiten vacío: enviarlos en nulo equivale a no tocarlos.
+    data = {k: v for k, v in data.items() if v is not None or k == "job_title"}
+
+    if user.role_code == RoleCode.SUPER_ADMIN and (
+        data.get("is_active") is False
+        or data.get("role_code", RoleCode.SUPER_ADMIN.value) != RoleCode.SUPER_ADMIN.value
+    ):
+        _protege_ultimo_super_admin(db, user)
 
     # Cambio de rol: solo super_admin puede hacerlo
     if "role_code" in data and data["role_code"] is not None:
@@ -134,6 +214,29 @@ def update_user(
     return UserRead.model_validate(user)
 
 
+@router.post("/{user_id}/password-link", response_model=PasswordLinkRead, status_code=status.HTTP_201_CREATED)
+def create_password_link(
+    user_id: int,
+    response: Response,
+    current_user: CurrentUser = Depends(require_roles(RoleCode.SUPER_ADMIN.value)),
+    db: Session = Depends(get_db),
+) -> PasswordLinkRead:
+    """Enlace de un solo uso para que la persona elija su contraseña. Anula el anterior."""
+    user = db.scalar(select(User).where(
+        User.id == user_id, User.organization_id == current_user.organization_id).with_for_update())
+    if user is None:
+        raise HTTPException(status_code=404, detail="User not found")
+    if user.role_code == RoleCode.SUPER_ADMIN:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Un super admin cambia su contraseña desde su perfil")
+    if not user.is_active or user.status != UserStatus.ACTIVE:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "La cuenta está desactivada")
+    token, caduca = crear_enlace(db, user)
+    AuditService(db).record(
+        current_user.organization_id, "user.password_link_created", "users", str(user_id), current_user.id)
+    response.headers["Cache-Control"] = "no-store"
+    return PasswordLinkRead(token=token, expires_at=caduca.replace(tzinfo=UTC))
+
+
 @router.delete("/{user_id}")
 def delete_user(
     user_id: int,
@@ -143,8 +246,20 @@ def delete_user(
     user = Repository(db).get_by_id(User, user_id)
     if not user or user.organization_id != current_user.organization_id:
         raise HTTPException(status_code=404, detail="User not found")
-    db.delete(user)
-    db.commit()
+    if user.role_code == RoleCode.SUPER_ADMIN:
+        _protege_ultimo_super_admin(db, user)
+    if _tiene_datos(db, user_id):
+        raise _CON_DATOS
+    try:
+        db.execute(delete(UserLine).where(UserLine.user_id == user_id))
+        db.execute(delete(UserModuleBlock).where(UserModuleBlock.user_id == user_id))
+        db.execute(delete(PasswordLink).where(PasswordLink.user_id == user_id))
+        db.delete(user)
+        db.commit()
+    except IntegrityError:
+        # Alguien lo referenció entre la comprobación y el borrado.
+        db.rollback()
+        raise _CON_DATOS from None
     AuditService(db).record(
         current_user.organization_id,
         "user.deleted",

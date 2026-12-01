@@ -2,12 +2,15 @@
 
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronLeft, ChevronRight, Mail, Phone, Plus, TrendingUp, Users } from "lucide-react";
+import { ChevronLeft, ChevronRight, FileText, Mail, Phone, Plus, Target, TrendingUp, Users } from "lucide-react";
 
 import { convertLead, createLead, deleteLead, getLeads, LeadItem, updateLead, updateLeadStatus } from "@/lib/api";
 import { confirmDelete, notifyError, notifySuccess } from "@/lib/alerts";
 import { getStoredUser } from "@/lib/auth";
+import { AvisoModo } from "@/components/dashboard/chip-linea";
+import { useLineas } from "@/lib/hooks/use-lineas";
 import { Modal } from "@/components/ui/modal";
+import { GraficoBarras } from "@/components/ui/grafico-barras";
 import { QK } from "@/lib/query-keys";
 
 // ── Pipeline config ──────────────────────────────────────────────────────────
@@ -53,6 +56,9 @@ function interestIcon(area?: string | null) {
 }
 
 // ── Component ────────────────────────────────────────────────────────────────
+// Fuentes que se eligen a mano en el panel; las del sitio llegan como «website:<origen>».
+const FUENTES_FIJAS = ["linkedin", "referral", "website", "event", "google_ads", "cold_outreach", "other"];
+
 export default function LeadsPipelinePage() {
   const currentUser  = getStoredUser();
   const isSuperAdmin = currentUser?.role === "super_admin";
@@ -68,10 +74,12 @@ export default function LeadsPipelinePage() {
   const [dragLeadId, setDragLeadId] = useState<number | null>(null);
   const [dragOverColumn, setDragOverColumn] = useState<string | null>(null);
 
-  const { data: leads = [], isLoading, error } = useQuery({
+  const { data: todos, isLoading, error } = useQuery({
     queryKey: QK.leads(),
     queryFn: () => getLeads(),
   });
+  const { modo, nombre: nombreLinea, enModo } = useLineas();
+  const leads = useMemo(() => (todos ?? []).filter((l) => enModo(l.line_id)), [todos, enModo]);
 
   async function handleMove(lead: LeadItem, toStatus: string) {
     try {
@@ -117,7 +125,7 @@ export default function LeadsPipelinePage() {
     if (!selectedLead) return;
     setEditSaving(true);
     try {
-      const updated = await updateLead(selectedLead.id, editForm);
+      const updated = await updateLead(selectedLead.id, { ...editForm, email: editForm.email || undefined });
       queryClient.setQueryData<LeadItem[]>(QK.leads(), (prev = []) =>
         prev.map((l) => l.id === updated.id ? updated : l)
       );
@@ -199,15 +207,15 @@ export default function LeadsPipelinePage() {
   }, [leads]);
 
   const total      = leads.length;
-  const won        = (grouped["closed_won"] ?? []).length;
-  const inProposal = (grouped["proposal"] ?? []).length;
+  const won        = (grouped["CLOSED_WON"] ?? []).length;
+  const inProposal = (grouped["PROPOSAL"] ?? []).length;
   const convPct    = total > 0 ? Math.round((won / total) * 100) : 0;
 
   return (
     <section className="page-stack">
       {/* Header */}
       <div className="section-heading">
-        <div><p className="eyebrow">CRM</p><h2>Pipeline de leads</h2></div>
+        <div><p className="eyebrow">CRM</p><h2>Posibles clientes</h2><AvisoModo modo={modo} visibles={leads.length} total={todos?.length ?? 0} /></div>
         {isAdmin && (
           <button className="button button-primary" type="button" onClick={() => setCreateOpen(true)}>
             <Plus size={14} /> Nuevo lead
@@ -223,7 +231,7 @@ export default function LeadsPipelinePage() {
             <span className="eyebrow m-0">Total leads</span>
           </div>
           <strong style={{ fontSize: "2rem" }}>{total}</strong>
-          <span className="muted-small">{(grouped["new"] ?? []).length} en pipeline</span>
+          <span className="muted-small">{(grouped["NEW"] ?? []).length} sin contactar</span>
         </article>
 
         <article className="metric-card panel">
@@ -239,7 +247,7 @@ export default function LeadsPipelinePage() {
 
         <article className="metric-card panel">
           <div className="row-center">
-            <span style={{ fontSize: "1rem" }}>📄</span>
+            <FileText size={16} aria-hidden="true" style={{ color: "var(--primary)", opacity: 0.7 }} />
             <span className="eyebrow m-0">En propuesta</span>
           </div>
           <strong style={{ fontSize: "2rem", color: inProposal > 0 ? "var(--primary)" : "var(--muted)" }}>{inProposal}</strong>
@@ -248,15 +256,25 @@ export default function LeadsPipelinePage() {
 
         <article className="metric-card panel">
           <div className="row-center">
-            <span style={{ fontSize: "1rem" }}>🎯</span>
+            <Target size={16} aria-hidden="true" style={{ color: "var(--warning)", opacity: 0.7 }} />
             <span className="eyebrow m-0">Calificados</span>
           </div>
           <strong style={{ fontSize: "2rem", color: "var(--warning)" }}>
-            {(grouped["qualified"] ?? []).length}
+            {(grouped["QUALIFIED"] ?? []).length}
           </strong>
           <span className="muted-small">listos para propuesta</span>
         </article>
       </div>
+
+      {total > 0 && (
+        <GraficoBarras
+          forma="filas"
+          titulo="Leads por etapa"
+          descripcion="Los del tablero de abajo"
+          unidad="Leads"
+          datos={COLUMNS.map((c) => ({ nombre: c.label.replace(" ✓", ""), valor: (grouped[c.key] ?? []).length }))}
+        />
+      )}
 
       {/* Kanban board */}
       {error && <p className="form-error">Error al cargar leads</p>}
@@ -285,12 +303,12 @@ export default function LeadsPipelinePage() {
               }}>
                 {/* Column header */}
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
-                  <span style={{ fontWeight: 700, fontSize: "0.82rem", color: col.color, textTransform: "uppercase", letterSpacing: "0.05em" }}>
+                  <span style={{ fontWeight: 700, fontSize: "0.82rem", color: "var(--text)", textTransform: "uppercase", letterSpacing: "0.05em" }}>
                     {col.label}
                   </span>
                   <span style={{
-                    background: col.color,
-                    color: "#fff",
+                    background: `color-mix(in srgb, ${col.color} 22%, transparent)`,
+                    color: "var(--text)",
                     borderRadius: 20,
                     padding: "1px 8px",
                     fontSize: "0.72rem",
@@ -320,7 +338,7 @@ export default function LeadsPipelinePage() {
                   }}
                 >
                   {(grouped[col.key] ?? []).length === 0 && (
-                    <div style={{ color: "var(--muted)", fontSize: "0.78rem", textAlign: "center", padding: "16px 0", opacity: 0.6 }}>
+                    <div style={{ color: "var(--muted)", fontSize: "0.78rem", textAlign: "center", padding: "16px 0" }}>
                       Sin leads
                     </div>
                   )}
@@ -352,9 +370,9 @@ export default function LeadsPipelinePage() {
                         {/* Card header */}
                         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 6 }}>
                           <div style={{ flex: 1, minWidth: 0 }}>
-                            <div style={{ fontWeight: 600, fontSize: "0.85rem", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                              {interestIcon(lead.interest_area)} {lead.company_name || lead.contact_name}
-                            </div>
+                            <button type="button" className="block w-full cursor-pointer truncate border-0 bg-transparent p-0 text-left text-[0.85rem] font-semibold text-[color:inherit]">
+                              <span aria-hidden="true">{interestIcon(lead.interest_area)}</span> {lead.company_name || lead.contact_name}
+                            </button>
                             {lead.company_name && (
                               <div style={{ color: "var(--muted)", fontSize: "0.75rem", marginTop: 1 }}>{lead.contact_name}</div>
                             )}
@@ -364,8 +382,8 @@ export default function LeadsPipelinePage() {
                               fontSize: "0.68rem",
                               fontWeight: 700,
                               color: age.color,
-                              background: `${age.color}18`,
-                              border: `1px solid ${age.color}44`,
+                              background: `color-mix(in srgb, ${age.color} 8%, transparent)`,
+                              border: `1px solid color-mix(in srgb, ${age.color} 35%, transparent)`,
                               borderRadius: 6,
                               padding: "1px 5px",
                               whiteSpace: "nowrap",
@@ -376,10 +394,12 @@ export default function LeadsPipelinePage() {
                           )}
                         </div>
 
+                        {nombreLinea(lead.line_id) ? <span className="tag" style={{ marginBottom: 6 }}>{nombreLinea(lead.line_id)}</span> : null}
+
                         {/* Contact info */}
                         <div style={{ display: "flex", flexDirection: "column", gap: 2, marginBottom: 8 }}>
                           <div style={{ display: "flex", alignItems: "center", gap: 4, color: "var(--muted)", fontSize: "0.73rem" }}>
-                            <Mail size={10} /> {lead.email}
+                            <Mail size={10} /> {lead.email || "Sin correo"}
                           </div>
                           {lead.phone && (
                             <div style={{ display: "flex", alignItems: "center", gap: 4, color: "var(--muted)", fontSize: "0.73rem" }}>
@@ -388,13 +408,13 @@ export default function LeadsPipelinePage() {
                           )}
                           {lead.interest_area && (
                             <div style={{ color: "var(--muted)", fontSize: "0.73rem", marginTop: 2 }}>
-                              <span style={{ color: col.color, fontWeight: 500 }}>{lead.interest_area}</span>
+                              <span style={{ color: "var(--text)", fontWeight: 500 }}>{lead.interest_area}</span>
                             </div>
                           )}
                         </div>
 
                         {/* Move buttons */}
-                        <div style={{ display: "flex", gap: 4, justifyContent: "flex-end" }}>
+                        <div style={{ display: "flex", flexWrap: "wrap", gap: 4, justifyContent: "flex-end" }}>
                           {nexts.map((nextStatus) => {
                             const nextCol = COLUMNS.find((c) => c.key === nextStatus);
                             const isBack = COLUMNS.findIndex((c) => c.key === nextStatus) < COLUMNS.findIndex((c) => c.key === lead.status);
@@ -405,8 +425,8 @@ export default function LeadsPipelinePage() {
                                 title={`Mover a ${nextCol?.label ?? nextStatus}`}
                                 onClick={(e) => { e.stopPropagation(); handleMove(lead, nextStatus); }}
                                 style={{
-                                  background: isBack ? "var(--row)" : nextCol?.color ?? col.color,
-                                  color: isBack ? "var(--muted)" : "#fff",
+                                  background: isBack ? "var(--row)" : `color-mix(in srgb, ${nextCol?.color ?? col.color} 16%, transparent)`,
+                                  color: isBack ? "var(--muted)" : "var(--text)",
                                   border: `1px solid ${isBack ? "var(--line)" : (nextCol?.color ?? col.color)}`,
                                   borderRadius: 6,
                                   padding: "3px 7px",
@@ -442,12 +462,12 @@ export default function LeadsPipelinePage() {
               <div><span className="card-label">Estado</span><span style={{ textTransform: "capitalize", fontWeight: 600 }}>{selectedLead.status}</span></div>
               <div><span className="card-label">Creado</span><span>{selectedLead.created_at ? new Date(selectedLead.created_at).toLocaleDateString("es-PE") : "—"}</span></div>
             </div>
-            <input value={editForm.contact_name ?? ""} onChange={(e) => setEditForm((f) => ({ ...f, contact_name: e.target.value }))} placeholder="Nombre del contacto" />
-            <input type="email" value={editForm.email ?? ""} onChange={(e) => setEditForm((f) => ({ ...f, email: e.target.value }))} placeholder="Email" />
-            <input value={editForm.company_name ?? ""} onChange={(e) => setEditForm((f) => ({ ...f, company_name: e.target.value }))} placeholder="Empresa" />
-            <input value={editForm.phone ?? ""} onChange={(e) => setEditForm((f) => ({ ...f, phone: e.target.value }))} placeholder="Teléfono" />
-            <input value={editForm.interest_area ?? ""} onChange={(e) => setEditForm((f) => ({ ...f, interest_area: e.target.value }))} placeholder="Área de interés" />
-            <select value={editForm.source ?? ""} onChange={(e) => setEditForm((f) => ({ ...f, source: e.target.value }))}>
+            <input value={editForm.contact_name ?? ""} onChange={(e) => setEditForm((f) => ({ ...f, contact_name: e.target.value }))} aria-label="Nombre del contacto" placeholder="Nombre del contacto" />
+            <input type="email" value={editForm.email ?? ""} onChange={(e) => setEditForm((f) => ({ ...f, email: e.target.value }))} aria-label="Email" placeholder="Email" />
+            <input value={editForm.company_name ?? ""} onChange={(e) => setEditForm((f) => ({ ...f, company_name: e.target.value }))} aria-label="Empresa" placeholder="Empresa" />
+            <input value={editForm.phone ?? ""} onChange={(e) => setEditForm((f) => ({ ...f, phone: e.target.value }))} aria-label="Teléfono" placeholder="Teléfono" />
+            <input value={editForm.interest_area ?? ""} onChange={(e) => setEditForm((f) => ({ ...f, interest_area: e.target.value }))} aria-label="Área de interés" placeholder="Área de interés" />
+            <select aria-label="Fuente del lead" value={editForm.source ?? ""} onChange={(e) => setEditForm((f) => ({ ...f, source: e.target.value }))}>
               <option value="">Fuente del lead — sin especificar</option>
               <option value="linkedin">LinkedIn</option>
               <option value="referral">Referido</option>
@@ -456,8 +476,12 @@ export default function LeadsPipelinePage() {
               <option value="google_ads">Google Ads</option>
               <option value="cold_outreach">Outreach en frío</option>
               <option value="other">Otro</option>
+              {/* Lo que llega del sitio con ?origen= (website:tiktok-03) no está en la lista: se muestra tal cual. */}
+              {editForm.source && !FUENTES_FIJAS.includes(editForm.source) && (
+                <option value={editForm.source}>Origen: {editForm.source}</option>
+              )}
             </select>
-            <textarea value={editForm.message ?? ""} onChange={(e) => setEditForm((f) => ({ ...f, message: e.target.value }))} placeholder="Mensaje / notas" rows={3} />
+            <textarea value={editForm.message ?? ""} onChange={(e) => setEditForm((f) => ({ ...f, message: e.target.value }))} aria-label="Mensaje / notas" placeholder="Mensaje / notas" rows={3} />
             <div className="panel-actions">
               {isAdmin && (
                 <button className="button button-primary" type="button" disabled={editSaving} onClick={handleSaveEdit}>
@@ -483,20 +507,20 @@ export default function LeadsPipelinePage() {
       {/* Create modal */}
       <Modal isOpen={createOpen} title="Nuevo lead" onClose={() => setCreateOpen(false)}>
         <div className="entity-form">
-          <input value={form.contact_name} onChange={(e) => setForm((f) => ({ ...f, contact_name: e.target.value }))} placeholder="Nombre del contacto *" />
-          <input type="email" value={form.email} onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))} placeholder="Email *" />
-          <input value={form.company_name} onChange={(e) => setForm((f) => ({ ...f, company_name: e.target.value }))} placeholder="Empresa" />
-          <input value={form.phone} onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))} placeholder="Teléfono" />
-          <input value={form.interest_area} onChange={(e) => setForm((f) => ({ ...f, interest_area: e.target.value }))} placeholder="Área de interés (ej: Firewall, Seguridad)" />
-          <textarea value={form.message} onChange={(e) => setForm((f) => ({ ...f, message: e.target.value }))} placeholder="Mensaje o notas" rows={3} />
-          <select value={form.source} onChange={(e) => setForm((f) => ({ ...f, source: e.target.value }))}>
+          <input value={form.contact_name} onChange={(e) => setForm((f) => ({ ...f, contact_name: e.target.value }))} aria-label="Nombre del contacto" placeholder="Nombre del contacto *" />
+          <input type="email" value={form.email} onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))} aria-label="Email" placeholder="Email *" />
+          <input value={form.company_name} onChange={(e) => setForm((f) => ({ ...f, company_name: e.target.value }))} aria-label="Empresa" placeholder="Empresa" />
+          <input value={form.phone} onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))} aria-label="Teléfono" placeholder="Teléfono" />
+          <input value={form.interest_area} onChange={(e) => setForm((f) => ({ ...f, interest_area: e.target.value }))} aria-label="Área de interés (ej: Firewall, Seguridad)" placeholder="Área de interés (ej: Firewall, Seguridad)" />
+          <textarea value={form.message} onChange={(e) => setForm((f) => ({ ...f, message: e.target.value }))} aria-label="Mensaje o notas" placeholder="Mensaje o notas" rows={3} />
+          <select aria-label="Fuente del lead" value={form.source} onChange={(e) => setForm((f) => ({ ...f, source: e.target.value }))}>
             <option value="">Fuente</option>
             <option value="website">Sitio web</option>
             <option value="referral">Referido</option>
             <option value="linkedin">LinkedIn</option>
             <option value="email">Email</option>
-            <option value="evento">Evento</option>
-            <option value="otro">Otro</option>
+            <option value="event">Evento / Feria</option>
+            <option value="other">Otro</option>
           </select>
           <button className="button button-primary" type="button" onClick={handleCreate} disabled={saving || !form.contact_name || !form.email}>
             {saving ? "Guardando..." : "Crear lead"}

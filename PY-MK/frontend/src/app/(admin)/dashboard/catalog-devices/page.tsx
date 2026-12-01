@@ -1,5 +1,7 @@
 "use client";
 
+import { ConMarca } from "@/components/ui/marca-icono";
+
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
@@ -39,12 +41,14 @@ export default function CatalogDevicesPage() {
 
   const activeFilters: CatalogDeviceFilters = { ...filters, q: search || undefined };
 
-  const { data: devices = [], isLoading } = useQuery<CatalogDeviceItem[]>({
+  const { data: devices = [], isLoading, isError } = useQuery<CatalogDeviceItem[]>({
     queryKey: QK.catalogDevices(activeFilters),
     queryFn: () => getCatalogDevices(activeFilters),
   });
 
-  const brands = Array.from(new Set(devices.map((d) => d.brand))).sort();
+  // Las marcas salen del catálogo completo: si salieran del resultado, elegir una borraría las demás.
+  const { data: todos = [] } = useQuery<CatalogDeviceItem[]>({ queryKey: QK.catalogDevices({}), queryFn: () => getCatalogDevices({}) });
+  const brands = Array.from(new Set(todos.map((d) => d.brand))).sort();
 
   function updateFilter<K extends keyof CatalogDeviceFilters>(key: K, value: CatalogDeviceFilters[K]) {
     setFilters((current) => ({ ...current, [key]: value || undefined }));
@@ -64,21 +68,22 @@ export default function CatalogDevicesPage() {
         <div className="filters-grid">
           <input
             type="text"
+            aria-label="Buscar equipo"
             placeholder="Buscar por marca, modelo o etiqueta..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
-          <select value={filters.category ?? ""} onChange={(e) => updateFilter("category", e.target.value)}>
+          <select aria-label="Categoría" value={filters.category ?? ""} onChange={(e) => updateFilter("category", e.target.value)}>
             <option value="">Todas las categorías</option>
             {CATEGORIES.map((c) => <option key={c} value={c}>{CATEGORY_LABEL[c] ?? c}</option>)}
           </select>
-          <select value={filters.lifecycle_status ?? ""} onChange={(e) => updateFilter("lifecycle_status", e.target.value)}>
+          <select aria-label="Ciclo de vida" value={filters.lifecycle_status ?? ""} onChange={(e) => updateFilter("lifecycle_status", e.target.value)}>
             <option value="">Cualquier ciclo de vida</option>
             {LIFECYCLE_OPTIONS.map((s) => <option key={s} value={s}>{LIFECYCLE_LABEL[s]}</option>)}
           </select>
         </div>
         <div className="filters-grid" style={{ marginTop: 12 }}>
-          <select value={filters.brand ?? ""} onChange={(e) => updateFilter("brand", e.target.value)}>
+          <select aria-label="Marca" value={filters.brand ?? ""} onChange={(e) => updateFilter("brand", e.target.value)}>
             <option value="">Todas las marcas</option>
             {brands.map((b) => <option key={b} value={b}>{b}</option>)}
           </select>
@@ -95,6 +100,8 @@ export default function CatalogDevicesPage() {
 
       {isLoading ? (
         <div className="empty-state">Cargando catálogo...</div>
+      ) : isError ? (
+        <p className="state-panel state-error" role="alert">No se pudo cargar el catálogo. Recarga la página.</p>
       ) : devices.length === 0 ? (
         <div className="empty-state">Sin modelos que coincidan con los filtros.</div>
       ) : (
@@ -103,11 +110,11 @@ export default function CatalogDevicesPage() {
             <Link key={device.id} href={`/dashboard/catalog-devices/${device.id}`} className="card" style={{ textDecoration: "none", borderLeft: `3px solid ${LIFECYCLE_COLOR[device.lifecycle_status] ?? "var(--line)"}` }}>
               <div className="card-header">
                 <div className="card-title">
-                  <strong>{device.brand} {device.model}</strong>
+                  <strong><ConMarca nombre={`${device.brand} ${device.model}`} marca={device.brand} size={14} /></strong>
                   <span className="card-subtitle">{CATEGORY_LABEL[device.category] ?? device.category}</span>
                 </div>
                 <div className="card-badges">
-                  <span className="badge" style={{ color: LIFECYCLE_COLOR[device.lifecycle_status], background: `${LIFECYCLE_COLOR[device.lifecycle_status]}1A` }}>
+                  <span className="badge" style={{ color: LIFECYCLE_COLOR[device.lifecycle_status], background: `color-mix(in srgb, ${LIFECYCLE_COLOR[device.lifecycle_status] ?? "var(--muted)"} 12%, transparent)` }}>
                     {LIFECYCLE_LABEL[device.lifecycle_status] ?? device.lifecycle_status}
                   </span>
                 </div>

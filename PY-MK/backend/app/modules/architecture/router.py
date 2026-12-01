@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
+from app.common.alcance import limitar, ve_cliente
 from app.common.deps.auth import CurrentUser, require_roles
 from app.common.deps.database import get_db
 from app.db.models.architecture import ArchitectureElement, ArchitectureModel, ArchitectureRelationship
@@ -17,7 +18,7 @@ WRITE_ROLES = (RoleCode.SUPER_ADMIN.value, RoleCode.ADMIN.value)
 
 def _model(db: Session, user: CurrentUser, model_id: int, *, mutable: bool = False) -> ArchitectureModel:
     model = db.scalar(select(ArchitectureModel).options(selectinload(ArchitectureModel.elements), selectinload(ArchitectureModel.relationships)).where(ArchitectureModel.id == model_id, ArchitectureModel.organization_id == user.organization_id))
-    if not model:
+    if not model or not ve_cliente(db, user, model.client_id):
         raise HTTPException(404, "Architecture model not found")
     if mutable and model.status == "approved":
         raise HTTPException(409, "Approved architecture models are immutable")
@@ -32,6 +33,7 @@ def _commit(db: Session, user: CurrentUser, entity: object, action: str) -> None
 @router.get("/models", response_model=list[ModelRead])
 def list_models(client_id: int | None = None, current_user: CurrentUser = Depends(require_roles(*READ_ROLES)), db: Session = Depends(get_db)):
     stmt = select(ArchitectureModel).options(selectinload(ArchitectureModel.elements), selectinload(ArchitectureModel.relationships)).where(ArchitectureModel.organization_id == current_user.organization_id)
+    stmt = limitar(stmt, current_user, ArchitectureModel.client_id)
     if client_id is not None:
         stmt = stmt.where(ArchitectureModel.client_id == client_id)
     return db.scalars(stmt).all()

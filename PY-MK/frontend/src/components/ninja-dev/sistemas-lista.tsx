@@ -19,6 +19,7 @@ import {
 import { notifyError, notifySuccess } from "@/lib/alerts";
 import { QK } from "@/lib/query-keys";
 import { Modal } from "@/components/ui/modal";
+import { ListaMarcas } from "@/components/ui/marca-icono";
 import { ENTORNO, ESTADO_SISTEMA, PLAN_SOPORTE, fechaCorta, mensajeError } from "./etiquetas";
 import { FormSistema } from "./form-sistema";
 import s from "./ninja-dev.module.css";
@@ -65,7 +66,7 @@ export function SistemasLista({ clientId }: Props) {
     setSaving(true);
     try {
       const nuevo = await createClientSystem(payload);
-      queryClient.invalidateQueries({ queryKey: ["client-systems"] });
+      queryClient.invalidateQueries({ queryKey: QK.clientSystemsAll() });
       notifySuccess("Sistema registrado", "Añádele sus entornos desde la ficha.");
       setAltaOpen(false);
       router.push(`/dashboard/sistemas/${nuevo.id}`);
@@ -81,7 +82,7 @@ export function SistemasLista({ clientId }: Props) {
       <div className="panel-head">
         <div>
           <p className="eyebrow">Ninja Dev</p>
-          <h3>Sistemas del cliente</h3>
+          <h3>{clientId ? "Sistemas del cliente" : "Sistemas registrados"}</h3>
         </div>
         <div className={s.barra}>
           {conAviso > 0 && <span className="badge badge-pending">{conAviso} con vencimiento cercano</span>}
@@ -118,12 +119,14 @@ export function SistemasLista({ clientId }: Props) {
       {isLoading ? (
         <div className="empty-state">Cargando…</div>
       ) : error ? (
-        <div className="empty-state">No se pudieron cargar los sistemas: {mensajeError(error)}</div>
+        <div className="empty-state" role="alert">No se pudieron cargar los sistemas: {mensajeError(error)}</div>
       ) : sistemas.length === 0 ? (
         <div className="empty-state">
           <AppWindow size={20} style={{ opacity: 0.6 }} />
           <p style={{ margin: "6px 0 0" }}>
-            {data?.can_manage
+            {filtroEstado || filtroCliente
+              ? "Ningún sistema con estos filtros."
+              : data?.can_manage
               ? "Aún no hay sistemas registrados. Registra el primero cuando un proyecto Ninja Dev salga a producción."
               : "No hay sistemas en tus proyectos."}
           </p>
@@ -143,7 +146,7 @@ export function SistemasLista({ clientId }: Props) {
               <Link key={x.id} href={`/dashboard/sistemas/${x.id}`} className={`table-row ${s.fila} ${s.sistemas}`}>
                 <span>
                   <div className={s.nombre}>{x.name}</div>
-                  <div className="muted-small">{x.stack || "—"} · {PLAN_SOPORTE[x.support_plan]}</div>
+                  <div className="muted-small"><ListaMarcas texto={x.stack || "—"} /> · {PLAN_SOPORTE[x.support_plan]}</div>
                 </span>
                 <span className={s.celda}>{x.client_name ?? nombreCliente[x.client_id] ?? `#${x.client_id}`}</span>
                 <span>

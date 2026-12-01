@@ -22,7 +22,7 @@
 
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import date
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -30,7 +30,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.common.deps.auth import CurrentUser, get_current_user, require_roles
+from app.common.deps.auth import CurrentUser, require_roles
 from app.common.deps.database import get_db
 from app.core.time_utils import utcnow
 from app.db.models.enums import RoleCode

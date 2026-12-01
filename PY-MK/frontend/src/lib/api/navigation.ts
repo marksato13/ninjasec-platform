@@ -4,7 +4,7 @@ import { request, requestPublic } from "./client";
  * Menús editables por rol.
  *
  * Esto decide QUÉ SE MUESTRA, no qué se permite: lo que protege una pantalla
- * es el `require_roles` del backend. Ver `backend/app/core/navegacion.py`.
+ * es el backend (`require_roles` y los módulos por persona). Ver `backend/app/core/navegacion.py`.
  */
 
 export type Superficie = "public" | "staff" | "portal";
@@ -15,6 +15,10 @@ export type MisMenus = {
   staff: string[] | null;
   /** Rutas visibles del portal, o null si el rol no entra al portal. */
   portal: string[] | null;
+  /** Rutas sin acceso: módulos que el super admin apagó o que no son de sus líneas. */
+  blocked: string[];
+  /** Familias en las que trabaja. */
+  families: ("sec" | "dev")[];
 };
 
 export type OpcionMenu = {

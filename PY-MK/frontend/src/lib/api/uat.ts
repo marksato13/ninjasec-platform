@@ -1,4 +1,6 @@
 import { request } from "./client";
+import type { ProjectDocItem } from "./docs-api";
+import type { EstadoVersion, PrioridadRequisito, TipoRequisito } from "./requisitos";
 
 /**
  * 35-P-05: pruebas de aceptación (UAT) de un proyecto.
@@ -41,6 +43,8 @@ export type CasoAceptacion = {
   created_at?: string;
   /** Solo equipo. */
   updated_at?: string;
+  /** Solo equipo. */
+  requirement_codes?: string[];
 };
 
 export type ResumenAceptacion = {
@@ -70,12 +74,31 @@ export type CasoAceptacionInput = {
   position?: number;
 };
 
+export type RequisitoCobertura = {
+  code: string;
+  title: string;
+  kind: Exclude<TipoRequisito, "fuera">;
+  priority: PrioridadRequisito;
+  case_ids: number[];
+};
+
+export type CoberturaAceptacion = {
+  version_number: number | null;
+  version_status: EstadoVersion | null;
+  uncovered: number;
+  items: RequisitoCobertura[];
+};
+
 export type DecisionCaso = { decision: "aprobado" | "observado"; note?: string | null };
 
 const BASE = "/acceptance-cases";
 
 export async function getAcceptanceCases(projectId: number): Promise<VistaAceptacion> {
   return request<VistaAceptacion>(`${BASE}/projects/${projectId}`);
+}
+
+export async function getAcceptanceCoverage(projectId: number): Promise<CoberturaAceptacion> {
+  return request<CoberturaAceptacion>(`${BASE}/projects/${projectId}/coverage`);
 }
 
 export async function createAcceptanceCase(projectId: number, payload: CasoAceptacionInput): Promise<VistaAceptacion> {
@@ -86,6 +109,10 @@ export async function updateAcceptanceCase(caseId: number, payload: Partial<Caso
   return request<VistaAceptacion>(`${BASE}/${caseId}`, { method: "PUT", body: JSON.stringify(payload) });
 }
 
+export async function updateAcceptanceCaseRequirements(caseId: number, codes: string[]): Promise<VistaAceptacion> {
+  return request<VistaAceptacion>(`${BASE}/${caseId}/requirements`, { method: "PUT", body: JSON.stringify({ codes }) });
+}
+
 /** Solo admin, y solo casos no aprobados. Devuelve la vista actualizada. */
 export async function deleteAcceptanceCase(caseId: number): Promise<VistaAceptacion> {
   return request<VistaAceptacion>(`${BASE}/${caseId}`, { method: "DELETE" });
@@ -94,4 +121,9 @@ export async function deleteAcceptanceCase(caseId: number): Promise<VistaAceptac
 /** Solo el cliente del proyecto. */
 export async function decideAcceptanceCase(caseId: number, payload: DecisionCaso): Promise<VistaAceptacion> {
   return request<VistaAceptacion>(`${BASE}/${caseId}/decision`, { method: "POST", body: JSON.stringify(payload) });
+}
+
+/** Prepara el acta en borrador e interna. 409 si falta aprobar algún caso o si ya hay una. */
+export async function prepararActa(projectId: number): Promise<ProjectDocItem> {
+  return request<ProjectDocItem>(`${BASE}/projects/${projectId}/acta`, { method: "POST" });
 }

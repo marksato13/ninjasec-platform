@@ -23,6 +23,7 @@ import {
 } from "@/lib/api";
 import { confirmDelete, notifyError, notifySuccess } from "@/lib/alerts";
 import { getStoredUser } from "@/lib/auth";
+import { useLineas } from "@/lib/hooks/use-lineas";
 import { QK } from "@/lib/query-keys";
 import { Modal } from "@/components/ui/modal";
 import { AvisoModo, ChipLinea } from "@/components/dashboard/chip-linea";
@@ -89,11 +90,14 @@ export default function DashboardServicesPage() {
   const activos = services.filter((s) => s.active);
   const activosDelModo = activos.filter((s) => visibleEnModo(lineaDeArea(s.area_id, areasPorId), modo));
 
-  const { data: requests = [] } = useQuery<ServiceRequestItem[]>({
+  const { data: todasSolicitudes } = useQuery<ServiceRequestItem[]>({
     queryKey: QK.serviceRequests(),
     queryFn: () => getServiceRequests(),
     enabled: isAdmin,
   });
+
+  const { nombre: nombreLinea, enModo } = useLineas();
+  const requests = useMemo(() => (todasSolicitudes ?? []).filter((r) => enModo(r.line_id)), [todasSolicitudes, enModo]);
 
   const { data: projectTypes = [] } = useQuery<ProjectTypeItem[]>({
     queryKey: QK.projectTypes(),
@@ -160,7 +164,6 @@ export default function DashboardServicesPage() {
     const slug = createForm.title.toLowerCase().replace(/\s+/g, "-").replace(/[^a-z0-9-]/g, "");
     try {
       const created = await createService({
-        organization_id: currentUser.organization_id ?? 1,
         title:       createForm.title,
         slug,
         category:    createForm.category || null,
@@ -259,7 +262,7 @@ export default function DashboardServicesPage() {
             action={isAdmin ? { label: "Nuevo servicio", onClick: () => setCreateOpen(true) } : undefined}
           />
         ) : (
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: 14 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(280px, 100%), 1fr))", gap: 14 }}>
             {activosDelModo.map((service) => (
               <article key={service.id} style={{
                 borderLeft: "3px solid var(--security)",
@@ -300,7 +303,7 @@ export default function DashboardServicesPage() {
                 )}
 
                 {service.description && (
-                  <p style={{ fontSize: "0.8rem", margin: 0, lineHeight: 1.5, color: "var(--fg)" }}>
+                  <p style={{ fontSize: "0.8rem", margin: 0, lineHeight: 1.5, color: "var(--text)" }}>
                     {service.description}
                   </p>
                 )}
@@ -358,8 +361,8 @@ export default function DashboardServicesPage() {
       {isAdmin && (
         <article className="panel" ref={requestsRef} style={{ scrollMarginTop: 80 }}>
           <div className="panel-head">
-            <div><p className="eyebrow">Gestión</p><h3>Solicitudes recibidas</h3></div>
-            <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+            <div><p className="eyebrow">Gestión</p><h3>Solicitudes recibidas</h3><AvisoModo modo={modo} visibles={requests.length} total={todasSolicitudes?.length ?? 0} /></div>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center" }}>
               {filterServiceId !== null && (
                 <button className="button button-ghost button-sm" type="button" onClick={() => setFilterServiceId(null)} style={{ gap: 6 }}>
                   {serviceMap[filterServiceId] ?? "Servicio"} <X size={12} aria-label="Quitar filtro" />
@@ -367,7 +370,7 @@ export default function DashboardServicesPage() {
               )}
               {newCount > 0 && <span className="badge badge-pending">{newCount} nuevas</span>}
               {reviewCount > 0 && <span className="badge badge-draft">{reviewCount} en revisión</span>}
-              <select value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)} style={{ fontSize: "0.82rem" }}>
+              <select aria-label="Estado de la solicitud" value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)} style={{ fontSize: "0.82rem" }}>
                 <option value="">Todos</option>
                 <option value="NEW">Nuevo</option>
                 <option value="REVIEW">En revisión</option>
@@ -382,7 +385,7 @@ export default function DashboardServicesPage() {
             </div>
           ) : (
             <div className="table-like">
-              <div className="table-row table-head" style={{ gridTemplateColumns: "1fr 160px 1fr auto 100px auto" }}>
+              <div className="table-row table-head !grid-cols-[minmax(0,1fr)_150px_minmax(0,1.2fr)_100px_90px_190px] max-[1100px]:!hidden">
                 <span>Solicitante</span>
                 <span>Servicio</span>
                 <span>Mensaje</span>
@@ -393,14 +396,14 @@ export default function DashboardServicesPage() {
               {filteredRequests.map((req) => {
                 const cfg  = STATUS_CFG[req.status] ?? { label: req.status, cls: "badge-draft", next: [] };
                 return (
-                  <div className="table-row" key={req.id} style={{ gridTemplateColumns: "1fr 160px 1fr auto 100px auto", alignItems: "center" }}>
+                  <div className="table-row items-center [overflow-wrap:anywhere] !grid-cols-[minmax(0,1fr)_150px_minmax(0,1.2fr)_100px_90px_190px] max-[1100px]:!grid-cols-1" key={req.id}>
                     <span>
                       <div style={{ fontWeight: 600, fontSize: "0.85rem" }}>{req.requester_name}</div>
                       <div style={{ color: "var(--muted)", fontSize: "0.73rem" }}>{req.requester_email}</div>
                     </span>
-                    <span style={{ fontSize: "0.82rem" }}>{serviceMap[req.service_id] ?? `#${req.service_id}`}</span>
+                    <span style={{ fontSize: "0.82rem" }}>{serviceMap[req.service_id] ?? `#${req.service_id}`}{nombreLinea(req.line_id) ? <><br /><span className="tag">{nombreLinea(req.line_id)}</span></> : null}</span>
                     <span className="muted-small">
-                      {req.message ? req.message.slice(0, 60) + (req.message.length > 60 ? "…" : "") : "—"}
+                      {req.message || "—"}
                     </span>
                     <span><span className={`badge ${cfg.cls}`}>{cfg.label}</span></span>
                     <span style={{ color: "var(--muted)", fontSize: "0.75rem" }}>{relDate(req.created_at)}</span>
@@ -441,12 +444,12 @@ export default function DashboardServicesPage() {
               {convertReq.requester_name} pidió <strong>{serviceMap[convertReq.service_id] ?? `el servicio #${convertReq.service_id}`}</strong>.
               El proyecto se crea en planificación, con el área del servicio, y la solicitud queda cerrada y enlazada.
             </p>
-            <select value={convertForm.project_type_id} onChange={(e) => setConvertForm((f) => ({ ...f, project_type_id: e.target.value }))}>
+            <select aria-label="Tipo de proyecto" value={convertForm.project_type_id} onChange={(e) => setConvertForm((f) => ({ ...f, project_type_id: e.target.value }))}>
               <option value="">Tipo de proyecto *</option>
               {projectTypes.filter((t) => t.is_active).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
             </select>
             {!convertReq.client_id && (
-              <select value={convertForm.client_id} onChange={(e) => setConvertForm((f) => ({ ...f, client_id: e.target.value }))}>
+              <select aria-label="Cliente" value={convertForm.client_id} onChange={(e) => setConvertForm((f) => ({ ...f, client_id: e.target.value }))}>
                 <option value="">Cliente * (llegó del formulario público)</option>
                 {clients.map((c) => <option key={c.id} value={c.id}>{c.company_name}</option>)}
               </select>

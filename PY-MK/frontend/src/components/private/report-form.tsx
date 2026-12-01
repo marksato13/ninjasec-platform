@@ -19,7 +19,7 @@ export function ReportForm({ onCreated }: ReportFormProps) {
     event.preventDefault();
     const token = getStoredToken();
     if (!token) {
-      setStatus("Sesion no disponible");
+      setStatus("Sesión no disponible");
       return;
     }
 
@@ -54,7 +54,7 @@ export function ReportForm({ onCreated }: ReportFormProps) {
     <form className="entity-form" onSubmit={handleSubmit}>
       <h3>Nuevo reporte</h3>
       <input placeholder="Título del reporte" value={title} onChange={(event) => setTitle(event.target.value)} required />
-      <select value={reportType} onChange={(event) => setReportType(event.target.value)}>
+      <select aria-label="Tipo de reporte" value={reportType} onChange={(event) => setReportType(event.target.value)}>
         <option value="executive">Executive</option>
         <option value="technical">Technical</option>
       </select>

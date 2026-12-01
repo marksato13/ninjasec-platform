@@ -25,6 +25,8 @@ from sqlalchemy.orm import Session
 
 from app.common.deps.auth import CurrentUser, get_current_user, require_roles
 from app.common.deps.database import get_db
+from app.common.filtro_lineas import familias_de
+from app.common.modulos_persona import menus_sin_acceso
 from app.core.config import settings
 from app.core.features import esta_activa
 from app.core.navegacion import (
@@ -150,12 +152,16 @@ def mis_menus(
     db: Session = Depends(get_db),
 ) -> dict:
     rol = current_user.role
-    salida: dict = {"role": rol, "staff": None, "portal": None}
+    sin_acceso = menus_sin_acceso(db, current_user)
+    salida: dict = {"role": rol, "staff": None, "portal": None, "blocked": sin_acceso,
+                    "families": sorted(familias_de(db, current_user))}
     for superficie in ("staff", "portal"):
         if rol in SUPERFICIES[superficie]:
             salida[superficie] = _claves_visibles(
                 db, current_user.organization_id, superficie, rol
             )
+    if salida["staff"] is not None:
+        salida["staff"] = [x for x in salida["staff"] if x not in sin_acceso]
     return salida
 
 

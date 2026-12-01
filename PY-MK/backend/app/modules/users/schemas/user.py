@@ -1,5 +1,7 @@
 from datetime import datetime
 
+from pydantic import field_validator
+
 from app.common.schemas.base import ORMModel
 
 
@@ -21,6 +23,19 @@ class UserCreate(ORMModel):
     email: str
     password: str
     job_title: str | None = None
+
+    # En un validador y no en Field: el contrato publicado no cambia.
+    @field_validator("password")
+    @classmethod
+    def _largo(cls, v: str) -> str:
+        if not 8 <= len(v) <= 128:
+            raise ValueError("La contraseña debe tener entre 8 y 128 caracteres")
+        return v
+
+
+class PasswordLinkRead(ORMModel):
+    token: str
+    expires_at: datetime
 
 
 class UserUpdate(ORMModel):

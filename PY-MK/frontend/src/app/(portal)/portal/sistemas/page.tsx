@@ -8,6 +8,7 @@ import { getClientSystems, getDeployments } from "@/lib/api";
 import { QK } from "@/lib/query-keys";
 import { ENTORNO, ESTADO_SISTEMA, PLAN_SOPORTE, fechaCorta, mensajeError, textoVence } from "@/components/ninja-dev/etiquetas";
 import s from "@/components/ninja-dev/ninja-dev.module.css";
+import { ConMarca, ListaMarcas } from "@/components/ui/marca-icono";
 
 /**
  * 35-P-01 · Mis sistemas. El backend ya le quita al cliente el repositorio,
@@ -16,7 +17,7 @@ import s from "@/components/ninja-dev/ninja-dev.module.css";
  */
 export default function MisSistemasPage() {
   const { data, isLoading, error } = useQuery({ queryKey: QK.clientSystems(undefined), queryFn: () => getClientSystems() });
-  const { data: desp } = useQuery({ queryKey: QK.deployments({}), queryFn: () => getDeployments({}) });
+  const { data: desp, isLoading: cargandoVersiones, error: errorVersiones } = useQuery({ queryKey: QK.deployments({}), queryFn: () => getDeployments({}) });
 
   const sistemas = data?.systems ?? [];
   const versiones = desp?.deployments ?? [];
@@ -36,7 +37,7 @@ export default function MisSistemasPage() {
       {isLoading ? (
         <div className="empty-state">Cargando…</div>
       ) : error ? (
-        <div className="empty-state">No se pudieron cargar tus sistemas: {mensajeError(error)}</div>
+        <div className="empty-state" role="alert">No se pudieron cargar tus sistemas: {mensajeError(error)}</div>
       ) : sistemas.length === 0 ? (
         <div className="empty-state">
           <AppWindow size={20} style={{ opacity: 0.6 }} />
@@ -48,7 +49,7 @@ export default function MisSistemasPage() {
           <article key={x.id} className="panel">
             <div className="panel-head">
               <div>
-                <p className="eyebrow">{x.stack || "Sistema"}</p>
+                <div className="eyebrow"><ListaMarcas texto={x.stack || "Sistema"} /></div>
                 <h3>{x.name}</h3>
               </div>
               <div className={s.etiquetas}>
@@ -76,7 +77,7 @@ export default function MisSistemasPage() {
                     {e.url ? (
                       <a href={e.url} target="_blank" rel="noreferrer noopener" className={s.celda}
                         style={{ display: "inline-flex", gap: 4, alignItems: "center", overflowWrap: "anywhere" }}>
-                        {e.url} <ExternalLink size={12} />
+                        <ConMarca nombre={e.url} url={e.url} /> <ExternalLink size={12} aria-hidden="true" className="shrink-0" />
                       </a>
                     ) : <span className="muted-small">Sin dirección publicada</span>}
                     {e.domain_expires_at && (
@@ -91,7 +92,11 @@ export default function MisSistemasPage() {
             )}
 
             <h4 style={{ margin: "18px 0 6px", fontSize: "0.9rem" }}>Versiones publicadas</h4>
-            {suyas.length === 0 ? (
+            {cargandoVersiones ? (
+              <p className={s.vacio}>Cargando versiones…</p>
+            ) : errorVersiones ? (
+              <p className="form-error" role="alert">No se pudieron cargar las versiones.</p>
+            ) : suyas.length === 0 ? (
               <p className={s.vacio}>Todavía no hay versiones publicadas.</p>
             ) : suyas.map((d) => (
               <div key={d.id} className={s.item}>

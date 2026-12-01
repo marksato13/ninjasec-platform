@@ -1,9 +1,13 @@
 from __future__ import annotations
 
+import json
+
 from fastapi import HTTPException
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.common.alcance import clientes_visibles, ve_cliente
 from app.db.models.client import Client
 from app.db.models.client_profile import ClientProfile
 from app.db.models.device import Device
@@ -13,7 +17,13 @@ from app.db.models.support_ticket import SupportTicket
 from app.db.models.user import User
 from app.db.repositories.base import Repository
 from app.modules.audit.services.audit_service import AuditService
-from app.modules.clients.schemas import ClientAccessRead, ClientCreate, ClientUpdate
+from app.modules.clients.schemas import (
+    ClientAccessCandidate,
+    ClientAccessCreate,
+    ClientAccessRead,
+    ClientCreate,
+    ClientUpdate,
+)
 
 
 class ClientService:
@@ -34,9 +44,7 @@ class ClientService:
                 return []
             stmt = select(Client).where(Client.id == profile.client_id)
         else:
-            stmt = select(Client).where(
-                Client.organization_id == self.current_user.organization_id
-            )
+            stmt = select(Client).where(Client.id.in_(clientes_visibles(self.current_user)))
         clients = list(self.db.scalars(stmt).all())
         self._enrich_counts(clients)
         return clients
@@ -75,7 +83,7 @@ class ClientService:
             profile = self._client_profile()
             if not profile or profile.client_id != client_id:
                 raise HTTPException(status_code=404, detail="Client not found")
-        elif client.organization_id != self.current_user.organization_id:
+        elif not ve_cliente(self.db, self.current_user, client_id):
             raise HTTPException(status_code=404, detail="Client not found")
         return client
 
@@ -85,6 +93,8 @@ class ClientService:
         client = Client(
             organization_id=payload.organization_id,
             company_name=payload.company_name,
+            legal_name=payload.legal_name,
+            tax_id=payload.tax_id,
             commercial_status=ClientStatus(payload.commercial_status),
             sector=payload.sector,
             size=payload.size,
@@ -111,7 +121,9 @@ class ClientService:
         if client.organization_id != self.current_user.organization_id:
             raise HTTPException(status_code=404, detail="Client not found")
         for field, value in payload.model_dump(exclude_unset=True).items():
-            if field == "commercial_status" and value is not None:
+            if field in ("company_name", "commercial_status") and value is None:
+                continue  # No admiten vacío.
+            if field == "commercial_status":
                 value = ClientStatus(value)
             setattr(client, field, value)
         self.db.add(client)
@@ -142,10 +154,99 @@ class ClientService:
             self.current_user.id,
         )
 
-    def list_access(self, client_id: int) -> list[ClientAccessRead]:
+    def _own_client_or_404(self, client_id: int) -> Client:
         client = Repository(self.db).get_by_id(Client, client_id)
         if not client or client.organization_id != self.current_user.organization_id:
             raise HTTPException(status_code=404, detail="Client not found")
+        return client
+
+    def list_access_candidates(self, client_id: int) -> list[ClientAccessCandidate]:
+        """Usuarios activos con rol cliente, de esta organización y sin empresa."""
+        self._own_client_or_404(client_id)
+        stmt = (
+            select(User)
+            .outerjoin(ClientProfile, ClientProfile.user_id == User.id)
+            .where(
+                User.organization_id == self.current_user.organization_id,
+                User.role_code == RoleCode.CLIENT,
+                User.is_active.is_(True),
+                ClientProfile.id.is_(None),
+            )
+            .order_by(User.full_name)
+        )
+        return [
+            ClientAccessCandidate(user_id=u.id, full_name=u.full_name, email=u.email)
+            for u in self.db.scalars(stmt).all()
+        ]
+
+    def grant_access(self, client_id: int, payload: ClientAccessCreate) -> ClientAccessRead:
+        client = self._own_client_or_404(client_id)
+        user = Repository(self.db).get_by_id(User, payload.user_id)
+        if not user or user.organization_id != self.current_user.organization_id:
+            raise HTTPException(status_code=404, detail="Usuario no encontrado")
+        if user.role_code != RoleCode.CLIENT:
+            raise HTTPException(status_code=422, detail="Solo un usuario con rol cliente puede entrar al portal de una empresa")
+        if not user.is_active:
+            raise HTTPException(status_code=422, detail="El usuario está inactivo")
+        existing = self.db.scalar(select(ClientProfile).where(ClientProfile.user_id == user.id))
+        if existing:
+            if existing.client_id == client.id:
+                raise HTTPException(status_code=409, detail="El usuario ya tiene acceso a esta empresa")
+            raise HTTPException(status_code=409, detail="El usuario ya pertenece a otra empresa; retira ese acceso primero")
+
+        profile = ClientProfile(
+            client_id=client.id,
+            user_id=user.id,
+            position_title=(payload.position_title or "").strip() or None,
+        )
+        self.db.add(profile)
+        try:
+            self.db.flush()
+        except IntegrityError:
+            # Dos altas a la vez: user_id es único.
+            self.db.rollback()
+            raise HTTPException(status_code=409, detail="El usuario ya pertenece a una empresa") from None
+        # record() hace el commit: el acceso y su auditoría se guardan juntos.
+        self._audit.record(
+            self.current_user.organization_id,
+            "client.access_granted",
+            "clients",
+            str(client.id),
+            self.current_user.id,
+            metadata_json=json.dumps({"user_id": user.id}),
+        )
+        return ClientAccessRead(
+            client_id=client.id,
+            user_id=user.id,
+            full_name=user.full_name,
+            email=user.email,
+            position_title=profile.position_title,
+            access_level=profile.access_level,
+            phone=profile.phone,
+        )
+
+    def revoke_access(self, client_id: int, user_id: int) -> None:
+        """Corta el acceso al portal. La cuenta y los datos de la empresa no se tocan."""
+        client = self._own_client_or_404(client_id)
+        profile = self.db.scalar(
+            select(ClientProfile).where(
+                ClientProfile.client_id == client.id, ClientProfile.user_id == user_id
+            )
+        )
+        if not profile:
+            raise HTTPException(status_code=404, detail="Ese usuario no tiene acceso a esta empresa")
+        self.db.delete(profile)
+        self._audit.record(
+            self.current_user.organization_id,
+            "client.access_revoked",
+            "clients",
+            str(client.id),
+            self.current_user.id,
+            metadata_json=json.dumps({"user_id": user_id}),
+        )
+
+    def list_access(self, client_id: int) -> list[ClientAccessRead]:
+        self._own_client_or_404(client_id)
         stmt = (
             select(ClientProfile, User)
             .join(User, ClientProfile.user_id == User.id)

@@ -1,5 +1,5 @@
 import { getStoredToken, isTokenExpired } from "@/lib/auth";
-import { notifySessionExpired, SessionExpiredError } from "@/lib/session-expired";
+import { ApiError, notifySessionExpired, SessionExpiredError } from "@/lib/session-expired";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8024/api/v1";
 
@@ -35,9 +35,11 @@ export async function request<T>(path: string, options?: RequestInit): Promise<T
       const err = await response.json();
       message = (err.message ?? err.detail ?? message) as string;
     } catch { /* ignore */ }
-    throw new Error(message);
+    throw new ApiError(message, response.status);
   }
 
+  // 204: la operación se hizo y no hay cuerpo que leer.
+  if (response.status === 204) return undefined as T;
   return response.json() as Promise<T>;
 }
 
@@ -57,7 +59,7 @@ export async function requestPublic<T>(path: string, options?: RequestInit): Pro
       const err = await response.json();
       message = (err.message ?? err.detail ?? message) as string;
     } catch { /* ignore */ }
-    throw new Error(message);
+    throw new ApiError(message, response.status);
   }
   return response.json() as Promise<T>;
 }

@@ -1,6 +1,7 @@
 import io
 from datetime import datetime
 
+from app.common.alcance import limitar
 from app.core.time_utils import utcnow
 
 import openpyxl
@@ -215,6 +216,7 @@ def list_report_runs(
             .join(Report, ReportRun.report_id == Report.id)
             .where(Report.organization_id == current_user.organization_id)
         )
+        stmt = limitar(stmt, current_user, Report.client_id)
     return [ReportRunRead.model_validate(item) for item in db.scalars(stmt).all()]
 
 
@@ -273,6 +275,7 @@ def list_reports(
         stmt = select(Report).where(
             Report.organization_id == current_user.organization_id
         )
+        stmt = limitar(stmt, current_user, Report.client_id)
     return [ReportRead.model_validate(item) for item in db.scalars(stmt).all()]
 
 
@@ -345,7 +348,6 @@ def _build_consolidated_workbook(
     COLOR_ALT_ROW    = "F1F5F9"   # slate-100
     COLOR_BORDER     = "CBD5E1"   # slate-300
     COLOR_ACCENT     = "0F172A"   # slate-950 para títulos de sección
-    COLOR_ACCENT_FG  = "94A3B8"   # slate-400
 
     thin = Side(style="thin", color=COLOR_BORDER)
     border = Border(left=thin, right=thin, top=thin, bottom=thin)

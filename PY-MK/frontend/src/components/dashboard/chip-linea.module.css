@@ -18,7 +18,7 @@
 }
 
 .chip[data-linea="dev"] {
-  --linea: #8b5cf6;
+  --linea: var(--violeta);
 }
 
 .punto {

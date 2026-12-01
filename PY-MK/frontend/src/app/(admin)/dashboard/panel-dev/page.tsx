@@ -15,6 +15,8 @@ import {
 } from "@/lib/api";
 import { QK } from "@/lib/query-keys";
 import { ENTORNO, ESTADO_SISTEMA, RESULTADO, fechaCorta, textoVence } from "@/components/ninja-dev/etiquetas";
+import { GraficoBarras } from "@/components/ui/grafico-barras";
+import { EntornoMarca } from "@/components/ninja-dev/entorno-marca";
 import s from "@/components/ninja-dev/ninja-dev.module.css";
 
 const ABIERTO = new Set(["open", "in_progress", "pending"]);
@@ -56,6 +58,20 @@ export default function PanelNinjaDevPage() {
     .map((q, i) => ({ proyecto: proyectos[i], vista: q.data }))
     .filter((x) => x.vista?.summary.ready_for_signoff);
 
+  // Con la consulta sin responder o caída, "no hay nada" sería falso: se dice lo que pasa.
+  const avisoDe = (q: { isLoading: boolean; error: unknown }) =>
+    q.isLoading ? "Cargando…" : q.error ? "No se pudo cargar. Vuelve a intentarlo." : null;
+  const avisoSistemas = avisoDe(sistemasQ);
+  const avisoDespliegues = avisoDe(desplieguesQ);
+  const avisoTickets = avisoDe(ticketsQ);
+  const uatCargando = uat.some((q) => q.isLoading);
+  const uatFallidos = uat.filter((q) => q.isError).length;
+  const avisoUat = avisoDe(proyectosQ) ?? (uatCargando ? "Cargando…" : null);
+  const porResultado = (Object.keys(RESULTADO) as (keyof typeof RESULTADO)[]).map((k) => ({
+    nombre: RESULTADO[k].label,
+    valor: despliegues.filter((d) => d.result === k).length,
+  }));
+
   const nombreProyecto = (id: number) => proyectosQ.data?.find((p) => p.id === id)?.name ?? `Proyecto #${id}`;
 
   return (
@@ -72,13 +88,14 @@ export default function PanelNinjaDevPage() {
 
       <div className="metrics-grid">
         <Kpi icon={<AppWindow size={16} />} titulo="Sistemas en producción" valor={enProduccion.length}
-          nota={`${sistemas.length} registrados`} cargando={sistemasQ.isLoading} />
+          nota={`${sistemas.length} registrados`} aviso={avisoSistemas} />
         <Kpi icon={<CalendarClock size={16} />} titulo="Vencen en 30 días" valor={porVencer.length}
-          nota="garantía, dominio o certificado" cargando={sistemasQ.isLoading} alerta={porVencer.length > 0} />
+          nota="garantía, dominio o certificado" aviso={avisoSistemas} alerta={porVencer.length > 0} />
         <Kpi icon={<GitPullRequestArrow size={16} />} titulo="Cambios por mover" valor={porEstimar.length + esperandoCliente.length}
-          nota={`${porEstimar.length} por estimar · ${esperandoCliente.length} esperan al cliente`} cargando={ticketsQ.isLoading} />
+          nota={`${porEstimar.length} por estimar · ${esperandoCliente.length} esperan al cliente`} aviso={avisoTickets} />
         <Kpi icon={<ClipboardCheck size={16} />} titulo="UAT con observaciones" valor={observados.length}
-          nota={`${listosParaActa.length} listos para el acta`} cargando={proyectosQ.isLoading} />
+          nota={uatFallidos ? `${uatFallidos} proyectos sin revisar` : `${listosParaActa.length} listos para el acta`}
+          aviso={avisoUat ?? (uatFallidos > 0 && uatFallidos === uat.length ? "No se pudo cargar. Vuelve a intentarlo." : null)} />
       </div>
 
       <div className={s.panelGrid}>
@@ -87,7 +104,7 @@ export default function PanelNinjaDevPage() {
             <div><p className="eyebrow">Vencimientos</p><h3>Por vencer en 30 días</h3></div>
             <Link href="/dashboard/sistemas" className="muted-small">Ver sistemas</Link>
           </div>
-          {porVencer.length === 0 ? (
+          {avisoSistemas ? <p className={s.vacio} role="status">{avisoSistemas}</p> : porVencer.length === 0 ? (
             <p className={s.vacio}>Nada vence en los próximos 30 días.</p>
           ) : porVencer.map((x) => {
             const motivos: string[] = [];
@@ -113,13 +130,13 @@ export default function PanelNinjaDevPage() {
             <div><p className="eyebrow">Despliegues</p><h3>Fallidos o revertidos</h3></div>
             <Link href="/dashboard/despliegues" className="muted-small">Ver todos</Link>
           </div>
-          {conProblema.length === 0 ? (
+          {avisoDespliegues ? <p className={s.vacio} role="status">{avisoDespliegues}</p> : conProblema.length === 0 ? (
             <p className={s.vacio}>Ningún despliegue fallido ni revertido.</p>
           ) : conProblema.map((d) => (
             <Link key={d.id} href={`/dashboard/sistemas/${d.system_id}`} className={s.item}>
               <span>
                 <div className={s.nombre}>{d.system_name} · {d.version}</div>
-                <div className="muted-small">{ENTORNO[d.environment_kind].label} · {fechaCorta(d.deployed_at)}</div>
+                <div className="muted-small"><EntornoMarca despliegue={d} sistemas={sistemas} /> · {fechaCorta(d.deployed_at)}</div>
               </span>
               <span className={`badge ${RESULTADO[d.result].cls}`}>{RESULTADO[d.result].label}</span>
             </Link>
@@ -131,8 +148,10 @@ export default function PanelNinjaDevPage() {
             <div><p className="eyebrow">Solicitudes de cambio</p><h3>Esperando a alguien</h3></div>
             <Link href="/dashboard/support-tickets" className="muted-small">Ver tickets</Link>
           </div>
-          {cambios.length === 0 ? (
+          {avisoTickets ? <p className={s.vacio} role="status">{avisoTickets}</p> : cambios.length === 0 ? (
             <p className={s.vacio}>No hay solicitudes de cambio abiertas.</p>
+          ) : porEstimar.length + esperandoCliente.length === 0 ? (
+            <p className={s.vacio}>Ningún cambio abierto espera estimación ni respuesta del cliente.</p>
           ) : [...porEstimar, ...esperandoCliente].slice(0, 8).map((t) => (
             <Link key={t.id} href="/dashboard/support-tickets" className={s.item}>
               <span>
@@ -150,8 +169,8 @@ export default function PanelNinjaDevPage() {
           <div className="panel-head">
             <div><p className="eyebrow">Pruebas de aceptación</p><h3>Casos observados por el cliente</h3></div>
           </div>
-          {observados.length === 0 && listosParaActa.length === 0 ? (
-            <p className={s.vacio}>Ningún proyecto con casos observados.</p>
+          {avisoUat ? <p className={s.vacio} role="status">{avisoUat}</p> : observados.length === 0 && listosParaActa.length === 0 ? (
+            uatFallidos === 0 ? <p className={s.vacio}>Ningún proyecto con casos observados.</p> : null
           ) : (
             <>
               {observados.map(({ proyecto, vista }) => (
@@ -168,17 +187,29 @@ export default function PanelNinjaDevPage() {
               ))}
             </>
           )}
+          {uatFallidos > 0 && (
+            <p className={s.aviso} role="status">No se pudieron revisar {uatFallidos} de {uat.length} proyectos.</p>
+          )}
           {(proyectosQ.data?.length ?? 0) > MAX_PROYECTOS_UAT && (
             <p className="muted-small" style={{ margin: "8px 0 0" }}>Se revisan los {MAX_PROYECTOS_UAT} primeros proyectos.</p>
           )}
         </article>
       </div>
 
+      <GraficoBarras
+        titulo="Despliegues por resultado"
+        descripcion="Todos los despliegues registrados, en cualquier entorno."
+        unidad="Despliegues"
+        datos={porResultado}
+        forma="filas"
+        aviso={avisoDespliegues ?? (despliegues.length === 0 ? "Aún no hay despliegues registrados." : undefined)}
+      />
+
       <article className="panel">
         <div className="panel-head">
-          <div><p className="eyebrow">Producción</p><h3>Últimos despliegues</h3></div>
+          <div><p className="eyebrow">Registro</p><h3>Últimos despliegues</h3></div>
         </div>
-        {ultimos.length === 0 ? (
+        {avisoDespliegues ? <p className={s.vacio} role="status">{avisoDespliegues}</p> : ultimos.length === 0 ? (
           <p className={s.vacio}>Aún no hay despliegues registrados.</p>
         ) : ultimos.map((d) => (
           <Link key={d.id} href={`/dashboard/sistemas/${d.system_id}`} className={s.item}>
@@ -187,7 +218,7 @@ export default function PanelNinjaDevPage() {
               <div className="muted-small">{d.summary}</div>
             </span>
             <span className={s.etiquetas}>
-              <span className={`badge ${ENTORNO[d.environment_kind].cls}`}>{ENTORNO[d.environment_kind].label}</span>
+              <span className={`badge ${ENTORNO[d.environment_kind].cls}`}><EntornoMarca despliegue={d} sistemas={sistemas} /></span>
               <span className="muted-small">{fechaCorta(d.deployed_at)}</span>
             </span>
           </Link>
@@ -202,8 +233,8 @@ export default function PanelNinjaDevPage() {
   );
 }
 
-function Kpi({ icon, titulo, valor, nota, cargando, alerta }: {
-  icon: React.ReactNode; titulo: string; valor: number; nota: string; cargando?: boolean; alerta?: boolean;
+function Kpi({ icon, titulo, valor, nota, aviso, alerta }: {
+  icon: React.ReactNode; titulo: string; valor: number; nota: string; aviso: string | null; alerta?: boolean;
 }) {
   return (
     <article className="metric-card panel">
@@ -211,8 +242,8 @@ function Kpi({ icon, titulo, valor, nota, cargando, alerta }: {
         <span style={{ color: alerta ? "var(--warning)" : "var(--primary)", opacity: 0.8, display: "inline-flex" }}>{icon}</span>
         <span className="eyebrow m-0">{titulo}</span>
       </div>
-      <strong style={{ fontSize: "2rem" }}>{cargando ? "…" : valor}</strong>
-      <span className="muted-small">{nota}</span>
+      <strong style={{ fontSize: "2rem" }}>{aviso ? "—" : valor}</strong>
+      <span className="muted-small">{aviso ?? nota}</span>
     </article>
   );
 }

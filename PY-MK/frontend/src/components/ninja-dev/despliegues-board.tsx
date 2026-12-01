@@ -18,6 +18,7 @@ import { getStoredUser } from "@/lib/auth";
 import { QK } from "@/lib/query-keys";
 import { Modal } from "@/components/ui/modal";
 import { ENTORNO, RESULTADO, fechaCorta, mensajeError } from "./etiquetas";
+import { EntornoMarca } from "./entorno-marca";
 import s from "./ninja-dev.module.css";
 
 const VACIO = {
@@ -72,7 +73,7 @@ export function DesplieguesBoard({ systemId }: Props) {
     entornoElegido?.kind === "prod" && form.result === "ok" && !(form.backup_done && form.smoke_test_passed);
 
   function refrescar() {
-    queryClient.invalidateQueries({ queryKey: ["deployments"] });
+    queryClient.invalidateQueries({ queryKey: QK.deploymentsAll() });
   }
 
   async function registrar() {
@@ -156,7 +157,7 @@ export function DesplieguesBoard({ systemId }: Props) {
       <div className="panel-head">
         <div>
           <p className="eyebrow">Ninja Dev</p>
-          <h3>Despliegues</h3>
+          <h3>{systemId ? "Despliegues" : "Registro de despliegues"}</h3>
         </div>
         <div className={s.barra}>
           {!systemId && (
@@ -186,9 +187,13 @@ export function DesplieguesBoard({ systemId }: Props) {
       {isLoading ? (
         <div className="empty-state">Cargando…</div>
       ) : error ? (
-        <div className="empty-state">No se pudieron cargar los despliegues: {mensajeError(error)}</div>
+        <div className="empty-state" role="alert">No se pudieron cargar los despliegues: {mensajeError(error)}</div>
       ) : despliegues.length === 0 ? (
-        <div className="empty-state">No hay despliegues registrados{systemId ? " para este sistema" : ""}.</div>
+        <div className="empty-state">
+          {filtroResultado || filtroSistema
+            ? "Ningún despliegue con estos filtros."
+            : `No hay despliegues registrados${systemId ? " para este sistema" : ""}.`}
+        </div>
       ) : (
         <div className={`table-like ${s.lista}`}>
           <div className={`table-row table-head ${s.fila} ${s.despliegues} ${s.sinClic} ${s.cabecera}`}>
@@ -209,7 +214,7 @@ export function DesplieguesBoard({ systemId }: Props) {
                 <div className={s.nombre}>{d.version}</div>
                 <div className="muted-small">{d.system_name}</div>
               </span>
-              <span><span className={`badge ${ENTORNO[d.environment_kind].cls}`}>{ENTORNO[d.environment_kind].label}</span></span>
+              <span><span className={`badge ${ENTORNO[d.environment_kind].cls}`}><EntornoMarca despliegue={d} sistemas={sistemas} /></span></span>
               <span className={s.celda}>{d.summary}</span>
               <span className={s.celda}>{fechaCorta(d.deployed_at)}</span>
               <span><span className={`badge ${RESULTADO[d.result].cls}`}>{RESULTADO[d.result].label}</span></span>
@@ -223,7 +228,7 @@ export function DesplieguesBoard({ systemId }: Props) {
         {sel && (
           <div className="entity-form">
             <div className={s.etiquetas}>
-              <span className={`badge ${ENTORNO[sel.environment_kind].cls}`}>{ENTORNO[sel.environment_kind].label}</span>
+              <span className={`badge ${ENTORNO[sel.environment_kind].cls}`}><EntornoMarca despliegue={sel} sistemas={sistemas} /></span>
               <span className={`badge ${RESULTADO[sel.result].cls}`}>{RESULTADO[sel.result].label}</span>
               {sel.published_update_id && <span className="badge badge-info">Publicado en la bitácora</span>}
             </div>
@@ -242,12 +247,12 @@ export function DesplieguesBoard({ systemId }: Props) {
 
             {edit ? (
               <>
-                <select value={edit.result} onChange={(e) => setEdit({ ...edit, result: e.target.value as ResultadoDespliegue })}>
+                <select aria-label="Resultado" value={edit.result} onChange={(e) => setEdit({ ...edit, result: e.target.value as ResultadoDespliegue })}>
                   {(Object.keys(RESULTADO) as ResultadoDespliegue[]).map((k) => (
                     <option key={k} value={k}>{RESULTADO[k].label}</option>
                   ))}
                 </select>
-                <textarea value={edit.summary} onChange={(e) => setEdit({ ...edit, summary: e.target.value })} rows={3} />
+                <textarea aria-label="Qué cambió" value={edit.summary} onChange={(e) => setEdit({ ...edit, summary: e.target.value })} rows={3} />
                 <div className={s.barra}>
                   <button className="button button-primary" type="button" onClick={guardarEdicion}>Guardar</button>
                   <button className="button button-ghost" type="button" onClick={() => setEdit(null)}>Cancelar</button>
@@ -302,12 +307,14 @@ export function DesplieguesBoard({ systemId }: Props) {
           <input
             value={form.version}
             onChange={(e) => setForm((f) => ({ ...f, version: e.target.value }))}
+            aria-label="Versión"
             placeholder="Versión: etiqueta o SHA corto *"
             maxLength={60}
           />
           <textarea
             value={form.summary}
             onChange={(e) => setForm((f) => ({ ...f, summary: e.target.value }))}
+            aria-label="Qué cambió"
             placeholder="Qué cambió, en palabras del cliente *"
             rows={3}
           />
@@ -335,6 +342,7 @@ export function DesplieguesBoard({ systemId }: Props) {
           <textarea
             value={form.rollback_plan}
             onChange={(e) => setForm((f) => ({ ...f, rollback_plan: e.target.value }))}
+            aria-label="Cómo se revierte"
             placeholder="Cómo se revierte (sin claves: solo dónde están)"
             rows={2}
           />
