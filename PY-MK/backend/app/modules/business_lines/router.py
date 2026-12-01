@@ -1,7 +1,7 @@
 """Líneas de negocio y a quién se asignan.
 
-Las gestiona solo el super_admin, que las tiene todas. De momento esto GUARDA la
-asignación: el filtrado de datos por línea se hará módulo a módulo.
+Las gestiona solo el super_admin, que las tiene todas. El filtro de datos está en
+`app/common/filtro_lineas.py`.
 """
 
 from __future__ import annotations
@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 from app.common.alcance import trabajo_por_cliente
 from app.common.deps.auth import CurrentUser, require_roles
 from app.common.deps.database import get_db
+from app.common.filtro_lineas import limite_de
 from app.core.lineas import CATALOGO
 from app.db.models.business_line import BusinessLine, UserLine
 from app.db.models.client import Client
@@ -82,7 +83,7 @@ class ClienteVisibleOut(BaseModel):
 
 
 class AlcanceOut(BaseModel):
-    """Los admins ven todos los clientes: la lista solo se llena para un colaborador."""
+    """`all_clients`: super_admin y admins con todas las líneas."""
 
     user_id: int
     all_clients: bool
@@ -191,12 +192,18 @@ def alcance(user_id: int, user: CurrentUser = Depends(_SUPER_ADMIN), db: Session
         User.id == user_id, User.organization_id == user.organization_id, User.role_code.in_(_EQUIPO)))
     if persona is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Usuario no encontrado")
-    if persona.role_code != RoleCode.COLLABORATOR:
-        return AlcanceOut(user_id=user_id, all_clients=True, clients=[])
     motivos: dict[int, list[str]] = {}
-    for motivo, ids in trabajo_por_cliente(user_id).items():
-        for cid in set(db.scalars(ids)):
-            motivos.setdefault(cid, []).append(motivo)
+    if persona.role_code == RoleCode.COLLABORATOR:
+        for motivo, ids in trabajo_por_cliente(user_id).items():
+            for cid in set(db.scalars(ids)):
+                motivos.setdefault(cid, []).append(motivo)
+    else:
+        lim = limite_de(db, CurrentUser(
+            id=persona.id, organization_id=persona.organization_id, email=persona.email,
+            role=persona.role_code.value, full_name=persona.full_name))
+        if lim is None:
+            return AlcanceOut(user_id=user_id, all_clients=True, clients=[])
+        motivos = {cid: ["linea"] for cid in db.scalars(select(Client.id).where(lim.condicion("clients", Client)))}
     clientes = db.scalars(select(Client).where(
         Client.id.in_(motivos), Client.organization_id == user.organization_id
     ).order_by(Client.company_name, Client.id))

@@ -10,6 +10,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
+from app.common.filtro_lineas import aplicar as aplicar_lineas
 from app.common.deps.auth import CurrentUser, get_current_user, require_roles
 from app.common.deps.database import get_db
 from app.db.models.client_site import ClientSite
@@ -275,6 +276,8 @@ async def alerts_websocket(websocket: WebSocket, client_id: int | None = None):
         while True:
             db = SessionLocal()
             try:
+                # Cada vuelta abre otra sesión: el límite se vuelve a calcular.
+                await run_in_threadpool(aplicar_lineas, db, current_user)
                 alerts = await run_in_threadpool(
                     compute_active_alerts, db, current_user, client_id
                 )

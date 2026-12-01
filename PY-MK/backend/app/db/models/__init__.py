@@ -59,7 +59,7 @@ from app.db.models.security_review import (
     ReviewRecommendation,
     SecurityReview,
 )
-from app.db.models.business_line import BusinessLine, UserLine
+from app.db.models.business_line import BusinessLine, ClientLine, UserLine
 from app.db.models.growth import LevelChange, TaskReview
 from app.db.models.solution import Solution, SolutionLead, SolutionProject
 from app.db.models.nav_visibility import NavVisibility

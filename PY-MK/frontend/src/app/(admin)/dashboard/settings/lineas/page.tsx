@@ -19,11 +19,12 @@ import {
 import { confirmAction, notifyError, notifySuccess } from "@/lib/alerts";
 import { getStoredUser } from "@/lib/auth";
 import { QK } from "@/lib/query-keys";
+import { ClasificarPorLinea } from "@/components/lineas/clasificar";
 
 const FAMILIA = { sec: "Ninja Sec", dev: "Ninja Dev" } as const;
 const ROL: Record<string, string> = { super_admin: "Super admin", admin: "Admin", collaborator: "Colaborador" };
 const MOTIVO: Record<MotivoAlcance, string> = {
-  proyecto: "proyecto", orden: "orden de trabajo", ticket: "ticket", revision: "revisión", auditoria: "auditoría",
+  proyecto: "proyecto", orden: "orden de trabajo", ticket: "ticket", revision: "revisión", auditoria: "auditoría", linea: "su línea",
 };
 const mensaje = (e: unknown) => (e instanceof Error ? e.message : undefined);
 const iguales = (a: number[], b: number[]) => a.length === b.length && a.every((x) => b.includes(x));
@@ -84,8 +85,8 @@ export default function LineasPage() {
       <article className="panel">
         <p className="muted-small" style={{ margin: 0 }}>
           El rol dice qué puede hacer una persona; la línea, sobre qué parte del negocio.{" "}
-          <strong>Las líneas se guardan, pero todavía no ocultan datos.</strong> Un colaborador ya ve solo los
-          clientes con los que tiene trabajo asignado.
+          <strong>Un admin ve solo lo de sus líneas.</strong> Lo que no tiene línea lo ven el super admin y quien
+          tiene todas. Un colaborador ve solo los clientes con los que tiene trabajo asignado.
         </p>
       </article>
 
@@ -143,6 +144,8 @@ export default function LineasPage() {
           </ul>
         </article>
       ) : null}
+
+      {lineas.data ? <ClasificarPorLinea lineas={lineas.data} /> : null}
 
       <NuevaLinea />
     </section>
@@ -234,7 +237,7 @@ function Alcance({ acceso }: { acceso: AccesoLinea }) {
       {q.error ? <p className="form-error" role="alert">No se pudo cargar: {mensaje(q.error)}</p> : null}
       {q.data?.all_clients ? <p className="muted-small" style={{ margin: 0 }}>Todos los clientes.</p> : null}
       {q.data && !q.data.all_clients && q.data.clients.length === 0 ? (
-        <p className="muted-small" style={{ margin: 0 }}>Ninguno. Asígnale un proyecto, una orden o un ticket para que vea a ese cliente.</p>
+        <p className="muted-small" style={{ margin: 0 }}>Ninguno. A un admin, asígnale una línea; a un colaborador, un proyecto, una orden o un ticket.</p>
       ) : null}
       {q.data && q.data.clients.length > 0 ? (
         <ul className="m-0 grid gap-1 pl-5">

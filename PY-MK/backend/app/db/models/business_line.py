@@ -39,3 +39,13 @@ class UserLine(Base):
 
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
     line_id: Mapped[int] = mapped_column(ForeignKey("business_lines.id"), primary_key=True)
+
+
+class ClientLine(Base):
+    """Línea de un cliente. Puede tener varias."""
+
+    __tablename__ = "client_lines"
+    __table_args__ = (Index("ix_client_lines_line", "line_id"),)
+
+    client_id: Mapped[int] = mapped_column(ForeignKey("clients.id", ondelete="CASCADE"), primary_key=True)
+    line_id: Mapped[int] = mapped_column(ForeignKey("business_lines.id"), primary_key=True)

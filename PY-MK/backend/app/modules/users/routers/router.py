@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.common.deps.auth import CurrentUser, require_roles
 from app.common.deps.database import get_db
+from app.common.filtro_lineas import limite
 from app.core.security import hash_password
 from app.db.base import Base
 from app.db.models.business_line import UserLine
@@ -69,10 +70,11 @@ def list_users(
     ),
     db: Session = Depends(get_db),
 ) -> list[UserRead]:
-    return [
-        UserRead.model_validate(user)
-        for user in UserRepository(db).list_users(current_user.organization_id)
-    ]
+    usuarios = UserRepository(db).list_users(current_user.organization_id)
+    if (lim := limite(db)) is not None:
+        visibles = set(db.scalars(lim.personas()))
+        usuarios = [u for u in usuarios if u.id in visibles]
+    return [UserRead.model_validate(user) for user in usuarios]
 
 
 @router.post("/", response_model=UserRead, status_code=status.HTTP_201_CREATED)
@@ -117,6 +119,10 @@ def create_user(
         is_active=True,
     )
     db.add(user)
+    if (lim := limite(db)) is not None and payload.role_code == RoleCode.COLLABORATOR.value:
+        # Quien crea un colaborador con líneas limitadas se lo lleva a las suyas.
+        db.flush()
+        db.add_all([UserLine(user_id=user.id, line_id=x) for x in sorted(lim.lineas)])
     db.commit()
     db.refresh(user)
     is_privileged = payload.role_code in (RoleCode.SUPER_ADMIN.value, RoleCode.ADMIN.value)
@@ -142,6 +148,9 @@ def update_user(
 ) -> UserRead:
     user = Repository(db).get_by_id(User, user_id)
     if not user or user.organization_id != current_user.organization_id:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    if (lim := limite(db)) is not None and user.id not in set(db.scalars(lim.personas())):
         raise HTTPException(status_code=404, detail="User not found")
 
     # Admin no puede editar a super_admin ni a otros admin (solo a su propio registro)

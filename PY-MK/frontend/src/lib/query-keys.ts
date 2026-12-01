@@ -78,6 +78,7 @@ export const QK = {
   navMe:           ()                          => ["nav", "me"]                  as const,
   navConfig:       ()                          => ["nav", "config"]              as const,
   businessLines:   ()                          => ["business-lines"]             as const,
+  lineClassification: ()                       => ["business-lines-classification"] as const,
   businessLinesAccess: ()                      => ["business-lines-access"]      as const,
   businessLinesScope: (id: number)             => ["business-lines-scope", id]   as const,
 
