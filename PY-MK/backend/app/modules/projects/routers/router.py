@@ -6,7 +6,9 @@ from sqlalchemy.orm import Session
 
 from app.common.deps.auth import CurrentUser, require_roles
 from app.common.deps.database import get_db
+from app.common.filtro_lineas import gestiona
 from app.common.modulos_persona import apagados
+from app.db.base import Base
 from app.db.models.area import Area
 from app.db.models.client import Client
 from app.db.models.client_profile import ClientProfile
@@ -26,6 +28,14 @@ from app.modules.projects.schemas import (
 )
 
 router = APIRouter(prefix="/projects", tags=["projects"])
+
+# Lo que se perdería (o impediría el borrado) al eliminar un proyecto.
+_CON_DATOS = {
+    "project_members": "equipo", "project_docs": "documentos", "project_tasks": "tareas",
+    "payment_milestones": "pagos", "acceptance_cases": "pruebas de aceptación",
+    "requirement_versions": "requisitos", "work_windows": "ventanas", "project_updates": "avances",
+    "project_requirements": "habilidades", "project_recommendations": "recomendaciones", "project_devices": "equipos",
+}
 
 
 def _cliente_propio_o_404(db: Session, current_user: CurrentUser, client_id: int) -> Client:
@@ -204,6 +214,8 @@ def assign_project_client(
     )
     if not project:
         raise HTTPException(status_code=404, detail="Project not found")
+    if not gestiona(db, project):
+        raise HTTPException(status_code=403, detail="Solo lo asigna quien lleva la línea del proyecto")
     client = _cliente_propio_o_404(db, current_user, payload.client_id)
 
     # La condición va en el UPDATE: con dos asignaciones a la vez, solo gana una.
@@ -284,8 +296,18 @@ def delete_project(
         raise HTTPException(status_code=404, detail="Project not found")
     if project.organization_id != current_user.organization_id:
         raise HTTPException(status_code=404, detail="Project not found")
+    if not gestiona(db, project):
+        raise HTTPException(status_code=403, detail="Solo lo elimina quien lleva la línea del proyecto")
+    tablas = Base.metadata.tables
+    con = [nombre for t, nombre in _CON_DATOS.items()
+           if db.execute(select(tablas[t].c.project_id).where(tablas[t].c.project_id == project.id).limit(1)).first()]
+    if con:
+        raise HTTPException(status_code=409, detail=f"El proyecto tiene {', '.join(con)}. Ponlo en Completado o quita antes esos datos.")
     db.delete(project)
-    db.commit()
+    db.flush()
+    AuditService(db).record(
+        current_user.organization_id, "project.deleted", "projects", str(project_id), current_user.id,
+    )
     return {"message": "Project deleted"}
 
 

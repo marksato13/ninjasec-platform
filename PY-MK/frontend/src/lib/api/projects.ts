@@ -1,6 +1,6 @@
 import { request } from "./client";
 
-export type ProjectItem = { id: number; name: string; status: string; description?: string | null; organization_id?: number | null; client_id?: number | null; project_type_id?: number | null; area_id?: number | null; service_id?: number | null; product_id?: number | null; start_date?: string | null; end_date?: string | null; budget_label?: string | null; created_at?: string | null; updated_at?: string | null };
+export type ProjectItem = { id: number; name: string; status: string; description?: string | null; organization_id?: number | null; client_id?: number | null; project_type_id?: number | null; area_id?: number | null; service_id?: number | null; product_id?: number | null; start_date?: string | null; end_date?: string | null; budget_label?: string | null; created_at?: string | null; updated_at?: string | null; line_id?: number | null; line_name?: string | null; line_family?: "sec" | "dev" | null };
 /** business_line: "sec" (Ninja Sec), "dev" (Ninja Dev) o null (de las dos). */
 export type AreaItem = { id: number; name: string; slug: string; is_active: boolean; business_line?: "sec" | "dev" | null };
 export type ProjectTypeItem = { id: number; name: string; slug: string; is_active: boolean };
@@ -33,6 +33,7 @@ export async function getProducts(): Promise<ProductItem[]> { return request<Pro
 export async function getProjectMembers(projectId: number): Promise<ProjectMemberItem[]> { return request<ProjectMemberItem[]>(`/project-members?project_id=${projectId}`); }
 export async function getAllProjectMembers(): Promise<ProjectMemberItem[]> { return request<ProjectMemberItem[]>("/project-members"); }
 export async function createProjectMember(payload: { project_id: number; user_id: number; role_in_project?: string | null; allocation_percentage?: number | null; can_publish_docs?: boolean; assignment_type?: string; is_required?: boolean }): Promise<{ message: string }> { return request<{ message: string }>("/project-members", { method: "POST", body: JSON.stringify(payload) }); }
+export async function deleteProjectMember(id: number): Promise<void> { return request<void>(`/project-members/${id}`, { method: "DELETE" }); }
 export async function getProjectRequirements(projectId: number): Promise<ProjectRequirementItem[]> { return request<ProjectRequirementItem[]>(`/project-requirements?project_id=${projectId}`); }
 export async function createProjectRequirement(payload: { project_id: number; skill_id: number; level?: string | null; is_required?: boolean }): Promise<ProjectRequirementItem> { return request<ProjectRequirementItem>("/project-requirements", { method: "POST", body: JSON.stringify(payload) }); }
 export async function getProjectRecommendations(projectId: number, refresh = false): Promise<ProjectRecommendationItem[]> { return request<ProjectRecommendationItem[]>(`/project-recommendations?project_id=${projectId}${refresh ? "&refresh=true" : ""}`); }

@@ -8,7 +8,8 @@ from sqlalchemy.orm import Session
 
 from app.common.deps.auth import CurrentUser, require_roles
 from app.common.deps.database import get_db
-from app.db.models.enums import AssignmentType, RoleCode, SkillStatus
+from app.common.filtro_lineas import gestiona, limite
+from app.db.models.enums import AssignmentType, ProjectStatus, RoleCode, SkillStatus
 from app.db.models.project import Project
 from app.db.models.project_member import ProjectMember
 from app.db.models.project_recommendation import ProjectRecommendation
@@ -16,6 +17,7 @@ from app.db.models.project_requirement import ProjectRequirement
 from app.db.models.skill import Skill
 from app.db.models.user import User
 from app.db.models.user_skill import UserSkill
+from app.modules.audit.services.audit_service import AuditService
 from app.modules.projects.schemas import (
     ProjectMemberCreate,
     ProjectMemberRead,
@@ -289,12 +291,19 @@ def create_project_member(
     if not project:
         raise HTTPException(status_code=404, detail="Project not found")
 
+    if not gestiona(db, project):
+        raise HTTPException(status_code=403, detail="El equipo lo gestiona quien lleva la línea del proyecto")
+
     user = db.scalar(
         select(User).where(
             User.id == payload.user_id,
             User.organization_id == current_user.organization_id,
         )
     )
+    # Asignar da acceso al proyecto: un admin limitado solo asigna a quien ve.
+    lim = limite(db)
+    if user and lim is not None and user.id not in set(db.scalars(lim.personas())):
+        user = None
     if not user or user.role_code == RoleCode.CLIENT:
         raise HTTPException(status_code=404, detail="User not found")
 
@@ -323,5 +332,40 @@ def create_project_member(
         joined_at=utcnow(),
     )
     db.add(member)
-    db.commit()
+    db.flush()
+    AuditService(db).record(
+        current_user.organization_id, "project.member_added", "projects", str(project.id), current_user.id,
+        metadata_json=json.dumps({"user_id": user.id}),
+    )
     return {"message": "Member assigned"}
+
+
+@router.delete("/project-members/{member_id}", status_code=204)
+def delete_project_member(
+    member_id: int,
+    current_user: CurrentUser = Depends(
+        require_roles(RoleCode.SUPER_ADMIN.value, RoleCode.ADMIN.value)
+    ),
+    db: Session = Depends(get_db),
+) -> None:
+    fila = db.execute(
+        select(ProjectMember, Project)
+        .join(Project, Project.id == ProjectMember.project_id)
+        .where(ProjectMember.id == member_id, Project.organization_id == current_user.organization_id)
+    ).first()
+    if not fila:
+        raise HTTPException(status_code=404, detail="Member not found")
+    member, project = fila
+    if not gestiona(db, project):
+        raise HTTPException(status_code=403, detail="El equipo lo gestiona quien lleva la línea del proyecto")
+    otros = db.scalar(select(ProjectMember.id).where(
+        ProjectMember.project_id == project.id, ProjectMember.id != member.id).limit(1))
+    if project.status == ProjectStatus.ACTIVE and otros is None:
+        raise HTTPException(status_code=409, detail="Un proyecto activo necesita al menos una persona")
+    user_id = member.user_id
+    db.delete(member)
+    db.flush()
+    AuditService(db).record(
+        current_user.organization_id, "project.member_removed", "projects", str(project.id), current_user.id,
+        metadata_json=json.dumps({"user_id": user_id}),
+    )

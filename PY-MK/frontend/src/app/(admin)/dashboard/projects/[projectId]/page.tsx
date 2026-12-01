@@ -2,9 +2,8 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
+import { useMemo, useState } from "react";
+import { Pencil, Users } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import {
@@ -34,7 +33,6 @@ import {
   ServiceItem,
   SkillItem,
   DashboardUser,
-  updateProject,
 } from "@/lib/api";
 import { notifyError, notifySuccess } from "@/lib/alerts";
 import { getStoredUser, isAdminRole } from "@/lib/auth";
@@ -42,6 +40,8 @@ import { getStatusBadgeClass } from "@/lib/role-utils";
 import { getDocStatusLabel, getProjectStatusLabel } from "@/lib/labels";
 import { Modal } from "@/components/ui/modal";
 import { ProyectosRelacionados } from "@/components/proyectos/proyectos-relacionados";
+import { EditarProyecto } from "@/components/proyectos/editar-proyecto";
+import { EquipoProyecto } from "@/components/proyectos/equipo-proyecto";
 import { RelacionesProyecto } from "@/components/proyectos/relaciones";
 import { PrepararDocumento } from "@/components/docs/preparar-documento";
 import { ControlDocumento } from "@/components/docs/control-documento";
@@ -49,7 +49,6 @@ import { WorkWindowsBoard } from "@/components/work-windows/work-windows-board";
 import { AsignarCliente } from "@/components/dashboard/asignar-cliente";
 import { PruebasAceptacion } from "@/components/uat/pruebas-aceptacion";
 import { Requisitos } from "@/components/requisitos/requisitos";
-import { projectEditFormSchema, type ProjectEditFormValues } from "@/lib/validation";
 import { QK } from "@/lib/query-keys";
 
 type TabKey = "info" | "requirements" | "members" | "docs" | "skills" | "recommendations" | "windows" | "acceptance";
@@ -65,33 +64,11 @@ const tabs: { key: TabKey; label: string }[] = [
   { key: "acceptance", label: "Aceptación" },
 ];
 
-const statusOptions = [
-  { value: "planning", label: "Planificación" },
-  { value: "active", label: "Activo" },
-  { value: "paused", label: "Pausado" },
-  { value: "completed", label: "Completado" },
-];
-
 const ASSIGNMENT_LABEL: Record<string, string> = { manual: "Manual", suggested: "Sugerida", auto: "Automática" };
 
 function nombreDe(mapa: Map<number, string>, id: number | null | undefined, fallo: boolean, vacio: string) {
   if (!id) return vacio;
   return mapa.get(id) ?? (fallo ? "No se pudo cargar" : `#${id}`);
-}
-
-function valoresEdicion(p: ProjectItem) {
-  const id = (n?: number | null) => (n ? String(n) : "");
-  return {
-    name: p.name,
-    description: p.description ?? "",
-    startDate: p.start_date ?? "",
-    endDate: p.end_date ?? "",
-    budgetLabel: p.budget_label ?? "",
-    projectTypeId: id(p.project_type_id),
-    areaId: id(p.area_id),
-    serviceId: id(p.service_id),
-    productId: id(p.product_id),
-  };
 }
 
 function fecha(valor?: string | null) {
@@ -105,6 +82,7 @@ export default function ProjectDetailPage() {
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState<TabKey>("info");
   const [editMode, setEditMode] = useState(false);
+  const [equipoAbierto, setEquipoAbierto] = useState(false);
 
   // Local override state for inline mutations
   const [localProject, setLocalProject] = useState<ProjectItem | null>(null);
@@ -217,38 +195,6 @@ export default function ProjectDetailPage() {
   const [savingRequirement, setSavingRequirement] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
 
-  const {
-    register: registerEdit,
-    handleSubmit: handleSubmitEdit,
-    reset: resetEdit,
-    formState: { errors: editErrors, isSubmitting: editSubmitting },
-  } = useForm<ProjectEditFormValues>({
-    resolver: zodResolver(projectEditFormSchema),
-    defaultValues: { name: "", status: "planning" },
-  });
-  const firstEditError = useMemo(() => Object.values(editErrors)[0]?.message, [editErrors]);
-
-  useEffect(() => {
-    if (!project) return;
-    const allowedStatuses = new Set(statusOptions.map((option) => option.value));
-    const normalizedStatus = allowedStatuses.has(project.status) ? (project.status as ProjectEditFormValues["status"]) : "planning";
-    resetEdit({
-      ...valoresEdicion(project),
-      status: normalizedStatus,
-    });
-  }, [project, resetEdit]);
-
-  function cancelEdit() {
-    if (!project) return;
-    const allowedStatuses = new Set(statusOptions.map((option) => option.value));
-    const normalizedStatus = allowedStatuses.has(project.status) ? (project.status as ProjectEditFormValues["status"]) : "planning";
-    resetEdit({
-      ...valoresEdicion(project),
-      status: normalizedStatus,
-    });
-    setEditMode(false);
-  }
-
   const clientMap = useMemo(() => new Map(clients.map((item) => [item.id, item.company_name])), [clients]);
   const areaMap = useMemo(() => new Map(areas.map((item) => [item.id, item.name])), [areas]);
   const typeMap = useMemo(() => new Map(projectTypes.map((item) => [item.id, item.name])), [projectTypes]);
@@ -333,30 +279,6 @@ export default function ProjectDetailPage() {
     }
   }
 
-  async function handleUpdate(values: ProjectEditFormValues) {
-    try {
-      const id = (v?: string) => (v ? Number(v) : null);
-      const updated = await updateProject(projectId, {
-        name: values.name,
-        status: values.status,
-        description: values.description?.trim() || null,
-        start_date: values.startDate || null,
-        end_date: values.endDate || null,
-        budget_label: values.budgetLabel?.trim() || null,
-        project_type_id: id(values.projectTypeId),
-        area_id: id(values.areaId),
-        service_id: id(values.serviceId),
-        product_id: id(values.productId),
-      });
-      setProject(updated);
-      queryClient.invalidateQueries({ queryKey: QK.projects() });
-      setEditMode(false);
-      notifySuccess("Proyecto actualizado");
-    } catch (err) {
-      notifyError("No se pudo actualizar", err instanceof Error ? err.message : undefined);
-    }
-  }
-
   function parseReason(reason?: string | null) {
     if (!reason) return null;
     try {
@@ -392,6 +314,24 @@ export default function ProjectDetailPage() {
         </div>
       </div>
 
+      <Modal isOpen={editMode} title={`Editar ${project.name}`} onClose={() => setEditMode(false)}>
+        <EditarProyecto
+          proyecto={project}
+          areas={areas}
+          tipos={projectTypes}
+          servicios={services}
+          productos={products}
+          onGuardado={(nuevo) => {
+            setProject(nuevo);
+            queryClient.invalidateQueries({ queryKey: QK.projects() });
+            setEditMode(false);
+          }}
+          onCancelar={() => setEditMode(false)}
+        />
+      </Modal>
+      <Modal isOpen={equipoAbierto} title={`Equipo de ${project.name}`} onClose={() => setEquipoAbierto(false)}>
+        <EquipoProyecto proyectoId={project.id} onCambio={() => setLocalMembers(null)} />
+      </Modal>
       <div className="tab-list">
         {tabs.map((tab) => (
           <button
@@ -414,8 +354,8 @@ export default function ProjectDetailPage() {
               <h3>Información general</h3>
             </div>
             <div className="panel-actions">
-              <button className="button button-ghost" type="button" onClick={() => setEditMode((current) => !current)}>
-                {editMode ? "Cerrar" : "Editar"}
+              <button className="button button-ghost" type="button" onClick={() => setEditMode(true)}>
+                <Pencil size={16} aria-hidden="true" /> Editar
               </button>
             </div>
           </div>
@@ -433,7 +373,7 @@ export default function ProjectDetailPage() {
           <div className="card-meta">
             <div>
               <span className="card-label">Cliente</span>
-              <span>{nombreDe(clientMap, project.client_id, clientsError, "Sin cliente")}</span>
+              <span>{project.client_id && !clientsError ? clientMap.get(project.client_id) ?? "Cliente de otra línea" : nombreDe(clientMap, project.client_id, clientsError, "Sin cliente")}</span>
             </div>
             <div>
               <span className="card-label">Tipo</span>
@@ -468,61 +408,7 @@ export default function ProjectDetailPage() {
               <span>{fecha(project.updated_at)}</span>
             </div>
           </div>
-          {editMode ? (
-            <form className="entity-form" onSubmit={handleSubmitEdit(handleUpdate)}>
-              <label>Nombre<input {...registerEdit("name")} required maxLength={160} /></label>
-              <label>
-                Tipo
-                <select {...registerEdit("projectTypeId")}>
-                  <option value="">Sin cambiar</option>
-                  {projectTypes.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-                </select>
-              </label>
-              <label>
-                Área
-                <select {...registerEdit("areaId")}>
-                  <option value="">Sin cambiar</option>
-                  {areas.filter((x) => x.is_active || x.id === project.area_id).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-                </select>
-              </label>
-              <label>
-                Servicio
-                <select {...registerEdit("serviceId")}>
-                  <option value="">Ninguno</option>
-                  {services.map((x) => <option key={x.id} value={x.id}>{x.title}</option>)}
-                </select>
-              </label>
-              <label>
-                Producto
-                <select {...registerEdit("productId")}>
-                  <option value="">Ninguno</option>
-                  {products.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-                </select>
-              </label>
-              <label>Presupuesto<input {...registerEdit("budgetLabel")} maxLength={80} /></label>
-              <select aria-label="Estado" {...registerEdit("status")}>
-                {statusOptions.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-              <textarea aria-label="Descripción" placeholder="Descripción" rows={4} {...registerEdit("description")} />
-              <div className="table-row table-row-wide">
-                <input type="date" aria-label="Inicio" {...registerEdit("startDate")} />
-                <input type="date" aria-label="Fin" {...registerEdit("endDate")} />
-              </div>
-              {firstEditError ? <p className="form-error">{firstEditError}</p> : null}
-              <div className="panel-actions">
-                <button className="button button-primary" type="submit" disabled={editSubmitting}>
-                  {editSubmitting ? "Guardando..." : "Guardar"}
-                </button>
-                <button className="button button-ghost" type="button" onClick={cancelEdit}>
-                  Cancelar
-                </button>
-              </div>
-            </form>
-          ) : project.description ? (
+          {project.description ? (
             <p className="card-subtitle">{project.description}</p>
           ) : (
             <p className="card-subtitle">Sin descripción</p>
@@ -544,6 +430,9 @@ export default function ProjectDetailPage() {
               <h3>Miembros asignados</h3>
             </div>
             <div className="panel-actions">
+              <button className="button button-ghost" type="button" onClick={() => setEquipoAbierto(true)}>
+                <Users size={16} aria-hidden="true" /> Gestionar equipo
+              </button>
               <button className="button button-primary" type="button" onClick={() => setMemberOpen(true)}>
                 Asignar miembro
               </button>
