@@ -31,14 +31,14 @@ def _fecha(d: datetime | None) -> str:
     return (d - timedelta(hours=5)).strftime("%d/%m/%Y") if d else PENDIENTE
 
 
-def tipo_de_acta(db: Session) -> DocType:
+def tipo_de_acta(db: Session, nombre: str = TIPO) -> DocType:
     """El tipo se crea la primera vez: producción no vuelve a sembrar el catálogo."""
-    consulta = select(DocType).where(DocType.name == TIPO)
+    consulta = select(DocType).where(DocType.name == nombre)
     tipo = db.scalar(consulta)
     if tipo is None:
         try:
             with db.begin_nested():
-                tipo = DocType(name=TIPO, scope=DocScope.BOTH, is_active=True)
+                tipo = DocType(name=nombre, scope=DocScope.BOTH, is_active=True)
                 db.add(tipo)
         except IntegrityError:
             tipo = db.scalar(consulta)
