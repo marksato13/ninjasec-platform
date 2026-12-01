@@ -8,6 +8,7 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.common.alcance import clientes_visibles
 from app.core.time_utils import utcnow
 from app.db.models.client import Client
 from app.db.models.collection_snapshot import CollectionSnapshot
@@ -29,7 +30,7 @@ class RiskScoringService:
         self.current_user = current_user
 
     def _client(self, client_id: int) -> Client:
-        client = self.db.scalar(select(Client).where(Client.id == client_id, Client.organization_id == self.current_user.organization_id))
+        client = self.db.scalar(select(Client).where(Client.id == client_id, Client.id.in_(clientes_visibles(self.current_user))))
         if not client:
             raise HTTPException(404, "Cliente no encontrado")
         return client

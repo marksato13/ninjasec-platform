@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 from io import BytesIO
 from types import SimpleNamespace
 from uuid import uuid4
@@ -12,6 +12,8 @@ from openpyxl import load_workbook
 
 from app.common.alcance import ve_cliente
 from app.core.security import create_access_token
+from app.core.time_utils import utcnow
+from app.db.models.architecture import ArchitectureModel
 from app.db.models.audit import Audit
 from app.db.models.audit_log import AuditLog
 from app.db.models.client import Client
@@ -19,12 +21,15 @@ from app.db.models.client_contact import ClientContact
 from app.db.models.client_profile import ClientProfile
 from app.db.models.client_service import ClientService
 from app.db.models.client_site import ClientSite
+from app.db.models.collection_snapshot import CollectionSnapshot
 from app.db.models.device import Device
 from app.db.models.enums import FindingSeverity, RoleCode, TicketPriority, UserStatus
 from app.db.models.integration import Integration
 from app.db.models.organization import Organization
 from app.db.models.project import Project
 from app.db.models.project_member import ProjectMember
+from app.db.models.report import Report
+from app.db.models.report_run import ReportRun
 from app.db.models.risk import Risk, RiskAsset
 from app.db.models.role import Role
 from app.db.models.security_review import ReviewFinding, SecurityReview
@@ -32,6 +37,7 @@ from app.db.models.service import Service
 from app.db.models.support_ticket import SupportTicket
 from app.db.models.user import User
 from app.db.models.work_order import Quote, WorkOrder, WorkRequest
+from app.db.seed import seed_compliance_catalog
 from tests.conftest import API
 
 pytestmark = pytest.mark.usefixtures("seed_data")
@@ -303,6 +309,64 @@ def test_el_cliente_solo_ve_su_empresa(db, http_client, esc):
         assert _ids(http_client.get(f"{API}/devices/", headers=_h(u))) == propio.equipos
     for u, codigo in ((vecino, 200), (esc.u[RoleCode.CLIENT], 404)):
         assert http_client.get(f"{API}/support-tickets/{w.t}", headers=_h(u)).status_code == codigo
+
+
+def test_resumenes_y_alertas(db, http_client, esc):
+    """Lo agregado tampoco cuenta clientes ajenos: panel, alertas, informes, modelos y colecciones."""
+    vieja = utcnow() - timedelta(days=90)
+    u = esc.u[RoleCode.COLLABORATOR]
+    ids = {}
+    for x in (esc.mio, esc.otro):
+        w = _trabajo(db, esc, x, u.id if x is esc.mio else None)
+        db.get(SupportTicket, w.t).opened_at = vieja
+        db.get(ReviewFinding, w.h).severity = FindingSeverity.CRITICAL
+        db.get(Integration, x.integ).license_expires_at = date(2020, 1, 1)
+        eq = db.get(Device, x.por_sede)
+        eq.status, eq.criticality = "offline", "critical"
+        m = ArchitectureModel(organization_id=esc.org, client_id=x.id, name="M", state="baseline")
+        inf = Report(organization_id=esc.org, client_id=x.id, title="I", report_type="r")
+        s = CollectionSnapshot(integration_id=x.integ, snapshot_type="s", raw_payload="{}", normalized_payload="{}")
+        db.add_all([m, inf, s])
+        db.flush()
+        corrida = ReportRun(report_id=inf.id)
+        db.add(corrida)
+        db.commit()
+        ids[x.id] = SimpleNamespace(w=w, m=m.id, inf=inf.id, s=s.id, corrida=corrida.id, alertas={
+            ("support_ticket", w.t), ("review_finding", w.h), ("integration", x.integ), ("device", x.por_sede)})
+    a, b = ids[esc.mio.id], ids[esc.otro.id]
+    for cab, esperados in ((_h(u), [a]), (_h(esc.u[RoleCode.ADMIN]), [a, b]), (_h(esc.u[RoleCode.SUPER_ADMIN]), [a, b])):
+        for ruta, campo in (("/architecture/models", "m"), ("/reports/", "inf"), ("/reports/runs", "corrida"), ("/collection/snapshots", "s")):
+            assert _ids(http_client.get(API + ruta, headers=cab)) == {getattr(e, campo) for e in esperados}, ruta
+        r = http_client.get(f"{API}/alerts/active", headers=cab).json()
+        assert {(x["entity_type"], x["entity_id"]) for x in r} == set().union(*(e.alertas for e in esperados))
+        d, n = http_client.get(f"{API}/dashboard/summary", headers=cab).json(), len(esperados)
+        assert (d["reviews"]["total_scheduled"], d["findings"]["total"], d["tickets"]["total"],
+                d["inventory"]["total_devices"], d["inventory"]["expired_licenses"]) == (n,) * 5
+    h = _h(u)
+    assert http_client.get(f"{API}/alerts/active", params={"client_id": esc.otro.id}, headers=h).json() == []
+    assert http_client.get(f"{API}/architecture/models/{a.m}", headers=h).status_code == 200
+    assert http_client.get(f"{API}/architecture/models/{b.m}", headers=h).status_code == 404
+
+
+def test_lo_que_no_tiene_cliente_es_de_los_admins(db, http_client, esc):
+    inf = Report(organization_id=esc.org, title="Interno", report_type="r")
+    db.add(inf)
+    db.commit()
+    assert _ids(http_client.get(f"{API}/reports/", headers=_h(esc.u[RoleCode.ADMIN]))) == {inf.id}
+    assert _ids(http_client.get(f"{API}/reports/", headers=_h(esc.u[RoleCode.COLLABORATOR]))) == set()
+
+
+@pytest.mark.parametrize("ruta", ["/risk-scoring/hosts", "/vulnerability-inventory/devices", "/hardening/evaluate",
+                                  "/hardening/summary", "/hardening/export/pdf", "/health-score", "/health-score/export/pdf",
+                                  "/compliance/controls", "/compliance/soa"])
+def test_analisis_por_cliente(db, http_client, esc, ruta):
+    # Sin equipos ni integraciones con datos no sale ninguna consulta a internet.
+    seed_compliance_catalog(db)
+    h = _h(esc.u[RoleCode.COLLABORATOR])
+    for x in (esc.otro, esc.ajeno):
+        assert http_client.get(API + ruta, params={"client_id": x.id}, headers=h).status_code == 404
+    assert http_client.get(API + ruta, params={"client_id": esc.mio.id}, headers=h).status_code == 200
+    assert http_client.get(API + ruta, params={"client_id": esc.otro.id}, headers=_h(esc.u[RoleCode.ADMIN])).status_code == 200
 
 
 # --- Último super_admin ------------------------------------------------------
