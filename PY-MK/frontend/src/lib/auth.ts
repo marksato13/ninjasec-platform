@@ -12,6 +12,8 @@ export type AuthUser = {
   is_active?: boolean;
   organization_id?: number | null;
   redirect_to?: string;
+  /** Entró con una contraseña temporal: solo puede cambiarla. */
+  must_change_password?: boolean;
 };
 
 export function getStoredToken(): string | null {
@@ -34,6 +36,11 @@ export function persistSession(token: string, user: AuthUser): void {
   if (typeof window === "undefined") return;
   localStorage.setItem(TOKEN_KEY, token);
   localStorage.setItem(USER_KEY, JSON.stringify(user));
+}
+
+/** Tras cambiar la contraseña, el token anterior ya no vale. */
+export function replaceToken(token: string): void {
+  if (typeof window !== "undefined") localStorage.setItem(TOKEN_KEY, token);
 }
 
 export function clearSession(): void {

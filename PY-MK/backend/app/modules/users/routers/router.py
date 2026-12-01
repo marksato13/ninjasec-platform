@@ -1,4 +1,6 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from datetime import UTC
+
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -11,13 +13,16 @@ from app.core.security import hash_password
 from app.db.base import Base
 from app.db.models.business_line import UserLine
 from app.db.models.enums import RoleCode, UserStatus
+from app.db.models.password_link import PasswordLink
 from app.db.models.role import Role
 from app.db.models.user import User
 from app.db.models.user_module_block import UserModuleBlock
 from app.db.repositories.base import Repository
 from app.db.repositories.users import UserRepository
 from app.modules.audit.services.audit_service import AuditService
+from app.modules.auth.services.clave_service import crear_enlace
 from app.modules.users.schemas import UserCreate, UserRead, UserUpdate
+from app.modules.users.schemas.user import PasswordLinkRead
 
 router = APIRouter(prefix="/users", tags=["users"])
 
@@ -56,7 +61,7 @@ def _tiene_datos(db: Session, user_id: int) -> bool:
     borrarían en cascada.
     """
     for tabla in Base.metadata.tables.values():
-        if tabla.name in ("user_lines", "user_module_blocks"):
+        if tabla.name in ("user_lines", "user_module_blocks", "password_links"):
             continue  # es un permiso, no un dato: se va con el usuario
         for columna in tabla.columns:
             if any(fk.column.table.name == "users" for fk in columna.foreign_keys):
@@ -122,6 +127,7 @@ def create_user(
         status=UserStatus.ACTIVE,
         job_title=payload.job_title,
         is_active=True,
+        must_change_password=True,  # la contraseña la puso otra persona
     )
     db.add(user)
     if (lim := limite(db)) is not None and payload.role_code == RoleCode.COLLABORATOR.value:
@@ -203,6 +209,29 @@ def update_user(
     return UserRead.model_validate(user)
 
 
+@router.post("/{user_id}/password-link", response_model=PasswordLinkRead, status_code=status.HTTP_201_CREATED)
+def create_password_link(
+    user_id: int,
+    response: Response,
+    current_user: CurrentUser = Depends(require_roles(RoleCode.SUPER_ADMIN.value)),
+    db: Session = Depends(get_db),
+) -> PasswordLinkRead:
+    """Enlace de un solo uso para que la persona elija su contraseña. Anula el anterior."""
+    user = db.scalar(select(User).where(
+        User.id == user_id, User.organization_id == current_user.organization_id).with_for_update())
+    if user is None:
+        raise HTTPException(status_code=404, detail="User not found")
+    if user.role_code == RoleCode.SUPER_ADMIN:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Un super admin cambia su contraseña desde su perfil")
+    if not user.is_active or user.status != UserStatus.ACTIVE:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "La cuenta está desactivada")
+    token, caduca = crear_enlace(db, user)
+    AuditService(db).record(
+        current_user.organization_id, "user.password_link_created", "users", str(user_id), current_user.id)
+    response.headers["Cache-Control"] = "no-store"
+    return PasswordLinkRead(token=token, expires_at=caduca.replace(tzinfo=UTC))
+
+
 @router.delete("/{user_id}")
 def delete_user(
     user_id: int,
@@ -219,6 +248,7 @@ def delete_user(
     try:
         db.execute(delete(UserLine).where(UserLine.user_id == user_id))
         db.execute(delete(UserModuleBlock).where(UserModuleBlock.user_id == user_id))
+        db.execute(delete(PasswordLink).where(PasswordLink.user_id == user_id))
         db.delete(user)
         db.commit()
     except IntegrityError:
