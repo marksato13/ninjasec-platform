@@ -105,6 +105,7 @@ export const QK = {
   clientSystem:    (id: number)                => ["client-systems", "detail", id] as const,
   deployments:     (f?: object)               => ["deployments", f]             as const,
   acceptance:      (projectId: number)         => ["acceptance", projectId]      as const,
+  acceptanceCoverage: (projectId: number)      => ["acceptance-coverage", projectId] as const,
   levantamiento:   (projectId: number)         => ["levantamiento", projectId]   as const,
 
   // Docs
@@ -161,6 +162,8 @@ export const QK = {
   tareasPorValidar: ()                         => ["growth", "pending-tasks"]     as const,
 
   solutions:        ()                         => ["solutions"]                   as const,
+  projectRepositories: (id: number)            => ["project-repositories", id]    as const,
+  ideas:            ()                         => ["project-ideas"]               as const,
   relatedProjects:  (id: number)               => ["solutions", "related", id]    as const,
 
   // Claves raíz para invalidar por prefijo

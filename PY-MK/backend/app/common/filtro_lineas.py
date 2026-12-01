@@ -30,21 +30,24 @@ from app.db.models.client import Client
 from app.db.models.enums import RoleCode
 from app.db.models.lead import Lead
 from app.db.models.project import Project
+from app.db.models.project_idea import ProjectIdea
 from app.db.models.service import Service
 from app.db.models.support_ticket import SupportTicket
 from app.db.models.work_order import WorkRequest
 
 # Tienen línea propia.
-CON_LINEA = frozenset({"projects", "leads", "work_requests", "support_tickets", "job_applications"})
+CON_LINEA = frozenset({"projects", "project_ideas", "leads", "work_requests", "support_tickets", "job_applications"})
 
 # Se ven si se ve aquello a lo que apuntan.
 POR_PADRE: dict[str, tuple[str, str]] = {
     "acceptance_cases": ("project_id", "projects"),
+    "acceptance_case_requirements": ("case_id", "acceptance_cases"),
     "payment_milestones": ("project_id", "projects"),
     "project_devices": ("project_id", "projects"),
     "project_docs": ("project_id", "projects"),
     "project_members": ("project_id", "projects"),
     "project_recommendations": ("project_id", "projects"),
+    "project_repositories": ("project_id", "projects"),
     "project_requirements": ("project_id", "projects"),
     "project_tasks": ("project_id", "projects"),
     "project_updates": ("project_id", "projects"),
@@ -284,9 +287,9 @@ def _poner_linea(db: Session, _contexto, _instancias) -> None:
     lim = limite(db)
     with db.no_autoflush:
         for obj in list(db.new):
-            if lim and not lim.lineas and isinstance(obj, (Client, Project, Lead, WorkRequest, SupportTicket)):
+            if lim and not lim.lineas and isinstance(obj, (Client, Project, ProjectIdea, Lead, WorkRequest, SupportTicket)):
                 raise HTTPException(status.HTTP_403_FORBIDDEN, "No tienes ninguna línea asignada.")
-            if isinstance(obj, (Project, Lead, WorkRequest, SupportTicket)) and obj.line_id is None:
+            if isinstance(obj, (Project, ProjectIdea, Lead, WorkRequest, SupportTicket)) and obj.line_id is None:
                 obj.line_id = _linea_para(db, obj, lim)
         if lim:
             db.info["clientes_nuevos"] = [o for o in db.new if isinstance(o, Client)]
