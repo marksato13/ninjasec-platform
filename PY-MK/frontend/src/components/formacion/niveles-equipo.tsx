@@ -150,7 +150,7 @@ function Persona({ p, niveles, puedeCorregir }: { p: Progreso; niveles: Nivel[];
   }
 
   return (
-    <section aria-label={p.full_name} className="grid gap-2 border-b border-[color:var(--border)] pb-4">
+    <section aria-label={p.full_name} className="grid gap-2 border-b border-[color:var(--line)] pb-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="[overflow-wrap:anywhere]">
           <strong>{p.full_name}</strong>{" "}

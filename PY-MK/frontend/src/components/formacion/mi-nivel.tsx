@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { RequisitosNivel } from "@/components/formacion/requisitos-nivel";
+import { fecha } from "@/components/portal/etiquetas";
 import { getMiProgreso, getNiveles } from "@/lib/api";
 import { QK } from "@/lib/query-keys";
 
@@ -74,7 +75,7 @@ export function MiNivel() {
             {p.history.map((h) => (
               <li key={h.created_at} className="[overflow-wrap:anywhere]">
                 <strong>{nombre(h.level)}</strong>{" "}
-                <span className="muted-small">{new Date(h.created_at).toLocaleDateString("es-PE")}</span>
+                <span className="muted-small">{fecha(h.created_at)}</span>
                 {h.note ? <div>{h.note}</div> : null}
               </li>
             ))}

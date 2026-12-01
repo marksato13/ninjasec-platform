@@ -22,7 +22,7 @@ export function RequisitosNivel({ progreso, de }: { progreso: Progreso; de?: str
             </span>
           </div>
           <progress
-            className="block w-full"
+            className="block h-2 w-full appearance-none overflow-hidden rounded-full border border-solid border-[color:var(--line-active)] bg-transparent [&::-moz-progress-bar]:bg-[color:var(--primary)] [&::-webkit-progress-bar]:bg-transparent [&::-webkit-progress-value]:bg-[color:var(--primary)]"
             max={r.meta}
             value={Math.min(r.actual, r.meta)}
             aria-label={`${NOMBRE[r.code]}${de ? ` de ${de}` : ""}`}
