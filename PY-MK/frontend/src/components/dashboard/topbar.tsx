@@ -26,6 +26,7 @@ const topbarTitles: Record<string, { title: string; subtitle: string }> = {
   "/dashboard/reports":            { title: "Reportes",              subtitle: "Exportes y consolidados" },
   "/dashboard/leads":              { title: "Posibles clientes",     subtitle: "Captación y seguimiento comercial" },
   "/dashboard/soluciones":         { title: "Soluciones",            subtitle: "Proyectos y posibles clientes por tipo" },
+  "/dashboard/ideas":              { title: "Ideas de proyecto",     subtitle: "Qué construir, con qué y cómo investigarlo" },
   "/dashboard/work-windows":       { title: "Ventanas de trabajo",   subtitle: "Cambios autorizados por el cliente" },
   "/dashboard/work-requests":      { title: "Solicitudes",           subtitle: "Pedidos de trabajo y sus cotizaciones" },
   "/dashboard/quotes":             { title: "Cotización",            subtitle: "Ítems, vigencia y decisión" },
