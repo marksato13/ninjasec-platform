@@ -7,6 +7,7 @@ from app.common.deps.auth import CurrentUser, require_roles
 from app.common.deps.database import get_db
 from app.db.models.client_profile import ClientProfile
 from app.db.models.enums import ProjectTaskStatus, RoleCode
+from app.db.models.growth import TaskReview
 from app.db.models.project import Project
 from app.db.models.project_task import ProjectTask
 from app.db.models.project_tracking import ProjectUpdate
@@ -35,6 +36,14 @@ def registrar_tarea_hecha(db: Session, task: ProjectTask, nuevo: ProjectTaskStat
         kind="task_done", phase=task.phase,
         title=f"{(quien.full_name if quien else 'El equipo')} completó: {task.title}"[:160],
         visible_to_client=True))
+
+
+def _si_validada_no_cambia(db: Session, task: ProjectTask, estado: ProjectTaskStatus, responsable: int) -> None:
+    """Una tarea validada ya dio puntos: no se reabre ni cambia de manos."""
+    if estado == task.status and responsable == task.assigned_user_id:
+        return
+    if db.scalar(select(TaskReview.id).where(TaskReview.task_id == task.id)) is not None:
+        raise HTTPException(status_code=409, detail="La tarea ya está validada. Deshaz la validación antes de cambiarla.")
 
 
 def _to_read(task: ProjectTask, project: Project, assigned_user: User) -> ProjectTaskRead:
@@ -159,7 +168,7 @@ def update_my_task_status(
     devuelve 404, no 403: no se confirma que exista. Un admin mueve cualquiera
     de su organizacion. Titulo, descripcion y responsable siguen siendo del admin.
     """
-    task = Repository(db).get_by_id(ProjectTask, task_id)
+    task = db.scalar(select(ProjectTask).where(ProjectTask.id == task_id).with_for_update())
     if not task or task.organization_id != current_user.organization_id:
         raise HTTPException(status_code=404, detail="Task not found")
     if current_user.role == RoleCode.COLLABORATOR.value and task.assigned_user_id != current_user.id:
@@ -168,6 +177,7 @@ def update_my_task_status(
         nuevo = ProjectTaskStatus(payload.status)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail="Invalid status") from exc
+    _si_validada_no_cambia(db, task, nuevo, task.assigned_user_id)
     registrar_tarea_hecha(db, task, nuevo, current_user)
     task.status = nuevo
     db.add(task)
@@ -185,7 +195,7 @@ def update_project_task(
     ),
     db: Session = Depends(get_db),
 ) -> ProjectTaskRead:
-    task = Repository(db).get_by_id(ProjectTask, task_id)
+    task = db.scalar(select(ProjectTask).where(ProjectTask.id == task_id).with_for_update())
     if not task or task.organization_id != current_user.organization_id:
         raise HTTPException(status_code=404, detail="Task not found")
 
@@ -198,6 +208,7 @@ def update_project_task(
             nuevo = ProjectTaskStatus(payload.status)
         except ValueError as exc:
             raise HTTPException(status_code=400, detail="Invalid status") from exc
+        _si_validada_no_cambia(db, task, nuevo, task.assigned_user_id)
         registrar_tarea_hecha(db, task, nuevo, current_user)
         task.status = nuevo
     if payload.assigned_user_id is not None:
@@ -209,6 +220,7 @@ def update_project_task(
         )
         if not assigned_user:
             raise HTTPException(status_code=404, detail="Assigned user not found")
+        _si_validada_no_cambia(db, task, task.status, assigned_user.id)
         task.assigned_user_id = assigned_user.id
 
     db.add(task)

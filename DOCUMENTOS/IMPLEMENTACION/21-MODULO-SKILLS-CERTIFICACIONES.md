@@ -59,6 +59,7 @@
 | 21-P-05 | Adjuntar el certificado (PDF) | 🟡 Media | Hay `url` de validación pero no archivo. Depende del storage de `19-P-01` |
 | 21-P-06 | Niveles normalizados | 🟢 Baja | `level` es texto libre → "avanzado", "Avanzado", "senior" conviven sin criterio |
 | 21-P-07 | Matriz de capacidades del equipo | 🟢 Baja | Vista skill × colaborador para detectar puntos únicos de falla |
+| 21-P-08 | **Niveles del colaborador** | 🟡 Media | 5 niveles en Formación. Suma solo lo validado por otra persona; el ascenso lo decide un admin. Backend `modules/growth`, reglas en `app/core/niveles.py`, migración `20261207_01`. Tests en `tests/test_niveles_del_colaborador.py` |
 
 ---
 

@@ -9,7 +9,7 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
-from app.db.models.client import Client
+from app.common.alcance import clientes_visibles, ve_cliente
 from app.db.models.client_profile import ClientProfile
 from app.db.models.device import Device
 from app.db.models.integration import Integration
@@ -47,9 +47,12 @@ class TicketService:
         )
 
     def _base_stmt(self):
-        return select(SupportTicket).where(
+        stmt = select(SupportTicket).where(
             SupportTicket.organization_id == self.current_user.organization_id
         )
+        if self.current_user.role == RoleCode.COLLABORATOR.value:
+            stmt = stmt.where(SupportTicket.client_id.in_(clientes_visibles(self.current_user)))
+        return stmt
 
     def list(
         self,
@@ -147,9 +150,8 @@ class TicketService:
         ticket = self.db.scalar(stmt)
         if not ticket:
             raise HTTPException(status_code=404, detail="Ticket not found")
-        if self.current_user.role == RoleCode.CLIENT.value:
-            profile = self._client_profile()
-            if not profile or ticket.client_id != profile.client_id:
+        if self.current_user.role in (RoleCode.CLIENT.value, RoleCode.COLLABORATOR.value):
+            if not ve_cliente(self.db, self.current_user, ticket.client_id):
                 raise HTTPException(status_code=404, detail="Ticket not found")
         return ticket
 
@@ -166,9 +168,8 @@ class TicketService:
             raise HTTPException(status_code=404, detail="System not found")
 
     def _validar_cliente(self, client_id: int | None) -> None:
-        """El cliente tiene que ser de esta organización: si no, 404."""
-        cliente = self.db.get(Client, client_id) if client_id is not None else None
-        if cliente is None or cliente.organization_id != self.current_user.organization_id:
+        """El cliente tiene que ser uno de los que puede ver: si no, 404."""
+        if not ve_cliente(self.db, self.current_user, client_id):
             raise HTTPException(status_code=404, detail="Client not found")
 
     def _validar_responsable(self, user_id: int | None) -> None:
@@ -246,8 +247,10 @@ class TicketService:
             raise HTTPException(status_code=404, detail="Finding not found")
 
         review = Repository(self.db).get_by_id(SecurityReview, finding.review_id)
-        if not review or review.organization_id != self.current_user.organization_id:
+        if (not review or review.organization_id != self.current_user.organization_id
+                or not ve_cliente(self.db, self.current_user, review.client_id)):
             raise HTTPException(status_code=404, detail="Finding not found")
+        self._validar_responsable(payload.assigned_to)
 
         ticket = SupportTicket(
             organization_id=self.current_user.organization_id,
@@ -275,9 +278,7 @@ class TicketService:
         return ticket
 
     def update(self, ticket_id: int, payload: SupportTicketUpdate) -> SupportTicket:
-        ticket = Repository(self.db).get_by_id(SupportTicket, ticket_id)
-        if not ticket or ticket.organization_id != self.current_user.organization_id:
-            raise HTTPException(status_code=404, detail="Ticket not found")
+        ticket = self.get_or_404(ticket_id)
 
         data = payload.model_dump(exclude_unset=True)
         if "assigned_to" in data:
@@ -321,9 +322,7 @@ class TicketService:
         return ticket
 
     def delete(self, ticket_id: int) -> None:
-        ticket = Repository(self.db).get_by_id(SupportTicket, ticket_id)
-        if not ticket or ticket.organization_id != self.current_user.organization_id:
-            raise HTTPException(status_code=404, detail="Ticket not found")
+        ticket = self.get_or_404(ticket_id)
         self.db.delete(ticket)
         self.db.commit()
         self._audit.record(
@@ -335,9 +334,7 @@ class TicketService:
         )
 
     def add_event(self, ticket_id: int, payload: TicketEventCreate) -> SupportTicketEvent:
-        ticket = Repository(self.db).get_by_id(SupportTicket, ticket_id)
-        if not ticket or ticket.organization_id != self.current_user.organization_id:
-            raise HTTPException(status_code=404, detail="Ticket not found")
+        ticket = self.get_or_404(ticket_id)
         event = SupportTicketEvent(
             ticket_id=ticket_id,
             event_type=payload.event_type,

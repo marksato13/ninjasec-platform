@@ -4,6 +4,7 @@ from fastapi import HTTPException
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, selectinload
 
+from app.common.alcance import condicion_equipos, ve_equipo, ve_integracion, ve_sede
 from app.db.models.client_profile import ClientProfile
 from app.db.models.client_site import ClientSite
 from app.db.models.device import Device
@@ -27,12 +28,7 @@ class DeviceService:
             select(Device)
             .outerjoin(Integration, Device.integration_id == Integration.id)
             .outerjoin(ClientSite, Device.site_id == ClientSite.id)
-            .where(
-                or_(
-                    Integration.organization_id == self.current_user.organization_id,
-                    ClientSite.client.has(organization_id=self.current_user.organization_id),
-                )
-            )
+            .where(condicion_equipos(self.current_user))
         )
 
     def _client_profile(self) -> ClientProfile | None:
@@ -121,12 +117,7 @@ class DeviceService:
             if not profile or (profile.client_id not in {site_client_id, integration_client_id}):
                 raise HTTPException(status_code=404, detail="Device not found")
         else:
-            org_allowed = False
-            if integration and integration.organization_id == self.current_user.organization_id:
-                org_allowed = True
-            elif site and site.client and site.client.organization_id == self.current_user.organization_id:
-                org_allowed = True
-            if not org_allowed:
+            if not ve_equipo(self.db, self.current_user, device.id):
                 raise HTTPException(status_code=404, detail="Device not found")
 
         return device
@@ -138,26 +129,19 @@ class DeviceService:
         integracion o por el cliente de su sede. 404 y no 403, para no
         confirmar que existe.
         """
-        integration = self.db.get(Integration, device.integration_id) if device.integration_id else None
-        site = self.db.get(ClientSite, device.site_id) if device.site_id else None
-        if integration and integration.organization_id == self.current_user.organization_id:
-            return
-        if site and site.client and site.client.organization_id == self.current_user.organization_id:
-            return
-        raise HTTPException(status_code=404, detail="Device not found")
+        if not ve_equipo(self.db, self.current_user, device.id):
+            raise HTTPException(status_code=404, detail="Device not found")
 
     def _assert_site_in_org(self, site_id: int | None) -> None:
         """Una sede ajena (o inexistente) no se puede asignar a un equipo."""
         if site_id is None:
             return
-        site = self.db.get(ClientSite, site_id)
-        if not site or not site.client or site.client.organization_id != self.current_user.organization_id:
+        if not ve_sede(self.db, self.current_user, site_id):
             raise HTTPException(status_code=404, detail="Site not found")
 
     def create(self, payload: DeviceCreate) -> Device:
         if payload.integration_id is not None:
-            integration = self.db.get(Integration, payload.integration_id)
-            if not integration or integration.organization_id != self.current_user.organization_id:
+            if not ve_integracion(self.db, self.current_user, payload.integration_id):
                 raise HTTPException(status_code=404, detail="Integration not found")
         self._assert_site_in_org(payload.site_id)
 
@@ -184,8 +168,7 @@ class DeviceService:
         if "site_id" in data:
             self._assert_site_in_org(data["site_id"])
         if "integration_id" in data and data["integration_id"] is not None:
-            new_integration = self.db.get(Integration, data["integration_id"])
-            if not new_integration or new_integration.organization_id != self.current_user.organization_id:
+            if not ve_integracion(self.db, self.current_user, data["integration_id"]):
                 raise HTTPException(status_code=404, detail="Integration not found")
 
         for field, value in data.items():
@@ -208,15 +191,7 @@ class DeviceService:
         if not device:
             raise HTTPException(status_code=404, detail="Device not found")
 
-        integration = self.db.get(Integration, device.integration_id) if device.integration_id else None
-        site = self.db.get(ClientSite, device.site_id) if device.site_id else None
-        org_allowed = False
-        if integration and integration.organization_id == self.current_user.organization_id:
-            org_allowed = True
-        elif site and site.client and site.client.organization_id == self.current_user.organization_id:
-            org_allowed = True
-        if not org_allowed:
-            raise HTTPException(status_code=404, detail="Device not found")
+        self._assert_same_org(device)
 
         if device.status == _RETIRED_STATUS:
             raise HTTPException(status_code=409, detail="Device is already retired")

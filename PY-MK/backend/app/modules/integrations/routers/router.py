@@ -4,6 +4,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.common.alcance import clientes_visibles, ve_integracion
 from app.common.deps.auth import CurrentUser, require_roles
 from app.common.deps.database import get_db
 from app.db.models.client import Client
@@ -53,6 +54,8 @@ def list_integrations(
         stmt = select(Integration).where(
             Integration.organization_id == current_user.organization_id
         )
+        if current_user.role == RoleCode.COLLABORATOR.value:
+            stmt = stmt.where(Integration.client_id.in_(clientes_visibles(current_user)))
         if client_id:
             stmt = stmt.where(Integration.client_id == client_id)
     return [IntegrationRead.model_validate(item) for item in db.scalars(stmt).all()]
@@ -131,7 +134,7 @@ def get_integration(
         )
         if not profile or integration.client_id != profile.client_id:
             raise HTTPException(status_code=404, detail="Integration not found")
-    elif integration.organization_id != current_user.organization_id:
+    elif not ve_integracion(db, current_user, integration_id):
         raise HTTPException(status_code=404, detail="Integration not found")
 
     return IntegrationRead.model_validate(integration)
@@ -202,7 +205,7 @@ def collect_integration_data(
     integration = Repository(db).get_by_id(Integration, integration_id)
     if not integration:
         raise HTTPException(status_code=404, detail="Integration not found")
-    if integration.organization_id != current_user.organization_id:
+    if not ve_integracion(db, current_user, integration_id):
         raise HTTPException(status_code=404, detail="Integration not found")
 
     result = simulate_connector_test(integration.connector_type, integration.base_url)

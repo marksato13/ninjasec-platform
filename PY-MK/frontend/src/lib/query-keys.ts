@@ -77,6 +77,9 @@ export const QK = {
   // Menus editables por rol
   navMe:           ()                          => ["nav", "me"]                  as const,
   navConfig:       ()                          => ["nav", "config"]              as const,
+  businessLines:   ()                          => ["business-lines"]             as const,
+  businessLinesAccess: ()                      => ["business-lines-access"]      as const,
+  businessLinesScope: (id: number)             => ["business-lines-scope", id]   as const,
 
   // Formacion
   studyPlans:      ()                          => ["study", "plans"]           as const,
@@ -145,6 +148,11 @@ export const QK = {
   quote:           (id: number)                => ["quotes", id]                  as const,
   workOrders:      ()                          => ["work-orders"]                 as const,
   workOrder:       (id: number)                => ["work-orders", id]             as const,
+
+  niveles:          ()                         => ["growth", "levels"]            as const,
+  miProgreso:       ()                         => ["growth", "me"]                as const,
+  progresoEquipo:   ()                         => ["growth", "team"]              as const,
+  tareasPorValidar: ()                         => ["growth", "pending-tasks"]     as const,
 
   // Claves raíz para invalidar por prefijo
   ticketsAll: () => ["tickets"] as const,

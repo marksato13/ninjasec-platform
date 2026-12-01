@@ -59,6 +59,12 @@ def test_flujo_completo_hasta_tareas(db, http_client, seed_data, admin_token, co
     tid = r.json()["id"]
     assert r.json()["kind"] == "cambio" and r.json()["system_id"] == sistema.id
 
+    # Un colaborador sin trabajo con ese cliente no llega al ticket: se lo asigna el admin.
+    assert http_client.post(f"{URL}/{tid}/estimate", json={"hours": 1},
+                            headers=_auth(collaborator_token)).status_code == 404
+    assert http_client.patch(f"{URL}/{tid}", json={"assigned_to": _colaborador(db).id},
+                             headers=_auth(admin_token)).status_code == 200
+
     # Sin estimación no se decide; el colaborador estima.
     assert http_client.post(f"{URL}/{tid}/client-decision", json={"decision": "approved"},
                             headers=_auth(token)).status_code == 409

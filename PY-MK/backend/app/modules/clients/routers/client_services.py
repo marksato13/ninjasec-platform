@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.common.alcance import clientes_visibles
 from app.common.deps.auth import CurrentUser, require_roles
 from app.common.deps.database import get_db
 from app.db.models.client import Client
@@ -48,7 +49,7 @@ def list_client_services(
     stmt = (
         select(ClientService)
         .join(Client, ClientService.client_id == Client.id)
-        .where(Client.organization_id == current_user.organization_id)
+        .where(Client.id.in_(clientes_visibles(current_user)))
     )
     if client_id:
         stmt = stmt.where(ClientService.client_id == client_id)

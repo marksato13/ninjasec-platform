@@ -7,6 +7,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.common.alcance import clientes_visibles, ve_cliente
 from app.db.models.client import Client
 from app.db.models.client_profile import ClientProfile
 from app.db.models.device import Device
@@ -43,9 +44,7 @@ class ClientService:
                 return []
             stmt = select(Client).where(Client.id == profile.client_id)
         else:
-            stmt = select(Client).where(
-                Client.organization_id == self.current_user.organization_id
-            )
+            stmt = select(Client).where(Client.id.in_(clientes_visibles(self.current_user)))
         clients = list(self.db.scalars(stmt).all())
         self._enrich_counts(clients)
         return clients
@@ -84,7 +83,7 @@ class ClientService:
             profile = self._client_profile()
             if not profile or profile.client_id != client_id:
                 raise HTTPException(status_code=404, detail="Client not found")
-        elif client.organization_id != self.current_user.organization_id:
+        elif not ve_cliente(self.db, self.current_user, client_id):
             raise HTTPException(status_code=404, detail="Client not found")
         return client
 
