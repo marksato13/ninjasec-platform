@@ -217,7 +217,7 @@ def test_solo_admins(http_client, e):
 
 def test_con_lineas_no_ensena_el_proyecto_de_otra(db, http_client, e):
     a, b, _ = e.p
-    _rel(http_client, e, a, b)
+    n = _rel(http_client, e, a, b).json()["id"]
     x = uuid4().hex[:6]
     l1, l2 = (BusinessLine(organization_id=e.org, code=f"{n}{x}", name=n) for n in "ab")
     db.add_all([l1, l2])
@@ -226,5 +226,6 @@ def test_con_lineas_no_ensena_el_proyecto_de_otra(db, http_client, e):
     db.get(Project, a).line_id, db.get(Project, b).line_id = l1.id, l2.id
     db.commit()
     assert _ver(http_client, e, a) == []
+    assert http_client.delete(f"{API}/projects/{a}/links/{n}", headers=e.adm).status_code == 404
     assert len(_ver(http_client, e, a, e.h[RoleCode.SUPER_ADMIN])) == 1
     assert _rel(http_client, e, a, b, "related").status_code == 404
