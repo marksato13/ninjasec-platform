@@ -29,21 +29,26 @@ from app.db.models.work_order import WorkOrder
 _ADMINS = (RoleCode.SUPER_ADMIN.value, RoleCode.ADMIN.value)
 
 
+def trabajo_por_cliente(user_id: int) -> dict[str, Select]:
+    """Qué trabajo da acceso a un cliente: por cada motivo, los ids de cliente."""
+    return {
+        "proyecto": select(Project.client_id)
+        .join(ProjectMember, ProjectMember.project_id == Project.id)
+        .where(ProjectMember.user_id == user_id, Project.client_id.is_not(None)),
+        "orden": select(WorkOrder.client_id).where(WorkOrder.assigned_to == user_id),
+        "ticket": select(SupportTicket.client_id).where(SupportTicket.assigned_to == user_id),
+        "revision": select(SecurityReview.client_id).where(SecurityReview.reviewer_user_id == user_id),
+        "auditoria": select(Audit.client_id).where(Audit.lead_auditor_id == user_id),
+    }
+
+
 def clientes_visibles(user) -> Select:
     """SELECT de los ids de cliente que puede ver. Para usar con `in_()`."""
     q = select(Client.id).where(Client.organization_id == user.organization_id)
     if user.role in _ADMINS:
         return q
     if user.role == RoleCode.COLLABORATOR.value:
-        return q.where(or_(
-            Client.id.in_(select(Project.client_id)
-                          .join(ProjectMember, ProjectMember.project_id == Project.id)
-                          .where(ProjectMember.user_id == user.id, Project.client_id.is_not(None))),
-            Client.id.in_(select(WorkOrder.client_id).where(WorkOrder.assigned_to == user.id)),
-            Client.id.in_(select(SupportTicket.client_id).where(SupportTicket.assigned_to == user.id)),
-            Client.id.in_(select(SecurityReview.client_id).where(SecurityReview.reviewer_user_id == user.id)),
-            Client.id.in_(select(Audit.client_id).where(Audit.lead_auditor_id == user.id)),
-        ))
+        return q.where(or_(*(Client.id.in_(s) for s in trabajo_por_cliente(user.id).values())))
     return q.where(Client.id.in_(select(ClientProfile.client_id).where(ClientProfile.user_id == user.id)))
 
 

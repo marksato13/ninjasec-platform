@@ -24,6 +24,19 @@ export type AccesoLinea = {
   line_ids: number[];
 };
 
+export type MotivoAlcance = "proyecto" | "orden" | "ticket" | "revision" | "auditoria";
+
+export type AlcanceUsuario = {
+  user_id: number;
+  /** Los admins ven todos los clientes; la lista solo se llena para un colaborador. */
+  all_clients: boolean;
+  clients: { id: number; company_name: string; reasons: MotivoAlcance[] }[];
+};
+
+export async function getAlcanceUsuario(userId: number): Promise<AlcanceUsuario> {
+  return request<AlcanceUsuario>(`/business-lines/access/${userId}/clients`);
+}
+
 export async function getLineas(): Promise<LineaNegocio[]> {
   return request<LineaNegocio[]>("/business-lines/");
 }
