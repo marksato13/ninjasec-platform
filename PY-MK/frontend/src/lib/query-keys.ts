@@ -154,6 +154,9 @@ export const QK = {
   progresoEquipo:   ()                         => ["growth", "team"]              as const,
   tareasPorValidar: ()                         => ["growth", "pending-tasks"]     as const,
 
+  solutions:        ()                         => ["solutions"]                   as const,
+  relatedProjects:  (id: number)               => ["solutions", "related", id]    as const,
+
   // Claves raíz para invalidar por prefijo
   ticketsAll: () => ["tickets"] as const,
   workWindowsAll: () => ["work-windows"] as const,

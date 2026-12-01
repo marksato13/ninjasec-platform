@@ -41,6 +41,7 @@ from app.modules.work_windows.routers.router import router as work_windows_route
 from app.modules.users.routers.router import router as users_router
 from app.modules.business_lines.router import router as business_lines_router
 from app.modules.growth.router import router as growth_router
+from app.modules.solutions.router import router as solutions_router
 from app.modules.navigation.router import router as navigation_router
 from app.modules.study.router import router as study_router
 from app.modules.tracking.router import router as tracking_router
@@ -87,6 +88,7 @@ _registrar(users_router)
 _registrar(navigation_router)
 _registrar(business_lines_router)
 _registrar(growth_router)
+_registrar(solutions_router)
 _registrar(study_router)
 _registrar(tracking_router)
 _registrar(payments_router)
