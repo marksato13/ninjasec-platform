@@ -9,6 +9,7 @@ import { askReason, notifyError, notifySuccess } from "@/lib/alerts";
 import { QK } from "@/lib/query-keys";
 import { ORDEN } from "@/components/ordenes/etiquetas";
 import { DatosDeOrden, Historial, Insignia } from "@/components/ordenes/piezas";
+import { WorkOrderProjects } from "@/components/ordenes/work-order-projects";
 import { fechaCorta, mensajeError } from "@/components/ninja-dev/etiquetas";
 import { Modal } from "@/components/ui/modal";
 import s from "@/components/ordenes/ordenes.module.css";
@@ -22,6 +23,7 @@ function Detalle({ id }: { id: number }) {
   return (
     <div style={{ display: "grid", gap: 14 }}>
       <DatosDeOrden o={o} />
+      <WorkOrderProjects orderId={o.id} clientId={o.client_id} />
       <Historial eventos={o.events} de={ORDEN} />
     </div>
   );

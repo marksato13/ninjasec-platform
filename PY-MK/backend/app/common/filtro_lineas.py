@@ -109,6 +109,7 @@ POR_PERSONA = frozenset({
 ESPECIALES = frozenset({
     "clients", "client_systems", "client_services", "service_requests", "devices", "work_events", "audit_logs",
     "study_progress", "risk_threats", "risk_vulnerabilities", "project_links",
+    "work_order_projects",
 })
 
 # Sin línea: solo para quien lo ve todo.
@@ -196,6 +197,8 @@ class Limite:
                        c("work_order_id").in_(self._ids("work_orders")))
         if tabla == "project_links":
             return and_(c("from_project_id").in_(self._ids("projects")), c("to_project_id").in_(self._ids("projects")))
+        if tabla == "work_order_projects":
+            return and_(c("work_order_id").in_(self._ids("work_orders")), c("project_id").in_(self._ids("projects")))
         if tabla == "audit_logs":
             return c("user_id") == self.user_id
         if tabla == "study_progress":

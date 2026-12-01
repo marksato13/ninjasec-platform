@@ -7,6 +7,7 @@ import { EquipoCertificado } from "@/components/formacion/equipo-certificado";
 import { HitosDePago } from "@/components/tracking/hitos-de-pago";
 import { SeguimientoVista } from "@/components/tracking/seguimiento-vista";
 import { Evidencias } from "@/components/proyectos/evidencias";
+import { ProjectWorkOrders } from "@/components/ordenes/project-work-orders";
 import { Requisitos } from "@/components/requisitos/requisitos";
 import { PruebasAceptacion } from "@/components/uat/pruebas-aceptacion";
 
@@ -26,6 +27,7 @@ export default function PortalProyectoPage() {
         <Link className="button button-ghost" href="/portal/projects">Volver a mis proyectos</Link>
       </div>
       <SeguimientoVista proyectoId={id} modo="cliente" />
+      <ProjectWorkOrders projectId={id} portal />
       <Requisitos projectId={id} modo="cliente" />
       <Evidencias projectId={id} modo="cliente" />
       <PruebasAceptacion projectId={id} modo="cliente" />
