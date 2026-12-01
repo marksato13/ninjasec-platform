@@ -55,7 +55,7 @@ def _org_con_datos(db: Session, nombre: str, org: Organization | None = None) ->
     )
     db.add(hallazgo)
     db.commit()
-    return {"org": org, "sede": sede, "equipo": equipo, "revision": revision, "hallazgo": hallazgo}
+    return {"org": org, "sede": sede, "integracion": integracion, "equipo": equipo, "revision": revision, "hallazgo": hallazgo}
 
 
 @pytest.fixture
