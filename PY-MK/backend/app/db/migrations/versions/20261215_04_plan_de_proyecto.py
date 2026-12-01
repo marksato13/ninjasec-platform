@@ -26,6 +26,7 @@ def upgrade() -> None:
         sa.Column("template_version_id", sa.Integer(), sa.ForeignKey("workflow_template_versions.id"), nullable=True),
         sa.Column("revision", sa.Integer(), nullable=False),
         sa.Column("formality_level", sa.String(8), nullable=False),
+        sa.Column("edit_version", sa.Integer(), nullable=False),
         sa.Column("status", sa.String(12), nullable=False),
         sa.Column("created_by", sa.Integer(), sa.ForeignKey("users.id"), nullable=True),
         sa.Column("approved_by", sa.Integer(), sa.ForeignKey("users.id"), nullable=True),

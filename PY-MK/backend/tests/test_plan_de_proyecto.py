@@ -7,12 +7,14 @@ from uuid import uuid4
 import pytest
 from sqlalchemy import select
 
+from app.db.models.audit_log import AuditLog
 from app.db.models.doc_type import DocType
 from app.db.models.project import Project
 from app.db.models.project_doc import ProjectDoc
 from app.db.models.project_member import ProjectMember
 from app.db.models.project_tracking import ProjectUpdate
 from app.db.models.user import User
+from app.modules.docs.plantillas import TIPOS_COMERCIALES
 from tests.conftest import API
 from tests.test_repositorios_de_proyecto import _con_proyecto
 
@@ -53,9 +55,26 @@ def _plantilla(c, e, formality="media", **datos):
 def _aprobado(c, e, formality="media"):
     r = c.post(f"{e.plan}/draft", json={"template_version_id": _plantilla(c, e, formality)}, headers=e.h["dev"])
     assert r.status_code == 201, r.text
-    r = c.post(f"{e.plan}/draft/approve", headers=e.h["dev"])
+    r = _aprobar(c, e)
     assert r.status_code == 200, r.text
     return r.json()
+
+
+def _version(c, e):
+    return c.get(e.plan, headers=e.h["sup"]).json()["draft"]["edit_version"]
+
+
+def _aprobar(c, e):
+    return c.post(f"{e.plan}/draft/approve", json={"edit_version": _version(c, e)}, headers=e.h["dev"])
+
+
+def _editar(c, e, steps, formality="basica", version=None):
+    return c.put(f"{e.plan}/draft", headers=e.h["dev"], json={
+        "edit_version": version or _version(c, e), "formality_level": formality, "steps": steps})
+
+
+def _campos(pasos):
+    return [{c: s[c] for c in ("id", "title", "phase", "required", "closure_rule", "evidence")} for s in pasos]
 
 
 def _estado(c, e, paso, quien="dev", **datos):
@@ -79,9 +98,9 @@ def test_de_la_plantilla_al_plan(http_client, e):
     # Una versión nueva de la plantilla no toca este plan.
     t = v["approved"]["template_version_id"]
     n = http_client.post(f"{API}/workflow-templates/{t}/versions", headers=e.h["sup"]).json()["id"]
-    http_client.put(f"{API}/workflow-templates/{n}", headers=e.h["sup"], json={
-        "name": "Otro", "formality": "alta", "steps": [{**PASOS[0], "title": "Cambiado"}]})
-    http_client.post(f"{API}/workflow-templates/{n}/publish", headers=e.h["sup"])
+    assert http_client.put(f"{API}/workflow-templates/{n}", headers=e.h["sup"], json={
+        "name": "Otro", "formality": "alta", "steps": [{**PASOS[0], "title": "Cambiado"}]}).status_code == 200
+    assert http_client.post(f"{API}/workflow-templates/{n}/publish", headers=e.h["sup"]).status_code == 200
     assert http_client.get(e.plan, headers=e.h["dev"]).json()["approved"] == v["approved"]
 
 
@@ -95,7 +114,7 @@ def test_que_plantillas_valen(http_client, db, e):
     assert http_client.post(f"{e.plan}/draft", json={}, headers=e.h["dev"]).status_code == 201
     assert http_client.post(f"{e.plan}/draft", json={}, headers=e.h["dev"]).status_code == 409
     # Vacío no se aprueba.
-    assert http_client.post(f"{e.plan}/draft/approve", headers=e.h["dev"]).status_code == 409
+    assert _aprobar(http_client, e).status_code == 409
     assert http_client.delete(f"{e.plan}/draft", headers=e.h["dev"]).json()["draft"] is None
 
 
@@ -154,8 +173,9 @@ def test_responsable_y_permisos(http_client, db, e):
         assert _estado_con(http_client, e, dos, h) == espera
     for h, espera in ((e.h["colab"], 403), (e.h["sec"], 404), (otra.h["sup"], 404)):
         assert http_client.post(f"{e.plan}/draft", json={}, headers=h).status_code == espera
-        assert http_client.put(f"{e.plan}/draft", json={"formality_level": "alta", "steps": []}, headers=h).status_code == espera
-        assert http_client.post(f"{e.plan}/draft/approve", headers=h).status_code == espera
+        assert http_client.put(f"{e.plan}/draft", headers=h, json={
+            "edit_version": 1, "formality_level": "alta", "steps": []}).status_code == espera
+        assert http_client.post(f"{e.plan}/draft/approve", json={"edit_version": 1}, headers=h).status_code == espera
         assert http_client.delete(f"{e.plan}/draft", headers=h).status_code == espera
 
 
@@ -171,34 +191,81 @@ def test_revision_conserva_el_avance(http_client, e):
     d = http_client.post(f"{e.plan}/draft", json={}, headers=e.h["dev"]).json()["draft"]
     # Se cierra después de abrir el borrador: al aprobar, el avance viene igual.
     _estado(http_client, e, uno, status="done", note="Reunión hecha")
-    limpio = [{c: s[c] for c in ("id", "title", "phase", "required", "closure_rule", "evidence")} for s in d["steps"]]
-    sin = {"formality_level": "basica", "steps": limpio[1:]}
-    cambiado = {"formality_level": "basica", "steps": [{**limpio[0], "title": "Otro título"}, limpio[1]]}
-    for mal in (cambiado, sin):
-        assert http_client.put(f"{e.plan}/draft", json=mal, headers=e.h["dev"]).status_code == 200
-        assert http_client.post(f"{e.plan}/draft/approve", headers=e.h["dev"]).status_code == 409
+    _estado(http_client, e, dos, status="blocked", reason="Falta acceso")
+    limpio = _campos(d["steps"])
+    for mal in ([{**limpio[0], "title": "Otro título"}, limpio[1]], limpio[1:]):
+        assert _editar(http_client, e, mal).status_code == 200
+        assert _aprobar(http_client, e).status_code == 409
     # El paso quitado ya no está en el borrador: se descarta y se abre otro.
-    assert http_client.put(f"{e.plan}/draft", json={"formality_level": "basica", "steps": limpio}, headers=e.h["dev"]).status_code == 409
+    assert _editar(http_client, e, limpio).status_code == 409
     http_client.delete(f"{e.plan}/draft", headers=e.h["dev"])
-    d = http_client.post(f"{e.plan}/draft", json={}, headers=e.h["dev"]).json()["draft"]
-    limpio = [{c: s[c] for c in ("id", "title", "phase", "required", "closure_rule", "evidence")} for s in d["steps"]]
+    limpio = _campos(http_client.post(f"{e.plan}/draft", json={}, headers=e.h["dev"]).json()["draft"]["steps"])
     nuevo = {"title": "Entrega final", "phase": "transferencia", "closure_rule": "Acta firmada"}
-    r = http_client.put(f"{e.plan}/draft", json={"formality_level": "media", "steps": [*limpio, nuevo]}, headers=e.h["dev"])
+    r = _editar(http_client, e, [limpio[0], {**limpio[1], "closure_rule": "Se probó y se midió"}, nuevo])
     assert r.status_code == 200, r.text
-    v = http_client.post(f"{e.plan}/draft/approve", headers=e.h["dev"]).json()
-    assert [(s["title"], s["status"]) for s in v["approved"]["steps"]] == [
-        ("Primer paso", "done"), ("Segundo paso", "pending"), ("Entrega final", "pending")]
-    assert (v["approved"]["formality_level"], v["required_closed"], v["draft"]) == ("media", 1, None)
+    v = _aprobar(http_client, e).json()
+    # El bloqueo era de otra definición del paso: empieza de nuevo.
+    assert [(s["title"], s["status"], s["blocked_reason"]) for s in v["approved"]["steps"]] == [
+        ("Primer paso", "done", None), ("Segundo paso", "pending", None), ("Entrega final", "pending", None)]
+    assert (v["required_closed"], v["draft"]) == (1, None)
     # Los pasos de la revisión anterior ya no se tocan.
     assert _estado(http_client, e, dos, status="in_progress").status_code == 404
+
+
+def test_subir_la_formalidad_pide_evidencia_de_lo_cerrado(http_client, e):
+    uno = _aprobado(http_client, e, "basica")["approved"]["steps"][0]["id"]
+    _estado(http_client, e, uno, status="done", note="Reunión hecha")
+    d = http_client.post(f"{e.plan}/draft", json={}, headers=e.h["dev"]).json()["draft"]
+    assert _editar(http_client, e, _campos(d["steps"]), "media").status_code == 200
+    assert _aprobar(http_client, e).status_code == 409
+    _estado(http_client, e, uno, status="in_progress", reason="Falta el acta")
+    assert _estado(http_client, e, uno, status="done", evidence_doc_id=e.doc).status_code == 200
+    assert _aprobar(http_client, e).json()["approved"]["formality_level"] == "media"
+
+
+def test_una_copia_vieja_del_borrador_no_se_guarda(http_client, e):
+    http_client.post(f"{e.plan}/draft", json={}, headers=e.h["dev"])
+    a = {"title": "Entrega", "phase": "transferencia", "closure_rule": "Acta firmada"}
+    assert _editar(http_client, e, [a], version=1).status_code == 200
+    assert _editar(http_client, e, [], version=1).status_code == 409
+    viejo = http_client.post(f"{e.plan}/draft/approve", json={"edit_version": 1}, headers=e.h["dev"])
+    assert viejo.status_code == 409 and _aprobar(http_client, e).status_code == 200
+
+
+def test_documento_comercial_y_enlace_que_no_es_enlace(http_client, db, e):
+    uno = _aprobado(http_client, e)["approved"]["steps"][0]["id"]
+    _estado(http_client, e, uno, status="done", evidence_doc_id=e.doc)
+    nombre = sorted(TIPOS_COMERCIALES)[0]
+    tipo = db.scalar(select(DocType).where(DocType.name == nombre)) or DocType(name=nombre)
+    db.add(tipo)
+    db.flush()
+    doc = db.get(ProjectDoc, e.doc)
+    doc.doc_type_id = tipo.id
+    db.commit()
+    paso = http_client.get(e.plan, headers=e.h["colab"]).json()["approved"]["steps"][0]
+    assert (paso["status"], paso["evidence_doc_id"], paso["evidence_title"], paso["evidence_ref"]) == ("done", None, None, None)
+    assert http_client.get(e.plan, headers=e.h["dev"]).json()["approved"]["steps"][0]["evidence_doc_id"] == e.doc
+    _estado(http_client, e, uno, status="pending", reason="Otra evidencia")
+    assert _estado(http_client, e, uno, status="done", evidence_doc_id=e.doc).status_code == 422
+    vacio = db.get(ProjectDoc, e.vacio)
+    vacio.github_url = "pendiente de subir"
+    db.commit()
+    assert _estado(http_client, e, uno, status="done", evidence_doc_id=e.vacio).status_code == 422
+
+
+def test_motivo_largo_cabe_en_la_auditoria(http_client, db, e):
+    uno = _aprobado(http_client, e)["approved"]["steps"][0]["id"]
+    assert _estado(http_client, e, uno, status="blocked", reason="ñ\n\"" * 160).status_code == 200
+    largos = db.scalars(select(AuditLog.metadata_json).where(AuditLog.organization_id == e.org)
+                        .execution_options(todas_las_lineas=True)).all()
+    assert all(len(m or "") <= 1000 for m in largos)
 
 
 def test_el_borrador_sigue_las_fases(http_client, e):
     http_client.post(f"{e.plan}/draft", json={}, headers=e.h["dev"])
     a = {"title": "Entrega", "phase": "transferencia", "closure_rule": "Acta firmada"}
     for mal in ([a, {**a, "phase": "diagnostico"}], [{**a, "phase": "otra"}]):
-        r = http_client.put(f"{e.plan}/draft", json={"formality_level": "media", "steps": mal}, headers=e.h["dev"])
-        assert r.status_code == 422
+        assert _editar(http_client, e, mal).status_code == 422
 
 
 def test_con_plan_no_se_borra_el_proyecto(http_client, db, e):

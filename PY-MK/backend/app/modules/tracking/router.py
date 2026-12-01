@@ -301,6 +301,9 @@ def cambiar_fase(project_id: int, payload: FaseIn, user: CurrentUser = Depends(g
     if not fases.es_valida(payload.phase):
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY,
                             f"Fase desconocida. Las validas son: {', '.join(fases.CLAVES)}.")
+    # Mismo bloqueo que el plan: si alguien lo aprueba a la vez, se espera y se vuelve a mirar.
+    db.execute(select(Project.id).where(Project.id == p.id).with_for_update())
+    db.refresh(p)
     if payload.phase != p.phase:
         if plan_aprobado(db, p.id):
             raise HTTPException(status.HTTP_409_CONFLICT, "La fase la lleva el plan: cierra o reabre sus pasos")

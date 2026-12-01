@@ -27,6 +27,7 @@ from app.common.deps.auth import CurrentUser, require_roles
 from app.common.deps.database import get_db
 from app.core import fases
 from app.core.time_utils import utcnow
+from app.db.models.doc_type import DocType
 from app.db.models.enums import RoleCode
 from app.db.models.project import Project
 from app.db.models.project_doc import ProjectDoc
@@ -37,6 +38,7 @@ from app.db.models.service import Service
 from app.db.models.user import User
 from app.db.models.workflow_template import WorkflowTemplateStep, WorkflowTemplateVersion
 from app.modules.audit.services.audit_service import AuditService
+from app.modules.docs.plantillas import TIPOS_COMERCIALES
 
 router = APIRouter(prefix="/projects", tags=["project-plan"])
 
@@ -75,6 +77,7 @@ class PasoIn(BaseModel):
 class BorradorIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
+    edit_version: int
     formality_level: Literal["basica", "media", "alta"]
     steps: list[PasoIn] = Field(max_length=80)
 
@@ -87,6 +90,12 @@ class BorradorIn(BaseModel):
         if orden != sorted(orden):
             raise ValueError("Los pasos deben seguir el orden de las fases")
         return self
+
+
+class AprobarIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    edit_version: int
 
 
 class AbrirIn(BaseModel):
@@ -139,6 +148,7 @@ class PlanOut(BaseModel):
     id: int
     revision: int
     formality_level: str
+    edit_version: int
     status: str
     template_version_id: int | None
     approved_at: datetime | None
@@ -202,15 +212,25 @@ def _exige_documento(plan: ProjectPlan, paso: ProjectPlanStep) -> bool:
     return plan.formality_level != "basica" and paso.required
 
 
-def _plan_out(db: Session, plan: ProjectPlan | None) -> PlanOut | None:
+def _referencia(doc: ProjectDoc) -> str | None:
+    enlaces = (u for u in (doc.github_url, doc.file_url) if u and u.startswith(("https://", "http://")))
+    return doc.file_key or next(enlaces, None)
+
+
+def _plan_out(db: Session, plan: ProjectPlan | None, admin: bool) -> PlanOut | None:
     if plan is None:
         return None
     pasos = [PasoOut.model_validate(s) for s in _pasos(db, plan)]
     nombres = dict(db.execute(select(User.id, User.full_name).where(User.id.in_({s.owner_user_id for s in pasos}))).all())
-    docs = dict(db.execute(select(ProjectDoc.id, ProjectDoc.title).where(
-        ProjectDoc.id.in_({s.evidence_doc_id for s in pasos}))).all())
+    docs = {d: (titulo, tipo) for d, titulo, tipo in db.execute(
+        select(ProjectDoc.id, ProjectDoc.title, DocType.name).join(DocType, DocType.id == ProjectDoc.doc_type_id)
+        .where(ProjectDoc.id.in_({s.evidence_doc_id for s in pasos})))}
     for s in pasos:
-        s.owner_name, s.evidence_title = nombres.get(s.owner_user_id), docs.get(s.evidence_doc_id)
+        titulo, tipo = docs.get(s.evidence_doc_id, (None, None))
+        s.owner_name, s.evidence_title = nombres.get(s.owner_user_id), titulo
+        if not admin and tipo in TIPOS_COMERCIALES:
+            # Pudo volverse comercial después de cerrar el paso.
+            s.evidence_doc_id = s.evidence_title = s.evidence_ref = None
     campos = [c for c in PlanOut.model_fields if c != "steps"]
     return PlanOut(**{c: getattr(plan, c) for c in campos}, steps=pasos)
 
@@ -218,7 +238,7 @@ def _plan_out(db: Session, plan: ProjectPlan | None) -> PlanOut | None:
 def _vista(db: Session, user: CurrentUser, p: Project) -> VistaOut:
     admin = user.role in _ADMINS
     aprobado = _plan(db, p, "approved")
-    salida = _plan_out(db, aprobado)
+    salida = _plan_out(db, aprobado, admin)
     accion = None
     obligatorios = [s for s in salida.steps if s.required] if salida else []
     abierto = next((s for s in salida.steps if s.status not in CERRADOS), None) if salida else None
@@ -232,7 +252,7 @@ def _vista(db: Session, user: CurrentUser, p: Project) -> VistaOut:
             overdue=abierto.due_at is not None and abierto.due_at < utcnow().date(),
             blocked_reason=abierto.blocked_reason, closure_rule=abierto.closure_rule, missing=falta)
     return VistaOut(
-        can_manage=admin, phase=p.phase, approved=salida, draft=_plan_out(db, _plan(db, p, "draft")) if admin else None,
+        can_manage=admin, phase=p.phase, approved=salida, draft=_plan_out(db, _plan(db, p, "draft"), admin) if admin else None,
         next_action=accion, required_total=len(obligatorios),
         required_closed=sum(1 for s in obligatorios if s.status in CERRADOS))
 
@@ -241,8 +261,14 @@ def _auditar(db: Session, user: CurrentUser, p: Project, accion: str, **datos) -
     """record() hace el commit: el cambio y su auditoría se guardan juntos. La respuesta se arma antes."""
     db.flush()
     salida = _vista(db, user, p)
+    for corte in (500, 250, 50):
+        # La columna de auditoría guarda 1000 caracteres; el texto completo queda en el paso.
+        texto = json.dumps({"project_id": p.id, **{k: v[:corte] if isinstance(v, str) else v for k, v in datos.items()}},
+                           ensure_ascii=False)
+        if len(texto) <= 1000:
+            break
     AuditService(db).record(user.organization_id, f"project_plan.{accion}", "project_plans", str(p.id), user.id,
-                            metadata_json=json.dumps({"project_id": p.id, **datos}))
+                            metadata_json=texto)
     return salida
 
 
@@ -262,10 +288,12 @@ def _ajustar_fase(db: Session, user: CurrentUser, p: Project, plan: ProjectPlan)
             title=f"Pasamos a: {fases.ROTULOS[fases.linea_de(categoria)][fase][0]}", visible_to_client=True))
 
 
-def _borrador(db: Session, p: Project) -> ProjectPlan:
+def _borrador(db: Session, p: Project, edit_version: int | None = None) -> ProjectPlan:
     plan = _plan(db, p, "draft")
     if plan is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No hay borrador")
+    if edit_version is not None and edit_version != plan.edit_version:
+        raise HTTPException(status.HTTP_409_CONFLICT, "El borrador cambió: vuelve a abrirlo")
     return plan
 
 
@@ -323,11 +351,12 @@ def abrir(project_id: int, payload: AbrirIn, user: CurrentUser = Depends(_ADMIN)
 @router.put("/{project_id}/plan/draft", response_model=VistaOut)
 def editar(project_id: int, payload: BorradorIn, user: CurrentUser = Depends(_ADMIN), db: Session = Depends(get_db)):
     p = _proyecto(db, user, project_id, bloquear=True)
-    plan = _borrador(db, p)
+    plan = _borrador(db, p, payload.edit_version)
     hay = {s.id: s for s in _pasos(db, plan)}
     if not {s.id for s in payload.steps if s.id is not None} <= set(hay):
         raise HTTPException(status.HTTP_409_CONFLICT, "El borrador cambió: vuelve a abrirlo")
     plan.formality_level = payload.formality_level
+    plan.edit_version += 1
     for n, dato in enumerate(payload.steps, 1):
         paso = hay.pop(dato.id) if dato.id is not None else ProjectPlanStep(
             organization_id=p.organization_id, plan_id=plan.id, status="pending")
@@ -351,9 +380,9 @@ def quitar(project_id: int, user: CurrentUser = Depends(_ADMIN), db: Session = D
 
 
 @router.post("/{project_id}/plan/draft/approve", response_model=VistaOut)
-def aprobar(project_id: int, user: CurrentUser = Depends(_ADMIN), db: Session = Depends(get_db)):
+def aprobar(project_id: int, payload: AprobarIn, user: CurrentUser = Depends(_ADMIN), db: Session = Depends(get_db)):
     p = _proyecto(db, user, project_id, bloquear=True)
-    plan = _borrador(db, p)
+    plan = _borrador(db, p, payload.edit_version)
     pasos = _pasos(db, plan)
     if not any(s.required for s in pasos):
         raise HTTPException(status.HTTP_409_CONFLICT, "Añade al menos un paso obligatorio antes de aprobar")
@@ -364,9 +393,13 @@ def aprobar(project_id: int, user: CurrentUser = Depends(_ADMIN), db: Session = 
         paso = por_origen.get(viejo.id)
         if viejo.status in CERRADOS and (paso is None or any(getattr(paso, c) != getattr(viejo, c) for c in _CONTENIDO)):
             raise HTTPException(status.HTTP_409_CONFLICT, f"«{viejo.title}» ya está cerrado: no se quita ni se cambia")
+        if viejo.status == "done" and _exige_documento(plan, paso) and not viejo.evidence_ref:
+            raise HTTPException(status.HTTP_409_CONFLICT, f"«{viejo.title}» se cerró sin documento: reábrelo y ciérralo con evidencia")
         if paso is not None:
-            # El avance se toma ahora: pudo cambiar desde que se abrió el borrador.
-            for c in _AVANCE:
+            # El avance se toma ahora: pudo cambiar desde que se abrió el borrador. Si el paso
+            # pide otra cosa, empieza de nuevo y solo conserva responsable y fecha.
+            otro = any(getattr(paso, c) != getattr(viejo, c) for c in ("title", "closure_rule", "evidence"))
+            for c in ("owner_user_id", "due_at") if otro else _AVANCE:
                 setattr(paso, c, getattr(viejo, c))
     if anterior:
         anterior.status = "superseded"
@@ -414,7 +447,9 @@ def cambiar_estado(project_id: int, paso_id: int, payload: EstadoIn, user: Curre
                 ProjectDoc.id == payload.evidence_doc_id, ProjectDoc.project_id == p.id, ProjectDoc.enabled.is_(True)))
             if doc is None:
                 raise HTTPException(status.HTTP_404_NOT_FOUND, "Documento no encontrado en este proyecto")
-            ref = doc.file_key or doc.github_url or doc.file_url
+            if db.scalar(select(DocType.name).where(DocType.id == doc.doc_type_id)) in TIPOS_COMERCIALES:
+                raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Un documento comercial no sirve de evidencia: el equipo no lo ve")
+            ref = _referencia(doc)
         if _exige_documento(plan, paso) and not ref:
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Para cerrar este paso elige un documento con archivo o enlace")
         if doc is None and not payload.note:

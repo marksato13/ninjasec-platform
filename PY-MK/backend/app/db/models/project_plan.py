@@ -29,6 +29,8 @@ class ProjectPlan(Base):
     template_version_id: Mapped[int | None] = mapped_column(ForeignKey("workflow_template_versions.id"), nullable=True)
     revision: Mapped[int] = mapped_column(Integer, nullable=False)
     formality_level: Mapped[str] = mapped_column(String(8), nullable=False)
+    # Sube con cada cambio del borrador: quien guarda o aprueba una copia vieja recibe 409.
+    edit_version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     status: Mapped[str] = mapped_column(String(12), nullable=False, default="draft")
     created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
     approved_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)

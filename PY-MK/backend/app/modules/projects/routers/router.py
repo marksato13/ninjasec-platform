@@ -299,6 +299,7 @@ def delete_project(
         raise HTTPException(status_code=404, detail="Project not found")
     if not gestiona(db, project):
         raise HTTPException(status_code=403, detail="Solo lo elimina quien lleva la línea del proyecto")
+    db.execute(select(Project.id).where(Project.id == project.id).with_for_update())
     tablas = Base.metadata.tables
     con = [nombre for t, nombre in _CON_DATOS.items()
            if db.execute(select(tablas[t].c.project_id).where(tablas[t].c.project_id == project.id).limit(1)).first()]
