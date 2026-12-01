@@ -102,10 +102,10 @@ def list_work_order_projects(order_id: int, srv: WorkOrderService = Depends(_srv
     return srv.list_order_projects(order_id)
 
 
-@work_orders_router.put("/{order_id}/projects", response_model=list[sc.WorkOrderProjectOut],
-                        dependencies=[Depends(_admin)])
-def set_work_order_projects(order_id: int, payload: sc.WorkOrderProjectsIn, srv: WorkOrderService = Depends(_srv)):
-    return srv.set_order_projects(order_id, payload)
+@work_orders_router.patch("/{order_id}/projects", response_model=list[sc.WorkOrderProjectOut],
+                          dependencies=[Depends(_admin)])
+def change_work_order_projects(order_id: int, payload: sc.WorkOrderProjectsIn, srv: WorkOrderService = Depends(_srv)):
+    return srv.change_order_projects(order_id, payload)
 
 
 @work_orders_router.post("/{order_id}/assign", response_model=sc.WorkOrderTeamDetailOut,

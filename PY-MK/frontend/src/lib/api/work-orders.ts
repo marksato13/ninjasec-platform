@@ -71,8 +71,8 @@ export const getProjectWorkOrders = (projectId: number, signal?: AbortSignal) =>
 export const getWorkOrder = (id: number) => request<OrdenDetalle>(`/work-orders/${id}`);
 export const getWorkOrderProjects = (id: number, signal?: AbortSignal) =>
   request<WorkOrderProject[]>(`/work-orders/${id}/projects`, { signal });
-export const setWorkOrderProjects = (id: number, projectIds: number[]) =>
-  enviar<WorkOrderProject[]>(`/work-orders/${id}/projects`, { project_ids: projectIds }, "PUT");
+export const changeWorkOrderProjects = (id: number, changes: { add: number[]; remove: number[] }) =>
+  enviar<WorkOrderProject[]>(`/work-orders/${id}/projects`, changes, "PATCH");
 export const assignWorkOrder = (id: number, p: { assigned_to: number; scheduled_for: string | null }) =>
   enviar<OrdenDetalle>(`/work-orders/${id}/assign`, p);
 export const moveWorkOrder = (

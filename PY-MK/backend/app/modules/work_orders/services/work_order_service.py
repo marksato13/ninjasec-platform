@@ -42,6 +42,7 @@ from app.modules.work_orders.services.states import (
     requires_note,
 )
 
+MAX_PROYECTOS = 50
 IGV = Decimal("0.18")
 _CENT = Decimal("0.01")
 _MAX = Decimal("9999999999.99")
@@ -367,21 +368,25 @@ class WorkOrderService:
             .order_by(Project.name, Project.id))
         return [sc.WorkOrderProjectOut(id=x.id, name=x.name) for x in filas]
 
-    def set_order_projects(self, order_id: int, p: sc.WorkOrderProjectsIn) -> list[sc.WorkOrderProjectOut]:
+    def change_order_projects(self, order_id: int, p: sc.WorkOrderProjectsIn) -> list[sc.WorkOrderProjectOut]:
         o = self._order(order_id, bloquear=True)
-        pedidos = set(p.project_ids)
-        # De un admin limitado a sus líneas: solo los que ve. Los demás enlaces no se tocan.
-        actuales = {x.project_id: x for x in self.db.scalars(
-            select(WorkOrderProject).where(WorkOrderProject.work_order_id == o.id))}
-        nuevos = sorted(pedidos - set(actuales))
-        proyectos = list(self.db.scalars(
-            self._proyectos().where(Project.id.in_(nuevos)).order_by(Project.id)
-            .with_for_update(read=True).execution_options(populate_existing=True)))
-        if len(proyectos) != len(nuevos):
+        # Con su fila bloqueada, ni se borran ni cambian de línea hasta guardar.
+        proyectos = {x.id: x for x in self.db.scalars(
+            self._proyectos().where(Project.id.in_({*p.add, *p.remove})).order_by(Project.id)
+            .with_for_update(read=True).execution_options(populate_existing=True))}
+        if not set(p.add) <= set(proyectos):
             raise _no("Project")
-        if any(x.client_id != o.client_id for x in proyectos):
+        if any(proyectos[x].client_id != o.client_id for x in p.add):
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "El proyecto no es del cliente de la orden.")
-        quitados = sorted(set(actuales) - pedidos)
+        # Todos, también los que no ve: el máximo es de la orden.
+        actuales = {x.project_id: x for x in self.db.scalars(
+            select(WorkOrderProject).where(WorkOrderProject.work_order_id == o.id)
+            .execution_options(todas_las_lineas=True))}
+        nuevos = sorted(set(p.add) - set(actuales))
+        quitados = sorted(set(p.remove) & set(actuales) & set(proyectos))
+        if nuevos and len(actuales) + len(nuevos) - len(quitados) > MAX_PROYECTOS:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT,
+                                f"Una orden abarca hasta {MAX_PROYECTOS} proyectos.")
         if nuevos or quitados:
             for x in quitados:
                 self.db.delete(actuales[x])

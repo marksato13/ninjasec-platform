@@ -8,7 +8,7 @@ import { FolderOpen, Pencil } from "lucide-react";
 import { Modal } from "@/components/ui/modal";
 import { notifySuccess } from "@/lib/alerts";
 import { getProjects } from "@/lib/api/projects";
-import { getWorkOrderProjects, setWorkOrderProjects, type WorkOrderProject } from "@/lib/api/work-orders";
+import { changeWorkOrderProjects, getWorkOrderProjects, type WorkOrderProject } from "@/lib/api/work-orders";
 import { QK } from "@/lib/query-keys";
 import { ApiError } from "@/lib/session-expired";
 import { isWorkOrdersForbidden, LoadError, retryWorkOrders } from "./work-order-query-state";
@@ -86,11 +86,11 @@ function ProjectPicker({ orderId, clientId, linked, linksFailed, linksFetching, 
   const canSave = !linksFailed && !linksFetching && projects.isSuccess && !projects.isFetching && hasChanges && selected.size <= MAX_PROJECTS;
   const linksKey = QK.workOrderProjects(orderId);
   const save = useMutation({
-    mutationFn: ({ next }: { previous: number[]; next: number[] }) => setWorkOrderProjects(orderId, next),
-    onSuccess: async (updated, { previous, next }) => {
+    mutationFn: (changes: { add: number[]; remove: number[] }) => changeWorkOrderProjects(orderId, changes),
+    onSuccess: async (updated, { add, remove }) => {
       await qc.cancelQueries({ queryKey: linksKey, exact: true });
       qc.setQueryData(linksKey, updated);
-      const affected = new Set([...previous, ...next, ...updated.map(({ id }) => id)]);
+      const affected = new Set([...add, ...remove, ...updated.map(({ id }) => id)]);
       void Promise.all([
         qc.invalidateQueries({ queryKey: QK.workOrder(orderId), exact: true }),
         qc.invalidateQueries({ queryKey: linksKey, exact: true }),
@@ -100,7 +100,11 @@ function ProjectPicker({ orderId, clientId, linked, linksFailed, linksFetching, 
       notifySuccess("Proyectos guardados");
     },
     onError: (error) => {
-      if (isWorkOrdersForbidden(error)) void qc.invalidateQueries({ queryKey: linksKey, exact: true });
+      // Si algo dejó de existir o de verse, se vuelve a cargar antes de otro intento.
+      if (error instanceof ApiError && [403, 404].includes(error.status)) {
+        void qc.invalidateQueries({ queryKey: linksKey, exact: true });
+        void projects.refetch();
+      }
     },
   });
 
@@ -113,7 +117,11 @@ function ProjectPicker({ orderId, clientId, linked, linksFailed, linksFetching, 
       <Modal isOpen title="Elegir proyectos" onClose={close}>
         <form className={s.pickerForm} onSubmit={(event) => {
           event.preventDefault();
-          if (canSave && !save.isPending) save.mutate({ previous: original, next: [...selected] });
+          if (!canSave || save.isPending) return;
+          save.mutate({
+            add: [...selected].filter((id) => !original.includes(id)),
+            remove: original.filter((id) => !selected.has(id)),
+          });
         }}>
           {projects.isError ? (
             <LoadError message="No se pudo cargar la lista de proyectos del cliente." retry={() => projects.refetch()} pending={projects.isFetching} />
@@ -124,6 +132,7 @@ function ProjectPicker({ orderId, clientId, linked, linksFailed, linksFetching, 
                   <div className={s.campo}>
                     <label htmlFor={searchId}>Buscar proyectos</label>
                     <input id={searchId} className={s.projectSearch} type="search" value={search}
+                      onKeyDown={(event) => { if (event.key === "Enter") event.preventDefault(); }}
                       onChange={(event) => setSearch(event.target.value)} />
                   </div>
                 ) : null}

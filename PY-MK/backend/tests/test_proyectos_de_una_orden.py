@@ -24,8 +24,13 @@ def _proyecto(c, nombre, cliente=None, linea=None):
     return p.id
 
 
+def _cambiar(c, oid, poner=(), quitar=(), quien=None):
+    return c.h.patch(f"{API}/work-orders/{oid}/projects", json={"add": list(poner), "remove": list(quitar)},
+                     headers=quien or c.admin)
+
+
 def _poner(c, oid, ids, quien=None):
-    return c.h.put(f"{API}/work-orders/{oid}/projects", json={"project_ids": ids}, headers=quien or c.admin)
+    return _cambiar(c, oid, ids, quien=quien)
 
 
 def _ver(c, oid, quien):
@@ -45,12 +50,32 @@ def test_se_ponen_varios_se_cambian_y_queda_auditado(db, c):
     assert _ver(c, oid, c.admin) == []
     r = _poner(c, oid, [b, a, a])
     assert r.status_code == 200 and r.json() == [{"id": a, "name": "A"}, {"id": b, "name": "B"}]
-    assert [y["id"] for y in _poner(c, oid, [a, x]).json()] == [a, x]
-    _poner(c, oid, [x, a])
+    assert [y["id"] for y in _cambiar(c, oid, [x], [b]).json()] == [a, x]
+    _cambiar(c, oid, [x, a], [b])
     notas = db.scalars(select(AuditLog.metadata_json).where(
         AuditLog.organization_id == c.org, AuditLog.action == "work_order.projects_changed").order_by(AuditLog.id)).all()
     assert notas == [f'{{"added": [{a}, {b}], "removed": []}}', f'{{"added": [{x}], "removed": [{b}]}}']
-    assert _poner(c, oid, []).json() == []
+    assert _cambiar(c, oid, quitar=[a, x]).json() == []
+    assert _cambiar(c, oid, [a], [a]).status_code == 422
+
+
+def test_dos_guardados_no_se_pisan(c):
+    """Cada persona manda solo lo que cambió, aunque su pantalla esté vieja."""
+    oid = c.orden()
+    a, b, x = (_proyecto(c, n, c.cliente) for n in ("A", "B", "C"))
+    _poner(c, oid, [a])
+    _cambiar(c, oid, [b])
+    _cambiar(c, oid, [x])
+    assert _ver(c, oid, c.admin) == [a, b, x]
+
+
+def test_el_maximo_es_de_la_orden(c, monkeypatch):
+    monkeypatch.setattr("app.modules.work_orders.services.work_order_service.MAX_PROYECTOS", 2)
+    oid = c.orden()
+    a, b, x = (_proyecto(c, n, c.cliente) for n in ("A", "B", "C"))
+    assert _poner(c, oid, [a, b]).status_code == 200
+    assert _poner(c, oid, [x]).status_code == 422
+    assert _cambiar(c, oid, [x], [a]).status_code == 200
 
 
 def test_dos_ordenes_comparten_proyecto_y_se_listan_desde_el(c):
@@ -79,7 +104,7 @@ def test_otra_organizacion_recibe_404(db, http_client, c):
     for quien in (ajeno.admin, ajeno.cli, ajeno.tec, c.cli_otro, c.tec):
         assert c.get(f"/work-orders/{oid}/projects", quien).status_code == 404
         assert c.get(f"/work-orders?project_id={suyo}", quien).json() == []
-    assert _poner(c, oid, [], ajeno.admin).status_code == 404
+    assert _cambiar(c, oid, quitar=[suyo], quien=ajeno.admin).status_code == 404
     assert _poner(c, oid, [_proyecto(ajeno, "X", ajeno.cliente)]).status_code == 404
     assert _ver(c, oid, c.admin) == [suyo]
 
@@ -125,7 +150,7 @@ def test_un_admin_de_una_linea_no_toca_los_enlaces_que_no_ve(db, c):
     db.commit()
     assert _ver(c, oid, c.admin) == [a]
     assert _poner(c, oid, [a, oculto]).status_code == 404
-    assert _poner(c, oid, []).json() == []
+    assert _cambiar(c, oid, quitar=[a, oculto]).json() == []
     quedan = db.scalars(select(WorkOrderProject.project_id).where(WorkOrderProject.work_order_id == oid)
                         .execution_options(todas_las_lineas=True)).all()
     assert quedan == [oculto]
