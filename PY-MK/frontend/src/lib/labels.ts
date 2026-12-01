@@ -139,6 +139,23 @@ export const WORKFLOW_PHASE_LABELS: Record<WorkflowPhase, string> = {
   acompanamiento: "Acompañamiento",
 };
 
+export const EVIDENCE_STEPS = [
+  "levantamiento", "requisitos", "prototipo", "diseno", "codigo", "pruebas", "despliegue", "entrega",
+] as const;
+
+export type EvidenceStep = (typeof EVIDENCE_STEPS)[number];
+
+export const EVIDENCE_STEP_LABELS: Record<EvidenceStep, string> = {
+  levantamiento: "Levantamiento",
+  requisitos: "Requisitos",
+  prototipo: "Prototipo",
+  diseno: "Diseño",
+  codigo: "Código",
+  pruebas: "Pruebas",
+  despliegue: "Despliegue",
+  entrega: "Entrega",
+};
+
 export const PLAN_FORMALITIES = ["basica", "media", "alta"] as const;
 
 export const PLAN_FORMALITY_LABELS: Record<(typeof PLAN_FORMALITIES)[number], string> = {

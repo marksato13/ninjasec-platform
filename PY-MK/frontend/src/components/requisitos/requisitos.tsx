@@ -15,6 +15,7 @@ import {
   quitarBorradorRequisitos,
   quitarRequisito,
   type EstadoVersion,
+  type ProjectEvidence,
   type Requisito,
   type RequisitoInput,
   type TipoRequisito,
@@ -23,6 +24,7 @@ import {
 } from "@/lib/api";
 import { askReason, confirmAction, confirmApprove, confirmDelete, notifyError, notifySuccess } from "@/lib/alerts";
 import { QK } from "@/lib/query-keys";
+import { EvidenceLink, useProjectEvidence } from "@/components/proyectos/evidencias";
 import { Modal } from "@/components/ui/modal";
 
 /**
@@ -71,7 +73,11 @@ function Insignia({ v }: { v: VersionRequisitos }) {
   );
 }
 
-function Contenido({ v, acciones }: { v: VersionRequisitos; acciones?: (i: Requisito) => React.ReactNode }) {
+function Contenido({ v, evidenceByCode, acciones }: {
+  v: VersionRequisitos;
+  evidenceByCode: Map<string, ProjectEvidence[]>;
+  acciones?: (i: Requisito) => React.ReactNode;
+}) {
   return (
     <div style={{ display: "grid", gap: 14, minWidth: 0 }}>
       {v.summary ? <p className="doc-summary" style={texto}>{v.summary}</p> : null}
@@ -98,6 +104,13 @@ function Contenido({ v, acciones }: { v: VersionRequisitos; acciones?: (i: Requi
                 </div>
                 {i.detail ? <p className="doc-summary" style={texto}>{i.detail}</p> : null}
                 {i.source_note ? <p className="muted-small" style={texto}>Nota interna: {i.source_note}</p> : null}
+                {evidenceByCode.has(i.code) && (
+                  <ul className="m-0 flex min-w-0 list-none flex-wrap gap-x-4 p-0">
+                    {evidenceByCode.get(i.code)?.map((evidence) => (
+                      <li key={evidence.id} className="min-w-0 max-w-full"><EvidenceLink evidence={evidence} compact /></li>
+                    ))}
+                  </ul>
+                )}
                 {acciones?.(i)}
               </div>
             ))}
@@ -123,6 +136,8 @@ export function Requisitos({ projectId, modo }: { projectId: number; modo: "equi
     enabled: Number.isFinite(projectId) && projectId > 0,
   });
 
+  const evidence = useProjectEvidence(projectId, modo);
+
   // Todas las acciones devuelven la vista completa. Si fallan, se vuelve a leer:
   // lo normal es que otra persona haya enviado o respondido entre medias.
   const accion = useMutation({
@@ -130,6 +145,8 @@ export function Requisitos({ projectId, modo }: { projectId: number; modo: "equi
     onSuccess: (v, { hecho, alTerminar }) => {
       queryClient.setQueryData(clave, v);
       queryClient.invalidateQueries({ queryKey: QK.acceptanceCoverage(projectId) });
+      // Un código borrado puede volver a usarse: las evidencias guardadas apuntarían a otro requisito.
+      queryClient.resetQueries({ queryKey: QK.projectEvidence(projectId) });
       if (modo === "equipo") queryClient.invalidateQueries({ queryKey: QK.acceptance(projectId) });
       notifySuccess(hecho);
       alTerminar?.();
@@ -151,6 +168,15 @@ export function Requisitos({ projectId, modo }: { projectId: number; modo: "equi
     );
   }
   if (!vista) return null;
+
+  const evidenceByCode = new Map<string, ProjectEvidence[]>();
+  const linkedEvidence = evidence.query.isError ? [] : evidence.items ?? [];
+  for (const item of linkedEvidence) {
+    if (!item.requirement_code) continue;
+    const linked = evidenceByCode.get(item.requirement_code);
+    if (linked) linked.push(item);
+    else evidenceByCode.set(item.requirement_code, [item]);
+  }
 
   const [actual, ...anteriores] = vista.versions;
   // En el portal, un proyecto sin nada enviado no muestra la sección.
@@ -268,6 +294,7 @@ export function Requisitos({ projectId, modo }: { projectId: number; modo: "equi
 
           <Contenido
             v={actual}
+            evidenceByCode={evidenceByCode}
             acciones={escribible ? (i) => (
               <div className="panel-actions" style={{ flexWrap: "wrap" }}>
                 <button
@@ -328,7 +355,7 @@ export function Requisitos({ projectId, modo }: { projectId: number; modo: "equi
               <summary style={{ cursor: "pointer", padding: "6px 0" }}>
                 Versión {v.number} <Insignia v={v} />
               </summary>
-              <Contenido v={v} />
+              <Contenido v={v} evidenceByCode={evidenceByCode} />
             </details>
           ))}
         </div>
