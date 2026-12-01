@@ -7,6 +7,8 @@ import { ChevronLeft, ChevronRight, FileText, Mail, Phone, Plus, Target, Trendin
 import { convertLead, createLead, deleteLead, getLeads, LeadItem, updateLead, updateLeadStatus } from "@/lib/api";
 import { confirmDelete, notifyError, notifySuccess } from "@/lib/alerts";
 import { getStoredUser } from "@/lib/auth";
+import { AvisoModo } from "@/components/dashboard/chip-linea";
+import { useLineas } from "@/lib/hooks/use-lineas";
 import { Modal } from "@/components/ui/modal";
 import { GraficoBarras } from "@/components/ui/grafico-barras";
 import { QK } from "@/lib/query-keys";
@@ -72,10 +74,12 @@ export default function LeadsPipelinePage() {
   const [dragLeadId, setDragLeadId] = useState<number | null>(null);
   const [dragOverColumn, setDragOverColumn] = useState<string | null>(null);
 
-  const { data: leads = [], isLoading, error } = useQuery({
+  const { data: todos, isLoading, error } = useQuery({
     queryKey: QK.leads(),
     queryFn: () => getLeads(),
   });
+  const { modo, nombre: nombreLinea, enModo } = useLineas();
+  const leads = useMemo(() => (todos ?? []).filter((l) => enModo(l.line_id)), [todos, enModo]);
 
   async function handleMove(lead: LeadItem, toStatus: string) {
     try {
@@ -211,7 +215,7 @@ export default function LeadsPipelinePage() {
     <section className="page-stack">
       {/* Header */}
       <div className="section-heading">
-        <div><p className="eyebrow">CRM</p><h2>Posibles clientes</h2></div>
+        <div><p className="eyebrow">CRM</p><h2>Posibles clientes</h2><AvisoModo modo={modo} visibles={leads.length} total={todos?.length ?? 0} /></div>
         {isAdmin && (
           <button className="button button-primary" type="button" onClick={() => setCreateOpen(true)}>
             <Plus size={14} /> Nuevo lead
@@ -389,6 +393,8 @@ export default function LeadsPipelinePage() {
                             </span>
                           )}
                         </div>
+
+                        {nombreLinea(lead.line_id) ? <span className="tag" style={{ marginBottom: 6 }}>{nombreLinea(lead.line_id)}</span> : null}
 
                         {/* Contact info */}
                         <div style={{ display: "flex", flexDirection: "column", gap: 2, marginBottom: 8 }}>
