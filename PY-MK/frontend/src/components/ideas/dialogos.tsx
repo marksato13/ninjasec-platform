@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { Copy, FolderPlus, Plus, RotateCcw } from "lucide-react";
 
 import {
-  convertIdea, createIdea, getClients, getMisLineas, getProjectTypes, getServices, updateIdea,
+  convertIdea, createIdea, getAreas, getClients, getMisLineas, getProjectTypes, getServices, updateIdea,
   type EstadoIdea, type Idea,
 } from "@/lib/api";
 import { notifyError, notifySuccess } from "@/lib/alerts";
@@ -37,10 +37,10 @@ export function DialogoIdea({ idea, onClose }: { idea?: Idea; onClose: () => voi
   const m = useMutation({
     mutationFn: () => {
       const d = {
-        title: f.title, problem: f.problem.trim() || null, stack: f.stack.trim() || null, prompt: idea?.prompt ?? null,
+        title: f.title, problem: f.problem.trim() || null, stack: f.stack.trim() || null,
         status: f.status, line_id: num(f.line), service_id: num(f.service),
       };
-      return idea ? updateIdea(idea.id, d) : createIdea(d);
+      return idea ? updateIdea(idea.id, d) : createIdea({ ...d, prompt: null });
     },
     onSuccess: () => {
       notifySuccess("Idea guardada");
@@ -58,7 +58,7 @@ export function DialogoIdea({ idea, onClose }: { idea?: Idea; onClose: () => voi
         <label>Qué problema resuelve<textarea rows={3} maxLength={1000} value={f.problem} onChange={(e) => poner("problem", e.target.value)} /></label>
         <div className="form-grid form-grid--2">
           <label>Línea
-            <select value={f.line} required={!superAdmin && !!idea} onChange={(e) => poner("line", e.target.value)}>
+            <select value={f.line} required={!superAdmin && !!idea?.line_id} onChange={(e) => poner("line", e.target.value)}>
               <option value="">{superAdmin ? "La del servicio, o ninguna" : "Elegir sola"}</option>
               {idea?.line_id && !lineas.some((l) => l.id === idea.line_id) ? <option value={idea.line_id}>Línea actual</option> : null}
               {lineas.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
@@ -80,7 +80,7 @@ export function DialogoIdea({ idea, onClose }: { idea?: Idea; onClose: () => voi
         {linea ? (
           <div className="flex flex-wrap gap-2" role="group" aria-label={`Tecnologías sugeridas para ${linea.name}`}>
             {stackDe(linea).map((x) => (
-              <button key={x} className="button button-ghost button-sm" type="button" onClick={() => poner("stack", sumarAlStack(f.stack, x))}>
+              <button key={x} className="button button-ghost button-sm" type="button" disabled={sumarAlStack(f.stack, x).length > 500} onClick={() => poner("stack", sumarAlStack(f.stack, x))}>
                 <Plus size={12} aria-hidden="true" /> {x}
               </button>
             ))}
@@ -105,10 +105,7 @@ export function DialogoPrompt({ idea, onClose }: { idea: Idea; onClose: () => vo
   const [editado, setEditado] = useState<string | null>(idea.prompt);
   const texto = editado ?? propuesto;
   const m = useMutation({
-    mutationFn: () => updateIdea(idea.id, {
-      title: idea.title, problem: idea.problem, stack: idea.stack, status: idea.status, line_id: idea.line_id,
-      service_id: idea.service_id, prompt: editado?.trim() || null,
-    }),
+    mutationFn: () => updateIdea(idea.id, { prompt: editado?.trim() || null }),
     onSuccess: () => {
       notifySuccess("Prompt guardado");
       void qc.invalidateQueries({ queryKey: QK.ideas() });
@@ -150,12 +147,13 @@ export function DialogoConvertir({ idea, onClose }: { idea: Idea; onClose: () =>
   const router = useRouter();
   const { data: tipos = [] } = useQuery({ queryKey: QK.projectTypes(), queryFn: () => getProjectTypes() });
   const { data: servicios = [] } = useQuery({ queryKey: QK.services(), queryFn: getServices });
+  const { data: areas = [] } = useQuery({ queryKey: QK.areas(), queryFn: () => getAreas() });
   const { data: clientes = [] } = useQuery({ queryKey: QK.clients(), queryFn: () => getClients() });
-  const [f, setF] = useState({ name: idea.title, tipo: "", service: idea.service_id ? String(idea.service_id) : "", client: "" });
+  const [f, setF] = useState({ name: idea.title, tipo: "", service: idea.service_id ? String(idea.service_id) : "", area: "", client: "" });
   const poner = (k: keyof typeof f, v: string) => setF((x) => ({ ...x, [k]: v }));
   const m = useMutation({
     mutationFn: () => convertIdea(idea.id, {
-      name: f.name, project_type_id: Number(f.tipo), service_id: num(f.service), client_id: num(f.client),
+      name: f.name, project_type_id: Number(f.tipo), service_id: num(f.service), area_id: num(f.area), client_id: num(f.client),
     }),
     onSuccess: (r) => {
       notifySuccess("Proyecto creado");
@@ -182,6 +180,12 @@ export function DialogoConvertir({ idea, onClose }: { idea: Idea; onClose: () =>
             <select required value={f.service} onChange={(e) => poner("service", e.target.value)}>
               <option value="">Elige</option>
               {servicios.map((x) => <option key={x.id} value={x.id}>{x.title}</option>)}
+            </select>
+          </label>
+          <label>Área
+            <select value={f.area} onChange={(e) => poner("area", e.target.value)}>
+              <option value="">La del servicio</option>
+              {areas.filter((x) => x.is_active).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
             </select>
           </label>
           <label>Cliente

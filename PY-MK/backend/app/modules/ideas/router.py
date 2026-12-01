@@ -14,13 +14,15 @@ from datetime import datetime
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
-from sqlalchemy import select
+from pydantic import BaseModel, ConfigDict, StringConstraints, model_validator
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.common.deps.auth import CurrentUser, require_roles
 from app.common.deps.database import get_db
 from app.common.filtro_lineas import limite
+from app.common.modulos_persona import apagados
+from app.db.models.area import Area
 from app.db.models.client import Client
 from app.db.models.enums import ProjectStatus, RoleCode
 from app.db.models.project import Project
@@ -42,8 +44,6 @@ def _texto(maximo: int):
 
 
 class IdeaIn(BaseModel):
-    """Al editar se envía completa."""
-
     model_config = ConfigDict(extra="forbid")
 
     title: Titulo
@@ -55,12 +55,27 @@ class IdeaIn(BaseModel):
     service_id: int | None = None
 
 
+class IdeaUpdate(IdeaIn):
+    """Solo cambia lo que se envía: dos pantallas abiertas no se pisan los campos."""
+
+    title: Titulo | None = None
+    status: Literal["new", "evaluating", "ready", "discarded"] | None = None
+
+    @model_validator(mode="after")
+    def _no_vacios(self):
+        if any(c in self.model_fields_set and getattr(self, c) is None for c in ("title", "status")):
+            raise ValueError("El nombre y el estado no pueden quedar vacíos")
+        return self
+
+
 class ConvertirIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     project_type_id: int
-    # Hace falta si la idea no tiene servicio: de él sale el área.
+    # Hace falta si la idea no tiene servicio.
     service_id: int | None = None
+    # Manda sobre la del servicio, como en el alta de proyectos.
+    area_id: int | None = None
     client_id: int | None = None
     name: Titulo | None = None
 
@@ -98,6 +113,16 @@ def _servicio(db: Session, user: CurrentUser, service_id: int) -> Service:
     return s
 
 
+def _area(db: Session, user: CurrentUser, area_id: int) -> int:
+    a = db.scalar(select(Area).where(
+        Area.id == area_id, or_(Area.organization_id == user.organization_id, Area.organization_id.is_(None))))
+    if a is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Área no encontrada")
+    if not a.is_active:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Esa área está desactivada")
+    return a.id
+
+
 def _comprobar(db: Session, user: CurrentUser, p: IdeaIn, actual: int | None = None) -> None:
     """La línea que ya tiene se conserva aunque después se apague."""
     if p.line_id is not None and p.line_id != actual and p.line_id not in {x.id for x in lineas_de(db, user)}:
@@ -107,8 +132,8 @@ def _comprobar(db: Session, user: CurrentUser, p: IdeaIn, actual: int | None = N
 
 
 def _valores(p: IdeaIn) -> dict:
-    datos = p.model_dump()
-    return {**datos, **{k: datos[k] or None for k in ("problem", "stack", "prompt")}}
+    datos = p.model_dump(exclude_unset=isinstance(p, IdeaUpdate))
+    return {k: (v or None) if k in ("problem", "stack", "prompt") else v for k, v in datos.items()}
 
 
 @router.get("", response_model=list[IdeaOut])
@@ -129,12 +154,12 @@ def crear(payload: IdeaIn, user: CurrentUser = Depends(_ADMIN), db: Session = De
 
 
 @router.put("/{idea_id}", response_model=IdeaOut)
-def editar(idea_id: int, payload: IdeaIn, user: CurrentUser = Depends(_ADMIN), db: Session = Depends(get_db)):
+def editar(idea_id: int, payload: IdeaUpdate, user: CurrentUser = Depends(_ADMIN), db: Session = Depends(get_db)):
     idea = _idea(db, user, idea_id)
     if idea.project_id is not None:
         raise HTTPException(status.HTTP_409_CONFLICT, "Ya es un proyecto: edítalo allí")
     _comprobar(db, user, payload, idea.line_id)
-    if payload.line_id is None and limite(db) is not None:
+    if "line_id" in payload.model_fields_set and payload.line_id is None and limite(db) is not None:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Elige una línea: sin ella dejarías de verla")
     for campo, valor in _valores(payload).items():
         setattr(idea, campo, valor)
@@ -157,7 +182,12 @@ def borrar(idea_id: int, user: CurrentUser = Depends(_ADMIN), db: Session = Depe
 
 @router.post("/{idea_id}/convert", response_model=IdeaOut, status_code=status.HTTP_201_CREATED)
 def convertir(idea_id: int, payload: ConvertirIn, user: CurrentUser = Depends(_ADMIN), db: Session = Depends(get_db)):
-    """El proyecto nace en planificación, sin equipo y, si no se elige cliente, interno."""
+    """El proyecto nace en planificación, sin equipo y, si no se elige cliente, interno.
+
+    La ruta es del módulo Ideas, pero crea un proyecto: también hace falta ese módulo.
+    """
+    if "projects" in apagados(db, user):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "No tienes acceso a este módulo")
     idea = _idea(db, user, idea_id)
     if idea.project_id is not None:
         raise HTTPException(status.HTTP_409_CONFLICT, "Esta idea ya es un proyecto")
@@ -165,8 +195,9 @@ def convertir(idea_id: int, payload: ConvertirIn, user: CurrentUser = Depends(_A
     if service_id is None:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Elige el servicio")
     servicio = _servicio(db, user, service_id)
-    if not servicio.area_id:
-        raise HTTPException(status.HTTP_409_CONFLICT, "Ese servicio no tiene área")
+    area_id = _area(db, user, payload.area_id) if payload.area_id is not None else servicio.area_id
+    if area_id is None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Ese servicio no tiene área: elige una")
     tipo = db.get(ProjectType, payload.project_type_id)
     if tipo is None or tipo.organization_id not in (None, user.organization_id):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Tipo de proyecto no encontrado")
@@ -175,7 +206,7 @@ def convertir(idea_id: int, payload: ConvertirIn, user: CurrentUser = Depends(_A
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Cliente no encontrado")
     proyecto = Project(
         organization_id=user.organization_id, client_id=payload.client_id, project_type_id=tipo.id,
-        area_id=servicio.area_id, service_id=servicio.id, line_id=idea.line_id, name=payload.name or idea.title,
+        area_id=area_id, service_id=servicio.id, line_id=idea.line_id, name=payload.name or idea.title,
         description=idea.problem[:255] if idea.problem else None, status=ProjectStatus.PLANNING,
     )
     db.add(proyecto)
