@@ -108,7 +108,9 @@ def test_fechas_y_largos(http_client, e):
     _put(http_client, e, {"start_date": "2026-02-01"})
     assert _put(http_client, e, {"end_date": "2026-01-01"}).status_code == 422
     assert _put(http_client, e, {"end_date": "2026-02-01"}).status_code == 200
-    for malo in ({"name": "x"}, {"name": "x" * 161}, {"description": "x" * 256}, {"budget_label": "x" * 81}):
+    assert _put(http_client, e, {"name": "x" * 160}).status_code == 200
+    assert _put(http_client, e, {"name": " "}).json()["name"] == "x" * 160
+    for malo in ({"name": "x" * 161}, {"description": "x" * 256}, {"budget_label": "x" * 81}):
         assert _put(http_client, e, malo).status_code == 422, malo
 
 

@@ -1,7 +1,6 @@
 from datetime import date, datetime
-from typing import Annotated
 
-from pydantic import StringConstraints
+from pydantic import ValidationInfo, field_validator
 
 from app.common.schemas.base import ORMModel
 
@@ -47,13 +46,23 @@ class ProjectClientAssign(ORMModel):
 class ProjectUpdate(ORMModel):
     """Solo se tocan los campos enviados. El cliente no se cambia aquí."""
 
-    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=160)] | None = None
-    description: Annotated[str, StringConstraints(strip_whitespace=True, max_length=255)] | None = None
+    name: str | None = None
+    description: str | None = None
     status: str | None = None
     start_date: date | None = None
     end_date: date | None = None
-    budget_label: Annotated[str, StringConstraints(strip_whitespace=True, max_length=80)] | None = None
+    budget_label: str | None = None
     project_type_id: int | None = None
     area_id: int | None = None
     service_id: int | None = None
     product_id: int | None = None
+
+    @field_validator("name", "description", "budget_label")
+    @classmethod
+    def _cabe_en_la_columna(cls, v: str | None, info: ValidationInfo) -> str | None:
+        # Sin el límite, PostgreSQL rechaza el exceso con un 500. Vacío es nulo.
+        v = (v or "").strip() or None
+        limite = {"name": 160, "description": 255, "budget_label": 80}[info.field_name]
+        if v and len(v) > limite:
+            raise ValueError(f"Admite {limite} caracteres")
+        return v
