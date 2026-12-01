@@ -109,6 +109,11 @@ def create_user(
             status_code=403, detail="Only super_admin can create admin or super_admin users"
         )
 
+    lim = limite(db)
+    if lim is not None and not lim.lineas:
+        # Dejaría una cuenta que ni quien la creó podría ver.
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "No tienes ninguna línea asignada.")
+
     repository = UserRepository(db)
     if repository.get_by_email(payload.email):
         raise HTTPException(status_code=400, detail="Email already exists")
@@ -130,7 +135,7 @@ def create_user(
         must_change_password=True,  # la contraseña la puso otra persona
     )
     db.add(user)
-    if (lim := limite(db)) is not None and payload.role_code == RoleCode.COLLABORATOR.value:
+    if lim is not None and payload.role_code == RoleCode.COLLABORATOR.value:
         # Quien crea un colaborador con líneas limitadas se lo lleva a las suyas.
         db.flush()
         db.add_all([UserLine(user_id=user.id, line_id=x) for x in sorted(lim.lineas)])

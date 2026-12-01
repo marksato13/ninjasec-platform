@@ -37,6 +37,11 @@ export async function getAlcanceUsuario(userId: number): Promise<AlcanceUsuario>
   return request<AlcanceUsuario>(`/business-lines/access/${userId}/clients`);
 }
 
+/** Las líneas encendidas de quien pregunta. */
+export async function getMisLineas(): Promise<LineaNegocio[]> {
+  return request<LineaNegocio[]>("/business-lines/me");
+}
+
 export async function getLineas(): Promise<LineaNegocio[]> {
   return request<LineaNegocio[]>("/business-lines/");
 }
@@ -62,18 +67,24 @@ export async function setAccesoLineas(userId: number, lineIds: number[]): Promis
 }
 
 export type Clasificado = {
-  entity: "client" | "project" | "service" | "lead" | "request" | "ticket";
+  entity: "client" | "project" | "service" | "lead" | "request" | "ticket" | "application";
   id: number;
   name: string;
   line_ids: number[];
 };
 
 export async function getClasificacion(): Promise<Clasificado[]> {
-  return request<Clasificado[]>("/business-lines/classification");
+  const [datos, postulaciones] = await Promise.all([
+    request<Clasificado[]>("/business-lines/classification"),
+    request<Omit<Clasificado, "entity">[]>("/business-lines/classification/applications"),
+  ]);
+  return [...datos, ...postulaciones.map((p) => ({ ...p, entity: "application" as const }))];
 }
 
 export async function clasificarPorLinea(entity: Clasificado["entity"], id: number, lineIds: number[]): Promise<Clasificado> {
-  return request<Clasificado>(`/business-lines/classification/${entity}/${id}`, { method: "PUT", body: JSON.stringify({ line_ids: lineIds }) });
+  const ruta = entity === "application" ? "applications" : entity;
+  const dato = await request<Omit<Clasificado, "entity">>(`/business-lines/classification/${ruta}/${id}`, { method: "PUT", body: JSON.stringify({ line_ids: lineIds }) });
+  return { ...dato, entity };
 }
 
 // ── Módulos por persona ──────────────────────────────────────────────────────

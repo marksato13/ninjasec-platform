@@ -8,6 +8,7 @@ import { useQuery } from "@tanstack/react-query";
 import {
   type DashboardUser,
   getJobApplications,
+  getMisLineas,
   getUsers,
   JobApplicationFilters,
 } from "@/lib/api";
@@ -77,6 +78,9 @@ export default function DashboardApplicationsPage() {
     () => users.filter((user) => user.role_code !== "client"),
     [users],
   );
+
+  const { data: lineas = [] } = useQuery({ queryKey: QK.misLineas(), queryFn: getMisLineas, enabled: isAdmin });
+  const nombreLinea = (id?: number | null) => (id ? lineas.find((l) => l.id === id)?.name ?? "Línea apagada" : "Sin línea");
 
   const query: JobApplicationFilters = {};
   if (appliedFilters.status) query.status = appliedFilters.status;
@@ -223,6 +227,10 @@ export default function DashboardApplicationsPage() {
                   <div>
                     <span className="card-label">Origen</span>
                     <span>{item.source || "-"}</span>
+                  </div>
+                  <div>
+                    <span className="card-label">Línea</span>
+                    <span>{isAdmin ? nombreLinea(item.line_id) : "-"}</span>
                   </div>
                   <div>
                     <span className="card-label">Fecha</span>
