@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "templates": {
+    "nextjs-fastapi": [
+      "docs/adr/",
+      "docs/prototipos/",
+      "backend/app/",
+      "backend/tests/",
+      "frontend/"
+    ],
+    "web-estatica": [
+      "src/"
+    ],
+    "automatizacion-n8n": [
+      "workflows/",
+      "tests/"
+    ],
+    "automatizacion-python": [
+      "scripts/",
+      "tests/"
+    ],
+    "api-fastapi": [
+      "app/",
+      "tests/"
+    ],
+    "infra-documentacion": [
+      "inventario/",
+      "diagramas/"
+    ],
+    "nube-terraform": [
+      "environments/"
+    ],
+    "auditoria-27002": [
+      "controles/",
+      "evidencias/",
+      "hallazgos/"
+    ],
+    "vulnerabilidades": [
+      "evidencias/",
+      "hallazgos/"
+    ]
+  }
+}
