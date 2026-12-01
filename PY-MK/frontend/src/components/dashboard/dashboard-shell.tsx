@@ -82,7 +82,6 @@ export function DashboardShell() {
   const alertas = useQuery<AlertItem[]>({ queryKey: QK.alerts(undefined), queryFn: () => getAlerts(), enabled: TELEMETRIA });
 
   // Modo Ninja Sec / Ninja Dev (plan 34): filtra lo que se muestra, no lo que se puede hacer.
-  // Las solicitudes del sitio no llevan línea: no se filtran por modo.
   const modo = useModo();
   const { enModo } = useLineas();
   const revisiones = useQuery<SecurityReviewItem[]>({ queryKey: QK.reviews(undefined), queryFn: () => getSecurityReviews(), enabled: modo === "sec" });
@@ -91,7 +90,8 @@ export function DashboardShell() {
   const nombre = nombreDeUsuario(yo.data?.full_name ?? yo.data?.name);
 
   // ── El embudo ───────────────────────────────────────────────
-  const nuevas = (solicitudes.data ?? []).filter((s) => s.status === "NEW").length;
+  const solicitudesDelModo = (solicitudes.data ?? []).filter((s) => enModo(s.line_id));
+  const nuevas = solicitudesDelModo.filter((s) => s.status === "NEW").length;
   const leadsDelModo = (leads.data ?? []).filter((l) => enModo(l.line_id));
   const leadsAbiertos = leadsDelModo.filter((l) => !LEAD_CERRADO.has(l.status));
   const leadsNuevos = leadsAbiertos.filter((l) => l.status === "NEW").length;
@@ -111,7 +111,7 @@ export function DashboardShell() {
       clave: "solicitudes",
       etiqueta: "Solicitudes",
       href: "/dashboard/services",
-      valor: solicitudes.data?.length,
+      valor: solicitudes.data ? solicitudesDelModo.length : undefined,
       detalle: nuevas ? `${nuevas} sin revisar` : "Ninguna por revisar",
       error: solicitudes.isError,
       cargando: solicitudes.isLoading,
@@ -156,7 +156,7 @@ export function DashboardShell() {
 
   // ── La bandeja de pendientes ────────────────────────────────
   const pendientes: Pendiente[] = [];
-  for (const s of solicitudes.data ?? []) {
+  for (const s of solicitudesDelModo) {
     if (s.status !== "NEW") continue;
     pendientes.push({
       clave: `sol-${s.id}`,

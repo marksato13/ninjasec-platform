@@ -1,4 +1,4 @@
-"""El posible cliente que crea un admin desde el panel es de su línea."""
+"""Lo comercial que crea un admin desde el panel es de su línea."""
 
 from __future__ import annotations
 
@@ -14,6 +14,7 @@ from app.db.models.enums import RoleCode, UserStatus
 from app.db.models.lead import Lead
 from app.db.models.organization import Organization
 from app.db.models.role import Role
+from app.db.models.service import Service
 from app.db.models.user import User
 from tests.conftest import API
 
@@ -86,3 +87,27 @@ def test_los_demas_cuentan_como_visitantes(http_client, db, e, cabecera):
     assert r.status_code == 201, r.text
     assert r.json()["line_id"] is None
     assert _fila(db, r.json()["id"]).organization_id != e.org
+
+
+def test_la_solicitud_trae_su_linea(http_client, e):
+    c = http_client.post(f"{API}/clients/", json={"organization_id": e.org, "company_name": f"Empresa {uuid4().hex[:6]}"}, headers=e.h["dev"])
+    assert c.status_code in (200, 201), c.text
+    r = http_client.post(f"{API}/work-requests", json={"client_id": c.json()["id"], "title": "Revisar el equipo", "priority": "medium"},
+                         headers=e.h["dev"])
+    assert r.status_code == 201 and r.json()["line_id"] == e.dev, r.text
+    lista = http_client.get(f"{API}/work-requests", headers=e.h["dev"]).json()
+    assert [(x["id"], x["line_id"]) for x in lista] == [(r.json()["id"], e.dev)]
+    assert http_client.get(f"{API}/work-requests", headers=e.h["sec"]).json() == []
+
+
+def test_la_solicitud_de_servicio_trae_la_linea_solo_para_el_equipo(http_client, db, e):
+    s = Service(organization_id=e.org, line_id=e.dev, title="Servicio", slug=f"s-{uuid4().hex[:8]}", active=True, is_public=True)
+    db.add(s)
+    db.commit()
+    r = http_client.post(f"{API}/services/requests", json={"service_id": s.id, "requester_name": "Visita", "requester_email": "visita@example.com"})
+    assert r.status_code == 201 and r.json()["line_id"] is None, r.text
+    i = r.json()["id"]
+    assert [(x["id"], x["line_id"]) for x in http_client.get(f"{API}/services/requests", headers=e.h["dev"]).json()] == [(i, e.dev)]
+    assert http_client.get(f"{API}/services/requests", headers=e.h["sec"]).json() == []
+    r = http_client.patch(f"{API}/services/requests/{i}", json={"status": "REVIEW"}, headers=e.h["dev"])
+    assert r.status_code == 200 and r.json()["line_id"] == e.dev, r.text
