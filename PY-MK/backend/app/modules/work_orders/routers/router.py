@@ -87,14 +87,25 @@ def new_quote_version(quote_id: int, srv: WorkOrderService = Depends(_srv)):
 
 
 @work_orders_router.get("", response_model=list[sc.WorkOrderTeamOut | sc.WorkOrderOut])
-def list_work_orders(status: str | None = None, assigned_to: int | None = None,
+def list_work_orders(status: str | None = None, assigned_to: int | None = None, project_id: int | None = None,
                      srv: WorkOrderService = Depends(_srv)):
-    return srv.list_orders(status, assigned_to)
+    return srv.list_orders(status, assigned_to, project_id)
 
 
 @work_orders_router.get("/{order_id}", response_model=sc.WorkOrderTeamDetailOut | sc.WorkOrderDetailOut)
 def get_work_order(order_id: int, srv: WorkOrderService = Depends(_srv)):
     return srv.get_order(order_id)
+
+
+@work_orders_router.get("/{order_id}/projects", response_model=list[sc.WorkOrderProjectOut])
+def list_work_order_projects(order_id: int, srv: WorkOrderService = Depends(_srv)):
+    return srv.list_order_projects(order_id)
+
+
+@work_orders_router.put("/{order_id}/projects", response_model=list[sc.WorkOrderProjectOut],
+                        dependencies=[Depends(_admin)])
+def set_work_order_projects(order_id: int, payload: sc.WorkOrderProjectsIn, srv: WorkOrderService = Depends(_srv)):
+    return srv.set_order_projects(order_id, payload)
 
 
 @work_orders_router.post("/{order_id}/assign", response_model=sc.WorkOrderTeamDetailOut,

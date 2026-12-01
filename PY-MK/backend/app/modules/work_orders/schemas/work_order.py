@@ -6,7 +6,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.modules.client_systems.router import _sin_secretos
 
@@ -77,6 +77,19 @@ class WorkOrderStatusIn(_Limpio):
     note: str | None = Field(default=None, max_length=1000)
     # Solo el equipo puede dejar una nota que el cliente no ve.
     internal: bool = False
+
+
+class WorkOrderProjectsIn(BaseModel):
+    """La lista completa: lo que no venga, se quita."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    project_ids: list[int] = Field(max_length=50)
+
+
+class WorkOrderProjectOut(BaseModel):
+    id: int
+    name: str
 
 
 class WorkEventOut(BaseModel):
