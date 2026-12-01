@@ -5,6 +5,8 @@
     PUT    /acceptance-cases/{id}            corregir un caso         (admin o colaborador del proyecto)
     DELETE /acceptance-cases/{id}            quitar uno no aprobado   (admin)
     POST   /acceptance-cases/projects/{id}/acta   preparar el acta de conformidad (quien publica documentos)
+    PUT    /acceptance-cases/{id}/requirements   qué requisitos comprueba (admin o colaborador del proyecto)
+    GET    /acceptance-cases/projects/{id}/coverage   requisitos y sus pruebas (equipo del proyecto)
     POST   /acceptance-cases/{id}/decision   aprobar u observar       (solo el cliente del proyecto)
 
 ## Quién hace qué
@@ -36,17 +38,18 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field, field_validator
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from app.common.deps.auth import CurrentUser, get_current_user
 from app.common.deps.database import get_db
 from app.core.time_utils import utcnow
-from app.db.models.acceptance_case import AcceptanceCase
+from app.db.models.acceptance_case import AcceptanceCase, AcceptanceCaseRequirement
 from app.db.models.client_profile import ClientProfile
 from app.db.models.enums import RoleCode
 from app.db.models.project import Project
 from app.db.models.project_member import ProjectMember
+from app.db.models.requirement_version import RequirementItem, RequirementVersion
 from app.modules.audit.services.audit_service import AuditService
 from app.modules.acceptance.acta import acta_vigente, crear_acta, tipo_de_acta
 from app.modules.client_systems.router import _sin_secretos
@@ -113,7 +116,32 @@ class CasoClienteOut(BaseModel):
     decided_at: datetime | None
 
 
+class RequisitosDelCasoIn(BaseModel):
+    """La lista completa: sustituye a la anterior."""
+
+    codes: list[str] = Field(max_length=200)
+
+
+class CoberturaItemOut(BaseModel):
+    code: str
+    title: str
+    kind: str
+    priority: str
+    case_ids: list[int]
+
+
+class CoberturaOut(BaseModel):
+    """Sobre la última versión aprobada; si no hay, sobre la última escrita."""
+
+    version_number: int | None
+    version_status: str | None
+    uncovered: int
+    items: list[CoberturaItemOut]
+
+
 class CasoEquipoOut(CasoClienteOut):
+    # El cliente no los recibe: puede haber códigos de un borrador que aún no ve.
+    requirement_codes: list[str] = Field(default_factory=list)
     decided_by: int | None
     created_by: int | None
     created_at: datetime
@@ -195,6 +223,18 @@ def _equipo(user: CurrentUser) -> bool:
 # --------------------------------------------------------------------------
 
 
+def _codigos_por_caso(db: Session, p: Project) -> dict[int, list[str]]:
+    filas = db.execute(
+        select(AcceptanceCaseRequirement.case_id, AcceptanceCaseRequirement.requirement_code)
+        .join(AcceptanceCase, AcceptanceCase.id == AcceptanceCaseRequirement.case_id)
+        .where(AcceptanceCase.project_id == p.id).order_by(AcceptanceCaseRequirement.requirement_code)
+    ).all()
+    salida: dict[int, list[str]] = {}
+    for caso, codigo in filas:
+        salida.setdefault(caso, []).append(codigo)
+    return salida
+
+
 def _vista(db: Session, user: CurrentUser, p: Project) -> VistaClienteOut | VistaEquipoOut:
     casos = db.scalars(
         select(AcceptanceCase).where(AcceptanceCase.project_id == p.id)
@@ -207,8 +247,10 @@ def _vista(db: Session, user: CurrentUser, p: Project) -> VistaClienteOut | Vist
                          ready_for_signoff=bool(casos) and cuenta["aprobado"] == len(casos))
     comun = {"project_id": p.id, "summary": resumen}
     if _equipo(user):
-        return VistaEquipoOut(**comun, can_manage=True, can_decide=False,
-                              cases=[CasoEquipoOut.model_validate(c, from_attributes=True) for c in casos])
+        codigos = _codigos_por_caso(db, p)
+        return VistaEquipoOut(**comun, can_manage=True, can_decide=False, cases=[
+            CasoEquipoOut.model_validate(c, from_attributes=True).model_copy(
+                update={"requirement_codes": codigos.get(c.id, [])}) for c in casos])
     return VistaClienteOut(**comun, can_manage=False, can_decide=True,
                            cases=[CasoClienteOut.model_validate(c, from_attributes=True) for c in casos])
 
@@ -251,6 +293,53 @@ def crear_caso(project_id: int, payload: CasoIn, user: CurrentUser = Depends(get
     db.flush()
     _auditar(db, user, c, "acceptance_case.created")
     db.commit()
+    return _vista(db, user, p)
+
+
+@router.get("/projects/{project_id}/coverage", response_model=CoberturaOut)
+def ver_cobertura(project_id: int, user: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)):
+    p = _proyecto(db, user, project_id)
+    if not _equipo(user):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Insufficient permissions")
+    versiones = db.scalars(select(RequirementVersion).where(RequirementVersion.project_id == p.id)
+                           .order_by(RequirementVersion.number.desc())).all()
+    v = next((x for x in versiones if x.status == "aprobado"), versiones[0] if versiones else None)
+    if v is None:
+        return CoberturaOut(version_number=None, version_status=None, uncovered=0, items=[])
+    casos: dict[str, list[int]] = {}
+    for caso, codigos in sorted(_codigos_por_caso(db, p).items()):
+        for codigo in codigos:
+            casos.setdefault(codigo, []).append(caso)
+    # «Fuera de alcance» no se prueba.
+    filas = db.scalars(select(RequirementItem).where(RequirementItem.version_id == v.id, RequirementItem.kind != "fuera")
+                       .order_by(RequirementItem.position, RequirementItem.id)).all()
+    items = [CoberturaItemOut(code=i.code, title=i.title, kind=i.kind, priority=i.priority,
+                              case_ids=casos.get(i.code, [])) for i in filas]
+    return CoberturaOut(version_number=v.number, version_status=v.status,
+                        uncovered=sum(not i.case_ids for i in items), items=items)
+
+
+@router.put("/{case_id}/requirements", response_model=VistaEquipoOut)
+def enlazar_requisitos(case_id: int, payload: RequisitosDelCasoIn, user: CurrentUser = Depends(get_current_user),
+                       db: Session = Depends(get_db)):
+    """También en un caso aprobado: no cambia lo que se comprobó."""
+    c, p = _caso(db, user, case_id)
+    if not _equipo(user):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Insufficient permissions")
+    pedidos = set(payload.codes)
+    existen = set(db.scalars(
+        select(RequirementItem.code).join(RequirementVersion, RequirementVersion.id == RequirementItem.version_id)
+        .where(RequirementVersion.project_id == p.id, RequirementItem.kind != "fuera")
+    ))
+    if pedidos - existen:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Requisito no encontrado")
+    # Dos personas a la vez: la segunda espera y su lista sustituye a la primera.
+    db.execute(select(AcceptanceCase.id).where(AcceptanceCase.id == c.id).with_for_update())
+    db.execute(delete(AcceptanceCaseRequirement).where(AcceptanceCaseRequirement.case_id == c.id))
+    db.add_all([AcceptanceCaseRequirement(organization_id=c.organization_id, case_id=c.id, requirement_code=x)
+                for x in sorted(pedidos)])
+    db.flush()
+    _auditar(db, user, c, "acceptance_case.requirements_updated", {"codes": sorted(pedidos)})
     return _vista(db, user, p)
 
 
@@ -321,6 +410,7 @@ def quitar_caso(case_id: int, user: CurrentUser = Depends(get_current_user), db:
     if c.status == "aprobado":
         raise HTTPException(status.HTTP_409_CONFLICT, "Un caso aprobado no se puede quitar.")
     _auditar(db, user, c, "acceptance_case.deleted")
+    db.execute(delete(AcceptanceCaseRequirement).where(AcceptanceCaseRequirement.case_id == c.id))
     db.delete(c)
     db.commit()
     return _vista(db, user, p)
