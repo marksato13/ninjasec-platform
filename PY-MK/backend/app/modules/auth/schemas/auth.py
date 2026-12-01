@@ -25,6 +25,7 @@ class CurrentUser(ORMModel):
     email: str
     role: str
     full_name: str
+    must_change_password: bool = False
 
 
 class LoginResponse(ORMModel):

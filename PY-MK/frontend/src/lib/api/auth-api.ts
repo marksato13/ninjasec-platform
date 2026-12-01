@@ -1,5 +1,5 @@
 import { request, requestPublic } from "./client";
-import type { AuthUser } from "@/lib/auth";
+import { type AuthUser, replaceToken } from "@/lib/auth";
 
 export type { AuthUser }; // re-export so @/lib/api consumers still get the type
 
@@ -43,5 +43,18 @@ export async function updateMyProfile(payload: { full_name?: string | null; job_
 }
 
 export async function changeMyPassword(payload: { current_password: string; new_password: string }): Promise<{ message: string }> {
-  return request<{ message: string }>("/auth/change-password", { method: "POST", body: JSON.stringify(payload) });
+  const r = await request<{ message: string; access_token: string }>("/auth/change-password", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+  replaceToken(r.access_token);
+  return r;
+}
+
+/** Pública: el enlace de un solo uso sustituye a la sesión. */
+export async function usarEnlaceClave(token: string, newPassword: string): Promise<{ message: string }> {
+  return requestPublic<{ message: string }>("/auth/password-link", {
+    method: "POST",
+    body: JSON.stringify({ token, new_password: newPassword }),
+  });
 }

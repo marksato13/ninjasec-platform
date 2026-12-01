@@ -296,6 +296,11 @@ async def alerts_websocket(websocket: WebSocket, client_id: int | None = None):
                     {"type": "alerts", "data": [a.model_dump(mode="json") for a in alerts]}
                 )
             await asyncio.sleep(_WS_POLL_SECONDS)
+            # La sesión pudo cerrarse (contraseña nueva, cuenta desactivada).
+            current_user = await run_in_threadpool(_resolve_ws_user, token)
+            if not current_user:
+                await websocket.close(code=4401)
+                return
     except WebSocketDisconnect:
         pass
     except Exception:

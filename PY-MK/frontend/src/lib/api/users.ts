@@ -36,6 +36,11 @@ export async function updateUser(userId: number, payload: {
   return request<DashboardUser>(`/users/${userId}`, { method: "PUT", body: JSON.stringify(payload) });
 }
 
+/** Enlace de un solo uso para que la persona elija su contraseña. Solo super admin. */
+export async function crearEnlaceClave(userId: number): Promise<{ token: string; expires_at: string }> {
+  return request<{ token: string; expires_at: string }>(`/users/${userId}/password-link`, { method: "POST" });
+}
+
 export async function deleteUser(userId: number): Promise<{ message: string }> {
   return request<{ message: string }>(`/users/${userId}`, { method: "DELETE" });
 }
