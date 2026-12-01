@@ -60,3 +60,18 @@ export async function getAccesosLineas(): Promise<AccesoLinea[]> {
 export async function setAccesoLineas(userId: number, lineIds: number[]): Promise<AccesoLinea> {
   return request<AccesoLinea>(`/business-lines/access/${userId}`, { method: "PUT", body: JSON.stringify({ line_ids: lineIds }) });
 }
+
+export type Clasificado = {
+  entity: "client" | "project" | "service" | "lead" | "request" | "ticket";
+  id: number;
+  name: string;
+  line_ids: number[];
+};
+
+export async function getClasificacion(): Promise<Clasificado[]> {
+  return request<Clasificado[]>("/business-lines/classification");
+}
+
+export async function clasificarPorLinea(entity: Clasificado["entity"], id: number, lineIds: number[]): Promise<Clasificado> {
+  return request<Clasificado>(`/business-lines/classification/${entity}/${id}`, { method: "PUT", body: JSON.stringify({ line_ids: lineIds }) });
+}
