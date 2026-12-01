@@ -97,7 +97,10 @@ def test_clasificar_cambiar_y_quitar(db, http_client, e, entidad):
 def test_varias_lineas_solo_en_clientes(db, http_client, e):
     assert _put(http_client, e, "client", [e.l[1], e.l[0]]).json()["line_ids"] == sorted(e.l)
     assert db.query(ClientLine).filter_by(client_id=e.id["client"]).count() == 2
-    assert _put(http_client, e, "client", [e.l[1]]).json()["line_ids"] == [e.l[1]]
+    # Quitar una y volver a añadirla conserva la otra.
+    for lineas in ([e.l[1]], e.l):
+        _put(http_client, e, "client", lineas)
+        assert _lista(http_client, e)[("client", e.id["client"])] == lineas
     for entidad in ENTIDADES[1:]:
         assert _put(http_client, e, entidad, e.l).status_code == 422
 
