@@ -2,89 +2,230 @@
 
 import { type FormEvent, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ExternalLink, FolderGit2, Plus, Trash2 } from "lucide-react";
+import { ExternalLink, FolderGit2, Pencil, Plus, Trash2 } from "lucide-react";
 
-import { createProjectRepository, deleteProjectRepository, getProjectRepositories, type RepositorioProyecto } from "@/lib/api";
+import {
+  createProjectRepository, deleteProjectRepository, getProjectRepositories, getRepositoryStructures,
+  updateProjectRepository, type RepositorioProyecto, type RepositoryStructure,
+} from "@/lib/api";
 import { confirmAction, notifyError, notifySuccess } from "@/lib/alerts";
 import { getStoredUser, isAdminRole } from "@/lib/auth";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Modal } from "@/components/ui/modal";
+import { WORKFLOW_PHASE_LABELS, WORKFLOW_PHASES } from "@/lib/labels";
 import { QK } from "@/lib/query-keys";
 
-const mensaje = (e: unknown) => (e instanceof Error ? e.message : undefined);
+const iconButton = "button button-ghost button-icon !min-h-11 !w-11";
+const roleLabels: Record<string, string> = {
+  lider: "Líder", backend: "Backend", frontend: "Frontend", devops: "DevOps",
+  qa: "QA", cliente: "Cliente", redes: "Redes", seguridad: "Seguridad",
+};
+
+type RepositoryDialog = { mode: "view" | "edit"; repository: RepositorioProyecto } | { mode: "create" };
+type StructureCatalog = { data?: RepositoryStructure[]; isLoading: boolean; isError: boolean };
 
 /** Dónde se trabaja el proyecto. El sistema, con sus entornos, se registra al entregarlo. */
 export function RepositoriosProyecto({ projectId }: { projectId: number }) {
-  const qc = useQueryClient();
+  const client = useQueryClient();
   const admin = isAdminRole(getStoredUser()?.role ?? "");
-  const q = useQuery({ queryKey: QK.projectRepositories(projectId), queryFn: () => getProjectRepositories(projectId) });
-  const [abierto, setAbierto] = useState(false);
-  const [f, setF] = useState({ name: "", url: "" });
-  const refrescar = () => qc.invalidateQueries({ queryKey: QK.projectRepositories(projectId) });
+  const [dialog, setDialog] = useState<RepositoryDialog | null>(null);
+  const repositories = useQuery({
+    queryKey: QK.projectRepositories(projectId),
+    queryFn: () => getProjectRepositories(projectId),
+  });
+  const catalog = useQuery({
+    queryKey: QK.repositoryStructures(),
+    queryFn: getRepositoryStructures,
+    enabled: (admin && (dialog?.mode === "create" || dialog?.mode === "edit"))
+      || !!repositories.data?.some((repository) => repository.template_code),
+  });
 
-  const crear = useMutation({
-    mutationFn: () => createProjectRepository(projectId, f),
-    onSuccess: () => {
-      notifySuccess("Repositorio añadido");
-      setF({ name: "", url: "" });
-      setAbierto(false);
-      return refrescar();
-    },
-    onError: (e) => notifyError("No se pudo añadir", mensaje(e)),
-  });
-  const quitar = useMutation({
+  const unlink = useMutation({
     mutationFn: (id: number) => deleteProjectRepository(projectId, id),
-    onSuccess: refrescar,
-    onError: (e) => notifyError("No se pudo quitar", mensaje(e)),
+    onSuccess: () => client.invalidateQueries({ queryKey: QK.projectRepositories(projectId) }),
+    onError: (error) => notifyError("No se pudo quitar", error.message),
   });
-  async function pedirQuitar(r: RepositorioProyecto) {
-    if (await confirmAction({ title: "Quitar repositorio", text: `${r.name}. Solo se quita el enlace.`, confirmText: "Quitar" })) quitar.mutate(r.id);
+
+  async function confirmUnlink(repository: RepositorioProyecto) {
+    if (await confirmAction({
+      title: "Quitar repositorio",
+      text: `${repository.name}. Solo se quita el enlace.`,
+      confirmText: "Quitar",
+    })) unlink.mutate(repository.id);
   }
 
   return (
-    <article className="panel">
+    <article className="panel min-w-0">
       <div className="panel-head">
         <h3>Repositorios</h3>
-        {admin ? (
-          <button className="button button-primary button-sm" type="button" onClick={() => setAbierto(true)}>
-            <Plus size={14} aria-hidden="true" /> Añadir
+        {admin && (
+          <button className="button button-primary !min-h-11" type="button" onClick={() => setDialog({ mode: "create" })}>
+            <Plus size={16} aria-hidden="true" /> Añadir
           </button>
-        ) : null}
+        )}
       </div>
-      {q.isLoading ? <p className="muted-small">Cargando…</p>
-        : q.isError ? <p className="form-error" role="alert">No se pudieron cargar: {mensaje(q.error)}</p>
-        : q.data?.length ? (
-          <ul className="m-0 grid list-none gap-2 p-0">
-            {q.data.map((r) => (
-              <li key={r.id} className="flex items-center justify-between gap-2">
-                <span className="flex min-w-0 items-start gap-2 [overflow-wrap:anywhere]">
-                  <FolderGit2 size={18} aria-hidden="true" className="mt-1 flex-none" />
-                  <span className="min-w-0">
-                    <a className="underline" href={r.url} target="_blank" rel="noopener noreferrer">
-                      {r.name} <ExternalLink size={12} aria-hidden="true" className="inline" /><span className="sr-only"> (se abre en otra pestaña)</span>
-                    </a>
-                    <span className="muted-small block">{r.url.replace("https://", "")}</span>
-                  </span>
-                </span>
-                {admin ? (
-                  <button className="button button-ghost" type="button" disabled={quitar.isPending} aria-label={`Quitar ${r.name}`} onClick={() => pedirQuitar(r)}>
-                    <Trash2 size={16} aria-hidden="true" />
-                  </button>
-                ) : null}
-              </li>
-            ))}
+      {repositories.isLoading ? <p className="muted-small" role="status">Cargando repositorios…</p>
+        : repositories.isError ? <p className="form-error" role="alert">No se pudieron cargar. {repositories.error.message}</p>
+        : repositories.data?.length ? (
+          <ul className="m-0 grid list-none gap-3 p-0">
+            {repositories.data.map((repository) => {
+              const structure = catalog.data?.find((item) => item.code === repository.template_code);
+              return (
+                <li key={repository.id} className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--line)] p-3">
+                  <div className="flex min-w-0 grow basis-48 items-start gap-2 [overflow-wrap:anywhere]">
+                    <FolderGit2 size={18} aria-hidden="true" className="mt-3 flex-none" />
+                    <div className="min-w-0">
+                      <a className="inline-grid min-h-11 content-center underline" href={repository.url} target="_blank" rel="noopener noreferrer">
+                        <span>{repository.name} <ExternalLink size={12} aria-hidden="true" className="inline" /></span>
+                        <span className="sr-only"> (se abre en otra pestaña)</span>
+                      </a>
+                      <span className="muted-small block">{repository.url.replace("https://", "")}</span>
+                      <p className="muted-small mt-1">{structure?.name ?? repository.template_code ?? "Sin estructura asignada"}</p>
+                    </div>
+                  </div>
+                  <div className="panel-actions">
+                    <button className="button button-secondary !min-h-11" type="button" aria-label={`Ver estructura de ${repository.name}`} onClick={() => setDialog({ mode: "view", repository })}>
+                      Ver estructura
+                    </button>
+                    {admin && (
+                      <>
+                        <button className={iconButton} type="button" title="Editar nombre y estructura" aria-label={`Editar nombre y estructura de ${repository.name}`} onClick={() => setDialog({ mode: "edit", repository })}>
+                          <Pencil size={16} aria-hidden="true" />
+                        </button>
+                        <button className={iconButton} type="button" title="Quitar enlace" aria-label={`Quitar enlace de ${repository.name}`} disabled={unlink.isPending} onClick={() => confirmUnlink(repository)}>
+                          <Trash2 size={16} aria-hidden="true" />
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
           </ul>
-        ) : <EmptyState icon={FolderGit2} title="Sin repositorio" description="Añade dónde trabaja el equipo. El cliente no lo ve." />}
-      <Modal isOpen={abierto} title="Añadir repositorio" onClose={() => setAbierto(false)}>
-        <form className="entity-form" onSubmit={(e: FormEvent) => { e.preventDefault(); crear.mutate(); }}>
-          <label>Nombre<input value={f.name} required minLength={2} maxLength={80} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
-          <label>Dirección<input type="url" value={f.url} required maxLength={500} pattern="https://.+" placeholder="https://github.com/…" onChange={(e) => setF({ ...f, url: e.target.value })} /></label>
-          <div className="panel-actions">
-            <button className="button button-primary" type="submit" disabled={crear.isPending}>{crear.isPending ? "Guardando…" : "Añadir"}</button>
-            <button className="button button-ghost" type="button" onClick={() => setAbierto(false)}>Cancelar</button>
-          </div>
-        </form>
-      </Modal>
+        ) : <EmptyState icon={FolderGit2} title="Sin repositorios" />}
+      {dialog?.mode === "view" && (
+        <StructureDetails repository={dialog.repository} catalog={catalog} onClose={() => setDialog(null)} />
+      )}
+      {admin && dialog && dialog.mode !== "view" && (
+        <RepositoryEditor projectId={projectId} repository={dialog.mode === "edit" ? dialog.repository : undefined} catalog={catalog} onClose={() => setDialog(null)} />
+      )}
     </article>
+  );
+}
+
+function RepositoryEditor({ projectId, repository, catalog, onClose }: {
+  projectId: number;
+  repository?: RepositorioProyecto;
+  catalog: StructureCatalog;
+  onClose: () => void;
+}) {
+  const client = useQueryClient();
+  const [name, setName] = useState(repository?.name ?? "");
+  const [url, setUrl] = useState("");
+  const [structureCode, setStructureCode] = useState(repository?.template_code ?? "");
+  const currentCode = repository?.template_code;
+  const save = useMutation({
+    mutationFn: () => {
+      const data = { name: name.trim(), template_code: structureCode || null };
+      return repository
+        ? updateProjectRepository(projectId, repository.id, data)
+        : createProjectRepository(projectId, { ...data, url: url.trim() });
+    },
+    onSuccess: () => {
+      notifySuccess(repository ? "Repositorio actualizado" : "Repositorio añadido");
+      onClose();
+      return client.invalidateQueries({ queryKey: QK.projectRepositories(projectId) });
+    },
+  });
+  const close = () => { if (!save.isPending) onClose(); };
+
+  return (
+    <Modal isOpen title={repository ? "Editar repositorio" : "Añadir repositorio"} onClose={close}>
+      <form className="entity-form" onSubmit={(event: FormEvent<HTMLFormElement>) => {
+        event.preventDefault();
+        if (!save.isPending) save.mutate();
+      }}>
+        <fieldset className="grid min-w-0 grid-cols-1 gap-3" disabled={save.isPending}>
+          <label>Nombre
+            <input className="min-h-11" value={name} required minLength={2} maxLength={80} onChange={(event) => setName(event.target.value)} />
+          </label>
+          {!repository && (
+            <label>Dirección
+              <input className="min-h-11" type="url" value={url} required maxLength={500} pattern="https://.+" placeholder="https://github.com/…" onChange={(event) => setUrl(event.target.value)} />
+            </label>
+          )}
+          <label>Estructura
+            <select className="min-h-11 min-w-0" value={structureCode} onChange={(event) => setStructureCode(event.target.value)}>
+              <option value="">Sin estructura</option>
+              {currentCode && !catalog.data?.some((item) => item.code === currentCode) && (
+                <option value={currentCode}>{currentCode}</option>
+              )}
+              {catalog.data?.map((item) => <option key={item.code} value={item.code}>{item.name}</option>)}
+            </select>
+            {catalog.isLoading ? <span className="muted-small" role="status">Cargando estructuras…</span>
+              : catalog.isError ? <span className="form-error" role="alert">No se pudo cargar el catálogo de estructuras.</span>
+              : !catalog.data?.length ? <span className="muted-small">El catálogo está vacío.</span> : null}
+          </label>
+        </fieldset>
+        {save.isError && <p className="form-error" role="alert">{save.error.message}</p>}
+        <div className="panel-actions">
+          <button className="button button-primary !min-h-11" type="submit" disabled={save.isPending || name.trim().length < 2}>
+            {save.isPending ? "Guardando…" : repository ? "Guardar" : "Añadir"}
+          </button>
+          <button className="button button-ghost !min-h-11" type="button" disabled={save.isPending} onClick={close}>Cancelar</button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+function StructureDetails({ repository, catalog, onClose }: {
+  repository: RepositorioProyecto;
+  catalog: StructureCatalog;
+  onClose: () => void;
+}) {
+  const structure = catalog.data?.find((item) => item.code === repository.template_code);
+
+  return (
+    <Modal isOpen title={`Estructura de ${repository.name}`} onClose={onClose}>
+      <div className="grid gap-4 text-sm [overflow-wrap:anywhere]">
+        <p className="muted-small">Esta guía muestra la estructura esperada. El contenido real se consulta en el repositorio.</p>
+        {!repository.template_code ? <p className="muted-small">Sin estructura asignada.</p>
+          : catalog.isLoading ? <p className="muted-small" role="status">Cargando estructura…</p>
+          : catalog.isError ? <p className="form-error" role="alert">No se pudo cargar la estructura.</p>
+          : !structure ? <p className="muted-small">La estructura asignada ya no está en el catálogo.</p>
+          : (
+            <>
+              <div>
+                <h4 className="font-semibold">{structure.name} · v{structure.version}</h4>
+                <p className="muted-small">{structure.summary}</p>
+              </div>
+              {structure.folders.length === 0 && <p className="muted-small">Sin rutas en esta estructura.</p>}
+              {WORKFLOW_PHASES.map((phase) => {
+                const folders = structure.folders.filter((folder) => folder.phase === phase);
+                if (!folders.length) return null;
+                return (
+                  <section key={phase} className="grid gap-2">
+                    <h5 className="font-semibold">{WORKFLOW_PHASE_LABELS[phase]}</h5>
+                    <ul className="m-0 grid list-none gap-2 p-0">
+                      {folders.map((folder) => (
+                        <li key={folder.path} className="min-w-0 rounded-xl border border-[var(--line)] p-3">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <code className="min-w-0 font-semibold">{folder.path}</code>
+                            <span className="tag">{folder.required ? "Obligatoria" : "Opcional"}</span>
+                          </div>
+                          <p className="mt-1">{folder.purpose}</p>
+                          <p className="muted-small"><strong>Roles</strong> · {folder.roles.map((role) => roleLabels[role] ?? role).join(", ") || "Sin roles asignados"}</p>
+                          {folder.example && <p className="muted-small"><strong>Ejemplo</strong> · <code>{folder.example}</code></p>}
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                );
+              })}
+            </>
+          )}
+      </div>
+    </Modal>
   );
 }

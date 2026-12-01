@@ -380,6 +380,13 @@ export default function DashboardSettingsPage() {
         )}
       </article>
 
+      <article className="panel">
+        <div className="panel-head !mb-0 !items-center">
+          <h3>Procedimientos</h3>
+          <Link className="button button-primary !min-h-11" href="/dashboard/settings/procedimientos">Ver procedimientos</Link>
+        </div>
+      </article>
+
       {isSuperAdmin && (
         <article className="panel">
           <div className="panel-head">

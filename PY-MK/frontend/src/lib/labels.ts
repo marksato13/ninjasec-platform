@@ -124,3 +124,17 @@ export function getDocStatusLabel(value: string): string {
   const normalized = value?.toLowerCase?.() ?? "";
   return DOC_STATUS_LABEL[normalized] ?? value;
 }
+
+export const WORKFLOW_PHASES = [
+  "diagnostico", "planificacion", "implementacion", "transferencia", "acompanamiento",
+] as const;
+
+export type WorkflowPhase = (typeof WORKFLOW_PHASES)[number];
+
+export const WORKFLOW_PHASE_LABELS: Record<WorkflowPhase, string> = {
+  diagnostico: "Diagnóstico",
+  planificacion: "Planificación",
+  implementacion: "Implementación",
+  transferencia: "Transferencia",
+  acompanamiento: "Acompañamiento",
+};
