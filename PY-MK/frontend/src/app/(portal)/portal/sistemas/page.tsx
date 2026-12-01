@@ -8,6 +8,7 @@ import { getClientSystems, getDeployments } from "@/lib/api";
 import { QK } from "@/lib/query-keys";
 import { ENTORNO, ESTADO_SISTEMA, PLAN_SOPORTE, fechaCorta, mensajeError, textoVence } from "@/components/ninja-dev/etiquetas";
 import s from "@/components/ninja-dev/ninja-dev.module.css";
+import { ConMarca, ListaMarcas } from "@/components/ui/marca-icono";
 
 /**
  * 35-P-01 · Mis sistemas. El backend ya le quita al cliente el repositorio,
@@ -48,7 +49,7 @@ export default function MisSistemasPage() {
           <article key={x.id} className="panel">
             <div className="panel-head">
               <div>
-                <p className="eyebrow">{x.stack || "Sistema"}</p>
+                <div className="eyebrow"><ListaMarcas texto={x.stack || "Sistema"} /></div>
                 <h3>{x.name}</h3>
               </div>
               <div className={s.etiquetas}>
@@ -76,7 +77,7 @@ export default function MisSistemasPage() {
                     {e.url ? (
                       <a href={e.url} target="_blank" rel="noreferrer noopener" className={s.celda}
                         style={{ display: "inline-flex", gap: 4, alignItems: "center", overflowWrap: "anywhere" }}>
-                        {e.url} <ExternalLink size={12} />
+                        <ConMarca nombre={e.url} url={e.url} /> <ExternalLink size={12} aria-hidden="true" className="shrink-0" />
                       </a>
                     ) : <span className="muted-small">Sin dirección publicada</span>}
                     {e.domain_expires_at && (

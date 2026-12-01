@@ -1,5 +1,7 @@
 "use client";
 
+import { ConMarca } from "@/components/ui/marca-icono";
+
 import { useState } from "react";
 import { useParams } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -110,7 +112,7 @@ export default function CatalogDeviceDetailPage() {
     <section className="page-stack">
       <div className="section-heading">
         <div>
-          <p className="eyebrow">{device.brand}</p>
+          <div className="eyebrow"><ConMarca nombre={device.brand} size={14} /></div>
           <h2>{device.model}</h2>
         </div>
         <span className="muted-small">{LIFECYCLE_LABEL[device.lifecycle_status] ?? device.lifecycle_status}</span>

@@ -62,7 +62,7 @@ export function Tecnologias() {
           <ul className={s.logos}>
             {g.marcas.map((m) => (
               <li key={m.slug} className={s.logo}>
-                <MarcaIcono nombre={m.nombre} marca={m} size={24} />
+                <MarcaIcono nombre={m.nombre} marca={m} size={24} decorativo />
                 <span>{m.nombre}</span>
               </li>
             ))}

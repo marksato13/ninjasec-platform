@@ -19,6 +19,7 @@ import {
 } from "@/lib/api";
 import { confirmAction, confirmDelete, notifyError, notifySuccess } from "@/lib/alerts";
 import { IntegrationForm } from "@/components/private/integration-form";
+import { ConMarca } from "@/components/ui/marca-icono";
 import { AvisoSimulado } from "@/components/ui/aviso-simulado";
 import { Modal } from "@/components/ui/modal";
 import { estadoConsola, fechaCorta, textoLicencia } from "@/lib/consolas";
@@ -158,7 +159,7 @@ export default function DashboardIntegrationsPage() {
                     <div className="card-header flex-wrap">
                       <div className="card-title">
                         <strong>{item.name}</strong>
-                        <span className="card-subtitle">{item.connector_type}</span>
+                        <span className="card-subtitle"><ConMarca nombre={item.connector_type} size={14} /></span>
                       </div>
                       <div className="card-badges">
                         <span className={`badge ${estado.badge}`}>{estado.label}</span>
@@ -223,7 +224,7 @@ export default function DashboardIntegrationsPage() {
         {viewItem ? (
           <div className="card-meta">
             <div><span className="card-label">Nombre</span><span>{viewItem.name}</span></div>
-            <div><span className="card-label">Conector</span><span>{viewItem.connector_type}</span></div>
+            <div><span className="card-label">Conector</span><ConMarca nombre={viewItem.connector_type} size={14} /></div>
             <div><span className="card-label">Cliente</span><span>{clientName(viewItem.client_id)}</span></div>
             <div><span className="card-label">Ambiente</span><span>{viewItem.environment || "—"}</span></div>
             <div><span className="card-label">Estado</span><span>{estadoConsola(viewItem).label}</span></div>
@@ -234,7 +235,7 @@ export default function DashboardIntegrationsPage() {
                 <span>{fechaCorta(viewItem.license_expires_at)}</span>
               </div>
             )}
-            <div><span className="card-label">Dirección</span><span className="[overflow-wrap:anywhere]">{viewItem.base_url}</span></div>
+            <div><span className="card-label">Dirección</span><ConMarca nombre={viewItem.base_url} url={viewItem.base_url} size={14} /></div>
           </div>
         ) : null}
       </Modal>

@@ -13,6 +13,7 @@ import { confirmDelete, notifyError, notifySuccess } from "@/lib/alerts";
 import { useLineas } from "@/lib/hooks/use-lineas";
 import { QK } from "@/lib/query-keys";
 import s from "@/components/proyectos/tarjeta-proyecto.module.css";
+import { ListaMarcas } from "@/components/ui/marca-icono";
 
 type Dialogo = { tipo: "idea"; idea?: Idea } | { tipo: "prompt" | "convertir"; idea: Idea } | null;
 
@@ -82,7 +83,7 @@ export default function IdeasPage() {
                     {servicio ? <span className="tag">{servicio}</span> : null}
                   </div>
                   <p className={s.descripcion}>{i.problem ?? "Problema por completar"}</p>
-                  <p className={s.dato}>Tecnologías: {i.stack ?? "por completar"}</p>
+                  <div className={s.dato}><span className="min-w-0">Tecnologías: <ListaMarcas texto={i.stack ?? "por completar"} /></span></div>
                   <div className={s.pie}>
                     {i.project_id ? (
                       <Link className="button button-secondary button-sm" href={`/dashboard/projects/${i.project_id}`}>Ver proyecto</Link>
