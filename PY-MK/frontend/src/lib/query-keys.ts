@@ -95,6 +95,7 @@ export const QK = {
 
   // Seguimiento de proyectos
   tracking:        (id: number)                => ["tracking", id]               as const,
+  projectPlan:     (id: number)                => ["project-plan", id]           as const,
   paymentMilestones: (id: number)              => ["payment-milestones", id]     as const,
 
   // Ventanas de trabajo
