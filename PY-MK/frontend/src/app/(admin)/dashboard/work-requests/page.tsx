@@ -8,6 +8,8 @@ import { Inbox, Plus } from "lucide-react";
 
 import { createQuote, getClients, getQuotes, getWorkRequests, moveWorkRequest } from "@/lib/api";
 import { askReason, notifyError } from "@/lib/alerts";
+import { AvisoModo } from "@/components/dashboard/chip-linea";
+import { useLineas } from "@/lib/hooks/use-lineas";
 import { QK } from "@/lib/query-keys";
 import { COTIZACION, diaDeLima, dinero, PRIORIDAD, SOLICITUD } from "@/components/ordenes/etiquetas";
 import { FormSolicitud } from "@/components/ordenes/form-solicitud";
@@ -21,7 +23,9 @@ export default function SolicitudesPage() {
   const [filtro, setFiltro] = useState("");
   const [nueva, setNueva] = useState(false);
 
-  const { data: solicitudes = [], isLoading, error } = useQuery({ queryKey: QK.workRequests(), queryFn: getWorkRequests });
+  const { data: todas = [], isLoading, error } = useQuery({ queryKey: QK.workRequests(), queryFn: getWorkRequests });
+  const { modo, nombre: nombreLinea, enModo } = useLineas();
+  const solicitudes = todas.filter((x) => enModo(x.line_id));
   const { data: cotizaciones = [], error: errorCot } = useQuery({ queryKey: QK.quotes(), queryFn: getQuotes });
   const { data: clientes = [] } = useQuery({ queryKey: QK.clients(), queryFn: getClients });
   const empresa = new Map(clientes.map((c) => [c.id, c.company_name]));
@@ -52,7 +56,7 @@ export default function SolicitudesPage() {
   return (
     <section className="page-stack">
       <div className="section-heading">
-        <div><h2>Solicitudes y cotizaciones</h2></div>
+        <div><h2>Solicitudes y cotizaciones</h2><AvisoModo modo={modo} visibles={solicitudes.length} total={todas.length} /></div>
         <button className="button button-primary" type="button" onClick={() => setNueva(true)}>
           <Plus size={14} aria-hidden="true" /> Nueva solicitud
         </button>
@@ -68,7 +72,7 @@ export default function SolicitudesPage() {
         {isLoading ? <div className="empty-state">Cargando solicitudes…</div>
           : error ? <p className="form-error" role="alert">No se pudieron cargar las solicitudes: {mensajeError(error)}</p>
           : visibles.length === 0 ? (
-            <div className="empty-state"><Inbox size={24} aria-hidden="true" /> {filtro ? "Ninguna solicitud con ese estado." : "Todavía no hay solicitudes."}</div>
+            <div className="empty-state"><Inbox size={24} aria-hidden="true" /> {todas.length ? "Ninguna solicitud con estos filtros." : "Todavía no hay solicitudes."}</div>
           ) : (
             <div className={s.tarjetas}>
               {visibles.map((r) => {
@@ -83,6 +87,7 @@ export default function SolicitudesPage() {
                     <span className="muted-small">
                       {empresa.get(r.client_id) ?? `Cliente #${r.client_id}`}, prioridad {PRIORIDAD[r.priority].toLowerCase()}, {fechaCorta(r.created_at)}
                     </span>
+                    {nombreLinea(r.line_id) ? <span className="tag">{nombreLinea(r.line_id)}</span> : null}
                     {r.description ? <p className={`doc-summary ${s.texto}`}>{r.description}</p> : null}
                     {suyas.map((q) => (
                       <div className={s.fila} key={q.id}>

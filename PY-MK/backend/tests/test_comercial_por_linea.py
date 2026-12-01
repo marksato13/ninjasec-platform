@@ -1,4 +1,4 @@
-"""El posible cliente que crea un admin desde el panel es de su línea."""
+"""Lo comercial que crea un admin desde el panel es de su línea."""
 
 from __future__ import annotations
 
@@ -86,3 +86,14 @@ def test_los_demas_cuentan_como_visitantes(http_client, db, e, cabecera):
     assert r.status_code == 201, r.text
     assert r.json()["line_id"] is None
     assert _fila(db, r.json()["id"]).organization_id != e.org
+
+
+def test_la_solicitud_trae_su_linea(http_client, e):
+    c = http_client.post(f"{API}/clients/", json={"organization_id": e.org, "company_name": f"Empresa {uuid4().hex[:6]}"}, headers=e.h["dev"])
+    assert c.status_code in (200, 201), c.text
+    r = http_client.post(f"{API}/work-requests", json={"client_id": c.json()["id"], "title": "Revisar el equipo", "priority": "medium"},
+                         headers=e.h["dev"])
+    assert r.status_code == 201 and r.json()["line_id"] == e.dev, r.text
+    lista = http_client.get(f"{API}/work-requests", headers=e.h["dev"]).json()
+    assert [(x["id"], x["line_id"]) for x in lista] == [(r.json()["id"], e.dev)]
+    assert http_client.get(f"{API}/work-requests", headers=e.h["sec"]).json() == []
