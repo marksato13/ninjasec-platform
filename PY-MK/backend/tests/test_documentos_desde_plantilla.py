@@ -118,9 +118,13 @@ def test_acta_de_inicio(db, http_client, e):
     baja = _usuario(db, e.org, COL, "Persona de baja")
     baja.is_active = False
     db.add(ProjectMember(project_id=e.p, user_id=baja.id))
+    otro = Project(organization_id=e.org, name="Otro")
+    db.add(otro)
+    db.flush()
+    db.add(ProjectMember(project_id=otro.id, user_id=_usuario(db, e.org, COL, "Persona ajena").id))
     db.commit()
     t = _texto(http_client, e, "acta_inicio")
-    assert "- collaborator, Desarrollo" in t and "Persona de baja" not in t and "versión 2" in t and "PEN" not in t
+    assert "- collaborator, Desarrollo" in t and "Persona de baja" not in t and "Persona ajena" not in t and "versión 2" in t and "PEN" not in t
 
 
 def test_cotizacion(http_client, e):
