@@ -262,10 +262,11 @@ def test_permisos(db, http_client, e):
 def test_otra_organizacion_responde_404(db, http_client, e):
     o = _escenario(db)
     t = _tarea(db, o)
+    sin_hacer = _tarea(db, o, estado=ProjectTaskStatus.PENDING)
     _validadas(db, o, 3, 3, 3)
     rev = db.query(TaskReview).filter_by(organization_id=o.org).first().id
     uid = o.u[COL].id
-    for m, ruta, cuerpo in [("POST", f"/tasks/{t}/review", V), ("DELETE", f"/reviews/{rev}", None),
+    for m, ruta, cuerpo in [("POST", f"/tasks/{t}/review", V), ("POST", f"/tasks/{sin_hacer}/review", V), ("DELETE", f"/reviews/{rev}", None),
                             ("POST", f"/team/{uid}/promote", {}), ("PUT", f"/team/{uid}/level", {"level": 5, "note": "Motivo"}),
                             ("POST", f"/team/{e.u[ADM].id}/promote", {})]:
         assert http_client.request(m, G + ruta, json=cuerpo, headers=e.h[SUP]).status_code == 404, ruta
