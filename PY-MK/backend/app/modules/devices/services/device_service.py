@@ -52,6 +52,7 @@ class DeviceService:
                 .outerjoin(Integration, Device.integration_id == Integration.id)
                 .outerjoin(ClientSite, Device.site_id == ClientSite.id)
                 .where(
+                    Device.organization_id == self.current_user.organization_id,
                     or_(
                         Integration.client_id == profile.client_id,
                         ClientSite.client_id == profile.client_id,
@@ -104,7 +105,7 @@ class DeviceService:
 
     def get_or_404(self, device_id: int) -> Device:
         device = Repository(self.db).get_by_id(Device, device_id)
-        if not device:
+        if not device or device.organization_id != self.current_user.organization_id:
             raise HTTPException(status_code=404, detail="Device not found")
 
         integration = self.db.get(Integration, device.integration_id) if device.integration_id else None
@@ -125,9 +126,7 @@ class DeviceService:
     def _assert_same_org(self, device: Device) -> None:
         """404 si el equipo no pertenece a la organizacion del usuario.
 
-        `devices` no lleva `organization_id`: el tenant se deriva por su
-        integracion o por el cliente de su sede. 404 y no 403, para no
-        confirmar que existe.
+        404 y no 403, para no confirmar que existe.
         """
         if not ve_equipo(self.db, self.current_user, device.id):
             raise HTTPException(status_code=404, detail="Device not found")
@@ -145,7 +144,7 @@ class DeviceService:
                 raise HTTPException(status_code=404, detail="Integration not found")
         self._assert_site_in_org(payload.site_id)
 
-        device = Device(**payload.model_dump())
+        device = Device(organization_id=self.current_user.organization_id, **payload.model_dump())
         self.db.add(device)
         self.db.commit()
         self.db.refresh(device)

@@ -245,7 +245,8 @@ def construir_vista(db: Session, p: Project, puede_gestionar: bool) -> VistaOut:
             working_now=m.user_id in en_curso))
 
     ids_eq = list(db.scalars(select(ProjectDevice.device_id).where(ProjectDevice.project_id == p.id)).all())
-    equipos = [_equipo_out(d) for d in db.scalars(select(Device).where(Device.id.in_(ids_eq))).all()] if ids_eq else []
+    equipos = [_equipo_out(d) for d in db.scalars(select(Device).where(
+        Device.id.in_(ids_eq), Device.organization_id == p.organization_id)).all()] if ids_eq else []
 
     q = select(ProjectUpdate).where(ProjectUpdate.project_id == p.id)
     if not puede_gestionar:
@@ -261,7 +262,8 @@ def construir_vista(db: Session, p: Project, puede_gestionar: bool) -> VistaOut:
         ids_sedes = list(db.scalars(select(ClientSite.id).where(ClientSite.client_id == p.client_id)).all())
         if ids_sedes:
             candidatos = [CandidatoOut(**_equipo_out(d).model_dump(), linked=d.id in ids_eq)
-                          for d in db.scalars(select(Device).where(Device.site_id.in_(ids_sedes))).all()]
+                          for d in db.scalars(select(Device).where(
+                              Device.site_id.in_(ids_sedes), Device.organization_id == p.organization_id)).all()]
         else:
             candidatos = []
 
@@ -345,7 +347,7 @@ def fijar_equipos(project_id: int, payload: EquiposIn, user: CurrentUser = Depen
         # otra organizacion. Un id ajeno se trata como inexistente.
         sedes = db.scalars(select(ClientSite.id).where(ClientSite.client_id == p.client_id)).all()
         validos = set(db.scalars(select(Device.id).where(
-            Device.id.in_(pedidos), Device.site_id.in_(list(sedes) or [-1]))).all())
+            Device.id.in_(pedidos), Device.organization_id == p.organization_id, Device.site_id.in_(list(sedes) or [-1]))).all())
         if validos != pedidos:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "Device not found")
     actuales = {d.device_id: d for d in db.scalars(

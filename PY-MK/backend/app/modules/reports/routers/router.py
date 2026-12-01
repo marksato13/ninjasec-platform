@@ -89,6 +89,7 @@ def export_consolidated_xlsx(
         select(Device)
         .join(Integration, Device.integration_id == Integration.id)
         .where(
+            Device.organization_id == current_user.organization_id,
             Integration.organization_id == current_user.organization_id,
             Integration.client_id == client_id,
         )
@@ -162,6 +163,7 @@ def export_consolidated_pdf(
         select(Device)
         .join(Integration, Device.integration_id == Integration.id)
         .where(
+            Device.organization_id == current_user.organization_id,
             Integration.organization_id == current_user.organization_id,
             Integration.client_id == client_id,
         )

@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.common.deps.auth import CurrentUser, require_roles
@@ -7,10 +7,8 @@ from app.common.deps.database import get_db
 from app.db.models.catalog_device import CatalogDevice
 from app.db.models.catalog_device_link import CatalogDeviceLink
 from app.db.models.catalog_device_summary import CatalogDeviceSummary
-from app.db.models.client_site import ClientSite
 from app.db.models.device import Device
 from app.db.models.enums import RoleCode
-from app.db.models.integration import Integration
 from app.db.repositories.base import Repository
 from app.modules.audit.services.audit_service import AuditService
 from app.modules.device_catalog.schemas import (
@@ -47,13 +45,8 @@ def _instance_count(db: Session, current_user: CurrentUser, brand: str, model: s
     aislamiento por organización que DeviceService._base_stmt()."""
     stmt = (
         select(func.count(Device.id))
-        .outerjoin(Integration, Device.integration_id == Integration.id)
-        .outerjoin(ClientSite, Device.site_id == ClientSite.id)
         .where(
-            or_(
-                Integration.organization_id == current_user.organization_id,
-                ClientSite.client.has(organization_id=current_user.organization_id),
-            ),
+            Device.organization_id == current_user.organization_id,
             func.lower(Device.vendor) == brand.lower(),
             func.lower(Device.model) == model.lower(),
         )

@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, Index, String
+from sqlalchemy import DateTime, ForeignKey, Index, String, event, select
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -12,9 +12,11 @@ class Device(Base):
     __table_args__ = (
         Index("ix_devices_integration", "integration_id"),
         Index("ix_devices_site", "site_id"),
+        Index("ix_devices_org", "organization_id"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
+    organization_id: Mapped[int] = mapped_column(ForeignKey("organizations.id"), nullable=False)
     integration_id: Mapped[int | None] = mapped_column(
         ForeignKey("integrations.id"), nullable=True
     )
@@ -45,3 +47,18 @@ class Device(Base):
     site = relationship("ClientSite", back_populates="devices")
     support_tickets = relationship("SupportTicket", back_populates="device")
     responsible_user = relationship("User", foreign_keys=[responsible_user_id])
+
+
+@event.listens_for(Device, "before_insert")
+def _poner_organizacion(_mapper, conexion, equipo) -> None:
+    """Sin organización explícita, la de su integración o la del cliente de su sede."""
+    if equipo.organization_id is not None:
+        return
+    t = Base.metadata.tables
+    if equipo.integration_id is not None:
+        i = t["integrations"]
+        equipo.organization_id = conexion.scalar(select(i.c.organization_id).where(i.c.id == equipo.integration_id))
+    elif equipo.site_id is not None:
+        s, c = t["client_sites"], t["clients"]
+        equipo.organization_id = conexion.scalar(
+            select(c.c.organization_id).join(s, s.c.client_id == c.c.id).where(s.c.id == equipo.site_id))
