@@ -39,6 +39,7 @@ export * from "./systems";
 export * from "./deployments";
 export * from "./uat";
 export * from "./requisitos";
+export * from "./evidence";
 export * from "./work-windows";
 export * from "./work-orders";
 export * from "./workflow-templates";

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { PLAN_FORMALITIES, WORKFLOW_PHASES } from "@/lib/labels";
+import { EVIDENCE_STEPS, PLAN_FORMALITIES, WORKFLOW_PHASES } from "@/lib/labels";
 
 export const loginSchema = z.object({
   email: z.string().email("Email inválido").min(5).max(180),
@@ -130,3 +130,31 @@ export const projectPlanDraftSchema = z.object({
 });
 
 export type ProjectPlanDraftValues = z.infer<typeof projectPlanDraftSchema>;
+
+export const projectEvidenceFormSchema = z.object({
+  kind: z.enum(EVIDENCE_STEPS, { error: "Elige un paso." }),
+  title: z.string().trim().min(3, "Escribe al menos 3 caracteres.").max(160, "Usa hasta 160 caracteres."),
+  url: z.string().trim().max(500, "Usa hasta 500 caracteres.").superRefine((value, ctx) => {
+    const authority = /^https:\/\/([^/?#]+)/i.exec(value)?.[1];
+    const fragment = value.indexOf("#");
+    let url: URL;
+    try {
+      url = new URL(value);
+      if (!authority || /[\s\x00-\x1f\\]/.test(value)) throw new Error();
+    } catch {
+      ctx.addIssue({ code: "custom", message: "Escribe un enlace válido que empiece por https://." });
+      return;
+    }
+
+    if (authority.includes("@") || Array.from(url.searchParams.keys()).some((key) => key !== "node-id")) {
+      ctx.addIssue({ code: "custom", message: "Quita de la dirección el usuario y lo que va después de «?»." });
+    } else if (fragment !== -1 && !/^[\p{L}\p{N}_-]{0,80}$/u.test(value.slice(fragment + 1))) {
+      ctx.addIssue({ code: "custom", message: "Quita de la dirección lo que va después de «#»." });
+    }
+  }),
+  tool: z.string().trim().max(40, "Usa hasta 40 caracteres."),
+  requirement_code: z.string().trim().max(20, "Usa hasta 20 caracteres."),
+  client_visible: z.boolean(),
+});
+
+export type ProjectEvidenceFormValues = z.infer<typeof projectEvidenceFormSchema>;

@@ -6,6 +6,7 @@ import { useParams } from "next/navigation";
 import { EquipoCertificado } from "@/components/formacion/equipo-certificado";
 import { HitosDePago } from "@/components/tracking/hitos-de-pago";
 import { SeguimientoVista } from "@/components/tracking/seguimiento-vista";
+import { Evidencias } from "@/components/proyectos/evidencias";
 import { Requisitos } from "@/components/requisitos/requisitos";
 import { PruebasAceptacion } from "@/components/uat/pruebas-aceptacion";
 
@@ -26,6 +27,7 @@ export default function PortalProyectoPage() {
       </div>
       <SeguimientoVista proyectoId={id} modo="cliente" />
       <Requisitos projectId={id} modo="cliente" />
+      <Evidencias projectId={id} modo="cliente" />
       <PruebasAceptacion projectId={id} modo="cliente" />
       <HitosDePago projectId={id} />
       <EquipoCertificado projectId={id} />
