@@ -80,8 +80,9 @@ def test_lo_ajeno_responde_404(http_client, db, e, cual):
         extra = {"json": cuerpo} if cuerpo else {}
         r = getattr(http_client, metodo)(f"{RUTA}/{i}{resto}", headers=e.h["dev"], **extra)
         assert r.status_code == 404, (metodo, resto, r.status_code)
-    db.expire_all()
-    assert db.get(JobApplication, i).status == JobApplicationStatus.OFFER
+    # La sesión de la prueba es la de la petición: sigue filtrada.
+    estado = db.scalar(select(JobApplication.status).where(JobApplication.id == i).execution_options(todas_las_lineas=True))
+    assert estado == JobApplicationStatus.OFFER
 
 
 @pytest.mark.parametrize(("quien", "cual", "lineas"), [
