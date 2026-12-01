@@ -9,6 +9,7 @@ import { askReason, confirmApprove, notifyError, notifySuccess } from "@/lib/ale
 import { QK } from "@/lib/query-keys";
 import { ORDEN } from "@/components/ordenes/etiquetas";
 import { DatosDeOrden, Historial, Insignia } from "@/components/ordenes/piezas";
+import { WorkOrderProjects } from "@/components/ordenes/work-order-projects";
 import { mensajeError } from "@/components/ninja-dev/etiquetas";
 import s from "@/components/ordenes/ordenes.module.css";
 
@@ -61,6 +62,7 @@ export default function OrdenPage() {
           </div>
         ) : null}
       </article>
+      <WorkOrderProjects orderId={o.id} clientId={o.client_id} portal />
       <Historial eventos={o.events} de={ORDEN} />
     </section>
   );

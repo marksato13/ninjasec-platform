@@ -157,6 +157,8 @@ export const QK = {
   quote:           (id: number)                => ["quotes", id]                  as const,
   workOrders:      ()                          => ["work-orders"]                 as const,
   workOrder:       (id: number)                => ["work-orders", id]             as const,
+  workOrderProjects: (id: number)              => ["work-order-projects", id, getStoredUser()?.id ?? null] as const,
+  projectWorkOrders: (id: number)              => ["work-orders", "project", id, getStoredUser()?.id ?? null] as const,
 
   niveles:          ()                         => ["growth", "levels"]            as const,
   miProgreso:       ()                         => ["growth", "me"]                as const,
