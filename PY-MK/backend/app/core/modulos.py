@@ -35,6 +35,7 @@ MODULOS: tuple[Modulo, ...] = (
     _m("clients", "Clientes", "clients", "clients client-sites client-contacts client-services"),
     _m("leads", "Posibles clientes", "leads", "leads"),
     _m("solutions", "Soluciones", "soluciones", "solutions"),
+    _m("ideas", "Ideas de proyecto", "ideas", "project-ideas"),
     _m("services", "Servicios", "services", "services"),
     _m("quotes", "Solicitudes y cotizaciones", "work-requests", "work-requests quotes"),
     _m("projects", "Proyectos", "projects",
