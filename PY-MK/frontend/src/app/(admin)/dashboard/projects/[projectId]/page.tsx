@@ -43,6 +43,7 @@ import { ProyectosRelacionados } from "@/components/proyectos/proyectos-relacion
 import { EditarProyecto } from "@/components/proyectos/editar-proyecto";
 import { EquipoProyecto } from "@/components/proyectos/equipo-proyecto";
 import { RelacionesProyecto } from "@/components/proyectos/relaciones";
+import { RepositoriosProyecto } from "@/components/proyectos/repositorios";
 import { PrepararDocumento } from "@/components/docs/preparar-documento";
 import { ControlDocumento } from "@/components/docs/control-documento";
 import { WorkWindowsBoard } from "@/components/work-windows/work-windows-board";
@@ -51,10 +52,11 @@ import { PruebasAceptacion } from "@/components/uat/pruebas-aceptacion";
 import { Requisitos } from "@/components/requisitos/requisitos";
 import { QK } from "@/lib/query-keys";
 
-type TabKey = "info" | "requirements" | "members" | "docs" | "skills" | "recommendations" | "windows" | "acceptance";
+type TabKey = "info" | "repositories" | "requirements" | "members" | "docs" | "skills" | "recommendations" | "windows" | "acceptance";
 
 const tabs: { key: TabKey; label: string }[] = [
   { key: "info", label: "Información" },
+  { key: "repositories", label: "Repositorios" },
   { key: "requirements", label: "Requisitos" },
   { key: "members", label: "Miembros" },
   { key: "docs", label: "Documentos" },
@@ -422,6 +424,7 @@ export default function ProjectDetailPage() {
           <ProyectosRelacionados projectId={projectId} />
         </>
       ) : null}
+      {activeTab === "repositories" ? <RepositoriosProyecto projectId={projectId} /> : null}
       {activeTab === "members" ? (
         <article className="panel">
           <div className="panel-head">
