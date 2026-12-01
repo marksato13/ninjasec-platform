@@ -17,6 +17,8 @@ class Modulo:
     label: str
     menus: tuple[str, ...]
     tramos: tuple[str, ...]
+    # Solo para quien tiene una línea de esa familia. None: de las dos.
+    familia: str | None = None
 
     @property
     def roles(self) -> tuple[str, ...]:
@@ -25,8 +27,8 @@ class Modulo:
         return tuple(r for r in ("admin", "collaborator") if r in permitidos)
 
 
-def _m(code: str, label: str, menus: str, tramos: str) -> Modulo:
-    return Modulo(code, label, tuple(f"/dashboard/{x}" for x in menus.split()), tuple(tramos.split()))
+def _m(code: str, label: str, menus: str, tramos: str, familia: str | None = None) -> Modulo:
+    return Modulo(code, label, tuple(f"/dashboard/{x}" for x in menus.split()), tuple(tramos.split()), familia)
 
 
 MODULOS: tuple[Modulo, ...] = (
@@ -42,18 +44,18 @@ MODULOS: tuple[Modulo, ...] = (
     _m("work-orders", "Órdenes de trabajo", "work-orders mis-ordenes", "work-orders"),
     _m("tickets", "Tickets", "support-tickets", "support-tickets"),
     _m("work-windows", "Ventanas de trabajo", "work-windows", "work-windows"),
-    _m("reviews", "Revisiones", "security-reviews", "security-reviews"),
-    _m("devices", "Dispositivos", "devices", "devices device-configs device-connections"),
-    _m("integrations", "Integraciones", "integrations", "integrations collection"),
-    _m("risks", "Riesgos", "risks", "risks risk-scoring"),
-    _m("hardening", "Hardening", "hardening", "hardening"),
-    _m("vulnerabilities", "Vulnerabilidades", "vulnerabilities", "vulnerability-inventory"),
-    _m("sgsi", "Guía SGSI", "sgsi", "compliance audits architecture"),
-    _m("netdoctor", "NetDoctor", "netdoctor", "netdoctor"),
-    _m("catalog-devices", "Catálogo de equipos", "catalog-devices", "catalog"),
-    _m("soc-report", "Informe SOC", "soc-report", "health-score"),
-    _m("systems", "Sistemas", "sistemas", "client-systems"),
-    _m("deployments", "Despliegues", "despliegues", "deployments"),
+    _m("reviews", "Revisiones", "security-reviews", "security-reviews", "sec"),
+    _m("devices", "Dispositivos", "devices", "devices device-configs device-connections", "sec"),
+    _m("integrations", "Integraciones", "integrations", "integrations collection", "sec"),
+    _m("risks", "Riesgos", "risks", "risks risk-scoring", "sec"),
+    _m("hardening", "Hardening", "hardening", "hardening", "sec"),
+    _m("vulnerabilities", "Vulnerabilidades", "vulnerabilities", "vulnerability-inventory", "sec"),
+    _m("sgsi", "Guía SGSI", "sgsi", "compliance audits architecture", "sec"),
+    _m("netdoctor", "NetDoctor", "netdoctor", "netdoctor", "sec"),
+    _m("catalog-devices", "Catálogo de equipos", "catalog-devices", "catalog", "sec"),
+    _m("soc-report", "Informe SOC", "soc-report", "health-score", "sec"),
+    _m("systems", "Sistemas", "sistemas", "client-systems", "dev"),
+    _m("deployments", "Despliegues", "despliegues", "deployments", "dev"),
     _m("collaborators", "Colaboradores", "collaborators", "collaborators"),
     _m("training", "Formación", "formacion", "study growth skills user-certifications"),
     _m("users", "Usuarios", "users", "users"),
@@ -77,6 +79,10 @@ POR_TRAMO = {t: m.code for m in MODULOS for t in m.tramos}
 POR_ALERTA = {
     "integration": "integrations", "review_finding": "reviews", "device": "devices", "support_ticket": "tickets",
 }
+
+# Pantallas de una familia que no son de ningún módulo.
+MENUS_DE_FAMILIA = {"sec": (), "dev": ("/dashboard/panel-dev", "/dashboard/ninja-dev")}
+FAMILIAS = frozenset(MENUS_DE_FAMILIA)
 
 _BASE = "/api/v1/"
 

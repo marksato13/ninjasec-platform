@@ -21,6 +21,8 @@ const CLAVE = "ninjatech_modo";
 const MODOS: readonly Modo[] = ["todo", "sec", "dev"];
 
 let actual: Modo = "todo";
+/** Familias de quien entró: un admin solo de Dev no puede elegir el modo Ninja Sec. */
+let familias: readonly Linea[] = ["sec", "dev"];
 let leido = false;
 const oyentes = new Set<() => void>();
 
@@ -45,6 +47,18 @@ function asegurarLeido() {
   aplicarAlDocumento(actual);
 }
 
+/** El modo guardado puede ser de una línea que esta persona no tiene. */
+function permitido(): Modo {
+  return actual === "todo" || familias.includes(actual) ? actual : "todo";
+}
+
+export function setFamilias(nuevas: readonly Linea[]) {
+  asegurarLeido();
+  familias = nuevas;
+  aplicarAlDocumento(permitido());
+  oyentes.forEach((f) => f());
+}
+
 export function setModo(modo: Modo) {
   asegurarLeido();
   if (modo === actual) return;
@@ -54,7 +68,7 @@ export function setModo(modo: Modo) {
   } catch {
     /* almacenamiento bloqueado: el modo dura lo que dure la pestaña */
   }
-  aplicarAlDocumento(modo);
+  aplicarAlDocumento(permitido());
   oyentes.forEach((f) => f());
 }
 
@@ -65,7 +79,7 @@ function suscribir(f: () => void) {
 
 function instantanea(): Modo {
   asegurarLeido();
-  return actual;
+  return permitido();
 }
 
 /** En el servidor siempre "todo": el primer render coincide y luego se ajusta. */

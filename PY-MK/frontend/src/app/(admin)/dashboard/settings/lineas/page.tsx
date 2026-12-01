@@ -162,6 +162,7 @@ function FilaAcceso({ acceso, lineas }: { acceso: AccesoLinea; lineas: LineaNego
   const guardar = useMutation({
     mutationFn: () => setAccesoLineas(acceso.user_id, marcadas),
     onSuccess: (nuevo) => {
+      void qc.invalidateQueries({ queryKey: QK.moduleAccess() });
       qc.setQueryData<AccesoLinea[]>(QK.businessLinesAccess(), (lista) =>
         lista?.map((x) => (x.user_id === nuevo.user_id ? nuevo : x)),
       );

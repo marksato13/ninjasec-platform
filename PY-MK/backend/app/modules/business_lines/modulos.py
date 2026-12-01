@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from types import SimpleNamespace
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, ConfigDict, Field
@@ -11,7 +12,8 @@ from sqlalchemy.orm import Session
 
 from app.common.deps.auth import CurrentUser, require_roles
 from app.common.deps.database import get_db
-from app.common.modulos_persona import ASIGNABLES
+from app.common.filtro_lineas import familias_de
+from app.common.modulos_persona import ASIGNABLES, de_otra_linea
 from app.core.modulos import MODULOS, POR_CODIGO
 from app.db.models.enums import RoleCode
 from app.db.models.user import User
@@ -36,6 +38,8 @@ class PersonaOut(BaseModel):
     role_code: str
     is_active: bool
     blocked: list[str]
+    # Sin acceso por no ser de sus líneas: se cambia dándole una línea.
+    by_line: list[str]
 
 
 class AccesosOut(BaseModel):
@@ -49,10 +53,12 @@ class ApagadosIn(BaseModel):
     blocked: list[str] = Field(max_length=100)
 
 
-def _persona(u: User, codigos) -> PersonaOut:
+def _persona(db: Session, u: User, codigos) -> PersonaOut:
+    quien = SimpleNamespace(id=u.id, organization_id=u.organization_id, role=u.role_code.value)
     # Un código que ya no existe no se enseña.
     return PersonaOut(user_id=u.id, full_name=u.full_name, email=u.email, role_code=u.role_code.value,
-                      is_active=u.is_active, blocked=sorted(c for c in codigos if c in POR_CODIGO))
+                      is_active=u.is_active, blocked=sorted(c for c in codigos if c in POR_CODIGO),
+                      by_line=sorted(de_otra_linea(familias_de(db, quien))))
 
 
 @router.get("", response_model=AccesosOut)
@@ -66,7 +72,7 @@ def leer(user: CurrentUser = Depends(_SUPER_ADMIN), db: Session = Depends(get_db
         por.setdefault(uid, []).append(code)
     return AccesosOut(
         modules=[ModuloOut(code=m.code, label=m.label, roles=list(m.roles)) for m in MODULOS],
-        users=[_persona(p, por.get(p.id, [])) for p in personas])
+        users=[_persona(db, p, por.get(p.id, [])) for p in personas])
 
 
 @router.put("/{user_id}", response_model=PersonaOut)
@@ -92,4 +98,4 @@ def guardar(
         AuditService(db).record(
             user.organization_id, "user.modules_updated", "users", str(user_id), user.id,
             metadata_json=json.dumps({"before": sorted(antes), "after": sorted(ahora)}))
-    return _persona(persona, ahora)
+    return _persona(db, persona, ahora)

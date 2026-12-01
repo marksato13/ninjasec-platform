@@ -35,7 +35,10 @@ export function ModulosPorPersona() {
 function Persona({ persona, modulos }: { persona: AccesoModulos; modulos: ModuloPersona[] }) {
   const qc = useQueryClient();
   const [apagados, setApagados] = useState(persona.blocked);
-  const suyos = modulos.filter((m) => m.roles.includes(persona.role_code));
+  const delRol = modulos.filter((m) => m.roles.includes(persona.role_code));
+  // Los que no son de sus líneas no se encienden aquí: se le da la línea.
+  const ajenos = delRol.filter((m) => persona.by_line.includes(m.code));
+  const suyos = delRol.filter((m) => !persona.by_line.includes(m.code));
   const cambio = apagados.length !== persona.blocked.length || apagados.some((c) => !persona.blocked.includes(c));
   const fuera = suyos.filter((m) => persona.blocked.includes(m.code)).length;
   const guardar = useMutation({
@@ -54,7 +57,7 @@ function Persona({ persona, modulos }: { persona: AccesoModulos; modulos: Modulo
         <strong>{persona.full_name}</strong>{" "}
         <span className="muted-small">
           {ROL[persona.role_code] ?? persona.role_code}
-          {persona.is_active ? "" : ", desactivado"}, {fuera === 0 ? "entra a todos" : `${fuera} sin acceso`}
+          {persona.is_active ? "" : ", desactivado"}, {fuera === 0 ? "entra a todos los de sus líneas" : `${fuera} sin acceso`}
         </span>
       </summary>
       <fieldset className="m-0 min-w-0 border-0 p-0" disabled={guardar.isPending}>
@@ -73,6 +76,9 @@ function Persona({ persona, modulos }: { persona: AccesoModulos; modulos: Modulo
             </label>
           ))}
         </div>
+        {ajenos.length > 0 ? (
+          <p className="muted-small mt-2">No son de sus líneas: {ajenos.map((m) => m.label).join(", ")}.</p>
+        ) : null}
         <button className="button button-primary button-sm mt-2" type="button" disabled={!cambio} onClick={() => guardar.mutate()}>
           {guardar.isPending ? "Guardando…" : "Guardar"}
         </button>
