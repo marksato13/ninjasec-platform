@@ -12,6 +12,7 @@ import {
 import { notifyError, notifySuccess } from "@/lib/alerts";
 import { getStoredUser } from "@/lib/auth";
 import { Modal } from "@/components/ui/modal";
+import { ConMarca } from "@/components/ui/marca-icono";
 import { QK } from "@/lib/query-keys";
 
 import { promptPara, stackDe, sumarAlStack } from "./sugerencias";
@@ -81,7 +82,7 @@ export function DialogoIdea({ idea, onClose }: { idea?: Idea; onClose: () => voi
           <div className="flex flex-wrap gap-2" role="group" aria-label={`Tecnologías sugeridas para ${linea.name}`}>
             {stackDe(linea).map((x) => (
               <button key={x} className="button button-ghost button-sm" type="button" disabled={sumarAlStack(f.stack, x).length > 500} onClick={() => poner("stack", sumarAlStack(f.stack, x))}>
-                <Plus size={12} aria-hidden="true" /> {x}
+                <Plus size={12} aria-hidden="true" /> <ConMarca nombre={x} size={14} />
               </button>
             ))}
           </div>

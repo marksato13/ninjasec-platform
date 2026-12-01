@@ -1,5 +1,7 @@
 "use client";
 
+import { ConMarca } from "@/components/ui/marca-icono";
+
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
@@ -108,7 +110,7 @@ export default function CatalogDevicesPage() {
             <Link key={device.id} href={`/dashboard/catalog-devices/${device.id}`} className="card" style={{ textDecoration: "none", borderLeft: `3px solid ${LIFECYCLE_COLOR[device.lifecycle_status] ?? "var(--line)"}` }}>
               <div className="card-header">
                 <div className="card-title">
-                  <strong>{device.brand} {device.model}</strong>
+                  <strong><ConMarca nombre={`${device.brand} ${device.model}`} marca={device.brand} size={14} /></strong>
                   <span className="card-subtitle">{CATEGORY_LABEL[device.category] ?? device.category}</span>
                 </div>
                 <div className="card-badges">

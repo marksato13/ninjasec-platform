@@ -15,6 +15,7 @@ import { getStoredUser, isAdminRole } from "@/lib/auth";
 import { QK } from "@/lib/query-keys";
 
 import { formalityLabels, WorkflowDetails, WorkflowEditor } from "./workflow-dialogs";
+import { ConMarca } from "@/components/ui/marca-icono";
 
 const statusLabels: Record<WorkflowStatus, string> = {
   draft: "Borrador", published: "Publicada", retired: "Retirada",
@@ -144,7 +145,7 @@ export default function WorkflowTemplatesPage() {
                       <span className={`badge ${statusStyles[template.status]}`}>{statusLabels[template.status]}</span>
                     </div>
                     <h4 className="font-semibold">{template.name}</h4>
-                    <p className="muted-small">{formalityLabels[template.formality]} · {serviceName(template.service_id)} · {template.steps.length} {template.steps.length === 1 ? "paso" : "pasos"}</p>
+                    <div className="muted-small">{formalityLabels[template.formality]} · <ConMarca nombre={serviceName(template.service_id)} size={13} /> · {template.steps.length} {template.steps.length === 1 ? "paso" : "pasos"}</div>
                     <div className="panel-actions">
                       <button className="button button-secondary !min-h-11" type="button" onClick={() => setDialog({ mode: "view", template })}>Ver</button>
                       {canWrite && template.status === "draft" && (

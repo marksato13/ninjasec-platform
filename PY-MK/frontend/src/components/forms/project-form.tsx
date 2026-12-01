@@ -1,5 +1,7 @@
 "use client";
 
+import { ConMarca } from "@/components/ui/marca-icono";
+
 import { useEffect, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -161,7 +163,7 @@ export function ProjectForm({ onCreated }: ProjectFormProps) {
               className={`template-picker__option ${selectedTemplate?.id === template.id ? "template-picker__option--active" : ""}`}
               onClick={() => applyTemplate(template)}
             >
-              <strong>{template.name}</strong>
+              <strong>{template.id === "implementacion-siem" ? <ConMarca nombre={template.name} marca="Wazuh" /> : template.name}</strong>
               <span className="muted-small">{template.checklist.length} tareas iniciales</span>
             </button>
           ))}

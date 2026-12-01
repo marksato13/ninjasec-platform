@@ -13,6 +13,7 @@ import {
 import { WORKFLOW_PHASE_LABELS, WORKFLOW_PHASES } from "@/lib/labels";
 import { QK } from "@/lib/query-keys";
 import { workflowFormSchema, type WorkflowFormValues } from "@/lib/validation";
+import { ConMarca } from "@/components/ui/marca-icono";
 
 export const formalityLabels: Record<WorkflowFormality, string> = {
   basica: "Básica",
@@ -30,7 +31,7 @@ export function WorkflowDetails({ template, serviceName, onClose }: {
   return (
     <Modal isOpen title={`${template.name} · v${template.version}`} onClose={onClose}>
       <div className="grid gap-3 text-sm [overflow-wrap:anywhere]">
-        <p className="muted-small">{formalityLabels[template.formality]} · {serviceName}</p>
+        <div className="muted-small">{formalityLabels[template.formality]} · <ConMarca nombre={serviceName} size={13} /></div>
         {template.summary && <p className="whitespace-pre-wrap">{template.summary}</p>}
         <h4 className="font-semibold">Pasos</h4>
         {template.steps.length === 0 ? <p className="muted-small">Sin pasos.</p> : (
