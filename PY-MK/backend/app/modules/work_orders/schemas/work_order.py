@@ -94,6 +94,7 @@ class WorkRequestOut(BaseModel):
     description: str | None
     priority: str
     status: str
+    line_id: int | None
     created_at: datetime
 
 
@@ -157,6 +158,7 @@ class WorkOrderOut(BaseModel):
 
 
 class WorkOrderTeamOut(WorkOrderOut):
+    line_id: int | None
     assigned_to: int | None
     assignee_name: str | None
     contact_name: str | None

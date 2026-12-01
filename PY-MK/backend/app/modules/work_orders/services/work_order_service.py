@@ -417,13 +417,14 @@ class WorkOrderService:
     def _order_out(self, o: WorkOrder) -> sc.WorkOrderOut | sc.WorkOrderTeamOut:
         sitio = self.db.get(ClientSite, o.site_id) if o.site_id else None
         quote = self.db.get(Quote, o.quote_id)
+        solicitud = self.db.get(WorkRequest, quote.request_id)
         base = {
             **{k: getattr(o, k) for k in ("id", "number", "status", "client_id", "scheduled_for", "started_at",
                                           "completed_at", "accepted_at", "closed_at", "completion_note")},
             "client_name": self.db.get(Client, o.client_id).company_name,
             "site_name": sitio.name if sitio else None,
             "site_address": sitio.address if sitio else None,
-            "title": self.db.get(WorkRequest, quote.request_id).title,
+            "title": solicitud.title,
         }
         if self._es_cliente():
             return sc.WorkOrderOut(**base)
@@ -431,5 +432,5 @@ class WorkOrderService:
                                   .order_by(ClientContact.is_primary.desc(), ClientContact.id).limit(1))
         tecnico = self.db.get(User, o.assigned_to) if o.assigned_to else None
         return sc.WorkOrderTeamOut(
-            **base, assigned_to=o.assigned_to, assignee_name=tecnico.full_name if tecnico else None,
+            **base, line_id=solicitud.line_id, assigned_to=o.assigned_to, assignee_name=tecnico.full_name if tecnico else None,
             contact_name=contacto.name if contacto else None, contact_phone=contacto.phone if contacto else None)

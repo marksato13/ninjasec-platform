@@ -119,7 +119,8 @@ def list_service_requests(
         if client_id is None:
             return []
         stmt = stmt.where(ServiceRequest.client_id == client_id)
-    return [ServiceRequestRead.model_validate(item) for item in db.scalars(stmt).all()]
+        return [ServiceRequestRead.model_validate(item) for item in db.scalars(stmt).all()]
+    return [_para_equipo(item) for item in db.scalars(stmt).all()]
 
 
 # Auditoria 2026-11-25 (B3): formulario publico sin sesion.
@@ -171,7 +172,7 @@ def update_service_request(
         raise HTTPException(status_code=422, detail=f"Invalid status: {payload.status}")
     db.commit()
     db.refresh(req)
-    return ServiceRequestRead.model_validate(req)
+    return _para_equipo(req)
 
 
 @router.post(
@@ -239,7 +240,13 @@ def convert_service_request(
         str(req.id),
         current_user.id,
     )
-    return ServiceRequestRead.model_validate(req)
+    return _para_equipo(req)
+
+
+def _para_equipo(req: ServiceRequest) -> ServiceRequestRead:
+    vista = ServiceRequestRead.model_validate(req)
+    vista.line_id = req.service.line_id
+    return vista
 
 
 def _client_id_of(db: Session, current_user: CurrentUser) -> int | None:

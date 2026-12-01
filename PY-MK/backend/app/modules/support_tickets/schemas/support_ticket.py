@@ -52,6 +52,7 @@ class SupportTicketRead(ORMModel):
     client_decision_note: str | None = None
     client_decision_at: datetime | None = None
     converted_project_id: int | None = None
+    line_id: int | None = None
 
 
 class SupportTicketDetail(SupportTicketRead):

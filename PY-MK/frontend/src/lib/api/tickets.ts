@@ -4,6 +4,7 @@ export type SupportTicketItem = {
   id: number;
   organization_id: number;
   client_id: number;
+  line_id?: number | null;
   integration_id?: number | null;
   device_id?: number | null;
   review_id?: number | null;
