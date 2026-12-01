@@ -107,8 +107,12 @@
 .estado {
   inline-size: auto;
   max-inline-size: 100%;
-  min-block-size: 40px;
-  padding: 6px 10px;
+  min-block-size: 44px;
+  padding: 6px 32px 6px 12px;
+  border: 1px solid color-mix(in srgb, var(--muted) 45%, transparent);
+  border-radius: 10px;
+  background-color: var(--row);
+  color: var(--text);
   font-size: 0.82rem;
 }
 
