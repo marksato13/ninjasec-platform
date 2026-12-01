@@ -199,7 +199,7 @@ export function ProjectForm({ onCreated }: ProjectFormProps) {
         ))}
       </select>
       <select aria-label="Servicio" {...register("serviceId")}>
-        <option value="">Selecciona un servicio (opcional)</option>
+        <option value="">Servicio (elige servicio o producto)</option>
         {services.map((service) => (
           <option key={service.id} value={service.id}>
             {service.title}
@@ -207,7 +207,7 @@ export function ProjectForm({ onCreated }: ProjectFormProps) {
         ))}
       </select>
       <select aria-label="Producto" {...register("productId")}>
-        <option value="">Selecciona un producto (opcional)</option>
+        <option value="">Producto (elige servicio o producto)</option>
         {products.map((product) => (
           <option key={product.id} value={product.id}>
             {product.name}

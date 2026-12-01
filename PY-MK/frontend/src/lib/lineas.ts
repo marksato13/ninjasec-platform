@@ -1,10 +1,10 @@
 /**
  * Línea de negocio (Ninja Sec o Ninja Dev) de proyectos, clientes y tickets.
  *
- * La fuente es `areas.business_line` (backend, migración 20261128_03). Antes se
- * adivinaba por el texto del slug y fallaba con áreas como "Redes". Un área sin
- * línea, o un proyecto sin área, cuenta para las dos: nada desaparece por falta
- * de datos.
+ * Manda la familia de la línea del proyecto, que es la que da acceso. Si no tiene
+ * línea, la del área (`areas.business_line`): un proyecto de Ninja Cloud con área
+ * DevOps es de Sec, no de Dev. Sin ninguna de las dos cuenta para ambas: nada
+ * desaparece por falta de datos.
  */
 
 import type { AreaItem, ProjectItem } from "@/lib/api";
@@ -22,11 +22,13 @@ export function lineaDeArea(areaId: number | null | undefined, areas: MapaAreas)
   return areas.get(areaId)?.business_line ?? null;
 }
 
-export function lineaDeProyecto(p: Pick<ProjectItem, "area_id">, areas: MapaAreas): Linea | null {
-  return lineaDeArea(p.area_id, areas);
+type ConLinea = Pick<ProjectItem, "area_id" | "line_id" | "line_family">;
+
+export function lineaDeProyecto(p: ConLinea, areas: MapaAreas): Linea | null {
+  return p.line_id ? p.line_family ?? null : lineaDeArea(p.area_id, areas);
 }
 
-export function proyectoEnModo(p: Pick<ProjectItem, "area_id">, areas: MapaAreas, modo: Modo): boolean {
+export function proyectoEnModo(p: ConLinea, areas: MapaAreas, modo: Modo): boolean {
   return visibleEnModo(lineaDeProyecto(p, areas), modo);
 }
 

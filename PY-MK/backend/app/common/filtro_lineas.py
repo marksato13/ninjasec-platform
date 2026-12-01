@@ -8,6 +8,7 @@ relaciones. Una ruta nueva nace filtrada.
     admin con todas las líneas activas   todo, también lo que no tiene línea
     admin con algunas                    lo de esas líneas; varias se suman
     admin con ninguna                    nada
+    admin asignado a un proyecto         además, ese proyecto
     organización sin líneas activas      no se filtra
 
 A colaboradores y clientes no les afecta: los limita `alcance.py`.
@@ -156,6 +157,11 @@ class Limite:
         c = (lambda n: getattr(clase, n)) if clase is not None else (lambda n: _T[tabla].c[n])
         if tabla in _SEC and not self.sec:
             return c("id").in_(select(_T[tabla].c.id).where(false()))
+        if tabla == "projects":
+            # También los que tiene asignados, sean de la línea que sean. No abre su cliente: ver `_clientes`.
+            m = _T["project_members"]
+            return or_(c("line_id").in_(self.lineas),
+                       c("id").in_(select(m.c.project_id).where(m.c.user_id == self.user_id)))
         if tabla in CON_LINEA:
             return c("line_id").in_(self.lineas)
         if tabla in POR_PADRE:
@@ -198,6 +204,12 @@ class Limite:
 
 def limite(db: Session) -> Limite | None:
     return db.info.get("limite_lineas")
+
+
+def gestiona(db: Session, proyecto: Project) -> bool:
+    """Quien lleva su línea. El asignado de otra línea lo ve y lo edita, pero no gestiona su equipo ni lo borra."""
+    lim = limite(db)
+    return lim is None or proyecto.line_id in lim.lineas
 
 
 def solo_personas(db: Session, stmt: Select, columna) -> Select:
