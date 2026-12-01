@@ -36,7 +36,7 @@ SE_CONSERVAN = frozenset({
 SE_VACIAN = frozenset({
     "acceptance_cases", "application_assignments", "application_attachments", "application_events", "application_notes",
     "application_reviews", "architecture_elements", "architecture_models", "architecture_relationships", "audit_logs",
-    "audits", "client_contacts", "client_control_status", "client_profiles", "client_services", "client_sites",
+    "audits", "client_contacts", "client_lines", "client_control_status", "client_profiles", "client_services", "client_sites",
     "client_system_deployments", "client_system_environments", "client_systems", "clients", "collaborator_profiles",
     "collection_snapshots", "device_configs", "device_connections", "devices", "integrations", "job_applications",
     "leads", "level_changes", "payment_milestones", "project_devices", "project_docs", "project_members",

@@ -19,6 +19,7 @@ import {
 import { confirmAction, notifyError, notifySuccess } from "@/lib/alerts";
 import { getStoredUser } from "@/lib/auth";
 import { QK } from "@/lib/query-keys";
+import { ClasificarPorLinea } from "@/components/lineas/clasificar";
 
 const FAMILIA = { sec: "Ninja Sec", dev: "Ninja Dev" } as const;
 const ROL: Record<string, string> = { super_admin: "Super admin", admin: "Admin", collaborator: "Colaborador" };
@@ -143,6 +144,8 @@ export default function LineasPage() {
           </ul>
         </article>
       ) : null}
+
+      {lineas.data ? <ClasificarPorLinea lineas={lineas.data} /> : null}
 
       <NuevaLinea />
     </section>

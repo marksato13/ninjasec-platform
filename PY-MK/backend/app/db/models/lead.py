@@ -17,6 +17,7 @@ class Lead(Base):
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
+    line_id: Mapped[int | None] = mapped_column(ForeignKey("business_lines.id"), nullable=True, index=True)
     # Migracion 20261127_01. Un lead publico es de la organizacion duena del sitio.
     organization_id: Mapped[int] = mapped_column(ForeignKey("organizations.id"), nullable=False)
     company_name: Mapped[str | None] = mapped_column(String(150), nullable=True)
