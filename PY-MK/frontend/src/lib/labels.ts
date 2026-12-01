@@ -138,3 +138,11 @@ export const WORKFLOW_PHASE_LABELS: Record<WorkflowPhase, string> = {
   transferencia: "Transferencia",
   acompanamiento: "Acompañamiento",
 };
+
+export const PLAN_FORMALITIES = ["basica", "media", "alta"] as const;
+
+export const PLAN_FORMALITY_LABELS: Record<(typeof PLAN_FORMALITIES)[number], string> = {
+  basica: "Básica",
+  media: "Media",
+  alta: "Alta",
+};

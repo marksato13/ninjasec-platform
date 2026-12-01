@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { WORKFLOW_PHASES } from "@/lib/labels";
+import { PLAN_FORMALITIES, WORKFLOW_PHASES } from "@/lib/labels";
 
 export const loginSchema = z.object({
   email: z.string().email("Email inválido").min(5).max(180),
@@ -116,3 +116,17 @@ export const workflowFormSchema = z.object({
 });
 
 export type WorkflowFormValues = z.infer<typeof workflowFormSchema>;
+
+export const projectPlanDraftSchema = z.object({
+  formality_level: z.enum(PLAN_FORMALITIES),
+  steps: z.array(z.object({
+    stepId: z.number().optional(),
+    title: z.string().trim().min(3, "Escribe al menos 3 caracteres.").max(200),
+    phase: z.enum(WORKFLOW_PHASES),
+    required: z.boolean(),
+    closure_rule: z.string().trim().min(5, "Escribe al menos 5 caracteres.").max(300),
+    evidence: z.string().trim().max(300).nullable(),
+  })).max(80),
+});
+
+export type ProjectPlanDraftValues = z.infer<typeof projectPlanDraftSchema>;
