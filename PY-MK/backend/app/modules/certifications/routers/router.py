@@ -26,6 +26,7 @@ from sqlalchemy.orm import Session
 
 from app.common.deps.auth import CurrentUser, get_current_user, require_roles
 from app.common.deps.database import get_db
+from app.common.filtro_lineas import solo_personas
 from app.common.storage import IMAGE_TYPES, storage
 from app.common.verification import revoke_verification_if_changed
 from app.db.models.client_profile import ClientProfile
@@ -102,7 +103,8 @@ def team_matrix(
     db: Session = Depends(get_db),
 ) -> list[FilaMatriz]:
     """Capacidades validadas del equipo: una fila por persona del staff."""
-    personas = db.scalars(
+    personas = db.scalars(solo_personas(
+        db,
         select(User)
         .where(
             User.organization_id == current_user.organization_id,
@@ -111,8 +113,9 @@ def team_matrix(
             ),
             User.is_active.is_(True),
         )
-        .order_by(User.full_name)
-    ).all()
+        .order_by(User.full_name),
+        User.id,
+    )).all()
     ids = [p.id for p in personas]
     certs: dict[int, list[UserCertification]] = {i: [] for i in ids}
     skills: dict[int, list[SkillEnMatriz]] = {i: [] for i in ids}

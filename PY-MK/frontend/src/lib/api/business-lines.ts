@@ -24,11 +24,11 @@ export type AccesoLinea = {
   line_ids: number[];
 };
 
-export type MotivoAlcance = "proyecto" | "orden" | "ticket" | "revision" | "auditoria";
+export type MotivoAlcance = "proyecto" | "orden" | "ticket" | "revision" | "auditoria" | "linea";
 
 export type AlcanceUsuario = {
   user_id: number;
-  /** Los admins ven todos los clientes; la lista solo se llena para un colaborador. */
+  /** Super admin y admins con todas las líneas. */
   all_clients: boolean;
   clients: { id: number; company_name: string; reasons: MotivoAlcance[] }[];
 };

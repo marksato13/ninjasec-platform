@@ -75,7 +75,7 @@ export function ClasificarPorLinea({ lineas }: { lineas: LineaNegocio[] }) {
   return (
     <article className="panel">
       <div className="panel-head"><h3>Qué es de cada línea</h3></div>
-      <p className="muted-small">Las cotizaciones y órdenes son de la línea de su solicitud. Clasificar todavía no oculta nada.</p>
+      <p className="muted-small">Las cotizaciones y órdenes son de la línea de su solicitud. Cada admin ve solo lo de sus líneas; sin línea, solo quien las tiene todas.</p>
       {q.error ? <p className="form-error" role="alert">No se pudo cargar: {mensaje(q.error)}</p> : null}
       {q.isLoading ? <p className="muted-small" role="status">Cargando…</p> : null}
       {q.data ? (

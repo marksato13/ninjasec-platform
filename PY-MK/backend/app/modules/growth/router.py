@@ -28,6 +28,7 @@ from sqlalchemy.orm import Session
 
 from app.common.deps.auth import CurrentUser, require_roles
 from app.common.deps.database import get_db
+from app.common.filtro_lineas import solo_personas
 from app.core import niveles as N
 from app.core.time_utils import utcnow
 from app.db.models.enums import CertificationStatus, ProjectTaskStatus, RoleCode, SkillStatus
@@ -143,14 +144,15 @@ class CorregirIn(BaseModel):
 
 
 def _colaboradores(db: Session, org: int) -> list[User]:
-    return list(db.scalars(select(User).where(
+    return list(db.scalars(solo_personas(db, select(User).where(
         User.organization_id == org, User.role_code == RoleCode.COLLABORATOR
-    ).order_by(User.full_name, User.id)))
+    ).order_by(User.full_name, User.id), User.id)))
 
 
 def _colaborador(db: Session, user: CurrentUser, user_id: int, *, bloquear: bool = False) -> User:
     q = select(User).where(User.id == user_id, User.organization_id == user.organization_id,
                            User.role_code == RoleCode.COLLABORATOR)
+    q = solo_personas(db, q, User.id)
     u = db.scalar(q.with_for_update() if bloquear else q)
     if u is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Colaborador no encontrado")

@@ -1,6 +1,6 @@
 """A qué línea pertenece cada cosa. Solo el super_admin.
 
-Es el paso previo al filtro: hasta que exista, clasificar no cambia lo que ve nadie.
+Decide qué ve cada admin (`app/common/filtro_lineas.py`).
 Un cliente puede tener varias líneas; lo demás, una o ninguna. Cotizaciones y órdenes
 no se clasifican: son de la línea de su solicitud.
 """
