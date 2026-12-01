@@ -41,6 +41,7 @@ import { getStoredUser, isAdminRole } from "@/lib/auth";
 import { getStatusBadgeClass } from "@/lib/role-utils";
 import { getDocStatusLabel, getProjectStatusLabel } from "@/lib/labels";
 import { Modal } from "@/components/ui/modal";
+import { ProyectosRelacionados } from "@/components/proyectos/proyectos-relacionados";
 import { PrepararDocumento } from "@/components/docs/preparar-documento";
 import { ControlDocumento } from "@/components/docs/control-documento";
 import { WorkWindowsBoard } from "@/components/work-windows/work-windows-board";
@@ -390,6 +391,9 @@ export default function ProjectDetailPage() {
         ))}
       </div>
 
+      {activeTab === "info" && isAdminRole(getStoredUser()?.role ?? "") ? (
+        <ProyectosRelacionados projectId={projectId} />
+      ) : null}
       {activeTab === "info" ? (
         <article className="panel">
           <div className="panel-head">

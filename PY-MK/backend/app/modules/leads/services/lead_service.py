@@ -128,7 +128,7 @@ class LeadService:
         )
         self.db.add(client)
         self.db.flush()
-        self.db.add(ClientContact(client_id=client.id, name=lead.contact_name, email=lead.email,
+        self.db.add(ClientContact(client_id=client.id, name=lead.contact_name, email=lead.email or None,
                                   phone=lead.phone, is_primary=True))
         lead.status = LeadStatus.CLOSED_WON
         lead.converted_client_id = client.id
