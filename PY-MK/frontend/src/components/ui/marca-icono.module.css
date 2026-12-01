@@ -30,6 +30,13 @@
   -webkit-mask-size: contain;
 }
 
+@media (forced-colors: active) {
+  .mono {
+    forced-color-adjust: none;
+    background-color: currentColor;
+  }
+}
+
 .lucide { color: var(--tinta); }
 
 .color img {
@@ -63,4 +70,11 @@
   align-items: center;
   gap: 6px;
   min-width: 0;
+  max-width: 100%;
+  vertical-align: middle;
+}
+
+.conMarca > span:last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }

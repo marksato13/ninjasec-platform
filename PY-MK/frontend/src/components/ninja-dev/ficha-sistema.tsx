@@ -1,5 +1,7 @@
 "use client";
 
+import { ConMarca, ListaMarcas } from "@/components/ui/marca-icono";
+
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -202,12 +204,12 @@ export function FichaSistema({ id }: { id: number }) {
         </div>
         <dl className={s.dl}>
           <dt className="muted-small">Qué hace</dt><dd>{sistema.description || "—"}</dd>
-          <dt className="muted-small">Stack</dt><dd>{sistema.stack || "—"}</dd>
+          <dt className="muted-small">Stack</dt><dd><ListaMarcas texto={sistema.stack || "—"} /></dd>
           <dt className="muted-small">Metodología</dt><dd>{sistema.methodology ? METODOLOGIA[sistema.methodology] : "—"}</dd>
           <dt className="muted-small">Flujo de ramas</dt><dd>{sistema.branch_flow ? FLUJO_RAMAS[sistema.branch_flow] : "—"}</dd>
           <dt className="muted-small">Decisión técnica</dt>
           <dd style={{ overflowWrap: "anywhere" }}>
-            {sistema.decision_url ? <a href={sistema.decision_url} target="_blank" rel="noreferrer noopener">{sistema.decision_url}</a> : "—"}
+            {sistema.decision_url ? <a href={sistema.decision_url} target="_blank" rel="noreferrer noopener"><ConMarca nombre={sistema.decision_url} url={sistema.decision_url} /></a> : "—"}
           </dd>
           <dt className="muted-small">Plan de soporte</dt><dd>{PLAN_SOPORTE[sistema.support_plan]}</dd>
           <dt className="muted-small">Garantía hasta</dt>
@@ -218,8 +220,8 @@ export function FichaSistema({ id }: { id: number }) {
           <dt className="muted-small">Repositorio</dt>
           <dd>
             {sistema.repository_url ? (
-              <a href={sistema.repository_url} target="_blank" rel="noreferrer noopener" style={{ display: "inline-flex", gap: 4, alignItems: "center" }}>
-                {sistema.repository_url} <ExternalLink size={12} />
+              <a href={sistema.repository_url} target="_blank" rel="noreferrer noopener" className="max-w-full min-w-0" style={{ display: "inline-flex", gap: 4, alignItems: "center" }}>
+                <ConMarca nombre={sistema.repository_url} url={sistema.repository_url} /> <ExternalLink size={12} aria-hidden="true" className="shrink-0" />
               </a>
             ) : "—"}
           </dd>
@@ -252,9 +254,9 @@ export function FichaSistema({ id }: { id: number }) {
                   {e.visible_to_client === false && <span className="muted-small">Oculto al cliente</span>}
                 </div>
                 {e.url ? (
-                  <a href={e.url} target="_blank" rel="noreferrer noopener" className={s.celda} style={{ overflowWrap: "anywhere" }}>{e.url}</a>
+                  <a href={e.url} target="_blank" rel="noreferrer noopener" className={s.celda}><ConMarca nombre={e.url} url={e.url} /></a>
                 ) : <span className="muted-small">Sin URL</span>}
-                <span className={s.celda}>{e.hosting || "Hosting sin indicar"}</span>
+                <span className={s.celda}><ConMarca nombre={e.hosting || "Hosting sin indicar"} size={14} /></span>
                 <span className={e.expiring_soon && e.domain_expires_at ? s.aviso : "muted-small"}>
                   Dominio: {fechaCorta(e.domain_expires_at)}{e.domain_expires_at ? ` · ${textoVence(e.domain_expires_at)}` : ""}
                 </span>

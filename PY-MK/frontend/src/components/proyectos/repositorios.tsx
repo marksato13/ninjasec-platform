@@ -1,5 +1,8 @@
 "use client";
 
+import { ConMarca, MarcaIcono } from "@/components/ui/marca-icono";
+import { marcaPorNombre, normalizarMarca } from "@/lib/marcas";
+
 import { type FormEvent, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ExternalLink, FolderGit2, Pencil, Plus, Trash2 } from "lucide-react";
@@ -76,11 +79,11 @@ export function RepositoriosProyecto({ projectId }: { projectId: number }) {
                     <FolderGit2 size={18} aria-hidden="true" className="mt-3 flex-none" />
                     <div className="min-w-0">
                       <a className="inline-grid min-h-11 content-center underline" href={repository.url} target="_blank" rel="noopener noreferrer">
-                        <span>{repository.name} <ExternalLink size={12} aria-hidden="true" className="inline" /></span>
+                        <span><ConMarca nombre={repository.name} url={repository.url} size={14} /> <ExternalLink size={12} aria-hidden="true" className="inline" /></span>
                         <span className="sr-only"> (se abre en otra pestaña)</span>
                       </a>
-                      <span className="muted-small block">{repository.url.replace("https://", "")}</span>
-                      <p className="muted-small mt-1">{structure?.name ?? repository.template_code ?? "Sin estructura asignada"}</p>
+                      <span className="muted-small block [overflow-wrap:anywhere]">{repository.url.replace("https://", "")}</span>
+                      <div className="muted-small mt-1">{structure ? <NombreEstructura nombre={structure.name} stack={structure.stack} /> : repository.template_code ?? "Sin estructura asignada"}</div>
                     </div>
                   </div>
                   <div className="panel-actions">
@@ -227,5 +230,21 @@ function StructureDetails({ repository, catalog, onClose }: {
           )}
       </div>
     </Modal>
+  );
+}
+
+function NombreEstructura({ nombre, stack }: { nombre: string; stack: string[] }) {
+  const etiqueta = ` ${normalizarMarca(nombre)} `;
+  const marcas = new Set(stack
+    .filter((tech) => tech.trim() && etiqueta.includes(` ${normalizarMarca(tech)} `))
+    .map(marcaPorNombre));
+
+  return (
+    <span className="inline-flex max-w-full flex-wrap items-center gap-1">
+      {[...marcas].map((marca) => marca && marca.categoria !== "norma" && marca.categoria !== "servicio" && (
+        <MarcaIcono key={marca.slug} nombre={marca.nombre} marca={marca} size={13} iniciales={false} decorativo />
+      ))}
+      <span className="min-w-0 [overflow-wrap:anywhere]">{nombre}</span>
+    </span>
   );
 }

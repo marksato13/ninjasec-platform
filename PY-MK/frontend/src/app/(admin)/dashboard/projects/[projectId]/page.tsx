@@ -45,6 +45,7 @@ import { EquipoProyecto } from "@/components/proyectos/equipo-proyecto";
 import { RelacionesProyecto } from "@/components/proyectos/relaciones";
 import { RepositoriosProyecto } from "@/components/proyectos/repositorios";
 import { PlanProyecto } from "@/components/proyectos/plan";
+import { Evidencias } from "@/components/proyectos/evidencias";
 import { PrepararDocumento } from "@/components/docs/preparar-documento";
 import { ControlDocumento } from "@/components/docs/control-documento";
 import { WorkWindowsBoard } from "@/components/work-windows/work-windows-board";
@@ -53,11 +54,12 @@ import { PruebasAceptacion } from "@/components/uat/pruebas-aceptacion";
 import { Requisitos } from "@/components/requisitos/requisitos";
 import { QK } from "@/lib/query-keys";
 
-type TabKey = "info" | "plan" | "repositories" | "requirements" | "members" | "docs" | "skills" | "recommendations" | "windows" | "acceptance";
+type TabKey = "info" | "plan" | "evidence" | "repositories" | "requirements" | "members" | "docs" | "skills" | "recommendations" | "windows" | "acceptance";
 
 const tabs: { key: TabKey; label: string }[] = [
   { key: "info", label: "Información" },
   { key: "plan", label: "Plan" },
+  { key: "evidence", label: "Evidencias" },
   { key: "repositories", label: "Repositorios" },
   { key: "requirements", label: "Requisitos" },
   { key: "members", label: "Miembros" },
@@ -302,7 +304,7 @@ export default function ProjectDetailPage() {
 
   const user = getStoredUser();
   const isAdmin = isAdminRole(user?.role ?? "");
-  const canSeePlan = isAdmin || user?.role === "collaborator";
+  const canSeeTeamTabs = isAdmin || user?.role === "collaborator";
 
   return (
     <section className="page-stack">
@@ -341,7 +343,7 @@ export default function ProjectDetailPage() {
         <EquipoProyecto proyectoId={project.id} onCambio={() => setLocalMembers(null)} />
       </Modal>
       <div className="tab-list">
-        {tabs.filter((tab) => tab.key !== "plan" || canSeePlan).map((tab) => (
+        {tabs.filter((tab) => (tab.key !== "plan" && tab.key !== "evidence") || canSeeTeamTabs).map((tab) => (
           <button
             key={tab.key}
             className={`tab min-h-11 ${activeTab === tab.key ? "tab-active" : ""}`}
@@ -431,9 +433,10 @@ export default function ProjectDetailPage() {
         </>
       ) : null}
       {activeTab === "repositories" ? <RepositoriosProyecto projectId={projectId} /> : null}
-      {activeTab === "plan" && canSeePlan && user && (
+      {activeTab === "plan" && canSeeTeamTabs && user && (
         <PlanProyecto key={projectId} projectId={projectId} serviceId={project.service_id ?? null} userId={user.id} admin={isAdmin} />
       )}
+      {activeTab === "evidence" && canSeeTeamTabs && <Evidencias key={projectId} projectId={projectId} modo="equipo" />}
       {activeTab === "members" ? (
         <article className="panel">
           <div className="panel-head">

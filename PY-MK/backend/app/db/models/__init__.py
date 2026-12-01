@@ -66,6 +66,7 @@ from app.db.models.password_link import PasswordLink
 from app.db.models.growth import LevelChange, TaskReview
 from app.db.models.project_idea import ProjectIdea
 from app.db.models.project_plan import ProjectPlan, ProjectPlanStep
+from app.db.models.project_evidence import ProjectEvidence
 from app.db.models.project_repository import ProjectRepository
 from app.db.models.workflow_template import WorkflowTemplateStep, WorkflowTemplateVersion
 from app.db.models.solution import Solution, SolutionLead, SolutionProject
