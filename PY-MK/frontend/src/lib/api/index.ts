@@ -41,3 +41,4 @@ export * from "./uat";
 export * from "./requisitos";
 export * from "./work-windows";
 export * from "./work-orders";
+export * from "./workflow-templates";

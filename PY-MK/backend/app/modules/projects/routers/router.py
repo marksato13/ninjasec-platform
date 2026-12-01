@@ -35,7 +35,7 @@ _CON_DATOS = {
     "payment_milestones": "pagos", "acceptance_cases": "pruebas de aceptación",
     "requirement_versions": "requisitos", "work_windows": "ventanas", "project_updates": "avances",
     "project_requirements": "habilidades", "project_recommendations": "recomendaciones", "project_devices": "equipos",
-    "project_repositories": "repositorios",
+    "project_repositories": "repositorios", "project_plans": "plan",
 }
 
 
@@ -299,6 +299,7 @@ def delete_project(
         raise HTTPException(status_code=404, detail="Project not found")
     if not gestiona(db, project):
         raise HTTPException(status_code=403, detail="Solo lo elimina quien lleva la línea del proyecto")
+    db.execute(select(Project.id).where(Project.id == project.id).with_for_update())
     tablas = Base.metadata.tables
     con = [nombre for t, nombre in _CON_DATOS.items()
            if db.execute(select(tablas[t].c.project_id).where(tablas[t].c.project_id == project.id).limit(1)).first()]

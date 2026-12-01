@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { PLAN_FORMALITIES, WORKFLOW_PHASES } from "@/lib/labels";
 
 export const loginSchema = z.object({
   email: z.string().email("Email inválido").min(5).max(180),
@@ -94,3 +95,38 @@ export const projectEditFormSchema = z.object({
 }).refine((v) => v.serviceId || v.productId, { message: "Elige un servicio o un producto", path: ["serviceId"] });
 
 export type ProjectEditFormValues = z.infer<typeof projectEditFormSchema>;
+
+const workflowCode = z.string().min(2, "Usa al menos 2 caracteres.").max(40)
+  .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "Usa minúsculas, números y guiones entre palabras.");
+
+export const workflowFormSchema = z.object({
+  code: workflowCode,
+  name: z.string().trim().min(3, "Escribe un nombre de al menos 3 caracteres.").max(160),
+  summary: z.string().trim().max(300),
+  formality: z.enum(["basica", "media", "alta"]),
+  service_id: z.string(),
+  steps: z.array(z.object({
+    code: workflowCode,
+    title: z.string().trim().min(3, "Escribe un título de al menos 3 caracteres.").max(200),
+    phase: z.enum(WORKFLOW_PHASES),
+    required: z.boolean(),
+    closure_rule: z.string().trim().min(5, "Escribe una regla de al menos 5 caracteres.").max(300),
+    evidence: z.string().trim().max(300),
+  })).max(60),
+});
+
+export type WorkflowFormValues = z.infer<typeof workflowFormSchema>;
+
+export const projectPlanDraftSchema = z.object({
+  formality_level: z.enum(PLAN_FORMALITIES),
+  steps: z.array(z.object({
+    stepId: z.number().optional(),
+    title: z.string().trim().min(3, "Escribe al menos 3 caracteres.").max(200),
+    phase: z.enum(WORKFLOW_PHASES),
+    required: z.boolean(),
+    closure_rule: z.string().trim().min(5, "Escribe al menos 5 caracteres.").max(300),
+    evidence: z.string().trim().max(300).nullable(),
+  })).max(80),
+});
+
+export type ProjectPlanDraftValues = z.infer<typeof projectPlanDraftSchema>;

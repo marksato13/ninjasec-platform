@@ -95,6 +95,7 @@ export const QK = {
 
   // Seguimiento de proyectos
   tracking:        (id: number)                => ["tracking", id]               as const,
+  projectPlan:     (id: number)                => ["project-plan", id]           as const,
   paymentMilestones: (id: number)              => ["payment-milestones", id]     as const,
 
   // Ventanas de trabajo
@@ -163,6 +164,8 @@ export const QK = {
 
   solutions:        ()                         => ["solutions"]                   as const,
   projectRepositories: (id: number)            => ["project-repositories", id]    as const,
+  workflowTemplates: ()                        => ["workflow-templates"]         as const,
+  repositoryStructures: ()                    => ["repository-structures"]      as const,
   ideas:            ()                         => ["project-ideas"]               as const,
   relatedProjects:  (id: number)               => ["solutions", "related", id]    as const,
 

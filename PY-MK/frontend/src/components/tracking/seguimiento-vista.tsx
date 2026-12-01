@@ -28,7 +28,9 @@ import {
   publicarAvance,
 } from "@/lib/api";
 import { notifyError, notifySuccess } from "@/lib/alerts";
+import { getProjectPlan } from "@/lib/api/project-plan";
 import { QK } from "@/lib/query-keys";
+import { ApiError } from "@/lib/session-expired";
 
 import { SendaNinja } from "./senda-ninja";
 
@@ -111,6 +113,9 @@ function IconoAvance({ a }: { a: Avance }) {
 /* ───────────────────────── centro de mando (solo equipo) ───────────────────────── */
 
 function CentroDeMando({ vista, alCambiar }: { vista: VistaSeguimiento; alCambiar: (v: VistaSeguimiento) => void }) {
+  const cache = useQueryClient();
+  const planKey = QK.projectPlan(vista.id);
+  const plan = useQuery({ queryKey: planKey, queryFn: ({ signal }) => getProjectPlan(vista.id, signal) });
   const [fase, setFase] = useState<FaseClave>(vista.phase);
   const [nota, setNota] = useState("");
   const [titulo, setTitulo] = useState("");
@@ -125,7 +130,15 @@ function CentroDeMando({ vista, alCambiar }: { vista: VistaSeguimiento; alCambia
   const mFase = useMutation({
     mutationFn: () => cambiarFase(vista.id, fase, nota),
     onSuccess: (v) => { alCambiar(v); setNota(""); notifySuccess("Fase actualizada", "El cliente ya lo ve en su recorrido."); },
-    onError: fallo("No se pudo cambiar la fase"),
+    onError: async (error) => {
+      void fallo("No se pudo cambiar la fase")(error);
+      if (error instanceof ApiError && error.status === 409) {
+        await Promise.all([
+          cache.invalidateQueries({ queryKey: planKey }),
+          cache.invalidateQueries({ queryKey: QK.tracking(vista.id) }),
+        ]);
+      }
+    },
   });
   const mAvance = useMutation({
     mutationFn: () => publicarAvance(vista.id, {
@@ -155,19 +168,27 @@ function CentroDeMando({ vista, alCambiar }: { vista: VistaSeguimiento; alCambia
         {/* Fase */}
         <section>
           <h4 style={{ margin: "0 0 6px" }}>¿Dónde está el proyecto?</h4>
-          <label className="muted-small" htmlFor="seg-fase">Fase</label>
-          <select id="seg-fase" value={fase} onChange={(e) => setFase(e.target.value as FaseClave)} style={{ width: "100%" }}>
-            {vista.phases.map((f) => <option key={f.key} value={f.key}>{f.label}</option>)}
-          </select>
-          <label className="muted-small" htmlFor="seg-nota" style={{ display: "block", marginTop: 8 }}>
-            Mensaje para el cliente (opcional)
-          </label>
-          <textarea id="seg-nota" rows={2} value={nota} maxLength={1000} onChange={(e) => setNota(e.target.value)}
-            placeholder="Qué cambia y qué sigue" style={{ width: "100%" }} />
-          <button type="button" className="button button-primary button-sm" style={{ marginTop: 8 }}
-            disabled={mFase.isPending || fase === vista.phase} onClick={() => mFase.mutate()}>
-            {fase === vista.phase ? "Ya está en esta fase" : `Pasar a ${rotulo}`}
-          </button>
+          {plan.data?.approved ? (
+            <p className="muted-small" style={{ margin: 0 }}>
+              La fase se actualiza al cerrar o reabrir pasos en la pestaña Plan del proyecto.
+            </p>
+          ) : (
+            <>
+              <label className="muted-small" htmlFor="seg-fase">Fase</label>
+              <select id="seg-fase" value={fase} onChange={(e) => setFase(e.target.value as FaseClave)} style={{ width: "100%" }}>
+                {vista.phases.map((f) => <option key={f.key} value={f.key}>{f.label}</option>)}
+              </select>
+              <label className="muted-small" htmlFor="seg-nota" style={{ display: "block", marginTop: 8 }}>
+                Mensaje para el cliente (opcional)
+              </label>
+              <textarea id="seg-nota" rows={2} value={nota} maxLength={1000} onChange={(e) => setNota(e.target.value)}
+                placeholder="Qué cambia y qué sigue" style={{ width: "100%" }} />
+              <button type="button" className="button button-primary button-sm" style={{ marginTop: 8 }}
+                disabled={mFase.isPending || plan.isPending || fase === vista.phase} onClick={() => mFase.mutate()}>
+                {fase === vista.phase ? "Ya está en esta fase" : `Pasar a ${rotulo}`}
+              </button>
+            </>
+          )}
         </section>
 
         {/* Avance */}
