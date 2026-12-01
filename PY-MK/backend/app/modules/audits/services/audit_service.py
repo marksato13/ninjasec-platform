@@ -49,7 +49,7 @@ class AuditManagementService:
             select(func.count()).select_from(Audit).where(
                 Audit.organization_id == self.current_user.organization_id,
                 extract("year", Audit.created_at) == year,
-            )
+            ).execution_options(todas_las_lineas=True)  # el correlativo es de toda la organización
         ) or 0
         return f"{prefix}{count + 1:03d}"
 

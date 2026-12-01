@@ -1,0 +1,270 @@
+"""Cada admin ve solo los datos de sus líneas.
+
+Se aplica en la sesión, no ruta a ruta: toda consulta ORM que haga la petición de
+un admin con líneas limitadas sale ya filtrada, incluidas `get`, conteos y
+relaciones. Una ruta nueva nace filtrada.
+
+    super_admin                          todo
+    admin con todas las líneas activas   todo, también lo que no tiene línea
+    admin con algunas                    lo de esas líneas; varias se suman
+    admin con ninguna                    nada
+    organización sin líneas activas      no se filtra
+
+A colaboradores y clientes no les afecta: los limita `alcance.py`.
+
+Las condiciones usan tablas Core a propósito: dentro de ellas no se vuelve a
+aplicar el filtro. Para una consulta que necesita verlo todo (un correlativo):
+`.execution_options(todas_las_lineas=True)`.
+"""
+
+from __future__ import annotations
+
+from fastapi import HTTPException, status
+from sqlalchemy import Select, and_, event, false, insert, or_, select, union
+from sqlalchemy.orm import Session, with_loader_criteria
+
+from app.db.base import Base
+from app.db.models.business_line import BusinessLine, ClientLine, UserLine
+from app.db.models.client import Client
+from app.db.models.enums import RoleCode
+from app.db.models.lead import Lead
+from app.db.models.project import Project
+from app.db.models.service import Service
+from app.db.models.support_ticket import SupportTicket
+from app.db.models.work_order import WorkRequest
+
+# Tienen línea propia.
+CON_LINEA = frozenset({"projects", "leads", "work_requests", "support_tickets"})
+
+# Se ven si se ve aquello a lo que apuntan.
+POR_PADRE: dict[str, tuple[str, str]] = {
+    "acceptance_cases": ("project_id", "projects"),
+    "payment_milestones": ("project_id", "projects"),
+    "project_devices": ("project_id", "projects"),
+    "project_docs": ("project_id", "projects"),
+    "project_members": ("project_id", "projects"),
+    "project_recommendations": ("project_id", "projects"),
+    "project_requirements": ("project_id", "projects"),
+    "project_tasks": ("project_id", "projects"),
+    "project_updates": ("project_id", "projects"),
+    "requirement_versions": ("project_id", "projects"),
+    "requirement_items": ("version_id", "requirement_versions"),
+    "solution_projects": ("project_id", "projects"),
+    "solution_leads": ("lead_id", "leads"),
+    "work_windows": ("project_id", "projects"),
+    "quotes": ("request_id", "work_requests"),
+    "quote_items": ("quote_id", "quotes"),
+    "work_orders": ("quote_id", "quotes"),
+    "support_ticket_events": ("ticket_id", "support_tickets"),
+    "ticket_links": ("ticket_id", "support_tickets"),
+    "client_contacts": ("client_id", "clients"),
+    "client_sites": ("client_id", "clients"),
+    "client_system_deployments": ("system_id", "client_systems"),
+    "client_system_environments": ("system_id", "client_systems"),
+    # De seguridad: ver `_SEC`.
+    "architecture_models": ("client_id", "clients"),
+    "architecture_elements": ("model_id", "architecture_models"),
+    "architecture_relationships": ("model_id", "architecture_models"),
+    "audits": ("client_id", "clients"),
+    "client_control_status": ("client_id", "clients"),
+    "integrations": ("client_id", "clients"),
+    "collection_snapshots": ("integration_id", "integrations"),
+    "device_configs": ("device_id", "devices"),
+    "device_connections": ("source_device_id", "devices"),
+    "reports": ("client_id", "clients"),
+    "report_runs": ("report_id", "reports"),
+    "risk_assets": ("client_id", "clients"),
+    "risks": ("client_id", "clients"),
+    "security_reviews": ("client_id", "clients"),
+    "review_attachments": ("review_id", "security_reviews"),
+    "review_checklist_items": ("review_id", "security_reviews"),
+    "review_findings": ("review_id", "security_reviews"),
+    "review_recommendations": ("review_id", "security_reviews"),
+}
+
+# Sin línea propia y solo de seguridad: en un cliente compartido no los ve quien solo es Dev.
+_SEC = frozenset({
+    "architecture_models", "audits", "client_control_status", "devices", "integrations", "reports", "risk_assets",
+    "risks", "security_reviews",
+})
+
+# De una persona: se ven si se ve a la persona.
+POR_PERSONA = frozenset({
+    "collaborator_profiles", "level_changes", "study_enrollments", "task_reviews", "user_certifications", "user_skills",
+})
+
+# Con regla escrita en `condicion`.
+ESPECIALES = frozenset({
+    "clients", "client_systems", "client_services", "service_requests", "devices", "work_events", "audit_logs",
+    "study_progress", "risk_threats", "risk_vulnerabilities",
+})
+
+# Sin línea: solo para quien lo ve todo.
+SOLO_TODO = frozenset({
+    "job_applications", "application_assignments", "application_attachments", "application_events",
+    "application_notes", "application_reviews",
+})
+
+# Catálogos, configuración y lo que hace falta para autenticar. `client_profiles` va aquí
+# porque «usuarios sin empresa» se calcula por ausencia: filtrarla ofrecería los de otra línea.
+LIBRES = frozenset({
+    "organizations", "roles", "users", "user_lines", "client_lines", "client_profiles", "business_lines", "areas",
+    "project_types", "products", "services", "skills", "doc_types", "nav_visibility", "organization_alert_thresholds",
+    "study_plans", "study_modules", "compliance_frameworks", "compliance_controls", "hardening_rules", "threats",
+    "vulnerabilities", "netdoctor_issues", "catalog_devices", "catalog_device_links", "catalog_device_summaries",
+    "cve_inventory_cache", "ip_reputation_cache", "solutions",
+})
+
+_T = Base.metadata.tables
+
+
+class Limite:
+    """Líneas de un admin limitado. Vive en `Session.info`."""
+
+    def __init__(self, user_id: int, lineas: frozenset[int], sec: bool):
+        self.user_id = user_id
+        self.lineas = lineas
+        self.sec = sec
+        self.opciones = [
+            with_loader_criteria(m.class_, self.condicion(m.local_table.name, m.class_), include_aliases=True)
+            for m in Base.registry.mappers if m.local_table.name not in LIBRES
+        ]
+
+    def _ids(self, tabla: str, columna: str = "id") -> Select:
+        return select(_T[tabla].c[columna]).where(self.condicion(tabla))
+
+    def _clientes(self):
+        """Con una línea suya, o con un proyecto, solicitud o ticket de una línea suya."""
+        consultas = [select(_T["client_lines"].c.client_id).where(_T["client_lines"].c.line_id.in_(self.lineas))]
+        for t in ("projects", "work_requests", "support_tickets"):
+            consultas.append(select(_T[t].c.client_id).where(_T[t].c.line_id.in_(self.lineas),
+                                                             _T[t].c.client_id.is_not(None)))
+        return union(*consultas)
+
+    def personas(self):
+        """Él, quien comparte una línea y los usuarios de los clientes que ve."""
+        return union(
+            select(_T["users"].c.id).where(_T["users"].c.id == self.user_id),
+            select(_T["user_lines"].c.user_id).where(_T["user_lines"].c.line_id.in_(self.lineas)),
+            select(_T["client_profiles"].c.user_id).where(_T["client_profiles"].c.client_id.in_(self._clientes())),
+        )
+
+    def condicion(self, tabla: str, clase=None):
+        """Sobre las columnas de la clase (para el ORM) o de la tabla (para las subconsultas)."""
+        c = (lambda n: getattr(clase, n)) if clase is not None else (lambda n: _T[tabla].c[n])
+        if tabla in _SEC and not self.sec:
+            return c("id").in_(select(_T[tabla].c.id).where(false()))
+        if tabla in CON_LINEA:
+            return c("line_id").in_(self.lineas)
+        if tabla in POR_PADRE:
+            columna, padre = POR_PADRE[tabla]
+            if padre == "clients":
+                return c(columna).in_(self._clientes())
+            return c(columna).in_(self._ids(padre))
+        if tabla in POR_PERSONA:
+            return c("user_id").in_(self.personas())
+        if tabla == "clients":
+            return c("id").in_(self._clientes())
+        if tabla == "client_systems":
+            return or_(
+                c("origin_project_id").in_(self._ids("projects")),
+                and_(c("origin_project_id").is_(None), c("client_id").in_(self._clientes())),
+            )
+        if tabla == "client_services":
+            return and_(c("client_id").in_(self._clientes()), c("service_id").in_(self._servicios()))
+        if tabla == "service_requests":
+            return c("service_id").in_(self._servicios())
+        if tabla == "devices":
+            return or_(c("integration_id").in_(self._ids("integrations")), c("site_id").in_(self._ids("client_sites")))
+        if tabla == "work_events":
+            return or_(c("request_id").in_(self._ids("work_requests")), c("quote_id").in_(self._ids("quotes")),
+                       c("work_order_id").in_(self._ids("work_orders")))
+        if tabla == "audit_logs":
+            return c("user_id") == self.user_id
+        if tabla == "study_progress":
+            return c("enrollment_id").in_(self._ids("study_enrollments"))
+        if tabla in ("risk_threats", "risk_vulnerabilities"):
+            return c("risk_id").in_(self._ids("risks"))
+        # Solo para quien lo ve todo, y también cualquier tabla nueva sin regla.
+        return c("id").is_(None)
+
+    def _servicios(self) -> Select:
+        return select(_T["services"].c.id).where(_T["services"].c.line_id.in_(self.lineas))
+
+
+def limite(db: Session) -> Limite | None:
+    return db.info.get("limite_lineas")
+
+
+def solo_personas(db: Session, stmt: Select, columna) -> Select:
+    """Deja en la consulta solo a las personas que ve quien llama."""
+    lim = limite(db)
+    return stmt if lim is None else stmt.where(columna.in_(lim.personas()))
+
+
+def limite_de(db: Session, user) -> Limite | None:
+    """El de una persona; None si lo ve todo o no es admin. `user`: id, organization_id y role."""
+    if user.role != RoleCode.ADMIN.value:
+        return None
+    activas = dict(db.execute(select(BusinessLine.id, BusinessLine.family).where(
+        BusinessLine.organization_id == user.organization_id, BusinessLine.is_active.is_(True))).all())
+    suyas = set(db.scalars(select(UserLine.line_id).where(UserLine.user_id == user.id))) & set(activas)
+    if suyas == set(activas):
+        return None
+    # Una línea sin familia sirve a las dos.
+    sec = any(activas[x] != "dev" for x in suyas)
+    return Limite(user.id, frozenset(suyas), sec)
+
+
+def aplicar(db: Session, user) -> None:
+    """Fija el límite de la petición."""
+    db.info.pop("limite_lineas", None)
+    if (lim := limite_de(db, user)) is not None:
+        db.info["limite_lineas"] = lim
+
+
+@event.listens_for(Session, "do_orm_execute")
+def _filtrar(estado) -> None:
+    lim = limite(estado.session)
+    if lim is None or estado.is_column_load or estado.execution_options.get("todas_las_lineas"):
+        return
+    if estado.is_select or estado.is_update or estado.is_delete:
+        estado.statement = estado.statement.options(*lim.opciones)
+
+
+def _linea_para(db: Session, obj, lim: Limite | None) -> int | None:
+    """La de su servicio; si no, la única del cliente; si no, la primera de quien lo crea."""
+    permitida = (lambda x: x is not None and (lim is None or x in lim.lineas))
+    service_id = getattr(obj, "service_id", None)
+    if service_id:
+        linea = db.scalar(select(Service.line_id).where(Service.id == service_id))
+        if permitida(linea):
+            return linea
+    client_id = getattr(obj, "client_id", None)
+    if client_id:
+        del_cliente = [x for x in db.scalars(select(ClientLine.line_id).where(ClientLine.client_id == client_id))
+                       if permitida(x)]
+        if len(del_cliente) == 1:
+            return del_cliente[0]
+    return min(lim.lineas) if lim and lim.lineas else None
+
+
+@event.listens_for(Session, "before_flush")
+def _poner_linea(db: Session, _contexto, _instancias) -> None:
+    lim = limite(db)
+    with db.no_autoflush:
+        for obj in list(db.new):
+            if lim and not lim.lineas and isinstance(obj, (Client, Project, Lead, WorkRequest, SupportTicket)):
+                raise HTTPException(status.HTTP_403_FORBIDDEN, "No tienes ninguna línea asignada.")
+            if isinstance(obj, (Project, Lead, WorkRequest, SupportTicket)) and obj.line_id is None:
+                obj.line_id = _linea_para(db, obj, lim)
+        if lim:
+            db.info["clientes_nuevos"] = [o for o in db.new if isinstance(o, Client)]
+
+
+@event.listens_for(Session, "after_flush")
+def _linea_de_cliente_nuevo(db: Session, _contexto) -> None:
+    """El cliente que crea un admin limitado es de sus líneas: si no, dejaría de verlo."""
+    for cliente in db.info.pop("clientes_nuevos", []):
+        db.execute(insert(ClientLine.__table__), [
+            {"client_id": cliente.id, "line_id": x} for x in sorted(limite(db).lineas)])

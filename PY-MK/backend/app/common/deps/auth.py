@@ -3,6 +3,7 @@ from fastapi.security import OAuth2PasswordBearer
 from jwt import ExpiredSignatureError, InvalidTokenError
 from sqlalchemy.orm import Session
 
+from app.common import filtro_lineas
 from app.common.deps.database import get_db
 from app.core.security import decode_access_token
 from app.db.models.enums import UserStatus
@@ -46,13 +47,15 @@ def get_current_user(
             detail="User account is inactive",
         )
 
-    return CurrentUser(
+    actual = CurrentUser(
         id=user.id,
         organization_id=user.organization_id,
         email=user.email,
         role=user.role_code.value,
         full_name=user.full_name,
     )
+    filtro_lineas.aplicar(db, actual)
+    return actual
 
 
 def get_current_user_optional(
