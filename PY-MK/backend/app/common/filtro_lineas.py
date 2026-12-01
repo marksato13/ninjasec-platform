@@ -34,7 +34,7 @@ from app.db.models.support_ticket import SupportTicket
 from app.db.models.work_order import WorkRequest
 
 # Tienen línea propia.
-CON_LINEA = frozenset({"projects", "leads", "work_requests", "support_tickets"})
+CON_LINEA = frozenset({"projects", "leads", "work_requests", "support_tickets", "job_applications"})
 
 # Se ven si se ve aquello a lo que apuntan.
 POR_PADRE: dict[str, tuple[str, str]] = {
@@ -57,6 +57,11 @@ POR_PADRE: dict[str, tuple[str, str]] = {
     "work_orders": ("quote_id", "quotes"),
     "support_ticket_events": ("ticket_id", "support_tickets"),
     "ticket_links": ("ticket_id", "support_tickets"),
+    "application_assignments": ("application_id", "job_applications"),
+    "application_attachments": ("application_id", "job_applications"),
+    "application_events": ("application_id", "job_applications"),
+    "application_notes": ("application_id", "job_applications"),
+    "application_reviews": ("application_id", "job_applications"),
     "client_contacts": ("client_id", "clients"),
     "client_sites": ("client_id", "clients"),
     "client_system_deployments": ("system_id", "client_systems"),
@@ -100,10 +105,7 @@ ESPECIALES = frozenset({
 })
 
 # Sin línea: solo para quien lo ve todo.
-SOLO_TODO = frozenset({
-    "job_applications", "application_assignments", "application_attachments", "application_events",
-    "application_notes", "application_reviews",
-})
+SOLO_TODO: frozenset[str] = frozenset()
 
 # Catálogos, configuración y lo que hace falta para autenticar. `client_profiles` va aquí
 # porque «usuarios sin empresa» se calcula por ausencia: filtrarla ofrecería los de otra línea.

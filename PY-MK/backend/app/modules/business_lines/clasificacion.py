@@ -12,7 +12,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import delete, select
+from sqlalchemy import delete, or_, select
 from sqlalchemy.orm import Session
 
 from app.common.deps.auth import CurrentUser, require_roles
@@ -20,6 +20,7 @@ from app.common.deps.database import get_db
 from app.db.models.business_line import BusinessLine, ClientLine
 from app.db.models.client import Client
 from app.db.models.enums import RoleCode
+from app.db.models.job_application import JobApplication
 from app.db.models.lead import Lead
 from app.db.models.project import Project
 from app.db.models.service import Service
@@ -50,10 +51,24 @@ class ClasificadoOut(BaseModel):
     line_ids: list[int]
 
 
+class PostulacionClasificadaOut(BaseModel):
+    id: int
+    name: str
+    line_ids: list[int]
+
+
 class LineasIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     line_ids: list[int] = Field(max_length=100)
+
+
+def _de_la_organizacion(modelo, org: int):
+    if modelo is JobApplication:
+        # No lleva organización: es de la de su línea. Sin línea, de quien la clasifique.
+        return or_(modelo.line_id.is_(None), modelo.line_id.in_(
+            select(BusinessLine.id).where(BusinessLine.organization_id == org)))
+    return modelo.organization_id == org
 
 
 def _lineas_actuales(db: Session, entity: str, fila) -> list[int]:
@@ -72,10 +87,29 @@ def listar(user: CurrentUser = Depends(_SUPER_ADMIN), db: Session = Depends(get_
     for entity, (modelo, nombre) in _MODELOS.items():
         columna = modelo.id if entity == "client" else modelo.line_id
         for id_, texto, linea in db.execute(select(modelo.id, nombre, columna).where(
-                modelo.organization_id == user.organization_id).order_by(nombre, modelo.id)):
+                _de_la_organizacion(modelo, user.organization_id)).order_by(nombre, modelo.id)):
             ids = de_cliente.get(id_, []) if entity == "client" else [linea] if linea else []
             salida.append(ClasificadoOut(entity=entity, id=id_, name=texto, line_ids=ids))
     return sorted(salida, key=lambda x: bool(x.line_ids))
+
+
+@router.get("/applications", response_model=list[PostulacionClasificadaOut])
+def listar_postulaciones(user: CurrentUser = Depends(_SUPER_ADMIN), db: Session = Depends(get_db)):
+    """Las postulaciones van aparte: su tabla no lleva organización."""
+    filas = db.execute(select(JobApplication.id, JobApplication.full_name, JobApplication.line_id).where(
+        _de_la_organizacion(JobApplication, user.organization_id)).order_by(JobApplication.full_name, JobApplication.id))
+    salida = [PostulacionClasificadaOut(id=i, name=n, line_ids=[x] if x else []) for i, n, x in filas]
+    return sorted(salida, key=lambda x: bool(x.line_ids))
+
+
+# Antes que `/{entity}/{entity_id}`, que también casaría.
+@router.put("/applications/{application_id}", response_model=PostulacionClasificadaOut)
+def clasificar_postulacion(
+    application_id: int, payload: LineasIn,
+    user: CurrentUser = Depends(_SUPER_ADMIN), db: Session = Depends(get_db),
+):
+    fila = _guardar(db, user, "application", JobApplication, application_id, payload)
+    return PostulacionClasificadaOut(id=application_id, name=fila.full_name, line_ids=sorted(set(payload.line_ids)))
 
 
 @router.put("/{entity}/{entity_id}", response_model=ClasificadoOut)
@@ -84,8 +118,13 @@ def clasificar(
     user: CurrentUser = Depends(_SUPER_ADMIN), db: Session = Depends(get_db),
 ):
     modelo, nombre = _MODELOS[entity]
+    fila = _guardar(db, user, entity, modelo, entity_id, payload)
+    return ClasificadoOut(entity=entity, id=entity_id, name=getattr(fila, nombre.key), line_ids=sorted(set(payload.line_ids)))
+
+
+def _guardar(db: Session, user: CurrentUser, entity: str, modelo, entity_id: int, payload: LineasIn):
     fila = db.scalar(select(modelo).where(
-        modelo.id == entity_id, modelo.organization_id == user.organization_id).with_for_update())
+        modelo.id == entity_id, _de_la_organizacion(modelo, user.organization_id)).with_for_update())
     if fila is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No encontrado")
     ids = set(payload.line_ids)
@@ -107,4 +146,4 @@ def clasificar(
         AuditService(db).record(
             user.organization_id, f"{entity}.line_updated", modelo.__tablename__, str(entity_id), user.id,
             metadata_json=json.dumps({"before": sorted(antes), "after": sorted(ids)}))
-    return ClasificadoOut(entity=entity, id=entity_id, name=getattr(fila, nombre.key), line_ids=sorted(ids))
+    return fila
