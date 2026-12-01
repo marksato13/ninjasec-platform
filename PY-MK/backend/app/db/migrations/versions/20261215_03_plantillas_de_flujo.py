@@ -22,7 +22,7 @@ def upgrade() -> None:
         "workflow_template_versions",
         sa.Column("id", sa.Integer(), primary_key=True),
         sa.Column("organization_id", sa.Integer(), sa.ForeignKey("organizations.id"), nullable=False),
-        sa.Column("service_id", sa.Integer(), sa.ForeignKey("services.id", ondelete="SET NULL"), nullable=True),
+        sa.Column("service_id", sa.Integer(), sa.ForeignKey("services.id"), nullable=True),
         sa.Column("code", sa.String(40), nullable=False),
         sa.Column("version", sa.Integer(), nullable=False),
         sa.Column("name", sa.String(160), nullable=False),

@@ -152,7 +152,8 @@ def _borrador(v: WorkflowTemplateVersion) -> None:
 
 def _servicio(db: Session, user: CurrentUser, service_id: int | None) -> None:
     if service_id is not None and db.scalar(select(Service.id).where(
-            Service.id == service_id, Service.organization_id == user.organization_id)) is None:
+            Service.id == service_id, Service.organization_id == user.organization_id
+    ).with_for_update(read=True, key_share=True)) is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Servicio no encontrado")
 
 
@@ -164,7 +165,7 @@ def _poner_pasos(db: Session, v: WorkflowTemplateVersion, pasos: list[PasoIn]) -
 
 
 def _auditar(db: Session, user: CurrentUser, v_id: int, accion: str, datos: dict) -> None:
-    """record() hace el commit: el cambio y su auditoría se guardan juntos."""
+    """record() hace el commit: el cambio y su auditoría se guardan juntos. La respuesta se arma antes."""
     AuditService(db).record(user.organization_id, f"workflow_template.{accion}", "workflow_template_versions", str(v_id),
                             user.id, metadata_json=json.dumps(datos))
 
@@ -205,9 +206,10 @@ def traer_catalogo(user: CurrentUser = Depends(_SUPER), db: Session = Depends(ge
         v = WorkflowTemplateVersion(organization_id=user.organization_id, code=f.code, version=1, name=f.name,
                                     summary=f.summary, formality=f.formality, status="draft")
         _guardar_nueva(db, v, [PasoIn.model_validate(p) for p in f.steps], "Otra persona lo está trayendo ahora mismo")
+    todas = listar(user, db)
     if nuevos:
         _auditar(db, user, 0, "catalog_imported", {"codes": [f.code for f in nuevos]})
-    return listar(user, db)
+    return todas
 
 
 @router.post("", response_model=PlantillaOut, status_code=status.HTTP_201_CREATED)
@@ -216,8 +218,9 @@ def crear(payload: PlantillaIn, user: CurrentUser = Depends(_SUPER), db: Session
     v = WorkflowTemplateVersion(organization_id=user.organization_id, version=1, status="draft",
                                 **payload.model_dump(exclude={"steps"}))
     _guardar_nueva(db, v, payload.steps, "Ese código ya existe")
+    salida = _salidas(db, [v])[0]
     _auditar(db, user, v.id, "created", _ids(v))
-    return _salidas(db, [v])[0]
+    return salida
 
 
 @router.put("/{version_id}", response_model=PlantillaOut)
@@ -229,8 +232,9 @@ def editar(version_id: int, payload: PlantillaDatos, user: CurrentUser = Depends
         setattr(v, campo, valor)
     db.execute(delete(WorkflowTemplateStep).where(WorkflowTemplateStep.template_version_id == v.id))
     _poner_pasos(db, v, payload.steps)
+    salida = _salidas(db, [v])[0]
     _auditar(db, user, v.id, "updated", {**_ids(v), "steps": len(payload.steps)})
-    return _salidas(db, [v])[0]
+    return salida
 
 
 @router.post("/{version_id}/versions", response_model=PlantillaOut, status_code=status.HTTP_201_CREATED)
@@ -245,8 +249,9 @@ def siguiente(version_id: int, user: CurrentUser = Depends(_SUPER), db: Session 
         name=v.name, summary=v.summary, formality=v.formality, status="draft")
     pasos = [PasoIn(**p.model_dump(include=set(PasoIn.model_fields))) for p in _salidas(db, [v])[0].steps]
     _guardar_nueva(db, nueva, pasos, "Ya hay un borrador de este procedimiento")
+    salida = _salidas(db, [nueva])[0]
     _auditar(db, user, nueva.id, "version_opened", _ids(nueva))
-    return _salidas(db, [nueva])[0]
+    return salida
 
 
 @router.post("/{version_id}/publish", response_model=PlantillaOut)
@@ -262,8 +267,9 @@ def publicar(version_id: int, user: CurrentUser = Depends(_SUPER), db: Session =
         otra.status = "retired"
     v.status = "published"
     db.flush()
+    salida = _salidas(db, [v])[0]
     _auditar(db, user, v.id, "published", _ids(v))
-    return _salidas(db, [v])[0]
+    return salida
 
 
 @router.post("/{version_id}/retire", response_model=PlantillaOut)
@@ -273,8 +279,9 @@ def retirar(version_id: int, user: CurrentUser = Depends(_SUPER), db: Session = 
         raise HTTPException(status.HTTP_409_CONFLICT, "Solo se retira una versión publicada")
     v.status = "retired"
     db.flush()
+    salida = _salidas(db, [v])[0]
     _auditar(db, user, v.id, "retired", _ids(v))
-    return _salidas(db, [v])[0]
+    return salida
 
 
 @router.delete("/{version_id}", status_code=status.HTTP_204_NO_CONTENT)

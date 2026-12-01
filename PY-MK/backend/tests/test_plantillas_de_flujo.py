@@ -101,3 +101,12 @@ def test_permisos_y_otra_organizacion(http_client, db, e):
     assert http_client.post(f"{URL}/catalog", headers=e.h["dev"]).status_code == 403
     assert http_client.get(URL, headers=otra.h["sup"]).json() == []
     assert _crear(http_client, e, code="ajeno", service_id=otra.servicio).status_code == 404
+
+
+def test_un_servicio_con_plantilla_no_se_borra(http_client, e):
+    i = _crear(http_client, e, service_id=e.servicio).json()["id"]
+    ruta = f"{API}/services/{e.servicio}"
+    assert http_client.delete(ruta, headers=e.h["sup"]).status_code == 409
+    assert http_client.get(URL, headers=e.h["sup"]).json()[0]["service_id"] == e.servicio
+    http_client.delete(f"{URL}/{i}", headers=e.h["sup"])
+    assert http_client.delete(ruta, headers=e.h["sup"]).status_code == 200

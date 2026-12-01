@@ -76,7 +76,8 @@ class RepositorioOut(BaseModel):
 
 
 def _repo(db: Session, p: Project, repo_id: int) -> ProjectRepository:
-    repo = db.scalar(select(ProjectRepository).where(ProjectRepository.id == repo_id, ProjectRepository.project_id == p.id))
+    repo = db.scalar(select(ProjectRepository).where(ProjectRepository.id == repo_id, ProjectRepository.project_id == p.id)
+                     .with_for_update())
     if repo is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Repositorio no encontrado")
     return repo
@@ -120,9 +121,10 @@ def editar(project_id: int, repo_id: int, payload: RepositorioDatos, user: Curre
     repo = _repo(db, p, repo_id)
     repo.name, repo.template_code = payload.name, payload.template_code
     db.flush()
+    salida = RepositorioOut.model_validate(repo)
     AuditService(db).record(user.organization_id, "project_repository.updated", "project_repositories", str(repo.id), user.id,
                             metadata_json=json.dumps({"project_id": p.id, "template_code": repo.template_code}))
-    return repo
+    return salida
 
 
 @router.delete("/{project_id}/repositories/{repo_id}", status_code=status.HTTP_204_NO_CONTENT)

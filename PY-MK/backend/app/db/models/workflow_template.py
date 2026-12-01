@@ -25,8 +25,8 @@ class WorkflowTemplateVersion(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     organization_id: Mapped[int] = mapped_column(ForeignKey("organizations.id"), nullable=False, index=True)
-    # Vacío: sirve para cualquier servicio.
-    service_id: Mapped[int | None] = mapped_column(ForeignKey("services.id", ondelete="SET NULL"), nullable=True)
+    # Vacío: sirve para cualquier servicio. Un servicio en uso no se borra: cambiaría una versión publicada.
+    service_id: Mapped[int | None] = mapped_column(ForeignKey("services.id"), nullable=True)
     code: Mapped[str] = mapped_column(String(40), nullable=False)
     version: Mapped[int] = mapped_column(Integer, nullable=False)
     name: Mapped[str] = mapped_column(String(160), nullable=False)
