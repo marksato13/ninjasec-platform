@@ -1,5 +1,7 @@
 export const TOKEN_KEY = "ninjasec_token";
 export const USER_KEY = "ninjasec_user";
+/** Entró otra persona: lo que estaba cargado no le corresponde. */
+export const SESSION_CHANGED = "ninjasec:session-changed";
 
 // Canonical user type — used for both session storage and API responses (/auth/me)
 export type AuthUser = {
@@ -34,8 +36,10 @@ export function getStoredUser(): AuthUser | null {
 
 export function persistSession(token: string, user: AuthUser): void {
   if (typeof window === "undefined") return;
+  const previous = getStoredUser();
   localStorage.setItem(TOKEN_KEY, token);
   localStorage.setItem(USER_KEY, JSON.stringify(user));
+  if (previous?.id !== user.id || previous?.role !== user.role) window.dispatchEvent(new Event(SESSION_CHANGED));
 }
 
 /** Tras cambiar la contraseña, el token anterior ya no vale. */
