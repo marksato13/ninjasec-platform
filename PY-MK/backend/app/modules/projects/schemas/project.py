@@ -21,6 +21,9 @@ class ProjectRead(ORMModel):
     budget_label: str | None = None
     created_at: datetime | None = None
     updated_at: datetime | None = None
+    line_id: int | None = None
+    line_name: str | None = None
+    line_family: str | None = None
 
 
 class ProjectCreate(ORMModel):

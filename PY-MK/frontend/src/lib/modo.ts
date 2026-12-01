@@ -47,8 +47,12 @@ function asegurarLeido() {
   aplicarAlDocumento(actual);
 }
 
-/** El modo guardado puede ser de una línea que esta persona no tiene. */
+/**
+ * El modo guardado puede ser de una línea que esta persona no tiene. Con una sola
+ * familia no hay selector: filtrar escondería los proyectos que tiene asignados de otra.
+ */
 function permitido(): Modo {
+  if (familias.length < 2) return "todo";
   return actual === "todo" || familias.includes(actual) ? actual : "todo";
 }
 

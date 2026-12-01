@@ -1,0 +1,98 @@
+"use client";
+
+import { useId, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { UserMinus } from "lucide-react";
+
+import { createProjectMember, deleteProjectMember, getProjectMembers, getUsers, type ProjectMemberItem } from "@/lib/api";
+import { confirmDelete, notifyError, notifySuccess } from "@/lib/alerts";
+import { QK } from "@/lib/query-keys";
+
+import { Iniciales } from "./tarjeta-proyecto";
+import styles from "./tarjeta-proyecto.module.css";
+
+const mensaje = (e: unknown) => (e instanceof Error ? e.message : undefined);
+
+/** Quién trabaja en el proyecto. Asignar da acceso al proyecto, sea de la línea que sea. */
+export function EquipoProyecto({ proyectoId, onCambio }: { proyectoId: number; onCambio?: () => void }) {
+  const qc = useQueryClient();
+  const campo = useId();
+  const [persona, setPersona] = useState("");
+  const [rol, setRol] = useState("");
+  const equipo = useQuery({ queryKey: QK.projectMembers(proyectoId), queryFn: () => getProjectMembers(proyectoId) });
+  const usuarios = useQuery({ queryKey: QK.users(), queryFn: () => getUsers() });
+  const refrescar = async () => {
+    await Promise.all([
+      qc.invalidateQueries({ queryKey: QK.projectMembers(proyectoId) }),
+      qc.invalidateQueries({ queryKey: ["project-members"] }),
+    ]);
+    onCambio?.();
+  };
+  const agregar = useMutation({
+    mutationFn: () => createProjectMember({ project_id: proyectoId, user_id: Number(persona), role_in_project: rol.trim() || null }),
+    onSuccess: async () => {
+      setPersona("");
+      setRol("");
+      await refrescar();
+      notifySuccess("Persona asignada");
+    },
+    onError: (e) => notifyError("No se pudo asignar", mensaje(e)),
+  });
+  const quitar = useMutation({
+    mutationFn: (m: ProjectMemberItem) => deleteProjectMember(m.id),
+    onSuccess: async () => {
+      await refrescar();
+      notifySuccess("Persona quitada del proyecto");
+    },
+    onError: (e) => notifyError("No se pudo quitar", mensaje(e)),
+  });
+
+  async function pedirQuitar(m: ProjectMemberItem) {
+    const si = await confirmDelete({
+      title: `¿Quitar a ${m.user_name || "esta persona"} del proyecto?`,
+      text: "Dejará de ver el proyecto si no es de una de sus líneas. Puedes volver a asignarla.",
+      confirmText: "Quitar",
+    });
+    if (si) quitar.mutate(m);
+  }
+
+  const dentro = new Set((equipo.data ?? []).map((m) => m.user_id));
+  const libres = (usuarios.data ?? []).filter((u) => u.role_code !== "client" && !dentro.has(u.id));
+  return (
+    <>
+      {equipo.error ? <p className="form-error" role="alert">No se pudo cargar el equipo: {mensaje(equipo.error)}</p> : null}
+      {equipo.isLoading ? <p className="muted-small" role="status">Cargando…</p> : null}
+      {equipo.data?.length === 0 ? <p className="muted-small">Todavía no hay nadie asignado.</p> : null}
+      {equipo.data?.length ? (
+        <ul className={styles.lista}>
+          {equipo.data.map((m) => (
+            <li className={styles.persona} key={m.id}>
+              <Iniciales persona={m} />
+              <span className={styles.nombre}>{m.user_name || m.user_email}<small>{m.role_in_project || "Sin rol indicado"}</small></span>
+              <button
+                type="button" className={`${styles.accion} ${styles.peligro}`} disabled={quitar.isPending}
+                onClick={() => pedirQuitar(m)} title="Quitar" aria-label={`Quitar a ${m.user_name || m.user_email}`}
+              >
+                <UserMinus size={18} aria-hidden="true" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <form className="entity-form" onSubmit={(ev) => { ev.preventDefault(); if (persona) agregar.mutate(); }}>
+        <label htmlFor={`${campo}-p`}>Persona</label>
+        <select id={`${campo}-p`} required value={persona} onChange={(ev) => setPersona(ev.target.value)}>
+          <option value="">Elige a quién asignar</option>
+          {libres.map((u) => <option key={u.id} value={u.id}>{u.full_name}</option>)}
+        </select>
+        <label htmlFor={`${campo}-r`}>Rol en el proyecto (opcional)</label>
+        <input id={`${campo}-r`} value={rol} maxLength={80} onChange={(ev) => setRol(ev.target.value)} />
+        {usuarios.error ? <p className="form-error" role="alert">No se pudieron cargar las personas: {mensaje(usuarios.error)}</p> : null}
+        <p className="muted-small">Quien asignes verá y podrá trabajar en este proyecto, aunque sea de otra línea.</p>
+        <button className="button button-primary" type="submit" disabled={agregar.isPending || !persona}>
+          {agregar.isPending ? "Asignando…" : "Asignar"}
+        </button>
+      </form>
+    </>
+  );
+}
