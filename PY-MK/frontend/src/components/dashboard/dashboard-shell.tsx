@@ -38,6 +38,7 @@ import {
   getCollaborators,
   getLeads,
   getMe,
+  getMisMenus,
   getProjects,
   getRisks,
   getSecurityReviews,
@@ -66,6 +67,7 @@ const Panorama = dynamic(() => import("./inicio/panorama"), { ssr: false });
 const TELEMETRIA = capsulaActiva("telemetria");
 
 export function DashboardShell() {
+  const menus = useQuery({ queryKey: QK.navMe(), queryFn: getMisMenus, staleTime: 60_000 });
   const yo = useQuery<AuthUser>({ queryKey: QK.me(), queryFn: getMe });
   const solicitudes = useQuery<ServiceRequestItem[]>({ queryKey: QK.serviceRequests(), queryFn: getServiceRequests });
   const leads = useQuery<LeadItem[]>({ queryKey: QK.leads(), queryFn: getLeads });
@@ -228,7 +230,7 @@ export function DashboardShell() {
 
       {faltaAlgo ? <PrimerosPasos pasos={pasos} /> : null}
 
-      <Embudo etapas={etapas} />
+      <Embudo etapas={etapas.filter((x) => !menus.data?.blocked?.includes(x.href))} />
 
       <Panorama
         leads={leads}

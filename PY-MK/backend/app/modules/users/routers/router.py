@@ -6,12 +6,14 @@ from sqlalchemy.orm import Session
 from app.common.deps.auth import CurrentUser, require_roles
 from app.common.deps.database import get_db
 from app.common.filtro_lineas import limite
+from app.common.modulos_persona import apagados
 from app.core.security import hash_password
 from app.db.base import Base
 from app.db.models.business_line import UserLine
 from app.db.models.enums import RoleCode, UserStatus
 from app.db.models.role import Role
 from app.db.models.user import User
+from app.db.models.user_module_block import UserModuleBlock
 from app.db.repositories.base import Repository
 from app.db.repositories.users import UserRepository
 from app.modules.audit.services.audit_service import AuditService
@@ -54,7 +56,7 @@ def _tiene_datos(db: Session, user_id: int) -> bool:
     borrarían en cascada.
     """
     for tabla in Base.metadata.tables.values():
-        if tabla.name == "user_lines":
+        if tabla.name in ("user_lines", "user_module_blocks"):
             continue  # es un permiso, no un dato: se va con el usuario
         for columna in tabla.columns:
             if any(fk.column.table.name == "users" for fk in columna.foreign_keys):
@@ -74,6 +76,9 @@ def list_users(
     if (lim := limite(db)) is not None:
         visibles = set(db.scalars(lim.personas()))
         usuarios = [u for u in usuarios if u.id in visibles]
+    if "users" in apagados(db, current_user):
+        return [UserRead(id=u.id, full_name=u.full_name, email="", role_code=u.role_code.value, is_active=u.is_active)
+                for u in usuarios]
     return [UserRead.model_validate(user) for user in usuarios]
 
 
@@ -213,6 +218,7 @@ def delete_user(
         raise _CON_DATOS
     try:
         db.execute(delete(UserLine).where(UserLine.user_id == user_id))
+        db.execute(delete(UserModuleBlock).where(UserModuleBlock.user_id == user_id))
         db.delete(user)
         db.commit()
     except IntegrityError:
