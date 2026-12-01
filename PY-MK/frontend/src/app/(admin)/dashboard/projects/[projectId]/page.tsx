@@ -41,6 +41,7 @@ import { getStoredUser, isAdminRole } from "@/lib/auth";
 import { getStatusBadgeClass } from "@/lib/role-utils";
 import { getDocStatusLabel, getProjectStatusLabel } from "@/lib/labels";
 import { Modal } from "@/components/ui/modal";
+import { PrepararDocumento } from "@/components/docs/preparar-documento";
 import { ControlDocumento } from "@/components/docs/control-documento";
 import { WorkWindowsBoard } from "@/components/work-windows/work-windows-board";
 import { AsignarCliente } from "@/components/dashboard/asignar-cliente";
@@ -525,6 +526,7 @@ export default function ProjectDetailPage() {
               <h3>Documentos vinculados</h3>
             </div>
           </div>
+          <PrepararDocumento projectId={projectId} docs={docs} />
           {docsError ? (
             <p className="form-error" role="alert">No se pudieron cargar los documentos.</p>
           ) : docs.length === 0 ? (

@@ -14,3 +14,8 @@ export async function toggleProjectDoc(id: number, enabled: boolean): Promise<Pr
 
 /** C1: el cliente aprueba un documento o pide cambios (con motivo). */
 export async function decideProjectDoc(id: number, decision: "approved" | "changes_requested", note?: string | null): Promise<ProjectDocItem> { return request<ProjectDocItem>(`/project-docs/${id}/client-decision`, { method: "POST", body: JSON.stringify({ decision, note: note ?? null }) }); }
+
+export type PlantillaDocumento = "propuesta" | "alcance" | "acta_inicio" | "cotizacion";
+
+/** Prepara el documento en borrador e interno. 409 si ya existe o si falta de dónde sacarlo. */
+export async function createDocFromTemplate(project_id: number, template: PlantillaDocumento): Promise<ProjectDocItem> { return request<ProjectDocItem>("/project-docs/from-template", { method: "POST", body: JSON.stringify({ project_id, template }) }); }
