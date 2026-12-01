@@ -41,6 +41,7 @@ from app.db.models.project_tracking import ProjectDevice, ProjectUpdate
 from app.db.models.service import Service
 from app.db.models.user import User
 from app.modules.audit.services.audit_service import AuditService
+from app.modules.projects.routers.plan import plan_aprobado
 
 router = APIRouter(prefix="/tracking", tags=["tracking"])
 
@@ -301,6 +302,8 @@ def cambiar_fase(project_id: int, payload: FaseIn, user: CurrentUser = Depends(g
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY,
                             f"Fase desconocida. Las validas son: {', '.join(fases.CLAVES)}.")
     if payload.phase != p.phase:
+        if plan_aprobado(db, p.id):
+            raise HTTPException(status.HTTP_409_CONFLICT, "La fase la lleva el plan: cierra o reabre sus pasos")
         anterior, p.phase = p.phase, payload.phase
         rotulo = fases.ROTULOS[_linea(db, p)][payload.phase][0]
         db.add(ProjectUpdate(
