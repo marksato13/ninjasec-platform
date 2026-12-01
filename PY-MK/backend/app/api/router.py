@@ -24,6 +24,7 @@ from app.modules.leads.routers.router import router as leads_router
 from app.modules.organizations.routers.router import router as organizations_router
 from app.modules.projects.routers.router import router as projects_router
 from app.modules.projects.routers.links import router as project_links_router
+from app.modules.projects.routers.evidence import router as project_evidence_router
 from app.modules.projects.routers.repositories import router as project_repositories_router
 from app.modules.projects.routers.plan import router as project_plan_router
 from app.modules.projects.routers.extras import router as project_extras_router
@@ -128,6 +129,7 @@ _registrar(team_certifications_router)
 _registrar(projects_router)
 _registrar(project_links_router)
 _registrar(project_repositories_router)
+_registrar(project_evidence_router)
 _registrar(project_plan_router)
 _registrar(project_extras_router)
 _registrar(project_tasks_router)

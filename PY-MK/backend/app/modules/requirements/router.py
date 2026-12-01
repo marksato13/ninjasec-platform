@@ -31,7 +31,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field, field_validator
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -41,6 +41,7 @@ from app.core.time_utils import utcnow
 from app.db.models.acceptance_case import AcceptanceCase, AcceptanceCaseRequirement
 from app.db.models.enums import RoleCode
 from app.db.models.project import Project
+from app.db.models.project_evidence import ProjectEvidence
 from app.db.models.requirement_version import RequirementItem, RequirementVersion
 from app.modules.acceptance.router import _proyecto
 from app.modules.audit.services.audit_service import AuditService
@@ -242,7 +243,7 @@ def _vista(db: Session, user: CurrentUser, p: Project) -> RequisitosClienteOut |
 
 
 def _soltar_pruebas(db: Session, p: Project) -> None:
-    """Quita de los casos los códigos que ya no existen: ese número puede volver a usarse para otra cosa."""
+    """Quita de los casos y de las evidencias los códigos que ya no existen: ese número puede volver a usarse para otra cosa."""
     db.flush()
     vivos = (select(RequirementItem.code).join(RequirementVersion, RequirementVersion.id == RequirementItem.version_id)
              .where(RequirementVersion.project_id == p.id))
@@ -250,6 +251,9 @@ def _soltar_pruebas(db: Session, p: Project) -> None:
         AcceptanceCaseRequirement.case_id.in_(select(AcceptanceCase.id).where(AcceptanceCase.project_id == p.id)),
         AcceptanceCaseRequirement.requirement_code.not_in(vivos),
     ).execution_options(synchronize_session=False))
+    db.execute(update(ProjectEvidence).where(
+        ProjectEvidence.project_id == p.id, ProjectEvidence.requirement_code.not_in(vivos),
+    ).values(requirement_code=None).execution_options(synchronize_session=False))
 
 
 def _auditar(db: Session, user: CurrentUser, v: RequirementVersion, accion: str, extra: dict | None = None) -> None:
