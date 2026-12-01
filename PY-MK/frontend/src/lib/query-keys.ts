@@ -161,6 +161,7 @@ export const QK = {
   tareasPorValidar: ()                         => ["growth", "pending-tasks"]     as const,
 
   solutions:        ()                         => ["solutions"]                   as const,
+  ideas:            ()                         => ["project-ideas"]               as const,
   relatedProjects:  (id: number)               => ["solutions", "related", id]    as const,
 
   // Claves raíz para invalidar por prefijo

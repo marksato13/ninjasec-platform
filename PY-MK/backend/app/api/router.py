@@ -44,6 +44,7 @@ from app.modules.business_lines.router import router as business_lines_router
 from app.modules.business_lines.clasificacion import router as clasificacion_router
 from app.modules.business_lines.modulos import router as modulos_router
 from app.modules.growth.router import router as growth_router
+from app.modules.ideas.router import router as ideas_router
 from app.modules.solutions.router import router as solutions_router
 from app.modules.navigation.router import router as navigation_router
 from app.modules.study.router import router as study_router
@@ -94,6 +95,7 @@ _registrar(clasificacion_router)
 _registrar(modulos_router)
 _registrar(growth_router)
 _registrar(solutions_router)
+_registrar(ideas_router)
 _registrar(study_router)
 _registrar(tracking_router)
 _registrar(payments_router)
