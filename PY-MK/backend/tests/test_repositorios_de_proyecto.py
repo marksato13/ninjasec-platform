@@ -78,3 +78,17 @@ def test_otra_organizacion_no_existe(http_client, db, e):
     assert http_client.post(e.url, json={**REPO, "name": "Otro"}, headers=otra.h["sup"]).status_code == 404
     # Ni a través de un proyecto propio.
     assert http_client.delete(f"{otra.url}/{i}", headers=otra.h["sup"]).status_code == 404
+
+
+def test_estructura_del_catalogo(http_client, db, e):
+    assert http_client.post(e.url, json={**REPO, "template_code": "inventada"}, headers=e.h["dev"]).status_code == 422
+    r = http_client.post(e.url, json={**REPO, "template_code": "nextjs-fastapi"}, headers=e.h["dev"])
+    assert r.status_code == 201 and r.json()["template_code"] == "nextjs-fastapi", r.text
+    ruta = f"{e.url}/{r.json()['id']}"
+    otra = _con_proyecto(db)
+    for quien, espera in (("dev", 200), ("sec", 404), ("colab", 403), ("cli", 403)):
+        assert http_client.put(ruta, json={"name": "Otro"}, headers=e.h[quien]).status_code == espera
+    assert http_client.put(ruta, json={"name": "Otro"}, headers=otra.h["sup"]).status_code == 404
+    d = http_client.get(e.url, headers=e.h["sup"]).json()[0]
+    assert (d["name"], d["template_code"], d["url"]) == ("Otro", None, "https://github.com/empresa/sistema")
+    assert http_client.put(ruta, json={"name": "Otro", "url": "https://otro.example"}, headers=e.h["dev"]).status_code == 422

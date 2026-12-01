@@ -2,6 +2,7 @@
 
     GET    /projects/{id}/repositories
     POST   /projects/{id}/repositories
+    PUT    /projects/{id}/repositories/{repo_id}   nombre y estructura
     DELETE /projects/{id}/repositories/{repo_id}   quita el enlace; el repositorio no se toca
 """
 
@@ -24,6 +25,7 @@ from app.db.models.project import Project
 from app.db.models.project_member import ProjectMember
 from app.db.models.project_repository import ProjectRepository
 from app.modules.audit.services.audit_service import AuditService
+from app.plantillas.catalogo import stack
 
 router = APIRouter(prefix="/projects", tags=["projects"])
 
@@ -31,10 +33,21 @@ _ADMIN = require_roles(RoleCode.SUPER_ADMIN.value, RoleCode.ADMIN.value)
 _EQUIPO = require_roles(RoleCode.SUPER_ADMIN.value, RoleCode.ADMIN.value, RoleCode.COLLABORATOR.value)
 
 
-class RepositorioIn(BaseModel):
+class RepositorioDatos(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=80)]
+    template_code: str | None = None
+
+    @field_validator("template_code")
+    @classmethod
+    def _estructura(cls, v: str | None) -> str | None:
+        if v is not None and stack(v) is None:
+            raise ValueError("Esa estructura no está en el catálogo")
+        return v
+
+
+class RepositorioIn(RepositorioDatos):
     url: str = Field(max_length=500)
 
     @field_validator("url")
@@ -59,6 +72,14 @@ class RepositorioOut(BaseModel):
     id: int
     name: str
     url: str
+    template_code: str | None
+
+
+def _repo(db: Session, p: Project, repo_id: int) -> ProjectRepository:
+    repo = db.scalar(select(ProjectRepository).where(ProjectRepository.id == repo_id, ProjectRepository.project_id == p.id))
+    if repo is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Repositorio no encontrado")
+    return repo
 
 
 def _proyecto(db: Session, user: CurrentUser, project_id: int) -> Project:
@@ -80,7 +101,7 @@ def listar(project_id: int, user: CurrentUser = Depends(_EQUIPO), db: Session = 
 @router.post("/{project_id}/repositories", response_model=RepositorioOut, status_code=status.HTTP_201_CREATED)
 def crear(project_id: int, payload: RepositorioIn, user: CurrentUser = Depends(_ADMIN), db: Session = Depends(get_db)):
     p = _proyecto(db, user, project_id)
-    repo = ProjectRepository(organization_id=user.organization_id, project_id=p.id, name=payload.name, url=payload.url)
+    repo = ProjectRepository(organization_id=user.organization_id, project_id=p.id, **payload.model_dump())
     db.add(repo)
     try:
         db.flush()
@@ -92,12 +113,22 @@ def crear(project_id: int, payload: RepositorioIn, user: CurrentUser = Depends(_
     return repo
 
 
+@router.put("/{project_id}/repositories/{repo_id}", response_model=RepositorioOut)
+def editar(project_id: int, repo_id: int, payload: RepositorioDatos, user: CurrentUser = Depends(_ADMIN),
+           db: Session = Depends(get_db)):
+    p = _proyecto(db, user, project_id)
+    repo = _repo(db, p, repo_id)
+    repo.name, repo.template_code = payload.name, payload.template_code
+    db.flush()
+    AuditService(db).record(user.organization_id, "project_repository.updated", "project_repositories", str(repo.id), user.id,
+                            metadata_json=json.dumps({"project_id": p.id, "template_code": repo.template_code}))
+    return repo
+
+
 @router.delete("/{project_id}/repositories/{repo_id}", status_code=status.HTTP_204_NO_CONTENT)
 def quitar(project_id: int, repo_id: int, user: CurrentUser = Depends(_ADMIN), db: Session = Depends(get_db)) -> None:
     p = _proyecto(db, user, project_id)
-    repo = db.scalar(select(ProjectRepository).where(ProjectRepository.id == repo_id, ProjectRepository.project_id == p.id))
-    if repo is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Repositorio no encontrado")
+    repo = _repo(db, p, repo_id)
     datos = {"project_id": p.id, "url": repo.url}
     db.delete(repo)
     db.flush()
