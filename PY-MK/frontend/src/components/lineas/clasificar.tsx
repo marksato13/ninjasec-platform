@@ -22,6 +22,8 @@ function Fila({ dato, lineas }: { dato: Clasificado; lineas: LineaNegocio[] }) {
       ),
     onError: (e) => notifyError("No se pudo guardar", mensaje(e)),
   });
+  // Mientras se guarda se ve lo elegido; si falla, vuelve a lo que hay en el servidor.
+  const puestas = m.isPending ? m.variables : dato.line_ids;
   // Una línea apagada sigue saliendo si el dato ya la tiene.
   const visibles = lineas.filter((l) => l.is_active || dato.line_ids.includes(l.id));
   if (dato.entity === "client") {
@@ -30,7 +32,7 @@ function Fila({ dato, lineas }: { dato: Clasificado; lineas: LineaNegocio[] }) {
         <legend className="p-0 [overflow-wrap:anywhere]">{dato.name}</legend>
         <div className="flex flex-wrap gap-x-4 gap-y-1">
           {visibles.map((l) => {
-            const puesta = dato.line_ids.includes(l.id);
+            const puesta = puestas.includes(l.id);
             return (
               <label key={l.id} className="flex min-h-[32px] items-center gap-2">
                 <input
@@ -38,7 +40,7 @@ function Fila({ dato, lineas }: { dato: Clasificado; lineas: LineaNegocio[] }) {
                   style={{ width: "auto" }}
                   checked={puesta}
                   aria-label={`${l.name} para ${dato.name}`}
-                  onChange={() => m.mutate(puesta ? dato.line_ids.filter((x) => x !== l.id) : [...dato.line_ids, l.id])}
+                  onChange={() => m.mutate(puesta ? puestas.filter((x) => x !== l.id) : [...puestas, l.id])}
                 />
                 <span>{l.name}</span>
               </label>
@@ -52,7 +54,7 @@ function Fila({ dato, lineas }: { dato: Clasificado; lineas: LineaNegocio[] }) {
     <label className="grid min-w-0 items-center gap-2 sm:grid-cols-[1fr_220px]">
       <span className="min-w-0 [overflow-wrap:anywhere]">{dato.name}</span>
       <select
-        value={dato.line_ids[0] ?? ""}
+        value={puestas[0] ?? ""}
         disabled={m.isPending}
         onChange={(e) => m.mutate(e.target.value ? [Number(e.target.value)] : [])}
       >
