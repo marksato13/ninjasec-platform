@@ -122,7 +122,7 @@ def test_sembrar_es_idempotente(db, seed_data):
     from sqlalchemy import func, select
 
     from app.db.models.study_plan import StudyModule, StudyPlan
-    from app.db.seed_planes_estudio import sembrar_planes_de_estudio
+    from app.db.seed_planes_estudio import RUTAS, sembrar_planes_de_estudio
 
     sembrar_planes_de_estudio(db, seed_data["org"].id)
     planes_1 = db.scalar(select(func.count()).select_from(StudyPlan))
@@ -136,7 +136,7 @@ def test_sembrar_es_idempotente(db, seed_data):
         "Resembrar duplicó filas: "
         f"planes {planes_1}->{planes_2}, módulos {modulos_1}->{modulos_2}"
     )
-    assert planes_1 == len(PLANES)
+    assert planes_1 == len(PLANES) + len(RUTAS)
 
 
 def test_los_modulos_quedan_en_orden(db, seed_data):

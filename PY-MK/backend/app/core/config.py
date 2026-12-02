@@ -74,6 +74,13 @@ class Settings(BaseSettings):
     # intercambio de codigo de autorizacion contra el backend de Google.
     google_client_id: str = ""
 
+    # GitHub App de solo lectura que mide el avance de las etapas por los hitos del
+    # repositorio (app/modules/projects/github_sync.py). Vacio -> la sincronizacion
+    # responde 503 y nada mas cambia. La clave privada es un ARCHIVO del servidor:
+    # aqui va su ruta, nunca su contenido.
+    github_app_id: str = ""
+    github_app_private_key_path: str = ""
+
     # Notificaciones por correo (08-P-06 / 15-P-07). Vacio por defecto -> el
     # modulo app/common/email.py queda inerte: no manda nada y no falla. Es
     # lo correcto en dev y CI, donde nadie quiere un SMTP de verdad.

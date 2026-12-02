@@ -1,442 +1,804 @@
 "use client";
 
 import {
-  Activity,
-  CheckCircle2,
-  ExternalLink,
-  Eye,
-  EyeOff,
-  Flag,
-  MessageSquare,
-  Network,
-  Radio,
-  Server,
-  ShieldCheck,
-  Users,
+  Activity, CheckCircle2, Circle, ExternalLink, Eye, EyeOff, Flag, Github,
+  MessageSquare, Network, Pencil, Radio, Server, ShieldCheck, Users,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState, type FormEvent } from "react";
+import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useForm } from "react-hook-form";
+import type { z } from "zod";
 
-import {
-  Avance,
-  EquipoProyecto,
-  FaseClave,
-  VistaSeguimiento,
-  cambiarFase,
-  fijarEquipos,
-  getSeguimiento,
-  publicarAvance,
-} from "@/lib/api";
+import { Modal } from "@/components/ui/modal";
 import { notifyError, notifySuccess } from "@/lib/alerts";
 import { getProjectPlan } from "@/lib/api/project-plan";
+import {
+  cambiarFase, fijarEquipos, getPhaseSettings, getSeguimiento, publicarAvance, savePhaseSettings, syncPhaseSettings,
+  type Avance, type EstadoFase, type FaseClave, type PhaseInput, type PhaseSettings, type VistaSeguimiento,
+} from "@/lib/api/tracking";
+import { getStoredUser, isAdminRole } from "@/lib/auth";
 import { QK } from "@/lib/query-keys";
 import { ApiError } from "@/lib/session-expired";
-
-import { SendaNinja } from "./senda-ninja";
-
-/**
- * La vista de seguimiento de un proyecto.
- *
- * `modo = "cliente"` es lo que ve quien contrato. `modo = "equipo"` es lo mismo MAS el
- * centro de mando para alimentarla. El servidor ya decide que puede ver cada quien: esta
- * vista no filtra nada por su cuenta, solo pinta. El interruptor «ver como el cliente»
- * del equipo sirve para comprobar lo que se esta publicando antes de que lo lea nadie.
- */
+import { phaseSettingsSchema } from "@/lib/validation";
 
 const POLL_MS = 15_000;
 
-const ESTILOS = `
-.seg-grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); }
-.seg-vivo { width: 10px; height: 10px; border-radius: 999px; background: var(--success, #10b981); position: relative; flex: none; }
-.seg-vivo::after { content: ""; position: absolute; inset: -5px; border-radius: 999px; border: 2px solid var(--success, #10b981);
-  animation: seg-onda 1.8s ease-out infinite; }
-@keyframes seg-onda { from { transform: scale(.5); opacity: .9; } to { transform: scale(1.6); opacity: 0; } }
-.seg-entra { animation: seg-sube .5s ease-out both; }
-@keyframes seg-sube { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
-.seg-linea { position: relative; padding-left: 26px; }
-.seg-linea::before { content: ""; position: absolute; left: 8px; top: 6px; bottom: 6px; width: 2px; background: var(--line); }
-.seg-nodo { position: absolute; left: 0; top: 2px; width: 18px; height: 18px; border-radius: 999px; display: grid; place-items: center;
-  background: var(--panel); border: 2px solid var(--primary); color: var(--primary); }
-.seg-avatar { width: 34px; height: 34px; border-radius: 999px; display: grid; place-items: center; font-weight: 700; font-size: 13px; color: #fff; flex: none; }
-.seg-solo { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-@media (prefers-reduced-motion: reduce) { .seg-vivo::after, .seg-entra { animation: none; } }
+const STYLES = `
+.tracking-view {
+  display: grid;
+  gap: clamp(20px, 4vw, 36px);
+  overflow-wrap: anywhere;
+}
+.tracking-view :is(h2, h3, h4, p, ul, ol) { margin: 0; }
+.tracking-view :is(ol, ul) { padding: 0; list-style: none; }
+.tracking-view .muted-small { color: var(--muted); }
+.tracking-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 28px;
+  padding: clamp(14px, 2.5vw, 24px);
+  border: 1px solid var(--line);
+  border-inline-start: 4px solid var(--primary);
+  border-radius: 12px;
+  background: var(--panel);
+}
+.tracking-summary-text { flex: 1 1 18rem; min-width: 0; display: grid; gap: 6px; }
+.tracking-summary-text h2 { font-size: clamp(1.4rem, 3vw, 2rem); line-height: 1.15; font-weight: 750; }
+.tracking-inline { display: flex; align-items: center; gap: 6px 10px; flex-wrap: wrap; }
+.tracking-total { display: flex; align-items: center; gap: 12px; }
+.tracking-total svg, .tracking-inline svg, .tracking-list svg { flex: none; }
+.tracking-total strong { font-variant-numeric: tabular-nums; }
+.tracking-summary-side { display: grid; justify-items: start; gap: 10px; }
+.tracking-section { display: grid; align-content: start; gap: 12px; min-width: 0; }
+.tracking-section h3 { font-size: 1.15rem; font-weight: 700; }
+.tracking-section h4 { font-size: 0.95rem; font-weight: 700; }
+.tracking-stages { display: grid; gap: 4px 8px; }
+.tracking-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 12px;
+  border-block-start: 2px solid var(--line);
+}
+.tracking-stage[aria-current] {
+  background: var(--panel);
+  border-block-start-color: var(--primary);
+}
+.tracking-stage[data-state="done"] { border-block-start-color: var(--success); }
+.tracking-stage .tag {
+  display: inline-flex;
+  align-items: center;
+  align-self: start;
+  gap: 4px;
+  color: var(--text);
+  font-size: 0.75rem;
+}
+.tracking-stage-progress { display: grid; gap: 6px; margin-top: auto; }
+.tracking-meter { height: 5px; border-radius: 999px; background: var(--line); overflow: hidden; }
+.tracking-meter span { display: block; height: 100%; border-radius: inherit; background: var(--primary); }
+.tracking-stage[data-state="done"] .tracking-meter span { background: var(--success); }
+.tracking-columns { display: grid; gap: 24px; }
+.tracking-work { display: grid; align-content: start; gap: 24px; min-width: 0; }
+.tracking-list { display: grid; gap: 10px; }
+.tracking-list li { display: flex; align-items: start; gap: 10px; }
+.tracking-list li > div { flex: 1; min-width: 0; }
+.tracking-list li + li { padding-block-start: 10px; border-top: 1px solid var(--line); }
+.tracking-actions {
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+}
+.tracking-action-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.tracking-form { display: grid; gap: 12px; }
+.tracking-field { display: grid; gap: 4px; }
+.tracking-field :is(input, select, textarea) { min-height: 44px; width: 100%; margin: 0; }
+.tracking-check { display: flex; align-items: center; gap: 8px; min-height: 44px; width: fit-content; }
+.tracking-check input { flex: none; }
+.tracking-form-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.tracking-phase-fields { min-width: 0; margin: 0; padding: 12px; border: 1px solid var(--line); border-radius: 8px; }
+.tracking-phase-fields legend { padding-inline: 4px; font-weight: 700; }
+.tracking-phase-fields .toggle-switch { min-height: 44px; width: fit-content; }
+.tracking-phase-fields .toggle-switch input:focus-visible ~ .toggle-track { outline: 2px solid var(--focus); outline-offset: 3px; }
+.tracking-phase-numbers { display: grid; gap: 12px; align-items: start; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); }
+.tracking-phase-numbers input { font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) {
+  .tracking-phase-fields :is(.toggle-track, .toggle-thumb) { transition: none; }
+}
+.tracking-timeline li { position: relative; padding: 0 0 20px 36px; display: grid; gap: 4px; }
+.tracking-timeline li:last-child { padding-bottom: 0; }
+.tracking-timeline li:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 12px;
+  width: 1px;
+  background: var(--line);
+}
+.tracking-node {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 25px;
+  height: 25px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--panel);
+  color: var(--text);
+}
+.tracking-view .button {
+  min-height: 44px;
+  min-width: 44px;
+  white-space: normal;
+  transition: transform 120ms ease-out;
+}
+.tracking-view :is(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+@media (min-width: 768px) {
+  .tracking-summary-side { justify-items: end; }
+  .tracking-stages {
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(7.5rem, 1fr);
+    overflow-x: auto;
+    padding-block-end: 4px;
+  }
+}
+@media (min-width: 1024px) {
+  .tracking-columns--split { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tracking-view .button { transition: none; }
+  .tracking-view .button:active:not(:disabled) { transform: none; }
+}
 `;
 
-const COLORES = ["#3B82F6", "#10B981", "#F59E0B", "#8B5CF6", "#EC4899", "#14B8A6"];
-const colorDe = (nombre: string) => COLORES[[...nombre].reduce((a, c) => a + c.charCodeAt(0), 0) % COLORES.length];
-const iniciales = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]?.toUpperCase()).join("") || "?";
+const PHASE_STATUS = {
+  done: { label: "Hecha", Icon: CheckCircle2 },
+  current: { label: "Actual", Icon: Activity },
+  todo: { label: "Pendiente", Icon: Circle },
+} satisfies Record<EstadoFase, { label: string; Icon: typeof Circle }>;
 
-function hace(iso: string | null, ahora: number): string {
-  if (!iso) return "sin actividad todavía";
-  const s = Math.max(0, Math.round((ahora - new Date(iso + (iso.endsWith("Z") ? "" : "Z")).getTime()) / 1000));
-  if (s < 60) return "hace unos segundos";
-  if (s < 3600) return `hace ${Math.floor(s / 60)} min`;
-  if (s < 86400) return `hace ${Math.floor(s / 3600)} h`;
-  return `hace ${Math.floor(s / 86400)} d`;
+const DEVICE_STATUS: Record<string, { label: string; className: string }> = {
+  online: { label: "En línea", className: "badge-active" },
+  offline: { label: "Sin conexión", className: "badge-pending" },
+  unknown: { label: "Sin datos", className: "badge-draft" },
+};
+
+function activityTime(iso: string, now: number) {
+  const date = new Date(/(?:Z|[+-]\d{2}:?\d{2})$/i.test(iso) ? iso : iso + "Z");
+  const minutes = Math.max(0, Math.floor((now - date.getTime()) / 60_000));
+  if (minutes < 1) return "hace unos segundos";
+  if (minutes < 60) return `hace ${minutes} min`;
+  if (minutes < 1440) return `hace ${Math.floor(minutes / 60)} h`;
+  return `hace ${Math.floor(minutes / 1440)} d`;
 }
 
-const ICONO_EQUIPO = (tipo: string | null) => {
-  const t = (tipo ?? "").toLowerCase();
-  if (t.includes("fire") || t.includes("fw")) return ShieldCheck;
-  if (t.includes("switch") || t.includes("router") || t.includes("ap")) return Network;
+function deviceIcon(type: string | null) {
+  const name = (type ?? "").toLowerCase();
+  if (name.includes("fire") || name.includes("fw")) return ShieldCheck;
+  if (name.includes("switch") || name.includes("router") || name.includes("ap")) return Network;
   return Server;
-};
+}
 
-const ESTADO_EQUIPO: Record<string, { texto: string; clase: string }> = {
-  online: { texto: "En línea", clase: "badge-active" },
-  offline: { texto: "Sin conexión", clase: "badge-pending" },
-  unknown: { texto: "Sin datos", clase: "badge-draft" },
-};
-
-function Anillo({ valor }: { valor: number }) {
-  const r = 38, c = 2 * Math.PI * r;
+function ProgressRing({ value }: { value: number }) {
+  const radius = 38;
+  const circumference = 2 * Math.PI * radius;
   return (
-    <svg width="96" height="96" viewBox="0 0 96 96" role="img" aria-label={`${valor}% de las tareas terminadas`}>
-      <circle cx="48" cy="48" r={r} fill="none" stroke="var(--line)" strokeWidth="9" />
-      <circle
-        cx="48" cy="48" r={r} fill="none" stroke="var(--primary)" strokeWidth="9" strokeLinecap="round"
-        strokeDasharray={`${(valor / 100) * c} ${c}`} transform="rotate(-90 48 48)"
-        style={{ transition: "stroke-dasharray 1s ease-out" }}
-      />
-      <text x="48" y="54" textAnchor="middle" fontSize="20" fontWeight="800" fill="var(--text)">{valor}%</text>
+    <svg width="76" height="76" viewBox="0 0 96 96" role="img" aria-label={`Avance total: ${value}%`}>
+      <circle cx="48" cy="48" r={radius} fill="none" stroke="var(--line)" strokeWidth="9" />
+      {value > 0 && (
+        <circle
+          cx="48" cy="48" r={radius} fill="none" stroke="var(--primary)" strokeWidth="9" strokeLinecap="round"
+          strokeDasharray={`${(value / 100) * circumference} ${circumference}`} transform="rotate(-90 48 48)"
+        />
+      )}
+      <text x="48" y="54" textAnchor="middle" fontSize="20" fontWeight="800" fill="var(--text)">{value}%</text>
     </svg>
   );
 }
 
-function IconoAvance({ a }: { a: Avance }) {
-  if (a.kind === "phase_change") return <Flag size={11} />;
-  if (a.kind === "task_done") return <CheckCircle2 size={11} />;
-  if (a.kind === "milestone") return <Flag size={11} />;
-  return <MessageSquare size={11} />;
+function PhasePath({ phases }: { phases: VistaSeguimiento["phases"] }) {
+  return (
+    <section className="tracking-section">
+      <h3>Recorrido de etapas</h3>
+      {phases.length === 0 ? (
+        <p className="muted-small">Todavía no se han definido etapas.</p>
+      ) : (
+        <ol className="tracking-stages" aria-label="Etapas del proyecto" role="list" tabIndex={0}>
+          {phases.map((phase) => {
+            const { label, Icon } = PHASE_STATUS[phase.state];
+            const percent = phase.percent ?? (phase.tasks_total > 0
+              ? Math.round(100 * phase.tasks_done / phase.tasks_total)
+              : null);
+            return (
+              <li key={phase.key} className="tracking-stage" data-state={phase.state}
+                aria-current={phase.state === "current" ? "step" : undefined}>
+                <span className="tracking-inline muted-small"><Icon size={16} aria-hidden="true" /> {label}</span>
+                <strong>{phase.label}</strong>
+                {phase.description && <p className="muted-small">{phase.description}</p>}
+                {phase.source === "repo" && <span className="tag"><Github size={12} aria-hidden="true" /> Desde GitHub</span>}
+                <div className="tracking-stage-progress">
+                  <span>{percent === null ? "Sin tareas" : `${percent}%`}</span>
+                  <div className="tracking-meter" aria-hidden="true">
+                    <span style={{ width: `${Math.min(100, Math.max(0, percent ?? 0))}%` }} />
+                  </div>
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+    </section>
+  );
 }
 
-/* ───────────────────────── centro de mando (solo equipo) ───────────────────────── */
-
-function CentroDeMando({ vista, alCambiar }: { vista: VistaSeguimiento; alCambiar: (v: VistaSeguimiento) => void }) {
+function PhaseSettingsForm({ view, phases, now, saving, onSave, onClose }: {
+  view: VistaSeguimiento; phases: PhaseSettings[]; now: number; saving: boolean;
+  onSave: (phases: PhaseInput[]) => Promise<PhaseSettings[]>; onClose: () => void;
+}) {
   const cache = useQueryClient();
-  const planKey = QK.projectPlan(vista.id);
-  const plan = useQuery({ queryKey: planKey, queryFn: ({ signal }) => getProjectPlan(vista.id, signal) });
-  const [fase, setFase] = useState<FaseClave>(vista.phase);
-  const [nota, setNota] = useState("");
-  const [titulo, setTitulo] = useState("");
-  const [cuerpo, setCuerpo] = useState("");
-  const [enlace, setEnlace] = useState("");
-  const [hito, setHito] = useState(false);
+  const formId = useId();
+  const { register, handleSubmit, setError, clearErrors, formState: { errors, isSubmitting, isDirty } } = useForm<z.infer<typeof phaseSettingsSchema>>({
+    resolver: zodResolver(phaseSettingsSchema),
+    mode: "onTouched",
+    defaultValues: {
+      phases: phases.map(({ key, label, description, enabled, weight, percent }) => ({
+        key, label, description: description ?? "", enabled, weight: String(weight), percent: percent?.toString() ?? "",
+      })),
+    },
+  });
+
+  useEffect(() => {
+    if (!isDirty) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [isDirty]);
+
+  const submit = handleSubmit(async ({ phases: values }) => {
+    clearErrors();
+    try {
+      await onSave(values.map(({ description, weight, percent, ...phase }) => ({
+        ...phase, description: description.trim() || null, weight: Number(weight), percent: percent === "" ? null : Number(percent),
+      })));
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "No se pudieron guardar las etapas.";
+      if (error instanceof ApiError && error.status === 409) {
+        const queryKey = QK.tracking(view.id);
+        await cache.invalidateQueries({ queryKey });
+        const current = cache.getQueryData<VistaSeguimiento>(queryKey)?.phase ?? view.phase;
+        const index = values.findIndex((phase) => phase.key === current && !phase.enabled);
+        if (index !== -1) {
+          setError(`phases.${index}.enabled`, { type: "server", message });
+          return;
+        }
+      }
+      setError("root", { type: "server", message });
+    }
+  });
+
+  return (
+    <form className="tracking-form" autoComplete="off" noValidate onSubmit={submit}>
+      {phases.map((phase, index) => {
+        const id = `${formId}-${index}`;
+        const issue = errors.phases?.[index];
+        return (
+          <fieldset className="tracking-form tracking-phase-fields" key={phase.key} disabled={isSubmitting}>
+            <legend>{phase.default_label}</legend>
+            <div className="tracking-field">
+              <label htmlFor={`${id}-label`}>Nombre</label>
+              <span className="muted-small" id={`${id}-default`}>Por defecto: {phase.default_label}</span>
+              <input id={`${id}-label`} className="input" required minLength={2} maxLength={60} {...register(`phases.${index}.label`)}
+                aria-invalid={Boolean(issue?.label)} aria-describedby={`${id}-default${issue?.label ? ` ${id}-label-error` : ""}`} />
+              {issue?.label && <span className="form-error" id={`${id}-label-error`}>{issue.label.message}</span>}
+            </div>
+            <div className="tracking-field">
+              <label htmlFor={`${id}-description`}>Descripción (opcional)</label>
+              <textarea id={`${id}-description`} className="input" rows={2} maxLength={200} {...register(`phases.${index}.description`)}
+                aria-invalid={Boolean(issue?.description)} aria-describedby={issue?.description ? `${id}-description-error` : undefined} />
+              {issue?.description && <span className="form-error" id={`${id}-description-error`}>{issue.description.message}</span>}
+            </div>
+            <div>
+              <label className="toggle-switch">
+                <input type="checkbox" role="switch" {...register(`phases.${index}.enabled`, {
+                  onChange: () => clearErrors(`phases.${index}.enabled`),
+                })} aria-invalid={Boolean(issue?.enabled)} aria-describedby={issue?.enabled ? `${id}-enabled-error` : undefined} />
+                <span className="toggle-track" aria-hidden="true"><span className="toggle-thumb" /></span>
+                Aplica a este proyecto
+              </label>
+              {issue?.enabled && <p className="form-error" role="alert" id={`${id}-enabled-error`}>{issue.enabled.message}</p>}
+            </div>
+            <div className="tracking-phase-numbers">
+              <div className="tracking-field">
+                <label htmlFor={`${id}-weight`}>Peso (0–10)</label>
+                <input id={`${id}-weight`} className="input" inputMode="numeric" required {...register(`phases.${index}.weight`)}
+                  aria-invalid={Boolean(issue?.weight)} aria-describedby={issue?.weight ? `${id}-weight-error` : undefined} />
+                {issue?.weight && <span className="form-error" id={`${id}-weight-error`}>{issue.weight.message}</span>}
+              </div>
+              <div className="tracking-field">
+                <label htmlFor={`${id}-percent`}>Porcentaje manual (0–100 %)</label>
+                <span className="muted-small" id={`${id}-automatic`}>Vacío: Automático</span>
+                <input id={`${id}-percent`} className="input" inputMode="numeric" placeholder="Automático" {...register(`phases.${index}.percent`)}
+                  aria-invalid={Boolean(issue?.percent)} aria-describedby={`${id}-automatic${issue?.percent ? ` ${id}-percent-error` : ""}`} />
+                {issue?.percent && <span className="form-error" id={`${id}-percent-error`}>{issue.percent.message}</span>}
+              </div>
+            </div>
+            {phase.repo_percent !== null && <p className="muted-small">
+              GitHub: {phase.repo_percent}&nbsp;%{phase.repo_synced_at ? (
+                <> (sincronizado <time dateTime={phase.repo_synced_at}>{activityTime(phase.repo_synced_at, now)}</time>)</>
+              ) : null}
+            </p>}
+          </fieldset>
+        );
+      })}
+      {errors.root?.message && <p className="form-error" role="alert">{errors.root.message}</p>}
+      <div className="tracking-form-actions">
+        <button className="button button-ghost" type="button" disabled={isSubmitting} onClick={onClose}>Cerrar</button>
+        <button className="button button-primary" type="submit" disabled={saving || isSubmitting}>
+          {isSubmitting ? "Guardando…" : "Guardar etapas"}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function TeamActions({ view, now, onChange }: { view: VistaSeguimiento; now: number; onChange: (view: VistaSeguimiento) => void }) {
+  const cache = useQueryClient();
+  const planKey = QK.projectPlan(view.id);
+  const plan = useQuery({ queryKey: planKey, queryFn: ({ signal }) => getProjectPlan(view.id, signal) });
+  const [modal, setModal] = useState<"phase" | "edit-phases" | "update" | null>(null);
+  const [phase, setPhase] = useState<string>(view.phase);
+  const [note, setNote] = useState("");
+  const [title, setTitle] = useState("");
+  const [body, setBody] = useState("");
+  const [url, setUrl] = useState("");
+  const [milestone, setMilestone] = useState(false);
   const [visible, setVisible] = useState(true);
-  const [equipos, setEquipos] = useState<number[]>((vista.candidate_devices ?? []).filter((c) => c.linked).map((c) => c.id));
+  const [deviceDraft, setDeviceDraft] = useState<number[] | null>(null);
+  const canEditPhases = isAdminRole(getStoredUser()?.role ?? "");
+  const editingPhases = canEditPhases && modal === "edit-phases";
+  const phaseSettingsKey = QK.trackingPhases(view.id);
+  const phaseSettings = useQuery({
+    queryKey: phaseSettingsKey,
+    queryFn: ({ signal }) => getPhaseSettings(view.id, signal),
+    enabled: editingPhases,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  });
 
-  const fallo = (t: string) => (e: unknown) => notifyError(t, e instanceof Error ? e.message : undefined);
+  const candidates = view.candidate_devices;
+  const devices = (candidates ?? []).filter((device) =>
+    deviceDraft === null ? device.linked : deviceDraft.includes(device.id)
+  ).map((device) => device.id);
+  const phaseOptions = view.phases;
+  const planApproved = plan.data?.approved;
+  const canChangePhase = !plan.isPending && !planApproved;
+  const validPhase = canChangePhase && phase !== view.phase && phaseOptions.some((option) => option.key === phase);
+  const validTitle = title.trim().length >= 3;
+  const closeModal = () => setModal(null);
+  const fail = (message: string) => (error: unknown) =>
+    notifyError(message, error instanceof Error ? error.message : undefined);
 
-  const mFase = useMutation({
-    mutationFn: () => cambiarFase(vista.id, fase, nota),
-    onSuccess: (v) => { alCambiar(v); setNota(""); notifySuccess("Fase actualizada", "El cliente ya lo ve en su recorrido."); },
+  const changePhase = useMutation({
+    mutationFn: () => cambiarFase(view.id, phase as FaseClave, note),
+    onSuccess: (updated) => {
+      setModal((current) => current === "phase" ? null : current);
+      onChange(updated);
+      setNote("");
+      notifySuccess("Etapa actualizada", "El cliente ya la ve en el recorrido.");
+    },
     onError: async (error) => {
-      void fallo("No se pudo cambiar la fase")(error);
+      void fail("No se pudo cambiar la etapa")(error);
       if (error instanceof ApiError && error.status === 409) {
         await Promise.all([
           cache.invalidateQueries({ queryKey: planKey }),
-          cache.invalidateQueries({ queryKey: QK.tracking(vista.id) }),
+          cache.invalidateQueries({ queryKey: QK.tracking(view.id) }),
         ]);
       }
     },
   });
-  const mAvance = useMutation({
-    mutationFn: () => publicarAvance(vista.id, {
-      title: titulo, body: cuerpo || null, kind: hito ? "milestone" : "update",
-      link_url: enlace || null, visible_to_client: visible,
+
+  const postUpdate = useMutation({
+    mutationFn: () => publicarAvance(view.id, {
+      title, body: body || null, kind: milestone ? "milestone" : "update",
+      link_url: url || null, visible_to_client: visible,
     }),
-    onSuccess: (v) => {
-      alCambiar(v); setTitulo(""); setCuerpo(""); setEnlace(""); setHito(false);
-      notifySuccess(visible ? "Avance publicado" : "Nota guardada", visible ? "El cliente ya lo ve." : "Solo la ve el equipo.");
+    onSuccess: (updated) => {
+      setModal((current) => current === "update" ? null : current);
+      onChange(updated);
+      setTitle("");
+      setBody("");
+      setUrl("");
+      setMilestone(false);
+      notifySuccess(visible ? "Avance publicado" : "Nota interna guardada");
     },
-    onError: fallo("No se pudo publicar"),
-  });
-  const mEquipos = useMutation({
-    mutationFn: () => fijarEquipos(vista.id, equipos),
-    onSuccess: (v) => { alCambiar(v); notifySuccess("Equipos actualizados"); },
-    onError: fallo("No se pudieron guardar los equipos"),
+    onError: fail("No se pudo guardar el avance"),
   });
 
-  const rotulo = vista.phases.find((f) => f.key === fase)?.label ?? fase;
+  const saveDevices = useMutation({
+    mutationFn: () => fijarEquipos(view.id, devices),
+    onSuccess: (updated) => {
+      onChange(updated);
+      setDeviceDraft(null);
+      notifySuccess("Equipos actualizados");
+    },
+    onError: fail("No se pudieron guardar los equipos"),
+  });
+
+  async function refreshPhases(phases: PhaseSettings[]) {
+    await cache.cancelQueries({ queryKey: phaseSettingsKey });
+    cache.setQueryData(phaseSettingsKey, phases);
+    await cache.invalidateQueries({ queryKey: QK.tracking(view.id) });
+  }
+
+  const savePhases = useMutation({
+    mutationFn: (phases: PhaseInput[]) => savePhaseSettings(view.id, phases),
+    onSuccess: async (phases) => {
+      await refreshPhases(phases);
+      closeModal();
+      notifySuccess("Etapas guardadas");
+    },
+  });
+
+  const syncPhases = useMutation({
+    mutationFn: () => syncPhaseSettings(view.id),
+    onSuccess: async ({ phases, repositories }) => {
+      await refreshPhases(phases);
+      const results = repositories.map(({ name, status, milestones }) => {
+        const detail = status === "ok" ? `${milestones} hitos leídos`
+          : status === "sin_app" ? "instala la GitHub App en este repositorio" : "no se pudo leer";
+        return `${name}: ${detail}`;
+      });
+      notifySuccess("Resultado de la sincronización con GitHub", results.join(" · ") || "No se encontraron repositorios.");
+    },
+    onError: (error) => {
+      if (error instanceof ApiError && error.status === 503) {
+        return notifyError("La GitHub App no está configurada en el servidor");
+      }
+      return fail("No se pudo sincronizar con GitHub")(error);
+    },
+  });
+
+  const isSaving = changePhase.isPending || postUpdate.isPending || saveDevices.isPending || savePhases.isPending || syncPhases.isPending;
+
+  function submitPhase(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (validPhase && !isSaving) changePhase.mutate();
+  }
+
+  function submitUpdate(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (validTitle && !isSaving) postUpdate.mutate();
+  }
 
   return (
-    <article className="panel seg-entra" aria-label="Centro de mando">
-      <div className="panel-head">
-        <div><p className="eyebrow">Solo el equipo</p><h3>Centro de mando</h3></div>
+    <section className="tracking-section tracking-actions">
+      <h3>Acciones del equipo</h3>
+      <div className="tracking-action-buttons">
+        <button className="button button-primary" type="button" aria-haspopup="dialog"
+          onClick={() => setModal("update")}>
+          <MessageSquare size={16} aria-hidden="true" /> Publicar avance
+        </button>
+        {!planApproved && (
+          <button className="button button-ghost" type="button" aria-haspopup="dialog"
+            disabled={!canChangePhase || phaseOptions.length === 0}
+            onClick={() => {
+              if (!changePhase.isPending) setPhase(view.phase);
+              setModal("phase");
+            }}>
+            <Flag size={16} aria-hidden="true" /> Cambiar etapa
+          </button>
+        )}
+        {canEditPhases && <>
+          <button className="button button-ghost" type="button" aria-haspopup="dialog" aria-disabled={isSaving}
+            onClick={() => { if (!isSaving) setModal("edit-phases"); }}>
+            <Pencil size={16} aria-hidden="true" /> Editar etapas
+          </button>
+          <button className="button button-ghost" type="button" disabled={isSaving || editingPhases}
+            onClick={() => syncPhases.mutate()}>
+            <Github size={16} aria-hidden="true" />
+            <span aria-live="polite">{syncPhases.isPending ? "Sincronizando con GitHub…" : "Sincronizar con GitHub"}</span>
+          </button>
+        </>}
       </div>
-      <div className="seg-grid">
-        {/* Fase */}
-        <section>
-          <h4 style={{ margin: "0 0 6px" }}>¿Dónde está el proyecto?</h4>
-          {plan.data?.approved ? (
-            <p className="muted-small" style={{ margin: 0 }}>
-              La fase se actualiza al cerrar o reabrir pasos en la pestaña Plan del proyecto.
-            </p>
+      {planApproved && <p className="muted-small">Para cambiar de etapa, cierra o reabre pasos en la pestaña Plan.</p>}
+      {candidates !== null && (
+        <section className="tracking-section">
+          <h4>Equipos vinculados</h4>
+          {candidates.length === 0 ? (
+            <p className="muted-small">Este cliente no tiene equipos registrados. Puedes registrarlos en Dispositivos.</p>
           ) : (
-            <>
-              <label className="muted-small" htmlFor="seg-fase">Fase</label>
-              <select id="seg-fase" value={fase} onChange={(e) => setFase(e.target.value as FaseClave)} style={{ width: "100%" }}>
-                {vista.phases.map((f) => <option key={f.key} value={f.key}>{f.label}</option>)}
-              </select>
-              <label className="muted-small" htmlFor="seg-nota" style={{ display: "block", marginTop: 8 }}>
-                Mensaje para el cliente (opcional)
-              </label>
-              <textarea id="seg-nota" rows={2} value={nota} maxLength={1000} onChange={(e) => setNota(e.target.value)}
-                placeholder="Qué cambia y qué sigue" style={{ width: "100%" }} />
-              <button type="button" className="button button-primary button-sm" style={{ marginTop: 8 }}
-                disabled={mFase.isPending || plan.isPending || fase === vista.phase} onClick={() => mFase.mutate()}>
-                {fase === vista.phase ? "Ya está en esta fase" : `Pasar a ${rotulo}`}
+            <div>
+              {candidates.map((device) => (
+                <label key={device.id} className="tracking-check">
+                  <input type="checkbox" checked={devices.includes(device.id)} disabled={saveDevices.isPending}
+                    onChange={(event) => setDeviceDraft(event.target.checked
+                      ? [...devices, device.id]
+                      : devices.filter((id) => id !== device.id))} />
+                  <span>{device.hostname} <span className="muted-small">{device.vendor ?? device.type}</span></span>
+                </label>
+              ))}
+              <button className="button button-ghost" type="button" disabled={isSaving || deviceDraft === null}
+                onClick={() => saveDevices.mutate()}>
+                {saveDevices.isPending ? "Guardando equipos…" : "Guardar equipos"}
               </button>
-            </>
+            </div>
           )}
         </section>
+      )}
 
-        {/* Avance */}
-        <section>
-          <h4 style={{ margin: "0 0 6px" }}>Publicar un avance</h4>
-          <label className="muted-small" htmlFor="seg-titulo">Título</label>
-          <input id="seg-titulo" value={titulo} maxLength={160} onChange={(e) => setTitulo(e.target.value)} style={{ width: "100%" }}
-            placeholder={vista.line === "dev" ? "Primera entrega lista para probar" : "Segmentación de red terminada"} />
-          <label className="muted-small" htmlFor="seg-cuerpo" style={{ display: "block", marginTop: 8 }}>Detalle</label>
-          <textarea id="seg-cuerpo" rows={2} value={cuerpo} maxLength={4000} onChange={(e) => setCuerpo(e.target.value)} style={{ width: "100%" }} />
-          <label className="muted-small" htmlFor="seg-enlace" style={{ display: "block", marginTop: 8 }}>
-            {vista.line === "dev" ? "Enlace a la demo o al entorno de pruebas" : "Enlace (opcional)"}
-          </label>
-          <input id="seg-enlace" type="url" value={enlace} onChange={(e) => setEnlace(e.target.value)}
-            placeholder="https://" style={{ width: "100%" }} />
-          <div style={{ display: "grid", gap: 4, margin: "8px 0" }}>
-            <label style={{ display: "flex", gap: 8, alignItems: "center" }}>
-              <input type="checkbox" checked={hito} onChange={(e) => setHito(e.target.checked)} /> Es un hito
-            </label>
-            <label style={{ display: "flex", gap: 8, alignItems: "center" }}>
-              <input type="checkbox" checked={visible} onChange={(e) => setVisible(e.target.checked)} /> Visible para el cliente
-            </label>
-            {!visible && <span className="muted-small">Será una nota interna: solo el equipo la verá.</span>}
+      <Modal isOpen={editingPhases} onClose={() => { if (!savePhases.isPending) closeModal(); }} title="Editar etapas">
+        {phaseSettings.isFetching ? <p role="status">Cargando etapas…</p> : phaseSettings.data?.length && !phaseSettings.isError ? (
+          <PhaseSettingsForm view={view} phases={phaseSettings.data} now={now} saving={isSaving}
+            onSave={savePhases.mutateAsync} onClose={closeModal} />
+        ) : (
+          <div className="tracking-form">
+            <p className="form-error" role="alert">No se pudieron cargar las etapas.</p>
+            <button className="button button-ghost" type="button" onClick={() => void phaseSettings.refetch()}>Reintentar</button>
           </div>
-          <button type="button" className="button button-primary button-sm"
-            disabled={mAvance.isPending || titulo.trim().length < 3} onClick={() => mAvance.mutate()}>
-            {visible ? "Publicar" : "Guardar nota interna"}
-          </button>
-        </section>
-
-        {/* Equipos */}
-        {vista.candidate_devices !== null && (
-          <section>
-            <h4 style={{ margin: "0 0 6px" }}>Equipos del proyecto</h4>
-            {vista.candidate_devices.length === 0 ? (
-              <p className="muted-small" style={{ margin: 0 }}>
-                Este cliente no tiene equipos registrados. Se dan de alta en «Dispositivos».
-              </p>
-            ) : (
-              <>
-                <div style={{ display: "grid", gap: 4 }}>
-                  {vista.candidate_devices.map((c) => (
-                    <label key={c.id} style={{ display: "flex", gap: 8, alignItems: "center" }}>
-                      <input type="checkbox" checked={equipos.includes(c.id)}
-                        onChange={(e) => setEquipos((p) => e.target.checked ? [...p, c.id] : p.filter((x) => x !== c.id))} />
-                      {c.hostname} <span className="muted-small">{c.vendor ?? c.type ?? ""}</span>
-                    </label>
-                  ))}
-                </div>
-                <button type="button" className="button button-ghost button-sm" style={{ marginTop: 8 }}
-                  disabled={mEquipos.isPending} onClick={() => mEquipos.mutate()}>Guardar equipos</button>
-                <p className="muted-small" style={{ margin: "6px 0 0" }}>El cliente verá el equipo, nunca su IP.</p>
-              </>
-            )}
-          </section>
         )}
-      </div>
-    </article>
+      </Modal>
+
+      <Modal isOpen={modal === "phase"} onClose={closeModal} title="Cambiar etapa">
+        <form className="tracking-form" onSubmit={submitPhase}>
+          <label className="tracking-field">
+            Etapa
+            <select className="input" value={phase} autoFocus onChange={(event) => setPhase(event.target.value)}>
+              {!phaseOptions.some((option) => option.key === phase) && <option value={phase} disabled>Elige una etapa</option>}
+              {phaseOptions.map((option) => <option key={option.key} value={option.key}>{option.label}</option>)}
+            </select>
+          </label>
+          <label className="tracking-field">
+            Mensaje para el cliente (opcional)
+            <textarea className="input" rows={2} maxLength={1000} value={note}
+              onChange={(event) => setNote(event.target.value)} />
+          </label>
+          {planApproved && <p className="muted-small">La etapa ahora se gestiona desde la pestaña Plan.</p>}
+          <div className="tracking-form-actions">
+            <button className="button button-ghost" type="button" onClick={closeModal}>Cerrar</button>
+            <button className="button button-primary" type="submit" disabled={!validPhase || isSaving}>
+              {changePhase.isPending ? "Cambiando etapa…" : "Cambiar etapa"}
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal isOpen={modal === "update"} onClose={closeModal} title="Publicar avance">
+        <form className="tracking-form" onSubmit={submitUpdate}>
+          <label className="tracking-field">
+            Título
+            <input className="input" autoFocus required minLength={3} maxLength={160} value={title}
+              onChange={(event) => setTitle(event.target.value)} />
+          </label>
+          <label className="tracking-field">
+            Detalle (opcional)
+            <textarea className="input" rows={3} maxLength={4000} value={body}
+              onChange={(event) => setBody(event.target.value)} />
+          </label>
+          <label className="tracking-field">
+            {view.line === "dev" ? "Enlace a la demo o a las pruebas (opcional)" : "Enlace (opcional)"}
+            <input className="input" type="url" value={url} onChange={(event) => setUrl(event.target.value)} />
+          </label>
+          <div>
+            <label className="tracking-check">
+              <input type="checkbox" checked={milestone} onChange={(event) => setMilestone(event.target.checked)} />
+              Marcar como hito
+            </label>
+            <label className="tracking-check">
+              <input type="checkbox" checked={visible} onChange={(event) => setVisible(event.target.checked)} />
+              Visible para el cliente
+            </label>
+          </div>
+          <div className="tracking-form-actions">
+            <button className="button button-ghost" type="button" onClick={closeModal}>Cerrar</button>
+            <button className="button button-primary" type="submit" disabled={!validTitle || isSaving}>
+              {postUpdate.isPending ? "Guardando…" : visible ? "Publicar avance" : "Guardar nota interna"}
+            </button>
+          </div>
+        </form>
+      </Modal>
+    </section>
   );
 }
 
-/* ───────────────────────────────── la vista ───────────────────────────────── */
+function UpdateTimeline({ updates, now }: { updates: Avance[]; now: number }) {
+  return (
+    <section className="tracking-section">
+      <h3>Historial de avances</h3>
+      {updates.length === 0 ? (
+        <p className="muted-small">Todavía no hay avances registrados.</p>
+      ) : (
+        <ol className="tracking-timeline" role="list">
+          {updates.map((update) => {
+            const Icon = update.kind === "phase_change" || update.kind === "milestone"
+              ? Flag : update.kind === "task_done" ? CheckCircle2 : MessageSquare;
+            return (
+              <li key={update.id}>
+                <span className="tracking-node" aria-hidden="true"><Icon size={14} aria-hidden="true" /></span>
+                <div className="tracking-inline">
+                  <strong>{update.title}</strong>
+                  {update.kind === "milestone" && <span className="badge badge-active">Hito</span>}
+                  {!update.visible_to_client && <span className="badge badge-pending">Interna</span>}
+                </div>
+                <p className="muted-small">
+                  <time dateTime={update.created_at}>{activityTime(update.created_at, now)}</time>
+                  {update.author && ` · ${update.author}`}
+                </p>
+                {update.body && <p>{update.body}</p>}
+                {update.link_url && (
+                  <div>
+                    <a className="button button-ghost" href={update.link_url} target="_blank" rel="noopener noreferrer"
+                      aria-label={`Abrir enlace de ${update.title} (nueva pestaña)`}>
+                      <ExternalLink size={14} aria-hidden="true" /> Abrir enlace
+                    </a>
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ol>
+      )}
+    </section>
+  );
+}
 
 export function SeguimientoVista({ proyectoId, modo }: { proyectoId: number; modo: "cliente" | "equipo" }) {
-  const qc = useQueryClient();
-  const [ahora, setAhora] = useState(() => Date.now());
-  const [comoCliente, setComoCliente] = useState(false);
-
-  useEffect(() => {
-    const t = setInterval(() => setAhora(Date.now()), 1000);
-    return () => clearInterval(t);
-  }, []);
-
-  const q = useQuery({
-    queryKey: QK.tracking(proyectoId),
+  const cache = useQueryClient();
+  const [now, setNow] = useState(() => Date.now());
+  const [preview, setPreview] = useState(false);
+  const trackingKey = QK.tracking(proyectoId);
+  const query = useQuery({
+    queryKey: trackingKey,
     queryFn: () => getSeguimiento(proyectoId),
     refetchInterval: POLL_MS,
   });
 
-  if (q.isLoading) return <div className="state-panel">Preparando el recorrido…</div>;
-  if (q.error || !q.data) {
-    return (
-      <div className="state-panel" role="alert">
-        No pudimos cargar este proyecto. Puede que ya no exista o que no tengas acceso.
-      </div>
-    );
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), POLL_MS);
+    return () => clearInterval(timer);
+  }, []);
+
+  if (query.isLoading) return <div className="state-panel">Preparando el recorrido…</div>;
+  if (query.error || !query.data) {
+    return <div className="state-panel" role="alert">No pudimos cargar este proyecto. Puede que ya no exista o que no tengas acceso.</div>;
   }
 
-  const v = q.data;
-  const esEquipo = modo === "equipo" && v.can_manage && !comoCliente;
-  const avances = comoCliente ? v.updates.filter((a) => a.visible_to_client) : v.updates;
-  const alCambiar = (nueva: VistaSeguimiento) => qc.setQueryData(QK.tracking(proyectoId), nueva);
+  const view = query.data;
+  const canManage = modo === "equipo" && view.can_manage;
+  const showActions = canManage && !preview;
+  const hasDevices = view.devices.length > 0;
+  const updates = preview ? view.updates.filter((update) => update.visible_to_client) : view.updates;
+  const currentPhase = view.phases.find((phase) => phase.state === "current")
+    ?? view.phases.find((phase) => phase.key === view.phase);
 
   return (
-    <section className="page-stack">
-      <style>{ESTILOS}</style>
-
-      {/* Cabecera */}
-      <article className="panel seg-entra">
-        <div style={{ display: "flex", gap: 20, alignItems: "center", flexWrap: "wrap", justifyContent: "space-between" }}>
-          <div style={{ minWidth: 240, flex: 1 }}>
-            <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-              <span className="badge badge-active">{v.line === "dev" ? "Desarrollo" : "Infraestructura"}</span>
-              {v.paused && <span className="badge badge-pending">En pausa</span>}
-              {v.status === "completed" && <span className="badge badge-archived">Completado</span>}
-            </div>
-            <h2 style={{ margin: "8px 0 4px" }}>{v.name}</h2>
-            {v.description && <p className="muted-small" style={{ margin: 0 }}>{v.description}</p>}
-            <p className="muted-small" style={{ margin: "8px 0 0", display: "flex", gap: 8, alignItems: "center" }}>
-              <span className="seg-vivo" aria-hidden />
-              <Radio size={13} aria-hidden /> En vivo · última actividad {hace(v.last_activity_at, ahora)}
-            </p>
+    <div className="tracking-view">
+      <style>{STYLES}</style>
+      <section className="tracking-summary">
+        <div className="tracking-summary-text">
+          <div className="tracking-inline">
+            <span>{view.line === "dev" ? "Desarrollo" : "Infraestructura"}</span>
+            {view.paused && <span className="badge badge-pending">En pausa</span>}
+            {view.status === "completed" && <span className="badge badge-archived">Completado</span>}
           </div>
-          <div style={{ display: "flex", gap: 14, alignItems: "center" }}>
-            <Anillo valor={v.progress_percent} />
+          <h2>{view.name}</h2>
+          <p>Etapa actual <strong>{currentPhase?.label ?? "Sin definir"}</strong></p>
+          <p className="tracking-inline muted-small">
+            <Radio size={14} aria-hidden="true" />
+            {view.last_activity_at ? (
+              <span>Última actividad <time dateTime={view.last_activity_at}>{activityTime(view.last_activity_at, now)}</time></span>
+            ) : "Aún no hay actividad"}
+          </p>
+          {view.description && <p className="muted-small">{view.description}</p>}
+        </div>
+        <div className="tracking-summary-side">
+          <div className="tracking-total">
+            <ProgressRing value={view.progress_percent} />
             <div>
-              <strong style={{ fontSize: "1.3rem" }}>{v.tasks_done}/{v.tasks_total}</strong>
-              <p className="muted-small" style={{ margin: 0 }}>tareas terminadas</p>
-              {(v.start_date || v.end_date) && (
-                <p className="muted-small" style={{ margin: "4px 0 0" }}>
-                  {v.start_date ?? "—"} → {v.end_date ?? "por definir"}
-                </p>
+              <strong>Avance total</strong>
+              <p className="muted-small">{view.tasks_done}/{view.tasks_total} tareas terminadas</p>
+              {(view.start_date || view.end_date) && (
+                <p className="muted-small">{view.start_date ?? "Sin inicio"} · {view.end_date ?? "Sin fecha de cierre"}</p>
               )}
             </div>
           </div>
+          {canManage && (
+            <button className="button button-ghost" type="button"
+              onClick={() => setPreview((value) => !value)}>
+              {preview ? <EyeOff size={16} aria-hidden="true" /> : <Eye size={16} aria-hidden="true" />}
+              {preview ? "Volver al centro de mando" : "Ver como lo ve el cliente"}
+            </button>
+          )}
+        </div>
+      </section>
+
+      <PhasePath phases={view.phases} />
+
+      <div className={`tracking-columns${showActions || hasDevices ? " tracking-columns--split" : ""}`}>
+        <div className="tracking-work">
+          <section className="tracking-section">
+            <h3>Ahora</h3>
+            {view.now.length === 0 ? (
+              <p className="muted-small">No hay tareas en curso.</p>
+            ) : (
+              <ul className="tracking-list" role="list">
+                {view.now.map((task) => (
+                  <li key={task.task_id}>
+                    <Activity size={17} aria-hidden="true" />
+                    <div><strong>{task.title}</strong><p className="muted-small">{task.person}</p></div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+          <section className="tracking-section">
+            <h3>Lo próximo</h3>
+            {view.next_up.length === 0 ? (
+              <p className="muted-small">No hay próximas tareas programadas.</p>
+            ) : (
+              <ol className="tracking-list" role="list">
+                {view.next_up.map((task, index) => (
+                  <li key={`${index}-${task}`}><Circle size={14} aria-hidden="true" /> {task}</li>
+                ))}
+              </ol>
+            )}
+          </section>
+          <section className="tracking-section">
+            <h3>Personas asignadas</h3>
+            {view.team.length === 0 ? (
+              <p className="muted-small">Todavía no hay personas asignadas.</p>
+            ) : (
+              <ul className="tracking-list" role="list">
+                {view.team.map((person) => (
+                  <li key={person.name}>
+                    <Users size={17} aria-hidden="true" />
+                    <div>
+                      <strong>{person.name}</strong>
+                      <p className="muted-small">{person.role ?? "Equipo"} · {person.done_tasks} hechas, {person.open_tasks} abiertas</p>
+                      {person.working_now && <span className="badge badge-active">Trabajando ahora</span>}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
         </div>
 
-        {modo === "equipo" && v.can_manage && (
-          <div style={{ marginTop: 12 }}>
-            <button type="button" className="button button-ghost button-sm" aria-pressed={comoCliente}
-              onClick={() => setComoCliente((x) => !x)}>
-              {comoCliente ? <EyeOff size={14} /> : <Eye size={14} />}{" "}
-              {comoCliente ? "Volver al centro de mando" : "Ver como lo ve el cliente"}
-            </button>
+        {(showActions || hasDevices) && (
+          <div className="tracking-work">
+            {showActions && <TeamActions key={view.id} view={view} now={now} onChange={(updated) => cache.setQueryData(trackingKey, updated)} />}
+            {hasDevices && (
+              <section className="tracking-section">
+                <h3>Equipos del proyecto</h3>
+                <ul className="tracking-list" role="list">
+                  {view.devices.map((device) => {
+                    const Icon = deviceIcon(device.type);
+                    const status = DEVICE_STATUS[device.status] ?? DEVICE_STATUS.unknown;
+                    return (
+                      <li key={device.id}>
+                        <Icon size={18} aria-hidden="true" />
+                        <div>
+                          <strong>{device.hostname}</strong>
+                          <p className="muted-small">{[device.vendor, device.model, device.type].filter(Boolean).join(" · ") || "Equipo"}</p>
+                        </div>
+                        <span className={`badge ${status.className}`}>{status.label}</span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            )}
           </div>
-        )}
-      </article>
-
-      {/* La senda */}
-      <article className="panel seg-entra" style={{ animationDelay: ".08s" }}>
-        <div className="panel-head"><div><p className="eyebrow">El recorrido</p><h3>Así va tu proyecto</h3></div></div>
-        <SendaNinja vista={v} />
-      </article>
-
-      {/* Ahora, siguiente, equipo, equipos */}
-      <div className="seg-grid">
-        <article className="panel seg-entra" style={{ animationDelay: ".14s" }}>
-          <div className="panel-head"><div><p className="eyebrow">Ahora mismo</p><h3 style={{ display: "flex", gap: 8, alignItems: "center" }}><Activity size={17} aria-hidden /> En marcha</h3></div></div>
-          {v.now.length === 0 ? (
-            <p className="muted-small" style={{ margin: 0 }}>
-              En este momento no hay una tarea abierta. {v.next_up.length ? "Lo siguiente está abajo." : "El equipo está preparando el siguiente paso."}
-            </p>
-          ) : (
-            <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 10 }}>
-              {v.now.map((n) => (
-                <li key={n.task_id} style={{ display: "flex", gap: 10, alignItems: "center" }}>
-                  <span className="seg-avatar" style={{ background: colorDe(n.person) }} aria-hidden>{iniciales(n.person)}</span>
-                  <span><strong>{n.title}</strong><br /><span className="muted-small">{n.person} está trabajando en esto</span></span>
-                </li>
-              ))}
-            </ul>
-          )}
-          {v.next_up.length > 0 && (
-            <>
-              <h4 style={{ margin: "14px 0 6px" }}>Lo que sigue</h4>
-              <ol style={{ margin: 0, paddingLeft: 18, display: "grid", gap: 4 }}>
-                {v.next_up.map((t) => <li key={t}>{t}</li>)}
-              </ol>
-            </>
-          )}
-        </article>
-
-        <article className="panel seg-entra" style={{ animationDelay: ".2s" }}>
-          <div className="panel-head"><div><p className="eyebrow">Quiénes trabajan</p><h3 style={{ display: "flex", gap: 8, alignItems: "center" }}><Users size={17} aria-hidden /> Tu equipo</h3></div></div>
-          {v.team.length === 0 ? (
-            <p className="muted-small" style={{ margin: 0 }}>Todavía no hay personas asignadas.</p>
-          ) : (
-            <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 10 }}>
-              {v.team.map((p) => (
-                <li key={p.name} style={{ display: "flex", gap: 10, alignItems: "center" }}>
-                  <span className="seg-avatar" style={{ background: colorDe(p.name) }} aria-hidden>{iniciales(p.name)}</span>
-                  <span style={{ flex: 1, minWidth: 0 }}>
-                    <strong>{p.name}</strong>
-                    <br /><span className="muted-small">{p.role ?? "Equipo"} · {p.done_tasks} hechas, {p.open_tasks} abiertas</span>
-                    {p.working_now && (
-                      <span className="badge badge-active" style={{ display: "inline-block", marginTop: 4 }}>Trabajando ahora</span>
-                    )}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </article>
-
-        {v.devices.length > 0 && (
-          <article className="panel seg-entra" style={{ animationDelay: ".26s" }}>
-            <div className="panel-head"><div><p className="eyebrow">Sobre qué trabajamos</p><h3 style={{ display: "flex", gap: 8, alignItems: "center" }}><Server size={17} aria-hidden /> Equipos</h3></div></div>
-            <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 10 }}>
-              {v.devices.map((d: EquipoProyecto) => {
-                const Icono = ICONO_EQUIPO(d.type);
-                const est = ESTADO_EQUIPO[d.status] ?? ESTADO_EQUIPO.unknown;
-                return (
-                  <li key={d.id} style={{ display: "flex", gap: 10, alignItems: "center" }}>
-                    <Icono size={20} aria-hidden style={{ color: "var(--primary)", flex: "none" }} />
-                    <span style={{ flex: 1 }}><strong>{d.hostname}</strong><br />
-                      <span className="muted-small">{[d.vendor, d.model, d.type].filter(Boolean).join(" · ") || "Equipo"}</span></span>
-                    <span className={`badge ${est.clase}`}>{est.texto}</span>
-                  </li>
-                );
-              })}
-            </ul>
-          </article>
         )}
       </div>
 
-      {esEquipo && <CentroDeMando key={`${v.phase}-${v.candidate_devices?.length ?? 0}`} vista={v} alCambiar={alCambiar} />}
-
-      {/* Bitácora */}
-      <article className="panel seg-entra" style={{ animationDelay: ".3s" }}>
-        <div className="panel-head"><div><p className="eyebrow">Bitácora</p><h3>Lo que ha pasado</h3></div></div>
-        {avances.length === 0 ? (
-          <p className="muted-small" style={{ margin: 0 }}>Aquí irá apareciendo cada avance de tu proyecto.</p>
-        ) : (
-          <ol style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 16 }}>
-            {avances.map((a, i) => (
-              <li key={a.id} className="seg-linea seg-entra" style={{ animationDelay: `${Math.min(i, 8) * 0.04}s` }}>
-                <span className="seg-nodo" aria-hidden><IconoAvance a={a} /></span>
-                <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "baseline" }}>
-                  <strong>{a.title}</strong>
-                  {a.kind === "milestone" && <span className="badge badge-active">Hito</span>}
-                  {!a.visible_to_client && <span className="badge badge-pending">Interna</span>}
-                </div>
-                {a.body && <p style={{ margin: "4px 0 0" }}>{a.body}</p>}
-                {a.link_url && (
-                  <p style={{ margin: "6px 0 0" }}>
-                    <a href={a.link_url} target="_blank" rel="noopener noreferrer" className="button button-secondary button-sm">
-                      <ExternalLink size={13} aria-hidden /> Abrir
-                    </a>
-                  </p>
-                )}
-                <p className="muted-small" style={{ margin: "4px 0 0" }}>
-                  {hace(a.created_at, ahora)}{a.author ? ` · ${a.author}` : ""}
-                </p>
-              </li>
-            ))}
-          </ol>
-        )}
-      </article>
-    </section>
+      <UpdateTimeline updates={updates} now={now} />
+    </div>
   );
 }

@@ -41,11 +41,11 @@ SE_VACIAN = frozenset({
     "client_system_deployments", "client_system_environments", "client_systems", "clients", "collaborator_profiles",
     "collection_snapshots", "device_configs", "device_connections", "devices", "integrations", "job_applications",
     "leads", "level_changes", "password_links", "payment_milestones", "project_devices", "project_docs", "project_evidence", "project_ideas", "project_links", "project_members",
-    "project_plan_steps", "project_plans", "project_recommendations", "project_repositories", "repository_access_requests", "project_requirements", "project_tasks", "project_updates", "projects", "quote_items",
+    "project_phases", "project_plan_steps", "project_plans", "project_recommendations", "project_repositories", "repository_access_requests", "project_requirements", "project_tasks", "project_updates", "projects", "quote_items",
     "quotes", "report_runs", "reports", "requirement_items", "requirement_versions", "review_attachments",
     "review_checklist_items", "review_findings", "review_recommendations", "risk_assets", "risk_threats",
     "risk_vulnerabilities", "risks", "security_reviews", "service_requests", "solution_leads", "solution_projects",
-    "solutions", "study_enrollments", "study_progress", "support_ticket_events", "support_tickets", "task_reviews",
+    "solutions", "study_enrollments", "study_progress", "study_repo_access_requests", "support_ticket_events", "support_tickets", "task_reviews",
     "ticket_links", "user_certifications", "user_lines", "user_module_blocks", "user_skills", "work_events", "work_order_projects", "work_orders", "work_requests",
     "work_windows",
 })

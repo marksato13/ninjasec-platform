@@ -52,6 +52,7 @@ POR_PADRE: dict[str, tuple[str, str]] = {
     "project_recommendations": ("project_id", "projects"),
     "project_repositories": ("project_id", "projects"),
     "repository_access_requests": ("project_id", "projects"),
+    "project_phases": ("project_id", "projects"),
     "project_requirements": ("project_id", "projects"),
     "project_tasks": ("project_id", "projects"),
     "project_updates": ("project_id", "projects"),
@@ -103,7 +104,7 @@ _SEC = frozenset({
 
 # De una persona: se ven si se ve a la persona.
 POR_PERSONA = frozenset({
-    "collaborator_profiles", "level_changes", "study_enrollments", "task_reviews", "user_certifications", "user_skills",
+    "collaborator_profiles", "level_changes", "study_enrollments", "study_repo_access_requests", "task_reviews", "user_certifications", "user_skills",
 })
 
 # Con regla escrita en `condicion`.

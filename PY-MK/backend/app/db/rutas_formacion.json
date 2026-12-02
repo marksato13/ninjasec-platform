@@ -1,0 +1,1448 @@
+[
+ {
+  "slug": "github-foundations-gh-900",
+  "name": "GitHub Foundations",
+  "line": "dev",
+  "provider": "fabricante",
+  "audience": "colaborador",
+  "vendor": "GitHub",
+  "target_certification": "GitHub Foundations",
+  "exam_code": "GH-900",
+  "estimated_hours": 35,
+  "description": "Aprende a versionar código, colaborar en GitHub y administrar un repositorio de equipo.",
+  "official_url": "https://learn.microsoft.com/en-us/credentials/certifications/github-foundations/",
+  "tecnologias": [
+   "git",
+   "github"
+  ],
+  "modules": [
+   {
+    "position": 1,
+    "title": "Fundamentos de Git y GitHub",
+    "objective": "Mantener un historial de cambios comprensible y sincronizarlo.",
+    "topics": "Dominio oficial: 25–30%\nCommits, ramas y repositorios remotos",
+    "lab": "Resuelve un conflicto entre dos ramas y conserva ambos cambios válidos.",
+    "estimated_hours": 9,
+    "resource_url": "https://learn.microsoft.com/en-us/credentials/certifications/resources/study-guides/gh-900"
+   },
+   {
+    "position": 2,
+    "title": "Repositorios",
+    "objective": "Organizar un repositorio para que otro desarrollador pueda usarlo.",
+    "topics": "Dominio oficial: 10–15%\nVisibilidad, README y archivos de configuración",
+    "lab": "Crea un repositorio de práctica con README, licencia y plantilla de incidencias.",
+    "estimated_hours": 5,
+    "resource_url": "https://learn.microsoft.com/en-us/credentials/certifications/resources/study-guides/gh-900"
+   },
+   {
+    "position": 3,
+    "title": "Colaboración",
+    "objective": "Llevar una incidencia desde su registro hasta la revisión del cambio.",
+    "topics": "Dominio oficial: 10–15%\nIssues, pull requests y Discussions",
+    "lab": "Vincula un pull request con su issue y aplica una sugerencia de revisión.",
+    "estimated_hours": 5,
+    "resource_url": "https://learn.microsoft.com/en-us/credentials/certifications/resources/study-guides/gh-900"
+   },
+   {
+    "position": 4,
+    "title": "Prácticas modernas",
+    "objective": "Identificar cuándo usar automatización, un entorno de desarrollo remoto o asistencia de IA.",
+    "topics": "Dominio oficial: 10–15%\nActions, Codespaces y Copilot",
+    "lab": "Configura una comprobación de formato y explica qué decisiones siguen a cargo del revisor.",
+    "estimated_hours": 5,
+    "resource_url": "https://learn.microsoft.com/en-us/credentials/certifications/resources/study-guides/gh-900"
+   },
+   {
+    "position": 5,
+    "title": "Gestión de proyectos",
+    "objective": "Mostrar el progreso de un equipo usando GitHub Projects.",
+    "topics": "Dominio oficial: 5–10%\nTableros, vistas y campos",
+    "lab": "Organiza cinco issues de ejemplo en un tablero con prioridades y responsables ficticios.",
+    "estimated_hours": 3,
+    "resource_url": "https://learn.microsoft.com/en-us/credentials/certifications/resources/study-guides/gh-900"
+   },
+   {
+    "position": 6,
+    "title": "Privacidad, seguridad y administración",
+    "objective": "Definir controles básicos para un repositorio de equipo.",
+    "topics": "Dominio oficial: 10–15%\nRoles, MFA y protección de ramas",
+    "lab": "Configura una revisión obligatoria en un repositorio de práctica o documenta la regla si el plan no la admite.",
+    "estimated_hours": 5,
+    "resource_url": "https://learn.microsoft.com/en-us/credentials/certifications/resources/study-guides/gh-900"
+   },
+   {
+    "position": 7,
+    "title": "Comunidad GitHub",
+    "objective": "Preparar una contribución siguiendo las reglas del proyecto.",
+    "topics": "Dominio oficial: 5–10%\nCódigo abierto, licencias y pautas de contribución",
+    "lab": "Selecciona un proyecto público y prepara una propuesta de documentación sin enviarla.",
+    "estimated_hours": 3,
+    "resource_url": "https://learn.microsoft.com/en-us/credentials/certifications/resources/study-guides/gh-900"
+   }
+  ]
+ },
+ {
+  "slug": "ninjatech-fastapi-nextjs",
+  "name": "Desarrollo web con FastAPI y Next.js",
+  "line": "dev",
+  "provider": "ninjatech",
+  "audience": "ambos",
+  "vendor": "NinjaTech",
+  "target_certification": null,
+  "exam_code": null,
+  "estimated_hours": 48,
+  "description": "Construye un catálogo web con API tipada, datos persistentes y una interfaz en Next.js. Comprueba los flujos principales antes de entregar.",
+  "official_url": null,
+  "tecnologias": [
+   "python",
+   "fastapi",
+   "nextjs",
+   "typescript",
+   "postgresql",
+   "github"
+  ],
+  "modules": [
+   {
+    "position": 1,
+    "title": "Contrato de API",
+    "objective": "Definir y validar los datos que acepta y devuelve una API REST.",
+    "topics": "Pydantic y OpenAPI\nCódigos HTTP y errores de validación",
+    "lab": "Implementa alta y consulta de artículos ficticios y comprueba una solicitud rechazada.",
+    "estimated_hours": 12,
+    "resource_url": "https://fastapi.tiangolo.com/tutorial/"
+   },
+   {
+    "position": 2,
+    "title": "Persistencia",
+    "objective": "Guardar artículos en un esquema relacional con integridad referencial.",
+    "topics": "Claves y restricciones\nTransacciones y consultas parametrizadas",
+    "lab": "Conecta la API a PostgreSQL local y demuestra que no admite referencias inexistentes.",
+    "estimated_hours": 10,
+    "resource_url": "https://www.postgresql.org/docs/current/tutorial.html"
+   },
+   {
+    "position": 3,
+    "title": "Interfaz con Next.js",
+    "objective": "Consumir la API y presentar estados de carga, error y éxito.",
+    "topics": "App Router y componentes\nFormularios y obtención de datos",
+    "lab": "Construye un listado con detalle de artículo y un formulario que muestre errores del servidor.",
+    "estimated_hours": 16,
+    "resource_url": "https://nextjs.org/learn"
+   },
+   {
+    "position": 4,
+    "title": "Comprobaciones de entrega",
+    "objective": "Detectar regresiones de la API y de la compilación antes de integrar cambios.",
+    "topics": "Pruebas de contrato\nCI en pull requests y datos sintéticos",
+    "lab": "Configura CI para que falle ante una respuesta incompatible o una compilación rota.",
+    "estimated_hours": 10,
+    "resource_url": "https://docs.github.com/en/actions"
+   }
+  ]
+ },
+ {
+  "slug": "ninjatech-frontend-accesible",
+  "name": "Frontend web accesible",
+  "line": "dev",
+  "provider": "ninjatech",
+  "audience": "cliente",
+  "vendor": "NinjaTech",
+  "target_certification": null,
+  "exam_code": null,
+  "estimated_hours": 24,
+  "description": "Crea una interfaz adaptable y comprueba que pueda usarse con teclado y lectores de pantalla.",
+  "official_url": null,
+  "tecnologias": [
+   "html5",
+   "css",
+   "javascript"
+  ],
+  "modules": [
+   {
+    "position": 1,
+    "title": "Estructura y formularios",
+    "objective": "Construir una página navegable con controles correctamente etiquetados.",
+    "topics": "HTML semántico y encabezados\nEtiquetas, instrucciones y mensajes de error",
+    "lab": "Diseña un formulario ficticio y verifica el nombre accesible de cada control.",
+    "estimated_hours": 8,
+    "resource_url": "https://developer.mozilla.org/en-US/docs/Learn_web_development"
+   },
+   {
+    "position": 2,
+    "title": "Diseño adaptable",
+    "objective": "Mantener el contenido legible al cambiar de viewport o ampliar texto.",
+    "topics": "Grid y Flexbox\nContraste, zoom y diseño adaptable",
+    "lab": "Comprueba que el formulario no pierde información con zoom al 200% y en un viewport estrecho.",
+    "estimated_hours": 8,
+    "resource_url": "https://developer.mozilla.org/en-US/docs/Learn_web_development"
+   },
+   {
+    "position": 3,
+    "title": "Interacciones y revisión",
+    "objective": "Corregir problemas de foco y validar el flujo sin ratón.",
+    "topics": "Eventos del DOM\nTeclado, foco y avisos de estado",
+    "lab": "Recorre el formulario con teclado y lector de pantalla; registra y corrige dos problemas observados.",
+    "estimated_hours": 8,
+    "resource_url": "https://developer.mozilla.org/en-US/docs/Learn_web_development"
+   }
+  ]
+ },
+ {
+  "slug": "ninjatech-sql-postgresql",
+  "name": "SQL aplicado con PostgreSQL",
+  "line": "dev",
+  "provider": "ninjatech",
+  "audience": "ambos",
+  "vendor": "NinjaTech",
+  "target_certification": null,
+  "exam_code": null,
+  "estimated_hours": 24,
+  "description": "Modela datos de negocio, construye consultas reproducibles y protege cambios relacionados con transacciones.",
+  "official_url": null,
+  "tecnologias": [
+   "sql",
+   "postgresql"
+  ],
+  "modules": [
+   {
+    "position": 1,
+    "title": "Modelo relacional",
+    "objective": "Convertir reglas de negocio en restricciones de base de datos.",
+    "topics": "Tablas, tipos y claves\nUnicidad e integridad referencial",
+    "lab": "Crea un esquema de inventario ficticio y demuestra el rechazo de duplicados y referencias inválidas.",
+    "estimated_hours": 8,
+    "resource_url": "https://www.postgresql.org/docs/current/tutorial.html"
+   },
+   {
+    "position": 2,
+    "title": "Consultas de análisis",
+    "objective": "Combinar tablas y calcular indicadores con totales verificables.",
+    "topics": "JOIN y GROUP BY\nFunciones de ventana y tratamiento de nulos",
+    "lab": "Genera un informe de entradas y salidas y concilia el total con un conjunto de control.",
+    "estimated_hours": 9,
+    "resource_url": "https://www.postgresql.org/docs/current/tutorial.html"
+   },
+   {
+    "position": 3,
+    "title": "Cambios consistentes",
+    "objective": "Revertir una operación incompleta sin dejar datos intermedios.",
+    "topics": "BEGIN, COMMIT y ROLLBACK\nPuntos de salvaguarda",
+    "lab": "Simula un traslado de inventario fallido y verifica que ambos almacenes conserven sus saldos originales.",
+    "estimated_hours": 7,
+    "resource_url": "https://www.postgresql.org/docs/current/tutorial.html"
+   }
+  ]
+ },
+ {
+  "slug": "microsoft-sc-900",
+  "name": "Microsoft SC-900",
+  "line": "sec",
+  "provider": "fabricante",
+  "audience": "colaborador",
+  "vendor": "Microsoft",
+  "target_certification": "Microsoft Certified: Security, Compliance, and Identity Fundamentals",
+  "exam_code": "SC-900",
+  "estimated_hours": 32,
+  "description": "Relaciona identidad, protección y cumplimiento en el ecosistema Microsoft con necesidades concretas de una organización.",
+  "official_url": "https://learn.microsoft.com/en-us/credentials/certifications/security-compliance-and-identity-fundamentals/",
+  "tecnologias": [
+   "svc-ciberseguridad",
+   "svc-nube"
+  ],
+  "modules": [
+   {
+    "position": 1,
+    "title": "Conceptos de seguridad, cumplimiento e identidad",
+    "objective": "Distinguir responsabilidades del proveedor y de la organización.",
+    "topics": "Dominio oficial: 10–15%\nConfianza cero, defensa en profundidad y responsabilidad compartida",
+    "lab": "Asigna responsabilidades en tres escenarios SaaS, PaaS e IaaS.",
+    "estimated_hours": 5,
+    "resource_url": "https://learn.microsoft.com/en-us/credentials/certifications/resources/study-guides/sc-900"
+   },
+   {
+    "position": 2,
+    "title": "Microsoft Entra",
+    "objective": "Elegir controles de autenticación y acceso para distintos roles.",
+    "topics": "Dominio oficial: 25–30%\nEntra ID, MFA, acceso condicional y gobernanza de identidades",
+    "lab": "Diseña una matriz de acceso para empleados, invitados y administradores ficticios.",
+    "estimated_hours": 8,
+    "resource_url": "https://learn.microsoft.com/en-us/credentials/certifications/resources/study-guides/sc-900"
+   },
+   {
+    "position": 3,
+    "title": "Soluciones de seguridad de Microsoft",
+    "objective": "Asignar capacidades de protección y detección a riesgos específicos.",
+    "topics": "Dominio oficial: 35–40%\nSeguridad de Azure, Defender y Microsoft Sentinel",
+    "lab": "Clasifica tres alertas sintéticas y decide qué producto aporta la evidencia en cada caso.",
+    "estimated_hours": 12,
+    "resource_url": "https://learn.microsoft.com/en-us/credentials/certifications/resources/study-guides/sc-900"
+   },
+   {
+    "position": 4,
+    "title": "Soluciones de cumplimiento de Microsoft",
+    "objective": "Seleccionar controles de clasificación, retención o prevención de pérdida de datos.",
+    "topics": "Dominio oficial: 20–25%\nMicrosoft Purview, Service Trust Portal y privacidad",
+    "lab": "Diseña reglas de clasificación y retención para tres tipos de documentos ficticios.",
+    "estimated_hours": 7,
+    "resource_url": "https://learn.microsoft.com/en-us/credentials/certifications/resources/study-guides/sc-900"
+   }
+  ]
+ },
+ {
+  "slug": "isc2-cc",
+  "name": "ISC2 Certified in Cybersecurity",
+  "line": "sec",
+  "provider": "fabricante",
+  "audience": "colaborador",
+  "vendor": "ISC2",
+  "target_certification": "Certified in Cybersecurity",
+  "exam_code": "CC",
+  "estimated_hours": 45,
+  "description": "Aplica principios de seguridad, gobernanza e identidad y practica decisiones defensivas de operación y respuesta.",
+  "official_url": "https://www.isc2.org/certifications/cc",
+  "tecnologias": [
+   "svc-ciberseguridad"
+  ],
+  "modules": [
+   {
+    "position": 1,
+    "title": "Principios de seguridad",
+    "objective": "Relacionar una amenaza con un control y justificar su elección.",
+    "topics": "Dominio oficial: 24%\nConfidencialidad, integridad, disponibilidad, riesgo y ética",
+    "lab": "Clasifica cinco riesgos de una biblioteca ficticia y asigna controles preventivos y detectivos.",
+    "estimated_hours": 11,
+    "resource_url": "https://www.isc2.org/certifications/cc/cc-certification-exam-outline"
+   },
+   {
+    "position": 2,
+    "title": "Gobernanza de seguridad",
+    "objective": "Convertir prioridades de negocio en políticas y medidas de continuidad.",
+    "topics": "Dominio oficial: 17,3%\nGRC, cultura de seguridad, continuidad y métricas",
+    "lab": "Construye un registro de riesgos con responsables, medidas y criterios de seguimiento.",
+    "estimated_hours": 8,
+    "resource_url": "https://www.isc2.org/certifications/cc/cc-certification-exam-outline"
+   },
+   {
+    "position": 3,
+    "title": "Gestión de identidades y acceso",
+    "objective": "Diseñar el ciclo de altas, cambios y bajas con privilegio mínimo.",
+    "topics": "Dominio oficial: 20%\nIdentidades, autenticación y modelos de control de acceso",
+    "lab": "Revisa permisos ficticios de tres roles e identifica accesos que deben revocarse.",
+    "estimated_hours": 9,
+    "resource_url": "https://www.isc2.org/certifications/cc/cc-certification-exam-outline"
+   },
+   {
+    "position": 4,
+    "title": "Seguridad de redes y nube",
+    "objective": "Delimitar zonas de confianza y responsabilidades de protección.",
+    "topics": "Dominio oficial: 21,3%\nSegmentación, controles de red y responsabilidad compartida",
+    "lab": "Dibuja la red de una oficina ficticia y justifica tres límites de acceso.",
+    "estimated_hours": 9,
+    "resource_url": "https://www.isc2.org/certifications/cc/cc-certification-exam-outline"
+   },
+   {
+    "position": 5,
+    "title": "Operaciones y respuesta a incidentes",
+    "objective": "Escalar una alerta y definir cómo preservar evidencia y recuperar el servicio.",
+    "topics": "Dominio oficial: 17,3%\nProtección de datos, monitorización y respuesta",
+    "lab": "Reconstruye una cronología a partir de eventos sintéticos y redacta el traspaso al equipo de respuesta.",
+    "estimated_hours": 8,
+    "resource_url": "https://www.isc2.org/certifications/cc/cc-certification-exam-outline"
+   }
+  ]
+ },
+ {
+  "slug": "ninjatech-hardening-respuesta-pyme",
+  "name": "Hardening y respuesta a incidentes para PYMEs",
+  "line": "sec",
+  "provider": "ninjatech",
+  "audience": "ambos",
+  "vendor": "NinjaTech",
+  "target_certification": null,
+  "exam_code": null,
+  "estimated_hours": 30,
+  "description": "Reduce exposiciones habituales y ensaya cómo detectar, contener y recuperar servicios en una PYME.",
+  "official_url": null,
+  "tecnologias": [
+   "cis-controls",
+   "nist",
+   "linux",
+   "windows"
+  ],
+  "modules": [
+   {
+    "position": 1,
+    "title": "Inventario y configuración segura",
+    "objective": "Priorizar una línea base defensiva según los activos de mayor impacto.",
+    "topics": "CIS Controls IG1\nInventario, parches, permisos y servicios necesarios",
+    "lab": "Compara dos configuraciones de máquinas locales de práctica y documenta tres correcciones verificables.",
+    "estimated_hours": 10,
+    "resource_url": "https://www.cisecurity.org/controls/cis-controls-list"
+   },
+   {
+    "position": 2,
+    "title": "Detección y triaje",
+    "objective": "Correlacionar registros y decidir cuándo escalar una alerta.",
+    "topics": "Fuentes de registros y llamadas de escalamiento\nCronología y preservación de evidencia",
+    "lab": "Clasifica diez eventos sintéticos y entrega una ficha de incidente con evidencia y severidad.",
+    "estimated_hours": 9,
+    "resource_url": "https://csrc.nist.gov/pubs/sp/800/61/r3/final"
+   },
+   {
+    "position": 3,
+    "title": "Contención y recuperación",
+    "objective": "Elegir acciones reversibles y comprobar la recuperación del servicio.",
+    "topics": "Contención, comunicación y réplicas de respaldo\nValidación de restauración y lecciones aprendidas",
+    "lab": "Realiza un ejercicio de mesa con un servicio simulado y restaura una copia en un entorno aislado.",
+    "estimated_hours": 11,
+    "resource_url": "https://csrc.nist.gov/pubs/sp/800/61/r3/final"
+   }
+  ]
+ },
+ {
+  "slug": "ninjatech-concienciacion-digital",
+  "name": "Concienciación en seguridad para equipos",
+  "line": "sec",
+  "provider": "ninjatech",
+  "audience": "cliente",
+  "vendor": "NinjaTech",
+  "target_certification": null,
+  "exam_code": null,
+  "estimated_hours": 6,
+  "description": "Entrena a personal no técnico para reconocer mensajes sospechosos, proteger sus cuentas y reportar incidentes a tiempo.",
+  "official_url": null,
+  "tecnologias": [
+   "svc-ciberseguridad"
+  ],
+  "modules": [
+   {
+    "position": 1,
+    "title": "Mensajes sospechosos",
+    "objective": "Reconocer señales de fraude y verificar solicitudes por un canal independiente.",
+    "topics": "Suplantación en correo y mensajería\nVerificación fuera del mensaje",
+    "lab": "Clasifica cinco mensajes ficticios, justifica tu decisión y redacta un reporte de práctica.",
+    "estimated_hours": 2,
+    "resource_url": "https://www.cisa.gov/cybersecurity-awareness-month"
+   },
+   {
+    "position": 2,
+    "title": "Protección de cuentas",
+    "objective": "Configurar un segundo factor y aplicar hábitos de acceso seguros.",
+    "topics": "Contraseñas únicas y gestores\nMFA y avisos inesperados",
+    "lab": "Configura MFA en una cuenta de demostración y explica cómo responder a una aprobación inesperada.",
+    "estimated_hours": 2,
+    "resource_url": "https://www.cisa.gov/cybersecurity-awareness-month"
+   },
+   {
+    "position": 3,
+    "title": "Actualizaciones y reporte",
+    "objective": "Activar actualizaciones y avisar de un incidente con la información útil.",
+    "topics": "Actualizaciones automáticas\nCanal de reporte y datos que se deben preservar",
+    "lab": "Revisa una configuración de ejemplo y completa una simulación de aviso a soporte.",
+    "estimated_hours": 2,
+    "resource_url": "https://www.cisa.gov/cybersecurity-awareness-month"
+   }
+  ]
+ },
+ {
+  "slug": "redhat-rhcsa-ex200",
+  "name": "Red Hat RHCSA",
+  "line": "infra",
+  "provider": "fabricante",
+  "audience": "colaborador",
+  "vendor": "Red Hat",
+  "target_certification": "Red Hat Certified System Administrator",
+  "exam_code": "EX200",
+  "estimated_hours": 105,
+  "description": "Administra sistemas RHEL, configura servicios y comprueba que almacenamiento, red y políticas sobrevivan a un reinicio.",
+  "official_url": "https://www.redhat.com/en/services/certification/rhcsa",
+  "tecnologias": [
+   "redhat",
+   "linux",
+   "bash"
+  ],
+  "modules": [
+   {
+    "position": 1,
+    "title": "Herramientas esenciales y scripts",
+    "objective": "Procesar archivos y registros con herramientas de shell y scripts simples.",
+    "topics": "Redirecciones, expresiones regulares, permisos y archivos comprimidos\nCondiciones, bucles y argumentos",
+    "lab": "Genera un resumen de registros sintéticos y archívalo con permisos de lectura restringidos.",
+    "estimated_hours": 14,
+    "resource_url": "https://www.redhat.com/en/services/training/ex200-red-hat-certified-system-administrator-rhcsa-exam"
+   },
+   {
+    "position": 2,
+    "title": "Administración de software",
+    "objective": "Configurar repositorios e instalar o retirar software de forma verificable.",
+    "topics": "Paquetes RPM y repositorios\nFlatpak y repositorios de aplicaciones",
+    "lab": "Instala y retira un paquete inocuo en una VM e identifica qué repositorio lo suministró.",
+    "estimated_hours": 10,
+    "resource_url": "https://docs.redhat.com/en/documentation/red_hat_enterprise_linux/10"
+   },
+   {
+    "position": 3,
+    "title": "Operación de sistemas",
+    "objective": "Identificar fallos de arranque, carga o servicios mediante evidencia del sistema.",
+    "topics": "Targets de systemd, procesos y ajuste de rendimiento\nJournal y estado de servicios",
+    "lab": "Diagnostica un servicio detenido en una VM y recupera su estado tras reiniciar.",
+    "estimated_hours": 14,
+    "resource_url": "https://docs.redhat.com/en/documentation/red_hat_enterprise_linux/10"
+   },
+   {
+    "position": 4,
+    "title": "Almacenamiento y sistemas de archivos",
+    "objective": "Ampliar un volumen y configurar montajes persistentes.",
+    "topics": "GPT, LVM y swap\nXFS, ext4, VFAT, NFS y autofs",
+    "lab": "Amplía un volumen de pruebas y verifica su montaje por UUID después de reiniciar.",
+    "estimated_hours": 20,
+    "resource_url": "https://docs.redhat.com/en/documentation/red_hat_enterprise_linux/10"
+   },
+   {
+    "position": 5,
+    "title": "Despliegue y mantenimiento",
+    "objective": "Programar tareas y mantener arranque, servicios y hora del sistema.",
+    "topics": "Cron, at y temporizadores systemd\nActualizaciones, cargador de arranque y sincronización horaria",
+    "lab": "Crea un temporizador que ejecute una comprobación de salud y verifica su siguiente ejecución.",
+    "estimated_hours": 14,
+    "resource_url": "https://docs.redhat.com/en/documentation/red_hat_enterprise_linux/10"
+   },
+   {
+    "position": 6,
+    "title": "Red básica",
+    "objective": "Configurar direccionamiento, resolver nombres y restringir tráfico entrante.",
+    "topics": "IPv4, IPv6 y resolución de nombres\nServicios de red y firewalld",
+    "lab": "Configura una VM en red aislada y comprueba que únicamente el servicio previsto sea accesible.",
+    "estimated_hours": 11,
+    "resource_url": "https://docs.redhat.com/en/documentation/red_hat_enterprise_linux/10"
+   },
+   {
+    "position": 7,
+    "title": "Usuarios, grupos y seguridad",
+    "objective": "Aplicar mínimo privilegio y diagnosticar denegaciones de SELinux.",
+    "topics": "Usuarios, grupos, caducidad y acceso privilegiado\nPermisos predeterminados, autenticación por clave, SELinux y firewall",
+    "lab": "Restaura el contexto de un archivo de práctica y verifica que el servicio funciona con SELinux en enforcing.",
+    "estimated_hours": 22,
+    "resource_url": "https://docs.redhat.com/en/documentation/red_hat_enterprise_linux/10"
+   }
+  ]
+ },
+ {
+  "slug": "mikrotik-mtcna",
+  "name": "MikroTik MTCNA",
+  "line": "infra",
+  "provider": "fabricante",
+  "audience": "colaborador",
+  "vendor": "MikroTik",
+  "target_certification": "MikroTik Certified Network Associate",
+  "exam_code": "MTCNA",
+  "estimated_hours": 57,
+  "description": "Configura RouterOS para conectar una pequeña red, aplicar sus políticas y diagnosticar problemas de conectividad.",
+  "official_url": "https://mikrotik.com/training/about",
+  "tecnologias": [
+   "mikrotik",
+   "dhcp",
+   "dns"
+  ],
+  "modules": [
+   {
+    "position": 1,
+    "title": "Introducción a RouterOS",
+    "objective": "Administrar un router de práctica y documentar su configuración inicial.",
+    "topics": "RouterBOARD, RouterOS y WinBox\nAcceso administrativo, actualizaciones y respaldo",
+    "lab": "Configura un router aislado y comprueba la restauración de una configuración de prueba.",
+    "estimated_hours": 8,
+    "resource_url": "https://cdn.mikrotik.com/web-assets/training/course_outlines/MTCNA_course_outline.pdf"
+   },
+   {
+    "position": 2,
+    "title": "DHCP y bridging",
+    "objective": "Conectar clientes de una LAN y asignarles parámetros IP automáticamente.",
+    "topics": "Cliente y servidor DHCP\nPuertos de bridge, ARP y concesiones",
+    "lab": "Conecta dos clientes de práctica al bridge y verifica IP, puerta de enlace y concesiones.",
+    "estimated_hours": 9,
+    "resource_url": "https://help.mikrotik.com/docs/spaces/ROS/pages/328059/RouterOS"
+   },
+   {
+    "position": 3,
+    "title": "Enrutamiento",
+    "objective": "Resolver conectividad entre subredes con rutas estáticas.",
+    "topics": "Rutas conectadas, estáticas y predeterminadas\nPreferencia y diagnóstico de rutas",
+    "lab": "Interconecta dos subredes simuladas y documenta la ruta que toma el tráfico.",
+    "estimated_hours": 9,
+    "resource_url": "https://help.mikrotik.com/docs/spaces/ROS/pages/328059/RouterOS"
+   },
+   {
+    "position": 4,
+    "title": "Red inalámbrica",
+    "objective": "Configurar acceso inalámbrico y comprobar la asociación de un cliente autorizado.",
+    "topics": "SSID, canales y modos\nPerfiles de seguridad del acceso inalámbrico",
+    "lab": "Crea un SSID de prácticas en un equipo aislado y registra señal y asociación.",
+    "estimated_hours": 7,
+    "resource_url": "https://help.mikrotik.com/docs/spaces/ROS/pages/328059/RouterOS"
+   },
+   {
+    "position": 5,
+    "title": "Firewall y NAT",
+    "objective": "Aplicar una política de tráfico y distinguir filtrado de traducción.",
+    "topics": "Cadenas, estado de conexión y reglas\nNAT de origen y diagnóstico",
+    "lab": "Verifica con tráfico de prueba que una LAN tiene salida y que la administración queda limitada a su segmento.",
+    "estimated_hours": 10,
+    "resource_url": "https://help.mikrotik.com/docs/spaces/ROS/pages/328059/RouterOS"
+   },
+   {
+    "position": 6,
+    "title": "Colas, túneles y diagnóstico",
+    "objective": "Controlar el ancho de banda y verificar un túnel entre equipos propios.",
+    "topics": "Colas simples y PCQ\nPPP y túneles, herramientas de diagnóstico e información del sistema",
+    "lab": "Mide el efecto de una cola en tráfico de práctica y comprueba conectividad a través de un túnel aislado.",
+    "estimated_hours": 14,
+    "resource_url": "https://help.mikrotik.com/docs/spaces/ROS/pages/328059/RouterOS"
+   }
+  ]
+ },
+ {
+  "slug": "ninjatech-redes-pfsense-mikrotik",
+  "name": "Redes para PYMEs con pfSense y MikroTik",
+  "line": "infra",
+  "provider": "ninjatech",
+  "audience": "ambos",
+  "vendor": "NinjaTech",
+  "target_certification": null,
+  "exam_code": null,
+  "estimated_hours": 35,
+  "description": "Diseña una red segmentada, controla los flujos con pfSense y verifica la conectividad operativa con RouterOS.",
+  "official_url": null,
+  "tecnologias": [
+   "pfsense",
+   "mikrotik",
+   "vlan",
+   "dhcp",
+   "dns"
+  ],
+  "modules": [
+   {
+    "position": 1,
+    "title": "Topología y segmentación",
+    "objective": "Dividir una red de oficina en segmentos con direccionamiento coherente.",
+    "topics": "VLAN, puertos de acceso y troncales\nPlan IP y DHCP",
+    "lab": "Configura las VLAN de gestión, empleados e invitados en un entorno aislado y verifica sus concesiones.",
+    "estimated_hours": 12,
+    "resource_url": "https://help.mikrotik.com/docs/spaces/ROS/pages/328059/RouterOS"
+   },
+   {
+    "position": 2,
+    "title": "Políticas de firewall",
+    "objective": "Traducir una matriz de flujos permitidos a reglas y comprobar su efecto.",
+    "topics": "Reglas por interfaz y alias\nNAT de salida, DNS y registros",
+    "lab": "Demuestra que invitados llegan al servicio de prueba permitido, pero no al segmento administrativo.",
+    "estimated_hours": 13,
+    "resource_url": "https://docs.netgate.com/pfsense/en/latest/"
+   },
+   {
+    "position": 3,
+    "title": "Entrega y recuperación",
+    "objective": "Resolver fallos de conectividad y recuperar una configuración conocida.",
+    "topics": "Respaldos, cambios y restauración\nSecuencia de diagnóstico DHCP, DNS y firewall",
+    "lab": "Corrige un fallo de configuración simulado y restaura una copia en un equipo de práctica.",
+    "estimated_hours": 10,
+    "resource_url": "https://docs.netgate.com/pfsense/en/latest/"
+   }
+  ]
+ },
+ {
+  "slug": "ninjatech-proxmox-operacion",
+  "name": "Virtualización y recuperación con Proxmox VE",
+  "line": "infra",
+  "provider": "ninjatech",
+  "audience": "cliente",
+  "vendor": "NinjaTech",
+  "target_certification": null,
+  "exam_code": null,
+  "estimated_hours": 24,
+  "description": "Dimensiona máquinas virtuales, configura almacenamiento y red, y comprueba la recuperación de una carga de trabajo.",
+  "official_url": null,
+  "tecnologias": [
+   "proxmox",
+   "linux",
+   "vlan"
+  ],
+  "modules": [
+   {
+    "position": 1,
+    "title": "Máquinas virtuales y plantillas",
+    "objective": "Crear cargas de trabajo reproducibles con límites de recursos razonables.",
+    "topics": "QEMU/KVM, plantillas y clonación\nCPU, RAM y discos",
+    "lab": "Crea una plantilla y compara los recursos asignados a dos clones.",
+    "estimated_hours": 8,
+    "resource_url": "https://pve.proxmox.com/pve-docs/pve-admin-guide.html"
+   },
+   {
+    "position": 2,
+    "title": "Red y almacenamiento",
+    "objective": "Conectar una VM a un segmento aislado y elegir un almacén adecuado.",
+    "topics": "Puentes y VLAN\nTipos de almacenamiento y permisos",
+    "lab": "Conecta una VM a su segmento y verifica su comunicación con un segundo equipo de prueba.",
+    "estimated_hours": 8,
+    "resource_url": "https://pve.proxmox.com/pve-docs/pve-admin-guide.html"
+   },
+   {
+    "position": 3,
+    "title": "Copias y recuperación",
+    "objective": "Restaurar una VM y medir cuánto tarda en volver a servicio.",
+    "topics": "Calendarios y retención\nRPO, RTO y verificación posterior",
+    "lab": "Restaura una copia en una VM con otro identificador y registra el tiempo y la integridad de los datos de prueba.",
+    "estimated_hours": 8,
+    "resource_url": "https://pve.proxmox.com/pve-docs/pve-admin-guide.html"
+   }
+  ]
+ },
+ {
+  "slug": "microsoft-az-900",
+  "name": "Microsoft AZ-900",
+  "line": "cloud",
+  "provider": "fabricante",
+  "audience": "colaborador",
+  "vendor": "Microsoft",
+  "target_certification": "Microsoft Certified: Azure Fundamentals",
+  "exam_code": "AZ-900",
+  "estimated_hours": 28,
+  "description": "Selecciona modelos de nube y servicios básicos de Azure, y explica cómo gobernar recursos y anticipar sus costes.",
+  "official_url": "https://learn.microsoft.com/en-us/credentials/certifications/azure-fundamentals/",
+  "tecnologias": [
+   "svc-nube"
+  ],
+  "modules": [
+   {
+    "position": 1,
+    "title": "Conceptos de nube",
+    "objective": "Comparar modelos de nube y asignar responsabilidades por tipo de servicio.",
+    "topics": "Dominio oficial: 25–30%\nIaaS, PaaS y SaaS; escalabilidad y responsabilidad compartida",
+    "lab": "Selecciona un modelo para tres cargas ficticias y justifica cada elección.",
+    "estimated_hours": 8,
+    "resource_url": "https://learn.microsoft.com/en-us/credentials/certifications/resources/study-guides/az-900"
+   },
+   {
+    "position": 2,
+    "title": "Arquitectura y servicios de Azure",
+    "objective": "Elegir servicios de cómputo, red y almacenamiento para una necesidad dada.",
+    "topics": "Dominio oficial: 35–40%\nRegiones, grupos de recursos, cómputo, redes, almacenamiento e identidad",
+    "lab": "Diseña en papel una aplicación interna y señala dónde residirían sus datos y cómo se autenticaría el equipo.",
+    "estimated_hours": 11,
+    "resource_url": "https://learn.microsoft.com/en-us/credentials/certifications/resources/study-guides/az-900"
+   },
+   {
+    "position": 3,
+    "title": "Administración y gobernanza",
+    "objective": "Proponer controles básicos de coste, cumplimiento y supervisión.",
+    "topics": "Dominio oficial: 30–35%\nCost Management, etiquetas, Azure Policy y Azure Monitor",
+    "lab": "Elabora un presupuesto y define dos reglas de etiquetado y una alerta para una suscripción ficticia.",
+    "estimated_hours": 9,
+    "resource_url": "https://learn.microsoft.com/en-us/credentials/certifications/resources/study-guides/az-900"
+   }
+  ]
+ },
+ {
+  "slug": "microsoft-az-104",
+  "name": "Microsoft AZ-104",
+  "line": "cloud",
+  "provider": "fabricante",
+  "audience": "colaborador",
+  "vendor": "Microsoft",
+  "target_certification": "Microsoft Certified: Azure Administrator Associate",
+  "exam_code": "AZ-104",
+  "estimated_hours": 92,
+  "description": "Administra recursos de Azure con controles de acceso, redes, almacenamiento y supervisión verificable.",
+  "official_url": "https://learn.microsoft.com/en-us/credentials/certifications/azure-administrator/",
+  "tecnologias": [
+   "svc-nube",
+   "powershell",
+   "dns"
+  ],
+  "modules": [
+   {
+    "position": 1,
+    "title": "Identidades y gobernanza",
+    "objective": "Diseñar permisos y políticas por ámbito sin conceder accesos innecesarios.",
+    "topics": "Dominio oficial: 20–25%\nEntra ID, RBAC, Azure Policy y suscripciones",
+    "lab": "Prepara asignaciones RBAC para tres perfiles ficticios y valida su matriz de acciones permitidas.",
+    "estimated_hours": 20,
+    "resource_url": "https://learn.microsoft.com/en-us/credentials/certifications/resources/study-guides/az-104"
+   },
+   {
+    "position": 2,
+    "title": "Almacenamiento",
+    "objective": "Configurar acceso y ciclo de vida del almacenamiento según el caso de uso.",
+    "topics": "Dominio oficial: 15–20%\nAzure Files, Blob Storage, redundancia y control de acceso",
+    "lab": "Define la configuración de un contenedor privado, su ciclo de vida y los casos de prueba de acceso.",
+    "estimated_hours": 16,
+    "resource_url": "https://learn.microsoft.com/en-us/credentials/certifications/resources/study-guides/az-104"
+   },
+   {
+    "position": 3,
+    "title": "Cómputo de Azure",
+    "objective": "Preparar despliegues reproducibles de máquinas virtuales y servicios de aplicaciones.",
+    "topics": "Dominio oficial: 20–25%\nARM/Bicep, máquinas virtuales, contenedores y App Service",
+    "lab": "Escribe una plantilla Bicep, comprueba su compilación local y revisa las diferencias entre desarrollo y producción.",
+    "estimated_hours": 22,
+    "resource_url": "https://learn.microsoft.com/en-us/credentials/certifications/resources/study-guides/az-104"
+   },
+   {
+    "position": 4,
+    "title": "Redes virtuales",
+    "objective": "Conectar subredes y definir controles de tráfico, resolución y balanceo.",
+    "topics": "Dominio oficial: 15–20%\nVNet, peering, NSG, DNS, endpoints y balanceadores",
+    "lab": "Traduce una matriz de flujos a reglas NSG y simula su evaluación para cuatro solicitudes.",
+    "estimated_hours": 19,
+    "resource_url": "https://learn.microsoft.com/en-us/credentials/certifications/resources/study-guides/az-104"
+   },
+   {
+    "position": 5,
+    "title": "Supervisión y mantenimiento",
+    "objective": "Seleccionar métricas, alertas y opciones de respaldo y recuperación.",
+    "topics": "Dominio oficial: 10–15%\nAzure Monitor, registros, Azure Backup y Site Recovery",
+    "lab": "Define alertas sobre métricas sintéticas y redacta un procedimiento verificable de restauración.",
+    "estimated_hours": 15,
+    "resource_url": "https://learn.microsoft.com/en-us/credentials/certifications/resources/study-guides/az-104"
+   }
+  ]
+ },
+ {
+  "slug": "aws-cloud-practitioner-clf-c02",
+  "name": "AWS Cloud Practitioner",
+  "line": "cloud",
+  "provider": "fabricante",
+  "audience": "colaborador",
+  "vendor": "AWS",
+  "target_certification": "AWS Certified Cloud Practitioner",
+  "exam_code": "CLF-C02",
+  "estimated_hours": 36,
+  "description": "Relaciona costeo, seguridad y servicios de AWS con necesidades de negocio antes de diseñar o contratar una solución.",
+  "official_url": "https://aws.amazon.com/certification/certified-cloud-practitioner/",
+  "tecnologias": [
+   "aws"
+  ],
+  "modules": [
+   {
+    "position": 1,
+    "title": "Conceptos de nube",
+    "objective": "Justificar cuándo migrar o conservar una carga según valor y restricciones.",
+    "topics": "Dominio oficial: 24%\nEconomía de nube, migración y AWS Well-Architected",
+    "lab": "Compara dos alternativas para migrar un servicio ficticio y registra sus supuestos.",
+    "estimated_hours": 8,
+    "resource_url": "https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/cloud-practitioner-02.html"
+   },
+   {
+    "position": 2,
+    "title": "Seguridad y cumplimiento",
+    "objective": "Asignar responsabilidades y elegir controles básicos de acceso y protección.",
+    "topics": "Dominio oficial: 30%\nIAM, responsabilidad compartida, gobernanza y cumplimiento",
+    "lab": "Completa una matriz de responsabilidades y permisos para tres roles y servicios ficticios.",
+    "estimated_hours": 11,
+    "resource_url": "https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/cloud-practitioner-02.html"
+   },
+   {
+    "position": 3,
+    "title": "Tecnología y servicios",
+    "objective": "Seleccionar servicios de cómputo, almacenamiento, red y datos según la carga.",
+    "topics": "Dominio oficial: 34%\nInfraestructura global, EC2, Lambda, S3, VPC y bases gestionadas",
+    "lab": "Diseña un servicio de pedidos de ejemplo y explica por qué eliges cada componente.",
+    "estimated_hours": 12,
+    "resource_url": "https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/cloud-practitioner-02.html"
+   },
+   {
+    "position": 4,
+    "title": "Facturación, precios y soporte",
+    "objective": "Distinguir modelos de precios y seleccionar herramientas para seguir el gasto.",
+    "topics": "Dominio oficial: 12%\nModelos de compra, facturación, presupuestos y planes de soporte",
+    "lab": "Compara dos cargas de uso ficticio e indica cómo alertarías sobre un aumento inesperado del coste.",
+    "estimated_hours": 5,
+    "resource_url": "https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/cloud-practitioner-02.html"
+   }
+  ]
+ },
+ {
+  "slug": "ninjatech-arquitectura-cloud-pyme",
+  "name": "Diseño y revisión de arquitectura cloud para PYMEs",
+  "line": "cloud",
+  "provider": "ninjatech",
+  "audience": "cliente",
+  "vendor": "NinjaTech",
+  "target_certification": null,
+  "exam_code": null,
+  "estimated_hours": 21,
+  "description": "Compara alternativas en AWS y Azure y presenta un diseño que explicite costes, riesgos y objetivos de recuperación.",
+  "official_url": null,
+  "tecnologias": [
+   "aws",
+   "svc-nube"
+  ],
+  "modules": [
+   {
+    "position": 1,
+    "title": "Requisitos y alternativas",
+    "objective": "Convertir prioridades de negocio en criterios para comparar servicios.",
+    "topics": "Inventario, dependencias y SLO\nServicios gestionados y coste total",
+    "lab": "Prepara dos diseños de referencia para una aplicación ficticia y elige uno con una matriz de decisión.",
+    "estimated_hours": 7,
+    "resource_url": "https://learn.microsoft.com/en-us/azure/well-architected/"
+   },
+   {
+    "position": 2,
+    "title": "Seguridad, resiliencia y operación",
+    "objective": "Definir controles de identidad, observabilidad y recuperación verificables.",
+    "topics": "Mínimo privilegio y registros\nCopias, RPO, RTO y respuesta ante fallos",
+    "lab": "Simula la caída de un componente en papel y registra los pasos y comprobaciones de recuperación.",
+    "estimated_hours": 8,
+    "resource_url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/framework.html"
+   },
+   {
+    "position": 3,
+    "title": "Coste y revisión final",
+    "objective": "Detectar riesgos de gasto y acordar prioridades antes de aprobar el diseño.",
+    "topics": "Etiquetas, presupuestos y capacidad\nRegistro de decisiones y aceptación",
+    "lab": "Presenta una estimación con supuestos y prioriza tres mejoras tras una revisión de pares.",
+    "estimated_hours": 6,
+    "resource_url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/framework.html"
+   }
+  ]
+ },
+ {
+  "slug": "github-actions-gh-200",
+  "name": "GitHub Actions",
+  "line": "automate",
+  "provider": "fabricante",
+  "audience": "colaborador",
+  "vendor": "GitHub",
+  "target_certification": "GitHub Actions",
+  "exam_code": "GH-200",
+  "estimated_hours": 56,
+  "description": "Desarrolla y mantiene flujos de CI/CD en GitHub, con trazabilidad, permisos limitados y controles de publicación.",
+  "official_url": "https://learn.microsoft.com/en-us/credentials/certifications/github-actions/",
+  "tecnologias": [
+   "github",
+   "git"
+  ],
+  "modules": [
+   {
+    "position": 1,
+    "title": "Autoría y gestión de flujos",
+    "objective": "Crear flujos que ejecuten los trabajos necesarios en cada evento.",
+    "topics": "Dominio oficial: 20–25%\nEventos, jobs, condiciones, matrices y artefactos",
+    "lab": "Construye CI para dos versiones de Python, con resultados conservados como artefactos.",
+    "estimated_hours": 13,
+    "resource_url": "https://learn.microsoft.com/en-us/credentials/certifications/resources/study-guides/gh-200"
+   },
+   {
+    "position": 2,
+    "title": "Uso y diagnóstico de flujos",
+    "objective": "Interpretar los registros y corregir un fallo reproducible del flujo.",
+    "topics": "Dominio oficial: 15–20%\nRegistros, reejecución y configuración de diagnóstico",
+    "lab": "Introduce un error de ruta en CI, identifica el job y la causa, y demuestra que el cambio lo corrige.",
+    "estimated_hours": 10,
+    "resource_url": "https://learn.microsoft.com/en-us/credentials/certifications/resources/study-guides/gh-200"
+   },
+   {
+    "position": 3,
+    "title": "Autoría y mantenimiento de acciones",
+    "objective": "Empaquetar un paso repetible en una acción con entradas y salidas.",
+    "topics": "Dominio oficial: 15–20%\nAcciones compuestas, JavaScript y contenedores; metadatos y versiones",
+    "lab": "Crea una acción compuesta de validación y úsala desde dos flujos de prueba.",
+    "estimated_hours": 10,
+    "resource_url": "https://learn.microsoft.com/en-us/credentials/certifications/resources/study-guides/gh-200"
+   },
+   {
+    "position": 4,
+    "title": "Administración empresarial",
+    "objective": "Diseñar reglas coherentes para compartir flujos, acciones y runners.",
+    "topics": "Dominio oficial: 20–25%\nGobernanza, flujos reutilizables, políticas y grupos de runners",
+    "lab": "Escribe un flujo reutilizable y una matriz de políticas para dos equipos ficticios.",
+    "estimated_hours": 13,
+    "resource_url": "https://learn.microsoft.com/en-us/credentials/certifications/resources/study-guides/gh-200"
+   },
+   {
+    "position": 5,
+    "title": "Seguridad y optimización",
+    "objective": "Reducir permisos, dependencias y trabajo repetido sin eliminar controles.",
+    "topics": "Dominio oficial: 10–15%\nPermisos mínimos, revisiones de entorno, caché y concurrencia",
+    "lab": "Limita el token a lectura, añade concurrencia para CI y compara tiempos con y sin caché.",
+    "estimated_hours": 10,
+    "resource_url": "https://learn.microsoft.com/en-us/credentials/certifications/resources/study-guides/gh-200"
+   }
+  ]
+ },
+ {
+  "slug": "hashicorp-terraform-associate-004",
+  "name": "HashiCorp Terraform Associate (004)",
+  "line": "automate",
+  "provider": "fabricante",
+  "audience": "colaborador",
+  "vendor": "HashiCorp",
+  "target_certification": "HashiCorp Certified: Terraform Associate",
+  "exam_code": "004",
+  "estimated_hours": 58,
+  "description": "Construye cambios de infraestructura reproducibles con Terraform y administra módulos, estado y mantenimiento.",
+  "official_url": "https://developer.hashicorp.com/certifications",
+  "tecnologias": [
+   "terraform"
+  ],
+  "modules": [
+   {
+    "position": 1,
+    "title": "Infraestructura como código y fundamentos",
+    "objective": "Explicar qué gestiona Terraform y fijar versiones de proveedores.",
+    "topics": "Patrones IaC y enfoques híbridos\nProveedores, dependencias y propósito del estado",
+    "lab": "Inicializa una configuración local con un proveedor fijado y revisa el archivo de bloqueo.",
+    "estimated_hours": 8,
+    "resource_url": "https://developer.hashicorp.com/terraform/tutorials/certification-004/associate-review-004"
+   },
+   {
+    "position": 2,
+    "title": "Flujo de trabajo principal",
+    "objective": "Revisar un plan antes de aplicar o retirar un recurso.",
+    "topics": "init, fmt, validate, plan, apply y destroy\nInterpretación del plan",
+    "lab": "Crea y elimina un recurso local, comparando el plan con los cambios observados.",
+    "estimated_hours": 8,
+    "resource_url": "https://developer.hashicorp.com/terraform/tutorials/certification-004/associate-review-004"
+   },
+   {
+    "position": 3,
+    "title": "Configuración de Terraform",
+    "objective": "Declarar recursos y dependencias con entradas validadas.",
+    "topics": "Recursos, fuentes de datos, variables y salidas\nCiclo de vida, validaciones y valores efímeros",
+    "lab": "Añade una condición que rechace una entrada de prueba y verifica el resultado con un plan local.",
+    "estimated_hours": 10,
+    "resource_url": "https://developer.hashicorp.com/terraform/tutorials/certification-004/associate-review-004"
+   },
+   {
+    "position": 4,
+    "title": "Módulos",
+    "objective": "Extraer un componente reutilizable con una interfaz estable.",
+    "topics": "Fuentes de módulos y versiones\nEntradas, salidas y ámbito",
+    "lab": "Crea un módulo y utilízalo desde dos configuraciones de práctica con parámetros distintos.",
+    "estimated_hours": 8,
+    "resource_url": "https://developer.hashicorp.com/terraform/tutorials/certification-004/associate-review-004"
+   },
+   {
+    "position": 5,
+    "title": "Gestión del estado",
+    "objective": "Interpretar el estado y elegir un backend apropiado.",
+    "topics": "Estado local y remoto\nBloqueo, inspección y datos sensibles",
+    "lab": "Compara dos backends y documenta cómo protegerías el estado; inspecciona un estado local de prueba.",
+    "estimated_hours": 9,
+    "resource_url": "https://developer.hashicorp.com/terraform/tutorials/certification-004/associate-review-004"
+   },
+   {
+    "position": 6,
+    "title": "Mantenimiento de infraestructura",
+    "objective": "Incorporar un recurso existente y revisar cambios no previstos.",
+    "topics": "Importación, divergencia y refactorización\nInspección de plan y estado",
+    "lab": "Mueve un recurso local a un módulo y demuestra que el plan no lo reemplaza.",
+    "estimated_hours": 8,
+    "resource_url": "https://developer.hashicorp.com/terraform/tutorials/certification-004/associate-review-004"
+   },
+   {
+    "position": 7,
+    "title": "HCP Terraform",
+    "objective": "Organizar proyectos y espacios de trabajo y decidir cuándo ejecutar cambios remotamente.",
+    "topics": "Proyectos, workspaces y ejecución remota\nControl de acceso y colaboración",
+    "lab": "Dibuja una organización de práctica y asigna espacios, permisos y aprobaciones para dos equipos ficticios.",
+    "estimated_hours": 7,
+    "resource_url": "https://developer.hashicorp.com/terraform/tutorials/certification-004/associate-review-004"
+   }
+  ]
+ },
+ {
+  "slug": "ninjatech-automatizacion-orquestacion-ia",
+  "name": "Automatización y orquestación con IA",
+  "line": "automate",
+  "provider": "ninjatech",
+  "audience": "ambos",
+  "vendor": "NinjaTech",
+  "target_certification": null,
+  "exam_code": null,
+  "estimated_hours": 52,
+  "description": "Construye una automatización con Python, APIs, agentes de código y CI. Integra herramientas de solo lectura y revisa los cambios de código e infraestructura antes de aplicarlos.",
+  "official_url": null,
+  "tecnologias": [
+   "git",
+   "github",
+   "python",
+   "terraform",
+   "svc-apis",
+   "svc-automatizacion"
+  ],
+  "modules": [
+   {
+    "position": 1,
+    "title": "Git y GitHub",
+    "objective": "Trazar un cambio de automatización desde el issue hasta su revisión.",
+    "topics": "Ramas, commits, pull requests y revisión de diffs",
+    "lab": "Versiona un repositorio de práctica y prepara un pull request con criterios de aceptación.",
+    "estimated_hours": 5,
+    "resource_url": "https://docs.github.com/en/get-started"
+   },
+   {
+    "position": 2,
+    "title": "Python y APIs",
+    "objective": "Transformar respuestas JSON en un informe reproducible incluso ante fallos transitorios.",
+    "topics": "Entornos virtuales, JSON y códigos HTTP\nTimeouts, reintentos acotados y pruebas con respuestas simuladas",
+    "lab": "Genera un informe desde una API local simulada y comprueba el manejo de un timeout y un error de formato.",
+    "estimated_hours": 9,
+    "resource_url": "https://docs.python.org/3/tutorial/"
+   },
+   {
+    "position": 3,
+    "title": "Claude Code",
+    "objective": "Pedir un cambio acotado y comprobar que el resultado respeta las restricciones del repositorio.",
+    "topics": "Contexto de proyecto, permisos, planificación y revisión humana\nIntroducción a skills",
+    "lab": "Pide un cambio de documentación y compara la propuesta con los criterios de aceptación; si no hay acceso, usa un diff preparado.",
+    "estimated_hours": 5,
+    "resource_url": "https://code.claude.com/docs/en/overview"
+   },
+   {
+    "position": 4,
+    "title": "Codex",
+    "objective": "Verificar cambios propuestos por un agente mediante pruebas locales y revisión de diffs.",
+    "topics": "Instrucciones de repositorio, límites de ejecución y pruebas",
+    "lab": "Evalúa un cambio de refactorización sobre datos de prueba; usa un diff preparado si no hay acceso al agente.",
+    "estimated_hours": 5,
+    "resource_url": "https://openai.com/codex/"
+   },
+   {
+    "position": 5,
+    "title": "OpenCode",
+    "objective": "Comparar los resultados de dos agentes con las mismas condiciones de aceptación.",
+    "topics": "Contexto local, revisión de propuestas y permisos",
+    "lab": "Revisa una propuesta de mejora del README y registra diferencias respecto al resultado anterior; admite propuestas preparadas.",
+    "estimated_hours": 5,
+    "resource_url": "https://opencode.ai/docs/"
+   },
+   {
+    "position": 6,
+    "title": "MCP y skills",
+    "objective": "Distinguir herramientas, recursos y prompts, y limitar una integración de agente a datos de prueba.",
+    "topics": "Cliente y servidor MCP; lectura local y validación de entradas\nAcelerador: anthropics/skills@mcp-builder — https://skills.sh/anthropics/skills/mcp-builder",
+    "lab": "Prueba un recurso MCP local de solo lectura sobre un inventario ficticio y rechaza una solicitud fuera del alcance previsto.",
+    "estimated_hours": 8,
+    "resource_url": "https://modelcontextprotocol.io/docs/2026-07-28/getting-started/intro"
+   },
+   {
+    "position": 7,
+    "title": "CI con GitHub Actions",
+    "objective": "Automatizar comprobaciones sin otorgar permisos de escritura al flujo de pruebas.",
+    "topics": "Eventos, jobs, artefactos y permisos mínimos",
+    "lab": "Ejecuta pruebas al abrir un pull request de práctica y comprueba que CI señala un resultado incorrecto.",
+    "estimated_hours": 7,
+    "resource_url": "https://docs.github.com/en/actions"
+   },
+   {
+    "position": 8,
+    "title": "Infraestructura como código con OpenTofu y Terraform",
+    "objective": "Comparar planes de cambios sobre recursos locales sin aprovisionar infraestructura real.",
+    "topics": "HCL, proveedores, plan y estado local\nAcelerador: hashicorp/agent-skills@terraform-test — https://skills.sh/hashicorp/agent-skills/terraform-test",
+    "lab": "Compara dos planes generados desde copias de una configuración local con estados separados y documenta diferencias.",
+    "estimated_hours": 8,
+    "resource_url": "https://opentofu.org/docs/"
+   }
+  ],
+  "repository_url": "https://github.com/marksato13/ninjasec-dev-workspace"
+ },
+ {
+  "slug": "ninjatech-ansible-operacion",
+  "name": "Operación repetible con Ansible",
+  "line": "automate",
+  "provider": "ninjatech",
+  "audience": "colaborador",
+  "vendor": "NinjaTech",
+  "target_certification": null,
+  "exam_code": null,
+  "estimated_hours": 24,
+  "description": "Versiona inventarios y playbooks, verifica la idempotencia y prepara una reversión para los cambios de configuración.",
+  "official_url": null,
+  "tecnologias": [
+   "ansible",
+   "linux",
+   "git"
+  ],
+  "modules": [
+   {
+    "position": 1,
+    "title": "Inventarios y variables",
+    "objective": "Agrupar destinos de práctica y separar los parámetros de cada entorno.",
+    "topics": "Inventarios, grupos, variables y precedencia",
+    "lab": "Construye un inventario de práctica y muestra qué configuración recibe cada grupo.",
+    "estimated_hours": 7,
+    "resource_url": "https://docs.ansible.com/projects/ansible/latest/getting_started/index.html"
+   },
+   {
+    "position": 2,
+    "title": "Playbooks idempotentes",
+    "objective": "Declarar configuraciones que no se reescriban si ya están en el estado deseado.",
+    "topics": "Módulos, plantillas, handlers y roles",
+    "lab": "Gestiona un archivo ficticio en una máquina local y verifica que la segunda ejecución no notifica cambios.",
+    "estimated_hours": 10,
+    "resource_url": "https://docs.ansible.com/projects/ansible/latest/getting_started/index.html"
+   },
+   {
+    "position": 3,
+    "title": "Validación y reversión",
+    "objective": "Revisar el impacto de un cambio y volver a una versión conocida.",
+    "topics": "Validación de sintaxis, modo check y diffs\nCambios por lotes y reversión",
+    "lab": "Ensaya un cambio sobre un archivo de prueba, revierte al estado anterior y verifica su contenido.",
+    "estimated_hours": 7,
+    "resource_url": "https://docs.ansible.com/projects/ansible/latest/getting_started/index.html"
+   }
+  ]
+ },
+ {
+  "slug": "isaca-cisa",
+  "name": "ISACA CISA",
+  "line": "auditoria",
+  "provider": "fabricante",
+  "audience": "colaborador",
+  "vendor": "ISACA",
+  "target_certification": "Certified Information Systems Auditor",
+  "exam_code": "CISA",
+  "estimated_hours": 98,
+  "description": "Evalúa controles de TI desde la planificación de auditoría hasta la protección de activos y la resiliencia operativa.",
+  "official_url": "https://www.isaca.org/credentialing/cisa",
+  "tecnologias": [
+   "svc-auditoria",
+   "cobit"
+  ],
+  "modules": [
+   {
+    "position": 1,
+    "title": "Proceso de auditoría de sistemas de información",
+    "objective": "Definir alcance, muestreo y evidencia de una auditoría basada en riesgos.",
+    "topics": "Dominio oficial: 18%\nPlanificación, ejecución, comunicación y seguimiento",
+    "lab": "Construye un programa de auditoría para un servicio ficticio, con tres pruebas y criterios de evidencia.",
+    "estimated_hours": 18,
+    "resource_url": "https://www.isaca.org/credentialing/cisa/cisa-exam-content-outline"
+   },
+   {
+    "position": 2,
+    "title": "Gobierno y gestión de TI",
+    "objective": "Evaluar si las decisiones y métricas de TI respaldan sus objetivos de negocio.",
+    "topics": "Dominio oficial: 18%\nEstrategia, riesgos, proveedores y métricas de desempeño",
+    "lab": "Contrasta un cuadro de indicadores ficticio con los objetivos declarados y redacta una observación de auditoría.",
+    "estimated_hours": 18,
+    "resource_url": "https://www.isaca.org/credentialing/cisa/cisa-exam-content-outline"
+   },
+   {
+    "position": 3,
+    "title": "Adquisición, desarrollo e implementación",
+    "objective": "Revisar controles de proyecto, aceptación y puesta en marcha.",
+    "topics": "Dominio oficial: 12%\nDiseño de controles, pruebas, migración y revisión posterior",
+    "lab": "Examina un expediente de despliegue simulado y señala evidencias faltantes antes de recomendar la aceptación.",
+    "estimated_hours": 12,
+    "resource_url": "https://www.isaca.org/credentialing/cisa/cisa-exam-content-outline"
+   },
+   {
+    "position": 4,
+    "title": "Operaciones y resiliencia del negocio",
+    "objective": "Evaluar cambios, continuidad y capacidad de recuperación con evidencia.",
+    "topics": "Dominio oficial: 26%\nOperaciones de TI, gestión de incidentes, backups y recuperación",
+    "lab": "Cruza resultados de una restauración ficticia con los objetivos de recuperación y documenta la desviación.",
+    "estimated_hours": 25,
+    "resource_url": "https://www.isaca.org/credentialing/cisa/cisa-exam-content-outline"
+   },
+   {
+    "position": 5,
+    "title": "Protección de activos de información",
+    "objective": "Probar si los controles de acceso y protección de activos funcionan como fueron diseñados.",
+    "topics": "Dominio oficial: 26%\nIdentidad, protección de datos, seguridad física y monitoreo",
+    "lab": "Muestrea una matriz de permisos ficticia y documenta evidencia, excepciones y recomendaciones.",
+    "estimated_hours": 25,
+    "resource_url": "https://www.isaca.org/credentialing/cisa/cisa-exam-content-outline"
+   }
+  ]
+ },
+ {
+  "slug": "pecb-iso-27001-lead-auditor",
+  "name": "PECB ISO/IEC 27001 Lead Auditor",
+  "line": "auditoria",
+  "provider": "fabricante",
+  "audience": "colaborador",
+  "vendor": "PECB",
+  "target_certification": "PECB Certified ISO/IEC 27001 Lead Auditor",
+  "exam_code": null,
+  "estimated_hours": 64,
+  "description": "Prepara, dirige y cierra auditorías de un sistema de gestión de seguridad de la información según el temario de PECB.",
+  "official_url": "https://pecb.com/en/education-and-certification-for-individuals/iso-iec-27001/iso-iec-27001-lead-auditor",
+  "tecnologias": [
+   "iso-27001",
+   "iso-19011",
+   "svc-auditoria"
+  ],
+  "modules": [
+   {
+    "position": 1,
+    "title": "Principios de gestión de seguridad",
+    "objective": "Explicar el propósito de un SGSI y relacionar riesgos con objetivos de seguridad.",
+    "topics": "Principios y conceptos de seguridad de la información\nRiesgos y mejora continua",
+    "lab": "Dibuja el contexto de un SGSI ficticio y asocia tres riesgos con los objetivos afectados.",
+    "estimated_hours": 8,
+    "resource_url": "https://pecb.com/pdf/candidate-handbooks/pecb-candidate-handbook-iso-27001-lead-auditor-mc.pdf"
+   },
+   {
+    "position": 2,
+    "title": "Sistema de gestión de seguridad de la información",
+    "objective": "Identificar los procesos del SGSI y qué evidencias pedir para evaluarlos.",
+    "topics": "Alcance, partes interesadas y requisitos del SGSI\nTratamiento de riesgos y declaración de aplicabilidad",
+    "lab": "Relaciona cinco evidencias ficticias con requisitos y controles del SGSI.",
+    "estimated_hours": 10,
+    "resource_url": "https://pecb.com/pdf/candidate-handbooks/pecb-candidate-handbook-iso-27001-lead-auditor-mc.pdf"
+   },
+   {
+    "position": 3,
+    "title": "Fundamentos de auditoría",
+    "objective": "Diseñar pruebas que mantengan independencia, trazabilidad y suficiencia de evidencia.",
+    "topics": "Principios y tipos de auditoría\nCompetencia, evidencia y muestreo",
+    "lab": "Distingue opiniones de evidencias en un expediente y selecciona una muestra justificable.",
+    "estimated_hours": 9,
+    "resource_url": "https://pecb.com/pdf/candidate-handbooks/pecb-candidate-handbook-iso-27001-lead-auditor-mc.pdf"
+   },
+   {
+    "position": 4,
+    "title": "Preparación de la auditoría",
+    "objective": "Elaborar un plan de auditoría con objetivos, criterios y recursos.",
+    "topics": "Alcance, revisión documental y plan\nAsignación de funciones y comunicación inicial",
+    "lab": "Redacta un plan para auditar dos procesos de una organización ficticia.",
+    "estimated_hours": 9,
+    "resource_url": "https://pecb.com/pdf/candidate-handbooks/pecb-candidate-handbook-iso-27001-lead-auditor-mc.pdf"
+   },
+   {
+    "position": 5,
+    "title": "Ejecución de la auditoría",
+    "objective": "Contrastar entrevistas, registros y observaciones para sustentar hallazgos.",
+    "topics": "Reunión de apertura, entrevistas y muestreo\nValidación de evidencia y hallazgos",
+    "lab": "Realiza una entrevista simulada y redacta un hallazgo que vincule criterio y evidencia.",
+    "estimated_hours": 11,
+    "resource_url": "https://pecb.com/pdf/candidate-handbooks/pecb-candidate-handbook-iso-27001-lead-auditor-mc.pdf"
+   },
+   {
+    "position": 6,
+    "title": "Cierre de la auditoría",
+    "objective": "Presentar conclusiones y definir criterios de seguimiento de acciones correctivas.",
+    "topics": "Informe y reunión de cierre\nAcciones correctivas y verificación",
+    "lab": "Presenta el informe de un caso ficticio y evalúa si una acción propuesta permite cerrar el hallazgo.",
+    "estimated_hours": 9,
+    "resource_url": "https://pecb.com/pdf/candidate-handbooks/pecb-candidate-handbook-iso-27001-lead-auditor-mc.pdf"
+   },
+   {
+    "position": 7,
+    "title": "Gestión del programa de auditoría",
+    "objective": "Priorizar auditorías y asignar competencias en un calendario anual.",
+    "topics": "Objetivos, alcance y recursos del programa\nSeguimiento del desempeño y mejora",
+    "lab": "Prepara un programa anual para tres procesos ficticios y justifica su frecuencia.",
+    "estimated_hours": 8,
+    "resource_url": "https://pecb.com/pdf/candidate-handbooks/pecb-candidate-handbook-iso-27001-lead-auditor-mc.pdf"
+   }
+  ]
+ },
+ {
+  "slug": "ninjatech-auditoria-iso-27001-ley-29733",
+  "name": "Auditoría ISO 27001 y Ley 29733 de Perú",
+  "line": "auditoria",
+  "provider": "ninjatech",
+  "audience": "cliente",
+  "vendor": "NinjaTech",
+  "target_certification": null,
+  "exam_code": null,
+  "estimated_hours": 30,
+  "description": "Evalúa un SGSI y el tratamiento de datos personales en una empresa peruana ficticia. Distingue los hallazgos de la norma ISO de las obligaciones legales.",
+  "official_url": null,
+  "tecnologias": [
+   "iso-27001",
+   "iso-19011",
+   "svc-auditoria"
+  ],
+  "modules": [
+   {
+    "position": 1,
+    "title": "Alcance y criterios del SGSI",
+    "objective": "Definir criterios, riesgos y evidencias de una revisión interna del SGSI.",
+    "topics": "ISO/IEC 27001:2022, alcance, riesgos y declaración de aplicabilidad\nPlan de auditoría y trazabilidad requisito-evidencia",
+    "lab": "Delimita el alcance de una empresa ficticia y construye una matriz de criterios y muestras.",
+    "estimated_hours": 8,
+    "resource_url": "https://pecb.com/en/education-and-certification-for-individuals/iso-iec-27001/iso-iec-27001-lead-auditor"
+   },
+   {
+    "position": 2,
+    "title": "Obligaciones de la Ley 29733",
+    "objective": "Identificar tratamientos de datos y relacionarlos con obligaciones aplicables.",
+    "topics": "Principios, consentimiento y excepciones\nDerechos de los titulares, responsabilidades y gestión de bancos de datos",
+    "lab": "Elabora un inventario de tratamientos ficticios y prepara evidencia para responder a una solicitud de acceso.",
+    "estimated_hours": 8,
+    "resource_url": "https://www.gob.pe/institucion/congreso-de-la-republica/normas-legales/243470-29733"
+   },
+   {
+    "position": 3,
+    "title": "Reglamento peruano de protección de datos",
+    "objective": "Verificar qué obligaciones reglamentarias se activan en un caso simulado.",
+    "topics": "Decreto Supremo 016-2024-JUS\nNotificación de incidentes y obligaciones según el supuesto aplicable",
+    "lab": "Resuelve un caso de exposición ficticia y documenta a quién corresponde notificar y qué evidencia sustenta la decisión.",
+    "estimated_hours": 7,
+    "resource_url": "https://www.gob.pe/institucion/minjus/noticias/1067368-ejecutivo-aprueba-nuevo-reglamento-de-la-ley-de-proteccion-de-datos-personales"
+   },
+   {
+    "position": 4,
+    "title": "Informe y seguimiento",
+    "objective": "Redactar hallazgos con criterio, evidencia, alcance y acciones verificables.",
+    "topics": "Clasificación de hallazgos, informe y cierre\nDiferenciación entre no conformidad y observación legal",
+    "lab": "Entrega un informe con hallazgos ficticios y una matriz de responsables, plazos y evidencias de cierre.",
+    "estimated_hours": 7,
+    "resource_url": "https://pecb.com/pdf/candidate-handbooks/pecb-candidate-handbook-iso-27001-lead-auditor-mc.pdf"
+   }
+  ]
+ },
+ {
+  "slug": "ninjatech-evaluacion-nist-csf",
+  "name": "Evaluación de controles con NIST CSF 2.0",
+  "line": "auditoria",
+  "provider": "ninjatech",
+  "audience": "ambos",
+  "vendor": "NinjaTech",
+  "target_certification": null,
+  "exam_code": null,
+  "estimated_hours": 21,
+  "description": "Construye perfiles actual y objetivo, identifica brechas sustentadas por evidencia y prioriza un plan de mejora.",
+  "official_url": null,
+  "tecnologias": [
+   "nist",
+   "cis-controls",
+   "svc-auditoria"
+  ],
+  "modules": [
+   {
+    "position": 1,
+    "title": "Alcance y perfil actual",
+    "objective": "Relacionar resultados de seguridad con evidencia existente en la organización.",
+    "topics": "Funciones Govern, Identify, Protect, Detect, Respond y Recover\nAlcance, resultados y perfil actual",
+    "lab": "Asigna evidencias ficticias a resultados del CSF y señala dónde son insuficientes.",
+    "estimated_hours": 7,
+    "resource_url": "https://csrc.nist.gov/pubs/cswp/29/the-nist-cybersecurity-framework-csf-20/final"
+   },
+   {
+    "position": 2,
+    "title": "Perfil objetivo y brechas",
+    "objective": "Priorizar resultados objetivo según riesgo e impacto operativo.",
+    "topics": "Perfiles, tiers y análisis de brechas\nDependencias y criterios de priorización",
+    "lab": "Define un perfil objetivo para una PYME ficticia y ordena cinco brechas con una rúbrica explícita.",
+    "estimated_hours": 8,
+    "resource_url": "https://www.nist.gov/cyberframework"
+   },
+   {
+    "position": 3,
+    "title": "Plan de mejora y verificación",
+    "objective": "Traducir brechas prioritarias a acciones con responsable y criterios de cierre.",
+    "topics": "Controles CIS como apoyo a la implementación\nIndicadores y evidencia de seguimiento",
+    "lab": "Entrega un plan de 90 días y especifica cómo verificarías la eficacia de sus tres primeras acciones.",
+    "estimated_hours": 6,
+    "resource_url": "https://www.cisecurity.org/controls/cis-controls-list"
+   }
+  ]
+ }
+]

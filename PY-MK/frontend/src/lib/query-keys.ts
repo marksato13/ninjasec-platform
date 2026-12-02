@@ -89,12 +89,16 @@ export const QK = {
 
   // Formacion
   studyPlans:      ()                          => ["study", "plans"]           as const,
+  studyPlansByLine: (line: string)             => ["study", "plans", line]     as const,
+  studyPlan:       (id: number | undefined)    => ["study", "plan", id]        as const,
+  studyRepositoryAccess: ()                    => ["study", "repository-access"] as const,
   studyMe:         ()                          => ["study", "me"]              as const,
   studyMine:       (id: number)                => ["study", "me", id]          as const,
   studyTeam:       ()                          => ["study", "team"]            as const,
 
   // Seguimiento de proyectos
   tracking:        (id: number)                => ["tracking", id]               as const,
+  trackingPhases:  (id: number)                => ["tracking-phases", id]        as const,
   projectEvidence: (id: number)                => ["project-evidence", id, getStoredUser()?.id ?? null] as const,
   projectPlan:     (id: number)                => ["project-plan", id]           as const,
   paymentMilestones: (id: number)              => ["payment-milestones", id]     as const,
