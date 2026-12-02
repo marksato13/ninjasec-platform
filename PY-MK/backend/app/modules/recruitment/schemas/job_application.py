@@ -20,6 +20,11 @@ class JobApplicationRead(ORMModel):
     created_at: datetime | None = None
 
 
+class JobApplicationListItem(JobApplicationRead):
+    review_count: int
+    average_score: float | None
+
+
 class JobApplicationCreate(ORMModel):
     full_name: str = Field(min_length=2, max_length=150)
     email: EmailStr
