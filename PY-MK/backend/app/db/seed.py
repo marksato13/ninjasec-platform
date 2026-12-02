@@ -795,10 +795,14 @@ def seed_initial_data(db: Session) -> None:
     db.commit()
 
     demo_application = db.scalar(
-        select(JobApplication).where(JobApplication.email == "talent@ninjasec.local")
+        select(JobApplication).where(
+            JobApplication.email == "talent@ninjasec.local",
+            JobApplication.organization_id == organization.id,
+        )
     )
     if not demo_application:
         demo_application = JobApplication(
+            organization_id=organization.id,
             full_name="Carlos Bravo",
             email="talent@ninjasec.local",
             phone="+51 999 111 222",
@@ -814,10 +818,14 @@ def seed_initial_data(db: Session) -> None:
         db.refresh(demo_application)
 
     demo_application_2 = db.scalar(
-        select(JobApplication).where(JobApplication.email == "talent2@ninjasec.local")
+        select(JobApplication).where(
+            JobApplication.email == "talent2@ninjasec.local",
+            JobApplication.organization_id == organization.id,
+        )
     )
     if not demo_application_2:
         demo_application_2 = JobApplication(
+            organization_id=organization.id,
             full_name="Lucia Vargas",
             email="talent2@ninjasec.local",
             phone="+51 999 222 333",
