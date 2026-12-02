@@ -343,6 +343,8 @@ export function RutasEstudio({ userId }: { userId: number | undefined }) {
 
   return (
     <div className={`page-stack ${s.studyRoutes}`}>
+      {enrollments.isPending ? <p role="status">Cargando inscripciones…</p> : null}
+      {enrollments.isError ? <ListError message="No se pudieron cargar tus inscripciones." retry={() => void enrollments.refetch()} /> : null}
       {enrollments.data?.length ? <MyStudyProgress enrollments={enrollments.data} /> : null}
       <section className={`panel ${s.studyDetail}`} aria-labelledby="rutas-formacion">
         <h3 id="rutas-formacion">Rutas de formación</h3>
@@ -355,8 +357,6 @@ export function RutasEstudio({ userId }: { userId: number | undefined }) {
         </div>
       </section>
 
-      {enrollments.isPending ? <p className="muted-small" role="status">Cargando inscripciones…</p> : null}
-      {enrollments.isError ? <ListError message="No se pudieron cargar tus inscripciones." retry={() => void enrollments.refetch()} /> : null}
       {selectedSlug ? (
         <section key={selectedSlug} className={`panel ${s.studyDetail}`} aria-labelledby="detalle-ruta">
           <div className={s.actions}>

@@ -1,8 +1,8 @@
 "use client";
 
-import { useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type RefObject } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { skipToken, useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 import { Controller, useForm } from "react-hook-form";
 import type { z } from "zod";
 
@@ -76,9 +76,18 @@ function ProgressSummary({ enrollment }: { enrollment: Inscripcion }) {
   );
 }
 
-function ModuleProgressForm({ enrollmentId, module }: { enrollmentId: number; module: AvanceModulo }) {
+function ModuleProgressForm({ enrollmentId, module, dirtyModules }: {
+  enrollmentId: number;
+  module: AvanceModulo;
+  dirtyModules: RefObject<Set<number>>;
+}) {
   const id = useId();
   const client = useQueryClient();
+  const saving = useRef(false);
+  const saveButton = useRef<HTMLButtonElement>(null);
+  const lastField = useRef<HTMLElement>(null);
+  const returnFocus = useRef<HTMLElement>(null);
+  const getReturnFocus = useCallback(() => returnFocus.current, []);
   const [confirmation, setConfirmation] = useState<ProgressUpdate | null>(null);
   const [message, setMessage] = useState<string>();
   const saved = progressValues(module);
@@ -88,6 +97,13 @@ function ModuleProgressForm({ enrollmentId, module }: { enrollmentId: number; mo
     values: saved,
     resetOptions: { keepDirtyValues: true },
   });
+  const hasDraft = Object.keys(dirtyFields).length > 0;
+  useEffect(() => {
+    const modules = dirtyModules.current;
+    if (hasDraft) modules.add(module.id);
+    return () => { modules.delete(module.id); };
+  }, [dirtyModules, hasDraft, module.id]);
+
   const detailKey = QK.studyMine(enrollmentId);
   const save = useMutation({
     scope: { id: `study-mine-${enrollmentId}` },
@@ -123,31 +139,37 @@ function ModuleProgressForm({ enrollmentId, module }: { enrollmentId: number; mo
         void client.invalidateQueries({ queryKey: detailKey });
       }
     },
+    onSettled: () => { saving.current = false; },
   });
 
   function saveProgress(body: ProgressUpdate) {
+    if (saving.current || save.isPending) return;
+    saving.current = true;
+    if (confirmation) returnFocus.current = saveButton.current;
     setConfirmation(null);
     setMessage(undefined);
     save.mutate(body);
   }
 
   function submit(values: ProgressValues) {
-    if (save.isPending) return;
+    if (saving.current || save.isPending || confirmation) return;
     const hours = values.hours === "" ? null : Number(values.hours);
     if (hours === null && module.hours_spent !== null) {
       setError("hours", { message: "Para dejar las horas en cero, escribe 0." }, { shouldFocus: true });
       return;
     }
     const evidence = values.evidence === saved.evidence ? saved.evidence : values.evidence.trim();
-    const body: ProgressUpdate = { status: module.validated ? "completed" : values.status };
+    const body: ProgressUpdate = {};
+    if (!module.validated && dirtyFields.status && values.status !== saved.status) body.status = values.status;
     if (dirtyFields.hours && hours !== null && hours !== module.hours_spent) body.hours_spent = hours;
     if (dirtyFields.evidence && evidence !== saved.evidence) body.evidence_url = evidence;
     if (dirtyFields.notes && values.notes !== saved.notes) body.notes = values.notes;
     if (module.validated && (body.hours_spent !== undefined || body.evidence_url !== undefined)) {
+      returnFocus.current = lastField.current;
       setConfirmation(body);
       return;
     }
-    if (body.status !== saved.status || Object.keys(body).length > 1) saveProgress(body);
+    if (Object.keys(body).length) saveProgress(body);
   }
 
   const fieldProps = (name: "hours" | "evidence" | "notes") => ({
@@ -170,8 +192,12 @@ function ModuleProgressForm({ enrollmentId, module }: { enrollmentId: number; mo
       </div>
       <details className={s.progressEditor}>
         <summary>Editar avance <span className="sr-only">de {module.title}</span></summary>
-        <form className={s.studyForm} aria-labelledby={id} autoComplete="off" noValidate onSubmit={handleSubmit(submit)}>
-          <fieldset className={s.progressFields} disabled={save.isPending}>
+        <form className={s.studyForm} aria-labelledby={id} autoComplete="off" noValidate
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!saving.current && !save.isPending && !confirmation) void handleSubmit(submit)(event);
+          }}>
+          <fieldset className={s.progressFields} disabled={save.isPending} onFocus={(event) => { lastField.current = event.target; }}>
             <fieldset>
               <legend>Estado</legend>
               <Controller name="status" control={control} render={({ field }) => (
@@ -206,7 +232,7 @@ function ModuleProgressForm({ enrollmentId, module }: { enrollmentId: number; mo
           </fieldset>
           <ProgressMessage message={message} />
           <div className={s.actions}>
-            <button className="button button-primary" type="submit" aria-disabled={save.isPending}>
+            <button ref={saveButton} className="button button-primary" type="submit" aria-disabled={save.isPending}>
               {save.isPending ? "Guardando…" : "Guardar avance"}
             </button>
             <span className="muted-small" role="status">{save.isSuccess && !message ? "Avance guardado." : ""}</span>
@@ -214,7 +240,8 @@ function ModuleProgressForm({ enrollmentId, module }: { enrollmentId: number; mo
         </form>
       </details>
       {confirmation ? (
-        <Modal isOpen title="Confirmar cambio de avance" focusTitle backdropClassName={s.studyModal} onClose={() => setConfirmation(null)}
+        <Modal isOpen title="Confirmar cambio de avance" focusTitle getReturnFocus={getReturnFocus}
+          backdropClassName={s.studyModal} onClose={() => setConfirmation(null)}
           footer={<>
             <button className="button button-secondary" type="button" onClick={() => setConfirmation(null)}>Cancelar</button>
             <button className="button button-primary" type="button" onClick={() => saveProgress(confirmation)}>Guardar cambios</button>
@@ -229,18 +256,26 @@ function ModuleProgressForm({ enrollmentId, module }: { enrollmentId: number; mo
 export function MyStudyProgress({ enrollments }: { enrollments: Inscripcion[] }) {
   const selectId = useId();
   const [selectedId, select] = useState<number>();
+  const [nextId, setNextId] = useState<number | null>(null);
+  const dirtyModules = useRef(new Set<number>());
   const enrollment = enrollments.find((item) => item.id === selectedId) ?? enrollments[0];
   const detail = useQuery({
     queryKey: QK.studyMine(enrollment.id),
     queryFn: () => getMiInscripcion(enrollment.id),
   });
 
+  function changeRoute(id: number) {
+    if (id === enrollment.id) return;
+    if (dirtyModules.current.size) setNextId(id);
+    else select(id);
+  }
+
   return (
     <section className={`panel ${s.studyDetail}`} aria-labelledby="mis-rutas-formacion">
       <h3 id="mis-rutas-formacion">Mis rutas <span className="muted-small">· Mi avance</span></h3>
       <div className={s.studyField}>
         <label htmlFor={selectId}>Ruta inscrita</label>
-        <select id={selectId} name="ruta-inscrita" value={enrollment.id} onChange={(event) => select(Number(event.target.value))}>
+        <select id={selectId} name="ruta-inscrita" value={enrollment.id} onChange={(event) => changeRoute(Number(event.target.value))}>
           {enrollments.map((item) => <option key={item.id} value={item.id}>{item.plan_name}</option>)}
         </select>
       </div>
@@ -251,9 +286,20 @@ export function MyStudyProgress({ enrollments }: { enrollments: Inscripcion[] })
       ) : null}
       {detail.data?.modules.length ? (
         <ol className={s.progressList} role="list" key={enrollment.id}>
-          {detail.data.modules.map((module) => <ModuleProgressForm key={module.id} enrollmentId={enrollment.id} module={module} />)}
+          {detail.data.modules.map((module) => (
+            <ModuleProgressForm key={module.id} enrollmentId={enrollment.id} module={module} dirtyModules={dirtyModules} />
+          ))}
         </ol>
       ) : detail.isSuccess ? <p className="muted-small">Esta ruta todavía no tiene módulos.</p> : null}
+      {nextId !== null ? (
+        <Modal isOpen title="Cambiar de ruta" focusTitle backdropClassName={s.studyModal} onClose={() => setNextId(null)}
+          footer={<>
+            <button className="button button-secondary" type="button" onClick={() => setNextId(null)}>Cancelar</button>
+            <button className="button button-primary" type="button" onClick={() => { select(nextId); setNextId(null); }}>Descartar cambios</button>
+          </>}>
+          <p>Tienes cambios sin guardar en esta ruta. ¿Descartarlos?</p>
+        </Modal>
+      ) : null}
     </section>
   );
 }
@@ -332,11 +378,12 @@ function TeamModule({ module, enrollmentId, canValidate }: {
   );
 }
 
-function TeamProgressDetail({ row, userId, close }: { row: FilaEquipo; userId: number | undefined; close: () => void }) {
-  const detail = useQuery({
-    queryKey: QK.studyTeamDetail(row.enrollment_id),
-    queryFn: () => getDetalleEquipo(row.enrollment_id),
-  });
+function TeamProgressDetail({ row, userId, detail, close }: {
+  row: FilaEquipo;
+  userId: number | undefined;
+  detail: UseQueryResult<InscripcionDetalle>;
+  close: () => void;
+}) {
   return (
     <Modal isOpen title={`${row.user_name} · ${row.plan_name}`} focusTitle backdropClassName={s.studyModal} onClose={close}>
       <div className={s.studyDetail}>
@@ -360,10 +407,44 @@ function TeamProgressDetail({ row, userId, close }: { row: FilaEquipo; userId: n
   );
 }
 
+function isTeamAccessError(error: unknown) {
+  return error instanceof ApiError && (error.status === 401 || error.status === 403);
+}
+
+function retryTeamQuery(failureCount: number, error: Error) {
+  return !isTeamAccessError(error) && failureCount < 3;
+}
+
 export function TeamStudyProgress({ userId }: { userId: number | undefined }) {
+  const client = useQueryClient();
   const [selected, select] = useState<FilaEquipo | null>(null);
-  const team = useQuery({ queryKey: QK.studyTeam(), queryFn: getAvanceEquipo });
-  const rows = (team.data ?? []).slice().sort((a, b) => b.pending_validation - a.pending_validation);
+  const [accessDenied, setAccessDenied] = useState(false);
+  const team = useQuery({
+    queryKey: QK.studyTeam(),
+    queryFn: getAvanceEquipo,
+    enabled: !accessDenied,
+    retry: retryTeamQuery,
+  });
+  const detail = useQuery({
+    queryKey: QK.studyTeamDetail(selected?.enrollment_id ?? 0),
+    queryFn: selected && !accessDenied ? () => getDetalleEquipo(selected.enrollment_id) : skipToken,
+    retry: retryTeamQuery,
+  });
+  if (!accessDenied && (isTeamAccessError(team.error) || isTeamAccessError(detail.error))) {
+    setAccessDenied(true);
+    select(null);
+  }
+  useEffect(() => {
+    if (accessDenied) client.removeQueries({ queryKey: QK.studyTeam() });
+  }, [accessDenied, client]);
+
+  async function retryTeam() {
+    const result = await team.refetch();
+    if (result.isSuccess) setAccessDenied(false);
+    else if (accessDenied && isTeamAccessError(result.error)) client.removeQueries({ queryKey: QK.studyTeam() });
+  }
+
+  const rows = accessDenied ? [] : (team.data ?? []).slice().sort((a, b) => b.pending_validation - a.pending_validation);
 
   function detailButton(row: FilaEquipo) {
     return (
@@ -375,9 +456,15 @@ export function TeamStudyProgress({ userId }: { userId: number | undefined }) {
   return (
     <section className={`panel ${s.studyDetail}`} aria-labelledby="avance-equipo-formacion">
       <h3 id="avance-equipo-formacion">Avance del equipo</h3>
-      {team.isPending ? <p role="status">Cargando avance del equipo…</p> : null}
-      {team.isError ? <ProgressLoadError message="No se pudo cargar el avance del equipo." retry={() => void team.refetch()} /> : null}
-      {team.isSuccess && !rows.length ? <p className="muted-small">El equipo todavía no tiene inscripciones.</p> : null}
+      {accessDenied ? (
+        <ProgressLoadError message="No tienes acceso al avance del equipo." retry={() => void retryTeam()} />
+      ) : (
+        <>
+          {team.isPending ? <p role="status">Cargando avance del equipo…</p> : null}
+          {team.isError ? <ProgressLoadError message="No se pudo cargar el avance del equipo." retry={() => void retryTeam()} /> : null}
+          {team.isSuccess && !rows.length ? <p className="muted-small">El equipo todavía no tiene inscripciones.</p> : null}
+        </>
+      )}
       {rows.length ? (
         <>
           <table className={s.teamProgressTable} aria-labelledby="avance-equipo-formacion">
@@ -420,7 +507,7 @@ export function TeamStudyProgress({ userId }: { userId: number | undefined }) {
           </ul>
         </>
       ) : null}
-      {selected ? <TeamProgressDetail row={selected} userId={userId} close={() => select(null)} /> : null}
+      {selected && !accessDenied ? <TeamProgressDetail row={selected} userId={userId} detail={detail} close={() => select(null)} /> : null}
     </section>
   );
 }
