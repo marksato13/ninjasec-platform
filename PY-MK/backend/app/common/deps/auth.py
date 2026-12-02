@@ -3,7 +3,7 @@ from fastapi.security import OAuth2PasswordBearer
 from jwt import ExpiredSignatureError, InvalidTokenError
 from sqlalchemy.orm import Session
 
-from app.common import filtro_lineas, modulos_persona
+from app.common import accesos, filtro_lineas, modulos_persona
 from app.common.deps.database import get_db
 from app.core.security import decode_access_token
 from app.db.models.enums import UserStatus
@@ -63,6 +63,8 @@ def get_current_user(
         full_name=user.full_name,
         must_change_password=user.must_change_password,
     )
+    # El acceso se calcula una vez por petición (37-P); una sesión reutilizada no arrastra el de la anterior.
+    accesos.olvidar(db)
     if request is not None:
         modulos_persona.exigir(db, actual, request)
     filtro_lineas.aplicar(db, actual)
@@ -87,7 +89,10 @@ def get_current_user_optional(
     token = token.strip()
     try:
         return get_current_user(token=token, db=db, request=request)
-    except HTTPException:
+    except HTTPException as exc:
+        # Sesión válida pero sin permiso para esto: se rechaza, no se trata como anónimo (37-P).
+        if exc.status_code == status.HTTP_403_FORBIDDEN and exc.detail == modulos_persona.SIN_ACCESO:
+            raise
         return None
 
 

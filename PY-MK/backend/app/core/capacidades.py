@@ -1,0 +1,33 @@
+"""Permisos finos: algo concreto dentro de un módulo, más allá del rol (37-P).
+
+Cada uno lo comprueba su ruta con `require_capacidad`. Para añadir uno: una entrada
+aquí y la dependencia en las rutas que debe abrir.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class Capacidad:
+    code: str
+    label: str
+    description: str
+    module: str
+    # Quién lo tiene sin que nadie se lo dé.
+    por_defecto: tuple[str, ...]
+    # A quién se le puede dar o quitar. El super_admin lo tiene siempre.
+    asignable_a: tuple[str, ...]
+
+
+CAPACIDADES: tuple[Capacidad, ...] = (
+    Capacidad(
+        "training.instructor", "Instructor de rutas",
+        "Ver el avance del equipo, editar rutas y módulos, asignar rutas, validar avances y atender pedidos "
+        "de acceso al repositorio.",
+        "training", ("admin",), ("admin", "collaborator"),
+    ),
+)
+
+POR_CODIGO = {c.code: c for c in CAPACIDADES}

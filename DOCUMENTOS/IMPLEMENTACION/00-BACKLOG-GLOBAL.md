@@ -46,6 +46,7 @@ Un pendiente resuelto se tacha en su archivo y se anota la evidencia — nunca s
 | 31 | Hardening técnico automatizado | ✅ P1 resuelto | 0 | – | Evidencia en `31-MODULO-HARDENING-TECNICO.md` |
 | 32 | Inventario de vulnerabilidades | 🟡 P1 resuelto | 1 | 0 | `32-P-02`: exposición pasiva vía Shodan |
 | 33 | Entrega y automatización | ⏳ Planificado | 11 | 0 | CI/CD seguro, supply chain y agentes |
+| 37 | Accesos por persona y por línea | ⏳ Planificado | 9 | 4 | [Checklist 37-P](37-ACCESOS-GRANULARES.md) |
 
 **Nota de consistencia:** la tabla fue creada el 2026-08-06 y los módulos 31-33 se incorporaron el 2026-08-23. Los estados y contadores por fila son la referencia mientras se realiza una conciliación completa de los totales históricos.
 
@@ -109,7 +110,7 @@ Los seis huecos de integridad y aislamiento. **63 tests pasan** (26 previos + 37
 | 19 Documentos | `19-P-01` | `19-P-02` `19-P-03` `19-P-04` | `19-P-05` `19-P-06` |
 | 20 Configuración | `20-P-01` `20-P-02` `20-P-05` `20-P-11` | `20-P-03` ~~`20-P-04`~~ `20-P-10` | — |
 | 21 Skills / certs | — | ~~`21-P-03`~~ [~~21-P-04~~](21-MODULO-SKILLS-CERTIFICACIONES.md) [~~21-P-05~~](21-MODULO-SKILLS-CERTIFICACIONES.md) | `21-P-06` ~~`21-P-07`~~ |
-| 22 Tareas portal | `22-P-01` | [~~22-P-02~~](22-MODULO-TAREAS-PORTAL.md) `22-P-04` | ~~`22-P-03`~~ `22-P-05` |
+| 22 Tareas portal | `22-P-01` | [~~22-P-02~~](22-MODULO-TAREAS-PORTAL.md) ~~`22-P-04`~~ | ~~`22-P-03`~~ `22-P-05` |
 
 ---
 
