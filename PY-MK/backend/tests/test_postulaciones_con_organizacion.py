@@ -15,6 +15,7 @@ from app.db.models.enums import JobApplicationStatus, RoleCode
 from app.db.models.job_application import JobApplication
 from app.db.models.organization import Organization
 from tests.conftest import API
+from tests.test_file_storage import temporary_storage  # noqa: F401
 from tests.work_orders_util import usuario
 
 RUTA = f"{API}/job-applications"
@@ -47,12 +48,15 @@ def test_cada_organizacion_ve_solo_las_suyas(http_client, dos):
         assert mia["a"] in {r["id"] for r in lista} and otra["a"] not in {r["id"] for r in lista}
 
 
-def test_ninguna_ruta_abre_la_de_otra_organizacion(http_client, db, dos):
+def test_ninguna_ruta_abre_la_de_otra_organizacion(http_client, db, dos, temporary_storage):  # noqa: F811
     mia, otra = dos
-    adjunto = ApplicationAttachment(application_id=otra["a"], file_url="x", file_key="k", file_type="application/pdf",
-                                    uploaded_by_user_id=otra["u"])
-    db.add(adjunto)
-    db.commit()
+    pdf = b"%PDF-1.4\nde la otra\n%%EOF"
+    r = http_client.post(f"{RUTA}/{otra['a']}/attachments/upload", headers=otra["h"],
+                         files={"file": ("cv.pdf", pdf, "application/pdf")})
+    assert r.status_code == 201, r.text
+    adjunto = db.get(ApplicationAttachment, r.json()["id"])
+    # El mismo archivo sí se descarga desde su organización: el 404 de abajo no es por faltar.
+    assert http_client.get(f"{RUTA}/{otra['a']}/attachments/{adjunto.id}/download", headers=otra["h"]).content == pdf
     base = f"{RUTA}/{otra['a']}"
     for metodo, url, extra in (
         ("get", base, {}), ("patch", base, {"json": {"status": "hired"}}),
@@ -85,10 +89,9 @@ def test_una_asignacion_vieja_no_abre_la_de_otra_organizacion(http_client, db, d
 def test_la_publica_es_de_la_organizacion_del_sitio(http_client, db, dos):
     r = http_client.post(f"{RUTA}/", json={"full_name": "Nueva", "email": f"n{uuid4().hex[:8]}@example.com",
                                            "organization_id": dos[1]["org"]})
-    assert r.status_code in (201, 422), r.text
-    if r.status_code == 201:
-        org = db.scalar(sa.select(JobApplication.organization_id).where(JobApplication.id == r.json()["id"]))
-        assert org == db.scalar(sa.select(sa.func.min(Organization.id)))
+    assert r.status_code == 201, r.text
+    org = db.scalar(sa.select(JobApplication.organization_id).where(JobApplication.id == r.json()["id"]))
+    assert org == db.scalar(sa.select(sa.func.min(Organization.id)))
 
 
 def test_la_linea_es_de_su_organizacion(db, dos):
@@ -99,6 +102,16 @@ def test_la_linea_es_de_su_organizacion(db, dos):
     with pytest.raises(ValueError, match="misma organización"):
         db.flush()
     db.rollback()
+    db.add(JobApplication(full_name="x", email=f"x{uuid4().hex[:8]}@example.com", organization_id=dos[0]["org"], line_id=linea.id))
+    with pytest.raises(ValueError, match="misma organización"):
+        db.flush()
+    db.rollback()
+
+
+def test_no_se_asigna_un_revisor_de_otra_organizacion(http_client, dos):
+    mia, otra = dos
+    r = http_client.post(f"{RUTA}/{mia['a']}/assign", json={"reviewer_user_id": otra["c"]}, headers=mia["h"])
+    assert r.status_code == 404
 
 
 class _Op:
@@ -129,6 +142,9 @@ def vieja(monkeypatch):
             "CREATE TABLE job_applications (id INTEGER, line_id INTEGER)",
             "CREATE TABLE application_assignments (application_id INTEGER, reviewer_user_id INTEGER)",
             "CREATE TABLE collaborator_profiles (user_id INTEGER, source_application_id INTEGER)",
+            "CREATE TABLE application_notes (application_id INTEGER, author_user_id INTEGER)",
+            "CREATE TABLE application_reviews (application_id INTEGER, reviewer_user_id INTEGER)",
+            "CREATE TABLE application_attachments (application_id INTEGER, uploaded_by_user_id INTEGER)",
             "INSERT INTO organizations VALUES (1), (2)", "INSERT INTO business_lines VALUES (10, 1), (20, 2)",
             "INSERT INTO users VALUES (100, 1), (200, 2)", "INSERT INTO collaborator_profiles VALUES (100, NULL)",
         ):
@@ -140,11 +156,15 @@ def vieja(monkeypatch):
 
 def test_la_migracion_rellena_desde_cada_senal(vieja):
     con, op = vieja
-    con.execute(sa.text("INSERT INTO job_applications VALUES (1, 10), (2, NULL), (3, NULL), (4, 20)"))
+    con.execute(sa.text("INSERT INTO job_applications VALUES (1, 10), (2, NULL), (3, NULL), (4, 20), (5, NULL), (6, NULL), (9, NULL)"))
     con.execute(sa.text("INSERT INTO application_assignments VALUES (2, 200), (4, 200)"))
     con.execute(sa.text("INSERT INTO collaborator_profiles VALUES (100, 3)"))
+    con.execute(sa.text("INSERT INTO application_notes VALUES (5, 200)"))
+    con.execute(sa.text("INSERT INTO application_reviews VALUES (6, 100)"))
+    con.execute(sa.text("INSERT INTO application_attachments VALUES (9, 200)"))
     MIGRACION.upgrade()
-    assert dict(con.execute(sa.text("SELECT id, organization_id FROM job_applications")).all()) == {1: 1, 2: 2, 3: 1, 4: 2}
+    assert dict(con.execute(sa.text("SELECT id, organization_id FROM job_applications")).all()) == {
+        1: 1, 2: 2, 3: 1, 4: 2, 5: 2, 6: 1, 9: 2}
     assert op.hechos == ["alter_column", "create_foreign_key", "create_index"]
     assert op.fk == ("fk_job_applications_organization_id_organizations", "job_applications", "organizations", ["organization_id"], ["id"])
 
@@ -160,6 +180,7 @@ def test_la_migracion_asigna_las_sueltas_si_solo_hay_una_organizacion(vieja):
 @pytest.mark.parametrize("filas", [
     ("INSERT INTO job_applications VALUES (7, NULL)",),
     ("INSERT INTO job_applications VALUES (7, 10)", "INSERT INTO application_assignments VALUES (7, 200)"),
+    ("INSERT INTO job_applications VALUES (7, 10)", "INSERT INTO application_attachments VALUES (7, 200)"),
 ])
 def test_la_migracion_se_detiene_sin_tocar_nada(vieja, filas):
     con, op = vieja

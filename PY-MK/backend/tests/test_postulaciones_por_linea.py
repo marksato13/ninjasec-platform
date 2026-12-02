@@ -62,7 +62,8 @@ def _ve(c, e, quien):
     r = c.get(f"{RUTA}/", headers=e.h[quien])
     assert r.status_code == 200, r.text
     ids = {x["id"] for x in r.json()}
-    return {n for n, i in e.a.items() if i in ids} - {"ajena"}
+    assert e.a["ajena"] not in ids
+    return {n for n, i in e.a.items() if i in ids}
 
 
 def test_cada_admin_ve_las_de_sus_lineas(http_client, e):

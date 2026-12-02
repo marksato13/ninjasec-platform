@@ -1,6 +1,7 @@
 """`job_applications` lleva su propia organización.
 
-Se rellena con la de su línea, la de quien la revisa o la de la cuenta que salió de ella.
+Se rellena con la de su línea y la de cada persona que la tocó: quien la revisa, comenta, evalúa o
+sube un adjunto, y la cuenta que salió de ella.
 No borra ni cambia otro dato, y se detiene sin tocar nada si una postulación señala a dos
 organizaciones, o si no señala a ninguna habiendo más de una. Al revertirla se pierde la
 organización de las que no señalan a ninguna.
@@ -24,6 +25,9 @@ SENALES = (
     "SELECT s.application_id, u.organization_id FROM application_assignments s JOIN users u ON u.id = s.reviewer_user_id",
     "SELECT p.source_application_id, u.organization_id FROM collaborator_profiles p JOIN users u ON u.id = p.user_id "
     "WHERE p.source_application_id IS NOT NULL",
+    "SELECT n.application_id, u.organization_id FROM application_notes n JOIN users u ON u.id = n.author_user_id",
+    "SELECT r.application_id, u.organization_id FROM application_reviews r JOIN users u ON u.id = r.reviewer_user_id",
+    "SELECT f.application_id, u.organization_id FROM application_attachments f JOIN users u ON u.id = f.uploaded_by_user_id",
 )
 
 
@@ -32,7 +36,8 @@ def upgrade() -> None:
     # Antes de comprobar: que nadie cambie una señal entre la comprobación y el relleno.
     if con.dialect.name == "postgresql":
         con.execute(sa.text("LOCK TABLE job_applications IN ACCESS EXCLUSIVE MODE"))
-        con.execute(sa.text("LOCK TABLE business_lines, application_assignments, collaborator_profiles, users IN SHARE MODE"))
+        con.execute(sa.text("LOCK TABLE business_lines, application_assignments, collaborator_profiles, application_notes, "
+                         "application_reviews, application_attachments, users IN SHARE MODE"))
     orgs: dict[int, set[int]] = {i: set() for i in con.execute(sa.text("SELECT id FROM job_applications")).scalars()}
     for consulta in SENALES:
         for ident, org in con.execute(sa.text(consulta)):
