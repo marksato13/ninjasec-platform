@@ -29,6 +29,15 @@ export async function updateProjectType(id: number, payload: { name?: string | n
 export async function getProjectTypeUsage(id: number): Promise<{ in_use_by: number }> { return request<{ in_use_by: number }>(`/project-types/${id}/usage`); }
 
 export async function getProducts(): Promise<ProductItem[]> { return request<ProductItem[]>("/products"); }
+export async function getProductsForManagement(): Promise<ProductItem[]> {
+  return request<ProductItem[]>("/products/manage");
+}
+export async function updateProduct(id: number, payload: { is_active: boolean; confirm_deactivation?: boolean }): Promise<ProductItem> {
+  return request<ProductItem>(`/products/${id}`, { method: "PUT", body: JSON.stringify(payload) });
+}
+export async function getProductUsage(id: number): Promise<{ in_use_by: number }> {
+  return request<{ in_use_by: number }>(`/products/${id}/usage`);
+}
 
 export async function getProjectMembers(projectId: number): Promise<ProjectMemberItem[]> { return request<ProjectMemberItem[]>(`/project-members?project_id=${projectId}`); }
 export async function getAllProjectMembers(): Promise<ProjectMemberItem[]> { return request<ProjectMemberItem[]>("/project-members"); }
