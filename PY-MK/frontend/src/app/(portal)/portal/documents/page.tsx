@@ -18,6 +18,7 @@ import {
   updateProjectDoc,
 } from "@/lib/api";
 import { notifyError, notifySuccess } from "@/lib/alerts";
+import { MarkdownSeguro } from "@/components/ui/markdown-seguro";
 import { Modal } from "@/components/ui/modal";
 import { DecisionDocumento } from "@/components/portal/decision-documento";
 
@@ -339,8 +340,8 @@ export default function PortalDocumentsPage() {
             </div>
           );
         })() : (
-          previewDoc?.preview_md ? (
-            <pre className="doc-preview">{previewDoc.preview_md}</pre>
+          previewDoc?.preview_md?.trim() ? (
+            <MarkdownSeguro markdown={previewDoc.preview_md} />
           ) : (
             <div className="empty-state">Sin URL de acceso para este documento.</div>
           )
