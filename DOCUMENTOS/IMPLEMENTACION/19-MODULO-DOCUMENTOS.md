@@ -54,7 +54,7 @@
 | ~~19-P-01~~ | ~~**Upload real de archivos**~~ | — | ✅ **Resuelto 2026-08-08**: filesystem local persistente (`STORAGE_PATH`, volumen `uploads_data`) con descarga autenticada por FastAPI, aislamiento por organización, validación MIME y límite de 10 MB. `github_url` permanece sin cambios como alternativa válida. Tests E2E en `tests/test_file_storage.py` |
 | 19-P-02 | Versionado de documentos | 🟡 Media | Editar pisa el contenido anterior; no hay historial de versiones |
 | 19-P-03 | Búsqueda de texto completo | 🟡 Media | Solo se filtra por proyecto y estado, no por contenido |
-| 19-P-04 | Render real de Markdown | 🟡 Media | `preview_md` se muestra como texto plano, sin formatear |
+| ~~19-P-04~~ | ~~Render real de Markdown~~ | — | ✅ **Resuelto 2026-12-02**: [`MarkdownSeguro`](../../PY-MK/frontend/src/components/ui/markdown-seguro.tsx) renderiza `preview_md` con elementos React en el control del documento y en el portal, sin dependencias nuevas. El HTML queda como texto; solo se enlazan `http:`, `https:` y `mailto:`. TypeScript y ESLint: salida 0. Prueba aislada del modal con Playwright a 390 px en ambos temas: página de 390 px sin desbordamiento y desplazamiento horizontal dentro del bloque de código. |
 | 19-P-05 | Descarga masiva del dossier del cliente | 🟢 Baja | Un ZIP con todos los documentos `client` sería un buen entregable de cierre |
 | 19-P-06 | Fecha de caducidad documental | 🟢 Baja | Contratos y SLA vencen; nada lo vigila |
 

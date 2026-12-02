@@ -39,6 +39,7 @@ from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field, field_validator
+from pydantic.json_schema import SkipJsonSchema
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -202,7 +203,11 @@ class EnrollIn(BaseModel):
 
 
 class AvanceIn(BaseModel):
-    status: Estado
+    # Opcional: guardar solo horas, evidencia o notas no debe reenviar un estado viejo
+    # (otra pestaña pudo cambiarlo entretanto). Sin status, el estado no se toca.
+    # SkipJsonSchema: el contrato publica el mismo enum, ahora opcional; un anyOf con
+    # null lo leeria el control de OpenAPI como valores de enum eliminados.
+    status: Estado | SkipJsonSchema[None] = None
     hours_spent: int | None = Field(default=None, ge=0, le=1000)
     evidence_url: str | None = Field(default=None, max_length=500)
     notes: str | None = Field(default=None, max_length=2000)
@@ -444,15 +449,35 @@ def marcar_avance(enrollment_id: int, module_id: int, payload: AvanceIn,
     # Una vez validado por un tutor, quien estudia no lo puede desmarcar: la validacion
     # es un juicio de otra persona sobre un contenido concreto. Si cambia, hay que volver
     # a validarlo, no borrarlo en silencio.
-    if fila.status == "validated" and payload.status != "completed":
+    nuevo = payload.status
+    if fila.status == "validated" and nuevo not in (None, "completed"):
         raise HTTPException(status.HTTP_409_CONFLICT,
                             "Este módulo ya fue validado por un tutor; no se puede retroceder.")
     ahora = utcnow()
-    if payload.status != "pending" and fila.started_at is None:
+    # La validacion se dio sobre una evidencia y unas horas concretas. Si quien estudia
+    # cambia cualquiera de las dos, lo validado ya no es lo que hay: vuelve a
+    # «completado» y pide otra validacion. Las notas son suyas y no invalidan nada.
+    revalidar = fila.status == "validated" and any(
+        getattr(payload, campo) is not None and getattr(payload, campo) != getattr(fila, campo)
+        for campo in ("hours_spent", "evidence_url"))
+    if revalidar:
+        nuevo = "completed"
+    if nuevo is not None and nuevo != "pending" and fila.started_at is None:
         fila.started_at = ahora
-    fila.completed_at = ahora if payload.status == "completed" else None
-    if fila.status != "validated":
-        fila.status = payload.status
+    if nuevo is not None and (fila.status != "validated" or revalidar) and nuevo != fila.status:
+        # Solo cambia la fecha de completado si cambia el estado: guardar dos veces
+        # «completado» no la mueve, y un modulo validado que no cambia la conserva.
+        fila.completed_at = ahora if nuevo == "completed" else None
+        fila.status = nuevo
+    elif revalidar:
+        fila.status = "completed"
+    if revalidar:
+        fila.validated_by = None
+        fila.validated_at = None
+        AuditService(db).record(
+            organization_id=user.organization_id, action="revalidation_required",
+            entity_type="study_progress", entity_id=str(fila.id), user_id=user.id,
+        )
     for campo in ("hours_spent", "evidence_url", "notes"):
         valor = getattr(payload, campo)
         if valor is not None:

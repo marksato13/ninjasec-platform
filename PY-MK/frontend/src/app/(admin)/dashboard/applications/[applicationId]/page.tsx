@@ -300,6 +300,10 @@ export default function ApplicationDetailPage() {
         recommendation: reviewRecommendation,
         notes: reviewNotes || null,
       });
+      void queryClient.invalidateQueries({
+        queryKey: [QK.jobApplications()[0]],
+        predicate: ({ queryKey }) => typeof queryKey[1] === "object",
+      });
       await refrescar();
       setReviewNotes("");
       notifySuccess("Revisión registrada", "Quedó en el historial.");

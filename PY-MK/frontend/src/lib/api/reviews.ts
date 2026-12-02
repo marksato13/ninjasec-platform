@@ -28,7 +28,7 @@ export type SecurityReviewDetail = SecurityReviewItem & {
   attachments: ReviewAttachmentItem[];
 };
 
-type ReviewFilters = { client_id?: number; integration_id?: number; status?: string };
+type ReviewFilters = { client_id?: number; integration_id?: number; status?: string; severity?: string };
 
 export async function getSecurityReviews(filters?: ReviewFilters): Promise<SecurityReviewItem[]> {
   return request<SecurityReviewItem[]>(`/security-reviews/${buildQuery({ ...filters })}`);

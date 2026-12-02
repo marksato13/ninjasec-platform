@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { GraduationCap } from "lucide-react";
@@ -104,7 +104,7 @@ function ResumenFormacion({ skills, certifications }: { skills: UserSkillItem[];
   );
 }
 
-export function MiPerfil() {
+export function MiPerfil({ children }: { children?: ReactNode }) {
   const [editOpen, setEditOpen] = useState(false);
   const [pwOpen, setPwOpen] = useState(false);
   const [pwCurrent, setPwCurrent] = useState("");
@@ -201,6 +201,7 @@ export function MiPerfil() {
       </article>
 
       {user && user.role !== "client" && <ResumenFormacion skills={userSkills} certifications={certifications} />}
+      {children}
 
       <Modal isOpen={pwOpen} title="Cambiar contraseña" onClose={() => setPwOpen(false)}>
         <form

@@ -64,6 +64,12 @@ function formatDate(value?: string | null) {
   });
 }
 
+const scoreFormatter = new Intl.NumberFormat("es-ES", {
+  minimumFractionDigits: 1,
+  maximumFractionDigits: 1,
+});
+const reviewCountFormatter = new Intl.NumberFormat("es-ES");
+
 const SIN_USUARIOS: DashboardUser[] = [];
 
 export default function DashboardApplicationsPage() {
@@ -235,6 +241,14 @@ export default function DashboardApplicationsPage() {
                   <div>
                     <span className="card-label">Fecha</span>
                     <span>{formatDate(item.created_at)}</span>
+                  </div>
+                  <div>
+                    <span className="card-label">Puntaje</span>
+                    <span className="tabular-nums">
+                      {item.average_score == null
+                        ? "Sin evaluar"
+                        : `${scoreFormatter.format(item.average_score)} · ${reviewCountFormatter.format(item.review_count)} ${item.review_count === 1 ? "evaluación" : "evaluaciones"}`}
+                    </span>
                   </div>
                 </div>
                 <div className="card-actions">

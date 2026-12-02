@@ -17,6 +17,7 @@ from app.modules.recruitment.schemas.application_review import (
 )
 from app.modules.recruitment.schemas.job_application import (
     JobApplicationCreate,
+    JobApplicationListItem,
     JobApplicationRead,
     JobApplicationUpdate,
 )
@@ -32,6 +33,7 @@ __all__ = [
     "ApplicationReviewCreate",
     "ApplicationReviewRead",
     "JobApplicationCreate",
+    "JobApplicationListItem",
     "JobApplicationRead",
     "JobApplicationUpdate",
 ]
