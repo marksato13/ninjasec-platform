@@ -10,8 +10,10 @@ export type EstadoFase = "done" | "current" | "todo";
 export type TipoAvance = "update" | "milestone" | "phase_change" | "task_done";
 
 export type FaseSeguimiento = {
-  key: FaseClave; label: string; description: string; state: EstadoFase;
+  key: string; label: string; description: string; state: EstadoFase;
   tasks_total: number; tasks_done: number;
+  percent?: number;
+  source?: "linea" | "manual" | "repo";
 };
 export type Ahora = { task_id: number; title: string; person: string; phase: string | null };
 export type Persona = { name: string; role: string | null; open_tasks: number; done_tasks: number; working_now: boolean };
