@@ -7,6 +7,7 @@ import { toggleProjectDoc, updateProjectDoc, type ProjectDocItem } from "@/lib/a
 import { confirmAction, notifyError, notifySuccess } from "@/lib/alerts";
 import { getDocVisibilityLabel } from "@/lib/role-utils";
 import { DecisionDocumento } from "@/components/portal/decision-documento";
+import { MarkdownSeguro } from "@/components/ui/markdown-seguro";
 import { Modal } from "@/components/ui/modal";
 
 /** Lo que el equipo tiene que escribir antes de publicar un documento generado. */
@@ -77,7 +78,7 @@ export function ControlDocumento({ doc, onCambio }: { doc: ProjectDocItem; onCam
       </div>
 
       <Modal isOpen={texto !== null} title={doc.title} onClose={() => setTexto(null)}>
-        {aprobado ? <pre className="doc-preview">{texto}</pre> : (
+        {aprobado ? <MarkdownSeguro markdown={texto ?? ""} /> : (
           <form className="entity-form" onSubmit={(e) => {
             e.preventDefault();
             void hacer(() => updateProjectDoc(doc.id, { preview_md: texto }), "No se pudo guardar el texto", () => {

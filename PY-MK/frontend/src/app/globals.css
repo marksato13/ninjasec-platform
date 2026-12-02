@@ -2056,9 +2056,45 @@ a {
   border: 1px solid var(--line);
   border-radius: 14px;
   padding: 12px;
-  white-space: pre-wrap;
   color: var(--text);
-  font-family: "Segoe UI", sans-serif;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+}
+
+.doc-preview > * + * { margin-block-start: 0.75em; }
+.doc-preview :is(h1, h2, h3) { font-weight: 700; line-height: 1.25; text-wrap: balance; }
+.doc-preview h1 { font-size: 1.5em; }
+.doc-preview h2 { font-size: 1.25em; }
+.doc-preview h3 { font-size: 1.125em; }
+.doc-preview :is(ul, ol) { padding-inline-start: 1.5em; }
+.doc-preview ul { list-style: disc; }
+.doc-preview ol { list-style: decimal; }
+.doc-preview blockquote {
+  border-inline-start: 3px solid var(--primary);
+  padding-inline-start: 0.75em;
+  white-space: pre-line;
+}
+.doc-preview :not(pre) > code {
+  background: var(--bg);
+  border-radius: 4px;
+  padding: 0.1em 0.25em;
+}
+.doc-preview pre {
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-wrap: normal;
+  white-space: pre;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0.75em;
+}
+.doc-preview a { color: inherit; text-decoration: underline; text-underline-offset: 0.15em; }
+.doc-preview a:hover { text-decoration-thickness: 2px; }
+.doc-preview :is(a, pre):focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
 }
 
 .sidebar-button {
