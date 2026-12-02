@@ -291,6 +291,32 @@ def test_las_notas_o_repetir_lo_mismo_no_quitan_la_validacion(db, http_client, c
     assert fila.notes == "Repasé la parte 2"
 
 
+def test_guardar_sin_estado_no_pisa_el_que_cambio_otra_pestana(db, http_client, colab, plan):
+    insc = _inscribir(http_client, colab, plan.id)
+    corto, _ = _modulos(db, plan)
+    _marcar(http_client, colab, insc["id"], corto.id, "in_progress")
+    # Otra pestaña lo completa...
+    _marcar(http_client, colab, insc["id"], corto.id, "completed")
+    # ...y esta, que aún lo cree «en curso», guarda solo una nota sin mandar estado.
+    r = http_client.patch(f"{API}/me/{insc['id']}/modules/{corto.id}", headers=_auth(colab),
+                          json={"notes": "Apunte"})
+    assert r.status_code == 200, r.text
+    fila = db.scalar(select(StudyProgress).where(StudyProgress.module_id == corto.id))
+    db.refresh(fila)
+    assert fila.status == "completed"
+    assert fila.notes == "Apunte"
+
+
+def test_cambiar_la_evidencia_sin_mandar_estado_tambien_pide_revalidar(db, http_client, colab, admin, plan):
+    insc, corto, pid = _validado(db, http_client, colab, admin, plan)
+    r = http_client.patch(f"{API}/me/{insc['id']}/modules/{corto.id}", headers=_auth(colab),
+                          json={"evidence_url": "https://github.com/ejemplo/otra"})
+    assert r.status_code == 200, r.text
+    fila = db.get(StudyProgress, pid)
+    db.refresh(fila)
+    assert fila.status == "completed" and fila.validated_by is None
+
+
 def test_no_se_valida_lo_que_no_esta_completado(db, http_client, colab, admin, plan):
     insc = _inscribir(http_client, colab, plan.id)
     corto, _ = _modulos(db, plan)
