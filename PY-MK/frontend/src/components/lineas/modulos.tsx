@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { type AccesoModulos, getAccesosModulos, type ModuloPersona, setModulosApagados } from "@/lib/api";
@@ -15,7 +16,12 @@ export function ModulosPorPersona() {
   const q = useQuery({ queryKey: QK.moduleAccess(), queryFn: getAccesosModulos });
   return (
     <article className="panel">
-      <div className="panel-head"><h3>A qué módulos entra cada persona</h3></div>
+      <div className="panel-head flex-wrap gap-2">
+        <h3>A qué módulos entra cada persona</h3>
+        <Link className="button button-ghost !min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" href="/dashboard/settings/accesos">
+          Gestionar accesos con niveles
+        </Link>
+      </div>
       <p className="muted-small" style={{ margin: 0 }}>
         Al quitar un módulo, la persona deja de verlo y el servidor rechaza sus datos. En otras pantallas podrá elegir
         clientes, proyectos, servicios o personas por su nombre.

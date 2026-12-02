@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from types import SimpleNamespace
 from uuid import uuid4
 
@@ -252,7 +253,8 @@ def test_audita_solo_si_cambia(db, http_client, e):
     for _ in range(2):
         assert _apagar(http_client, e, AD, "leads", "leads").json()["blocked"] == ["leads"]
     log = db.query(AuditLog).filter_by(organization_id=e.org, action="user.modules_updated").one()
-    assert log.metadata_json == '{"before": [], "after": ["leads"]}'
+    assert json.loads(log.metadata_json) == {"before": [], "after": ["leads"],
+                                             "levels": {"before": {"leads": None}, "after": {"leads": "none"}}}
 
 
 def test_los_permisos_no_impiden_borrar_a_la_persona(db, http_client, e):

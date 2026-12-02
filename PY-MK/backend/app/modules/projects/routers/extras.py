@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
+from app.common import accesos
 from app.common.deps.auth import CurrentUser, require_roles
 from app.common.deps.database import get_db
 from app.common.filtro_lineas import gestiona, limite
@@ -53,12 +54,12 @@ def _compute_recommendations(
     if not requirements:
         return []
 
+    # Sin commit aquí: el borrado y las nuevas van juntas en el commit final.
     db.execute(
         delete(ProjectRecommendation).where(
             ProjectRecommendation.project_id == project.id
         )
     )
-    db.commit()
 
     users = db.scalars(
         select(User).where(
@@ -157,6 +158,9 @@ def list_project_recommendations(
         raise HTTPException(status_code=404, detail="Project not found")
 
     if refresh:
+        # Recalcular reescribe las recomendaciones: con el módulo en solo lectura, no (37-P).
+        if accesos.de_persona(db, current_user).modulos["projects"].level != "write":
+            raise HTTPException(status_code=403, detail="No tienes acceso a este módulo")
         _compute_recommendations(db, project)
 
     results = db.execute(

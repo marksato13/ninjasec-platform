@@ -43,3 +43,4 @@ export * from "./evidence";
 export * from "./work-windows";
 export * from "./work-orders";
 export * from "./workflow-templates";
+export * from "./accesos";

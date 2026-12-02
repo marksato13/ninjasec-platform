@@ -1,0 +1,73 @@
+# Accesos por persona y por línea — contrato (37-P)
+
+## Qué cambia respecto a hoy
+
+Hoy hay tres piezas sueltas: el menú por rol (solo muestra u oculta), apagar un módulo a una persona (todo o nada, `user_module_blocks`) y las familias de línea (Sec / Dev). Se unifican en **un solo cálculo de acceso efectivo**, con niveles y permisos finos:
+
+| Nivel | Qué permite |
+|---|---|
+| `none` | No ve el módulo: ni el menú ni la API (403) |
+| `read` | Ve el módulo, pero el backend rechaza toda escritura (POST/PUT/PATCH/DELETE → 403) |
+| `write` | Lo que su rol permita (como hasta hoy) |
+
+### Cómo se resuelve el nivel de una persona en un módulo (en este orden)
+
+1. **Rol**: `write` si el rol puede usar alguna pantalla del módulo; si no, `none`. Es el techo: nada lo supera.
+2. **Familia de línea**: un módulo Sec o Dev de una familia en la que la persona no trabaja → `none`.
+3. **Política de la línea**: cada línea puede limitar un módulo a `read` o `none` para sus miembros. Si la persona está en varias, gana la más generosa (una línea que no define nada no limita).
+4. **Ajuste personal**: el super_admin puede fijar el nivel de una persona en un módulo. Gana sobre la línea, nunca sobre el rol.
+
+super_admin y cliente no entran en este cálculo: el super_admin lo tiene todo y el cliente usa el portal.
+
+### Permisos finos (capacidades)
+
+Un permiso fino da algo concreto dentro de un módulo, más allá del rol. Primero:
+
+| Código | Etiqueta | Qué da | Por defecto |
+|---|---|---|---|
+| `training.instructor` | Instructor de rutas | Ver el avance del equipo, editar rutas y módulos, asignar rutas, validar avances y atender pedidos de repositorio (`/study/team`, `/study/plans/*` en escritura, `/study/progress/*/validate`, `/study/repository-access`) | admin: sí. Colaborador: no, se le puede dar |
+
+Se puede conceder o retirar por persona (ajuste personal). Requiere que el módulo esté al menos en `read`.
+
+## API (prefijo `/api/v1`)
+
+Todo lo de gestión es solo para `super_admin`. Cada cambio queda en auditoría (`user.access_updated`, `line.access_updated`).
+
+### `GET /module-access/matrix` → `MatrizAccesos`
+
+```ts
+type Nivel = "none" | "read" | "write";
+type Origen = "role" | "family" | "line" | "user";
+
+interface MatrizAccesos {
+  levels: Nivel[];                         // ["none","read","write"]
+  modules: { code: string; label: string; group: string; family: "sec" | "dev" | null; roles: string[] }[];
+  capabilities: { code: string; label: string; description: string; module: string; roles: string[] }[];
+  lines: { id: number; name: string; family: string | null; policies: Record<string, Nivel> }[];
+  users: {
+    user_id: number; full_name: string; email: string; role_code: string; is_active: boolean;
+    line_ids: number[];
+    modules: Record<string, { level: Nivel; source: Origen; override: Nivel | null }>;
+    capabilities: Record<string, { granted: boolean; source: "role" | "user"; override: boolean | null }>;
+  }[];
+}
+```
+
+### `PUT /module-access/{user_id}/levels`
+
+Cuerpo `{ modules?: Record<string, Nivel | null>, capabilities?: Record<string, boolean | null> }`. `null` quita el ajuste personal (vuelve a mandar rol y línea). Solo lo enviado cambia. Devuelve la fila de `users` actualizada. 404 si la persona es de otra organización; 422 si el módulo o el permiso no existe, si la persona es super_admin o cliente, o si el nivel supera lo que permite su rol.
+
+### `PUT /module-access/lines/{line_id}`
+
+Cuerpo `{ policies: Record<string, "read" | "none" | null> }`. `null` quita el límite. Devuelve la línea actualizada. 404 si la línea es de otra organización.
+
+### `GET /module-access/me` (cualquier usuario del panel)
+
+```ts
+interface MiAcceso { role: string; modules: Record<string, Nivel>; menus: Record<string, Nivel>; capabilities: string[] }
+// menus: ruta del menú ("/dashboard/leads") → nivel del módulo al que pertenece
+```
+
+Para que el frontend oculte lo que no se puede usar. El backend lo impide igualmente.
+
+Las rutas antiguas (`GET /module-access`, `PUT /module-access/{user_id}` con `blocked`) siguen funcionando: `blocked` equivale a `none`.

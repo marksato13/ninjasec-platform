@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 
+import { AvisoSoloLectura } from "@/components/dashboard/aviso-solo-lectura";
 import { DashboardGuard } from "@/components/dashboard/dashboard-guard";
 import { RutaPermitida } from "@/components/dashboard/ruta-permitida";
 import { Sidebar } from "@/components/dashboard/sidebar";
@@ -48,7 +49,10 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
         <section className="workspace">
           <Topbar user={topbarUser} onMenuClick={handleMenuClick} />
           <div className="workspace-content">
-            <RutaPermitida>{children}</RutaPermitida>
+            <RutaPermitida>
+              <AvisoSoloLectura />
+              {children}
+            </RutaPermitida>
           </div>
         </section>
       </main>

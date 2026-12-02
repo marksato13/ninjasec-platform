@@ -61,7 +61,7 @@ def _tiene_datos(db: Session, user_id: int) -> bool:
     borrarían en cascada.
     """
     for tabla in Base.metadata.tables.values():
-        if tabla.name in ("user_lines", "user_module_blocks", "password_links"):
+        if tabla.name in ("user_lines", "user_module_blocks", "user_capabilities", "password_links"):
             continue  # es un permiso, no un dato: se va con el usuario
         for columna in tabla.columns:
             if any(fk.column.table.name == "users" for fk in columna.foreign_keys):
