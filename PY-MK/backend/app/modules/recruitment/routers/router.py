@@ -39,6 +39,7 @@ from app.modules.recruitment.schemas import (
     ApplicationReviewCreate,
     ApplicationReviewRead,
     JobApplicationCreate,
+    JobApplicationListItem,
     JobApplicationRead,
     JobApplicationUpdate,
 )
@@ -107,7 +108,7 @@ def _record_audit_log(
     )
 
 
-@router.get("/", response_model=list[JobApplicationRead])
+@router.get("/", response_model=list[JobApplicationListItem])
 def list_job_applications(
     status_filter: JobApplicationStatus | None = Query(default=None, alias="status"),
     desired_role: str | None = Query(default=None),
@@ -122,7 +123,7 @@ def list_job_applications(
         )
     ),
     db: Session = Depends(get_db),
-) -> list[JobApplicationRead]:
+) -> list[JobApplicationListItem]:
     if current_user.role == RoleCode.COLLABORATOR.value:
         stmt = (
             select(JobApplication)
@@ -159,7 +160,31 @@ def list_job_applications(
             JobApplication.created_at <= datetime.combine(date_to, time.max)
         )
 
-    return [JobApplicationRead.model_validate(item) for item in db.scalars(stmt).all()]
+    review_summary = (
+        select(
+            ApplicationReview.application_id,
+            func.count(ApplicationReview.id).label("review_count"),
+            func.round(func.avg(ApplicationReview.score), 1).label("average_score"),
+        )
+        .join(User, User.id == ApplicationReview.reviewer_user_id)
+        .where(User.organization_id == current_user.organization_id)
+        .group_by(ApplicationReview.application_id)
+        .subquery()
+    )
+    stmt = stmt.outerjoin(
+        review_summary, review_summary.c.application_id == JobApplication.id
+    ).add_columns(
+        func.coalesce(review_summary.c.review_count, 0),
+        review_summary.c.average_score,
+    )
+    return [
+        JobApplicationListItem(
+            **JobApplicationRead.model_validate(application).model_dump(),
+            review_count=review_count,
+            average_score=average_score,
+        )
+        for application, review_count, average_score in db.execute(stmt)
+    ]
 
 
 # 15-P-05 — Unico endpoint sin autenticacion de toda la API.
