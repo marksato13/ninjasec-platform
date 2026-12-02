@@ -64,7 +64,7 @@
 | ~~15-P-03~~ | ~~Puntaje agregado por postulación~~ | — | ✅ El listado devuelve `review_count` y `average_score` en una sola consulta. El agregado excluye revisores de otra organización y la tarjeta muestra el resumen o «Sin evaluar». Evidencia en `modules/recruitment/routers/router.py`, `applications/page.tsx` y `tests/test_application_review_summary.py` (0, 1 y 3 evaluaciones y aislamiento). |
 | 15-P-04 | Notificación por correo al candidato | 🟢 Baja | Los cambios de estado no notifican a nadie |
 | ~~15-P-05~~ | ~~**Rate limiting en el endpoint público**~~ | — | ✅ **Resuelto 2026-08-06**: `app/common/rate_limit.py` — ventana deslizante en memoria, 5 postulaciones/hora por IP, respeta `X-Forwarded-For`. ⚠️ Es por proceso: con varios workers o réplicas hay que migrarlo a Redis o a Caddy. Tests en `tests/test_public_application_rate_limit.py` (4) |
-| 15-P-06 | Vista de detalle con timeline | 🟡 Media | El endpoint `/timeline` existe pero no hay UI que lo consuma |
+| ~~15-P-06~~ | ~~Vista de detalle con timeline~~ | ✅ **Implementado** | El listado enlaza a la ficha (`PY-MK/frontend/src/app/(admin)/dashboard/applications/page.tsx:255`). La ficha consulta `/timeline` y muestra los eventos en «Historial» (`PY-MK/frontend/src/app/(admin)/dashboard/applications/[applicationId]/page.tsx:37-44,117-126,706-723`; `PY-MK/frontend/src/lib/api/recruitment.ts:22`). Commits `75aaf60` y `0ce1618`; build en `.github/workflows/ci.yml:57-88`. |
 | ~~15-P-07~~ | ~~**Nadie se entera de una postulación nueva**~~ | — | ✅ **Resuelto 2026-11-20**: mismo criterio que `08-P-06`. `POST /job-applications/` avisa con nombre, email, puesto y resumen. No confundir con `15-P-04`, que es notificar **al candidato** y sigue abierto |
 
 ### Verificación local de 15-P-03

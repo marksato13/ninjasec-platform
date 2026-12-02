@@ -75,7 +75,7 @@ Los seis huecos de integridad y aislamiento. **63 tests pasan** (26 previos + 37
 
 | ID | Pendiente | Qué bloquea |
 |---|---|---|
-| `19-P-01` | Sin storage de archivos | Bloquea `10-P-05`, `15-P-02`, `21-P-05` — **3 pendientes más, una sola decisión** |
+| `19-P-01` | Sin storage de archivos | Bloqueo registrado: `10-P-05`, `15-P-02`, ~~21-P-05~~ (adjunto de certificación implementado en `fbb8ef2`) |
 | `20-P-05` | Umbrales hardcodeados | Bloquea `18-P-02` |
 | `20-P-01` / `20-P-02` | UI de catálogos | Los endpoints ya existen; falta conectarlos |
 | G-01 / G-02 | Alembic no es la fuente de verdad del esquema | Ver sección 5 · **bloqueante de FASE 2.8** |
@@ -84,32 +84,32 @@ Los seis huecos de integridad y aislamiento. **63 tests pasan** (26 previos + 37
 
 ## 4. Pendientes abiertos por módulo
 
-### Módulos 01-14 — 7 abiertos, ninguno crítico
+### Módulos 01-14 — inventario de la Tanda 0 con cierres verificados
 
 | ID | Pendiente | Naturaleza |
 |---|---|---|
 | `02-P-04` | Deep-link `?severity=X` en revisiones | UX menor |
 | `02-P-05` | WebSocket en vez de polling 60s | Sin caso de uso todavía |
 | `05-P-05` | Filtro por sede en el portal | Backend listo, falta UI |
-| `06-P-05` | PDF desde el listado | UX menor |
+| ~~06-P-05~~ | ~~PDF desde el listado~~ | ✅ Acción «PDF» por revisión (`4068533`); evidencia en [Revisiones](06-MODULO-REVISIONES.md) |
 | `08-P-02` | Drag & drop real en el Kanban | **Requiere dependencia nueva** (`@dnd-kit`) |
 | `09-P-05` | `lastRun` server-side | Hoy en `localStorage`, o sea por dispositivo |
 | `10-P-05` | Upload de imagen | **Bloqueado por el storage** (`19-P-01`) |
 
-> El README llamaba a estos módulos "cerrados". Están **operativos**, que no es lo mismo: quedan 7 cabos sueltos, todos de baja consecuencia.
+> El README llamaba a estos módulos "cerrados". Están **operativos**, que no es lo mismo: esta sección conserva el inventario original y señala los cierres verificados en esta revisión.
 
-### Módulos 15-22 — 43 abiertos, 9 de prioridad alta
+### Módulos 15-22 — inventario de la Tanda 0 con cierres verificados
 
 | Módulo | 🔴 Alta | 🟡 Media | 🟢 Baja |
 |---|:---:|:---:|:---:|
-| 15 Postulaciones | `15-P-01` | `15-P-02` `15-P-03` `15-P-06` | `15-P-04` |
+| 15 Postulaciones | `15-P-01` | `15-P-02` `15-P-03` [~~15-P-06~~](15-MODULO-POSTULACIONES.md) | `15-P-04` |
 | 16 Auditoría | `16-P-01` | `16-P-02` `16-P-03` `16-P-04` `16-P-06` | `16-P-05` |
 | 17 Aprobaciones | — | `17-P-03` | `17-P-06` |
 | 18 Alertas | `18-P-02` `18-P-04` | `18-P-01` `18-P-03` `18-P-06` `18-P-07` | `18-P-05` |
 | 19 Documentos | `19-P-01` | `19-P-02` `19-P-03` `19-P-04` | `19-P-05` `19-P-06` |
 | 20 Configuración | `20-P-01` `20-P-02` `20-P-05` `20-P-11` | `20-P-03` ~~`20-P-04`~~ `20-P-10` | — |
-| 21 Skills / certs | — | `21-P-03` `21-P-04` `21-P-05` | `21-P-06` `21-P-07` |
-| 22 Tareas portal | `22-P-01` | `22-P-02` `22-P-04` | `22-P-03` `22-P-05` |
+| 21 Skills / certs | — | ~~`21-P-03`~~ [~~21-P-04~~](21-MODULO-SKILLS-CERTIFICACIONES.md) [~~21-P-05~~](21-MODULO-SKILLS-CERTIFICACIONES.md) | `21-P-06` ~~`21-P-07`~~ |
+| 22 Tareas portal | `22-P-01` | [~~22-P-02~~](22-MODULO-TAREAS-PORTAL.md) `22-P-04` | ~~`22-P-03`~~ `22-P-05` |
 
 ---
 
@@ -134,7 +134,7 @@ Cosas que no pertenecen a un módulo pero condicionan a todos.
 
 | Decisión | Desbloquea | Recomendación |
 |---|---|---|
-| Storage de archivos | `10-P-05` · `15-P-02` · `19-P-01` · `21-P-05` | Una sola decisión, 4 pendientes |
+| Storage de archivos | `10-P-05` · `15-P-02` · `19-P-01` · [~~21-P-05~~](21-MODULO-SKILLS-CERTIFICACIONES.md) | El adjunto de certificación ya está implementado (`fbb8ef2`) |
 | Librería de diagramación | `23-P1` · `27-P3` | **React Flow** (`@xyflow/react`) — se amortiza en dos módulos |
 | Editor ArchiMate propio vs. importar de Archi | `27-P3` | **Importar** — ahorra ~3 sesiones |
 | ¿Se retoma FASE 2.6 del lab? | `30-P7` | El lab es el mejor entorno de pruebas del módulo 30 |
