@@ -15,6 +15,7 @@ from app.db.models.enums import RoleCode
 from app.modules.auth.schemas import CurrentUser
 
 ASIGNABLES = (RoleCode.ADMIN, RoleCode.COLLABORATOR)
+SIN_ACCESO = "No tienes acceso a este módulo"
 _LEE = ("GET", "HEAD", "OPTIONS")
 
 
@@ -26,7 +27,7 @@ def apagados(db: Session, user: CurrentUser) -> frozenset[str]:
     if user.role not in accesos.AJUSTABLES:
         return frozenset()
     return frozenset(c for c, n in accesos.de_persona(db, user).modulos.items()
-                     if n.level == "none" and (n.source in ("user", "line") or n.override == "none"))
+                     if n.override == "none" or n.linea == "none" or (n.level == "none" and n.source in ("user", "line")))
 
 
 def de_otra_linea(familias: frozenset[str]) -> frozenset[str]:
@@ -51,14 +52,15 @@ def exigir(db: Session, user: CurrentUser, request: Request) -> None:
         return
     n = accesos.de_persona(db, user).modulos[modulo]
     escribe = request.method not in _LEE
-    # Apagado a mano: nada, ni leer. Vale también si su rol no usa las pantallas del módulo.
-    if n.override == "none":
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "No tienes acceso a este módulo")
-    # Lo de otra familia se puede leer: los datos de sus clientes ya salen filtrados y otras pantallas los consultan.
-    if n.level == "none" and n.source == "family" and not escribe:
-        return
-    # El techo del rol ya lo impone `require_roles` en cada ruta, con su propio error.
-    if n.level == "none" and n.source == "role":
+    # Apagado a mano o por su línea: nada, ni leer. Vale también si su rol no usa las pantallas del módulo.
+    if n.override == "none" or n.linea == "none":
+        raise HTTPException(status.HTTP_403_FORBIDDEN, SIN_ACCESO)
+    if n.level == "none" and n.source in ("family", "role"):
+        # Otra familia: se lee (los datos ya salen filtrados y otras pantallas los consultan), no se escribe.
+        # Rol: hay rutas que el rol abre por su cuenta (p. ej. un colaborador asignado a una postulación);
+        # las decide `require_roles`, pero una línea en solo lectura también las limita.
+        if escribe and (n.source == "family" or n.linea != "write"):
+            raise HTTPException(status.HTTP_403_FORBIDDEN, SIN_ACCESO)
         return
     if n.level == "none" or (escribe and n.level != "write"):
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "No tienes acceso a este módulo")
+        raise HTTPException(status.HTTP_403_FORBIDDEN, SIN_ACCESO)

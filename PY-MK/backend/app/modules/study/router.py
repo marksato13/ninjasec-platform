@@ -678,6 +678,9 @@ def responder_pedido(request_id: int, payload: PedidoRespuesta, user: CurrentUse
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Pedido no encontrado")
     if x.status != "pendiente":
         raise HTTPException(status.HTTP_409_CONFLICT, "Ese pedido ya fue respondido")
+    # Un instructor no se aprueba a sí mismo: lo responde otro.
+    if x.user_id == user.id and user.role != RoleCode.SUPER_ADMIN.value:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Tu propio pedido lo responde otro instructor")
     x.status, x.resolved_by, x.resolved_at = payload.status, user.id, utcnow()
     AuditService(db).record(
         organization_id=user.organization_id, action=f"study_repository_access.{payload.status}",

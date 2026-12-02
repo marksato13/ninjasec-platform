@@ -40,6 +40,10 @@ def _escribe(c, e, rol):
     return c.post(f"{API}/clients/", json={}, headers=e.h[rol]).status_code
 
 
+def _ns(n):
+    return (n.level, n.source)
+
+
 # ----------------------------------------------------------------- cálculo puro
 
 
@@ -47,11 +51,11 @@ def test_orden_rol_familia_linea_persona():
     d = accesos.Datos({1: None, 2: None}, {1: {"clients": "read"}, 2: {"clients": "none"}})
     admin = "admin"
     # Una línea limita; con dos, gana la más generosa; sin políticas, el rol.
-    assert accesos.calcular(admin, {2}, {}, d)["clients"] == accesos.Nivel("none", "line")
-    assert accesos.calcular(admin, {1, 2}, {}, d)["clients"] == accesos.Nivel("read", "line")
-    assert accesos.calcular(admin, set(), {}, d)["clients"] == accesos.Nivel("write", "role")
+    assert _ns(accesos.calcular(admin, {2}, {}, d)["clients"]) == ("none", "line")
+    assert _ns(accesos.calcular(admin, {1, 2}, {}, d)["clients"]) == ("read", "line")
+    assert _ns(accesos.calcular(admin, set(), {}, d)["clients"]) == ("write", "role")
     # El ajuste personal gana a la línea, pero no pasa del techo del rol.
-    assert accesos.calcular(admin, {2}, {"clients": "write"}, d)["clients"] == accesos.Nivel("write", "user", "write")
+    assert _ns(accesos.calcular(admin, {2}, {"clients": "write"}, d)["clients"]) == ("write", "user")
     assert accesos.calcular("collaborator", set(), {"leads": "write"}, d)["leads"].level == "none"
     # Al super_admin y al cliente no se les calcula nada.
     assert set(n.level for n in accesos.calcular("super_admin", set(), {"clients": "none"}, d).values()) == {"write"}
@@ -195,3 +199,45 @@ def test_la_ruta_antigua_no_pisa_los_niveles(http_client, e):
     assert fila["modules"]["clients"]["level"] == "read" and fila["modules"]["leads"]["level"] == "none"
     viejo = http_client.get(f"{API}/module-access", headers=e.h[SA]).json()
     assert next(u for u in viejo["users"] if u["user_id"] == e.u[AD])["blocked"] == ["leads"]
+
+
+# ------------------------------------------------ hallazgos de la revisión (Kaito)
+
+
+def test_recalcular_recomendaciones_exige_escritura(http_client, e):
+    url = f"{API}/project-recommendations?project_id={e.p}"
+    _niveles(http_client, e, AD, modules={"projects": "read"})
+    assert http_client.get(url, headers=e.h[AD]).status_code == 200
+    assert http_client.get(url + "&refresh=true", headers=e.h[AD]).status_code == 403
+    _niveles(http_client, e, AD, modules={"projects": None})
+    assert http_client.get(url + "&refresh=true", headers=e.h[AD]).status_code == 200
+
+
+def test_sin_acceso_de_linea_cierra_lo_de_otra_familia(http_client, db, e):
+    dev = BusinessLine(organization_id=e.org, code=f"d{uuid4().hex[:6]}", name="Dev", family="dev")
+    sec = BusinessLine(organization_id=e.org, code=f"s{uuid4().hex[:6]}", name="Sec", family="sec")
+    db.add_all([dev, sec])
+    db.flush()
+    db.add(UserLine(user_id=e.u[AD], line_id=dev.id))
+    db.commit()
+    # Fuera de su familia: leer sí (como hasta ahora), escribir no.
+    assert http_client.get(f"{API}/risks/", headers=e.h[AD]).status_code == 200
+    http_client.put(f"{API}/module-access/lines/{dev.id}", json={"policies": {"risks": "none"}}, headers=e.h[SA])
+    r = http_client.get(f"{API}/risks/", headers=e.h[AD])
+    assert r.status_code == 403 and r.json()["detail"] == "No tienes acceso a este módulo"
+
+
+def test_la_linea_limita_lo_que_el_rol_abre_por_su_cuenta(http_client, db, e):
+    # Postulaciones no es un módulo del colaborador, pero el rol abre alguna ruta suya.
+    sin = http_client.get(f"{API}/job-applications/", headers=e.h[CO])
+    assert sin.status_code == 200
+    linea = _linea(db, e, CO)
+    http_client.put(f"{API}/module-access/lines/{linea}", json={"policies": {"applications": "none"}}, headers=e.h[SA])
+    r = http_client.get(f"{API}/job-applications/", headers=e.h[CO])
+    assert r.status_code == 403 and r.json()["detail"] == "No tienes acceso a este módulo"
+
+
+def test_una_sesion_sin_acceso_no_se_vuelve_anonima(http_client, e):
+    _niveles(http_client, e, AD, modules={"leads": "none"})
+    r = http_client.post(f"{API}/leads/", json={}, headers=e.h[AD])
+    assert r.status_code == 403 and r.json()["detail"] == "No tienes acceso a este módulo"

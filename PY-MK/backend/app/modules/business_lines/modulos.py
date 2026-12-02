@@ -145,11 +145,14 @@ def guardar(
     previos = {c for c, n in _ajustes(db, [user_id]).get(user_id, {}).items() if n == "none"}
     cambios: dict[str, str | None] = {c: "none" for c in ahora}
     cambios.update({c: None for c in previos - ahora})
-    antes, _ = _fijar_niveles(db, user_id, cambios)
+    antes, despues = _fijar_niveles(db, user_id, cambios)
     if antes:
+        accesos.olvidar(db)
+        # `levels` deja ver qué nivel tenía cada módulo antes (un `read` pasado a `none`, por ejemplo).
         AuditService(db).record(
             user.organization_id, "user.modules_updated", "users", str(user_id), user.id,
-            metadata_json=json.dumps({"before": sorted(previos), "after": sorted(ahora)}))
+            metadata_json=json.dumps({"before": sorted(previos), "after": sorted(ahora),
+                                      "levels": {"before": antes, "after": despues}}, sort_keys=True))
     return _persona(db, persona, ahora)
 
 
@@ -324,6 +327,7 @@ def ajustar_persona(
             db.get(UserCapability, (user_id, code)).granted = si
         else:
             db.add(UserCapability(user_id=user_id, capability=code, granted=si))
+    accesos.olvidar(db)
     if antes or p_antes:
         # AuditService hace el commit: el cambio y su registro van juntos.
         AuditService(db).record(
@@ -359,6 +363,7 @@ def ajustar_linea(
         else:
             db.add(LineModulePolicy(line_id=line_id, module=code, level=lvl))
         actuales[code] = lvl
+    accesos.olvidar(db)
     if antes:
         AuditService(db).record(
             user.organization_id, "line.access_updated", "business_lines", str(line_id), user.id,

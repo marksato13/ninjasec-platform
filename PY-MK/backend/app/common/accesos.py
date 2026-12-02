@@ -47,6 +47,9 @@ class Nivel:
     level: str
     source: str  # role | family | line | user
     override: str | None = None
+    # Lo que permiten sus líneas, sea cual sea el origen del nivel. `exigir` lo aplica también a lo que
+    # el rol abre por su cuenta y a lo de otra familia (37-P).
+    linea: str = "write"
 
 
 @dataclass
@@ -90,18 +93,18 @@ def calcular(rol: str, suyas: set[int], ajustes: dict[str, str], d: Datos) -> di
     for m in MODULOS:
         tope = techo(rol, m.code)
         propio = ajustes.get(m.code)
+        # Una línea que no dice nada no limita; con varias, gana la más generosa.
+        por_linea = max((d.politicas.get(x, {}).get(m.code, "write") for x in lineas),
+                        key=_ORDEN.__getitem__, default="write")
         if tope == "none":
-            out[m.code] = Nivel("none", "role", propio)
+            out[m.code] = Nivel("none", "role", propio, por_linea)
         elif m.familia and m.familia not in fam:
-            out[m.code] = Nivel("none", "family", propio)
+            out[m.code] = Nivel("none", "family", propio, por_linea)
         elif propio is not None:
-            out[m.code] = Nivel(menor(propio, tope), "user", propio)
+            out[m.code] = Nivel(menor(propio, tope), "user", propio, por_linea)
         else:
-            # Una línea que no dice nada no limita; con varias, gana la más generosa.
-            por_linea = max((d.politicas.get(x, {}).get(m.code, "write") for x in lineas),
-                            key=_ORDEN.__getitem__, default="write")
             nivel = menor(por_linea, tope)
-            out[m.code] = Nivel(nivel, "line" if nivel != tope else "role")
+            out[m.code] = Nivel(nivel, "line" if nivel != tope else "role", None, por_linea)
     return out
 
 
@@ -134,7 +137,20 @@ class Acceso:
 
 
 def de_persona(db: Session, user) -> Acceso:
-    """`user`: id, organization_id y role."""
+    """`user`: id, organization_id y role. Se calcula una vez por sesión (una petición)."""
+    cache = db.info.setdefault("accesos", {})
+    clave = (user.id, user.role)
+    if clave not in cache:
+        cache[clave] = _calcular_persona(db, user)
+    return cache[clave]
+
+
+def olvidar(db: Session) -> None:
+    """Tras cambiar accesos en esta sesión."""
+    db.info.pop("accesos", None)
+
+
+def _calcular_persona(db: Session, user) -> Acceso:
     if user.role in AJUSTABLES:
         d = datos(db, user.organization_id)
         suyas = set(db.scalars(select(UserLine.line_id).where(UserLine.user_id == user.id)))
