@@ -32,7 +32,7 @@
 | 9 | **Sin endpoint de escritura ni borrado** | ✅ | Verificado: el router solo expone `GET` |
 | 10 | Filtro por `entity_type` / `entity_id` | ✅ | `router.py` query params |
 | 10.1 | Export PDF/XLSX del audit log | ✅ | `GET /audit-logs/export?format=pdf|xlsx` |
-| 10.2 | Export aplica filtros activos | ✅ | `action`, `entity_type`, `entity_id` |
+| 10.2 | Export aplica filtros activos | ✅ | `action`, `entity_type`, `entity_id`, `date_from`, `date_to`, `user_id` |
 | 10.3 | Política de volumen definida | ✅ | Límite server-side de 5.000 eventos más recientes; header `X-Export-Limit: 5000` |
 
 ### Frontend
@@ -63,8 +63,8 @@
 | # | Pendiente | Prioridad | Detalle |
 |---|-----------|-----------|---------|
 | ~~16-P-01~~ | ~~Exportar a PDF/XLSX~~ | ✅ **Implementado** | Export disponible en PDF y XLSX, con filtros aplicados, límite documentado de 5.000 eventos y pruebas reproducibles de archivos válidos, filtros, volumen alto y cero resultados |
-| 16-P-02 | Filtro por rango de fechas en la UI | 🟡 Media | Un auditor pide "todo lo del trimestre", no "todo" |
-| 16-P-03 | Filtro por usuario autor | 🟡 Media | Clave para investigar una cuenta concreta |
+| ~~16-P-02~~ | ~~Filtro por rango de fechas en la UI~~ | ✅ **Implementado** | «Desde» y «Hasta» en la URL, en el listado y en PDF/XLSX. Días completos e inclusivos; un rango invertido muestra un aviso y bloquea listado y exportación. Véase la evidencia de 16-P-02 y 16-P-03. |
+| ~~16-P-03~~ | ~~Filtro por usuario autor~~ | ✅ **Implementado** | «Autor» ofrece «Todos» y los usuarios de `getUsers()` por nombre. `user_id` se conserva en la URL y se aplica en listado y PDF/XLSX dentro de la organización. Véase la evidencia de 16-P-02 y 16-P-03. |
 | 16-P-04 | Paginación server-side | 🟡 Media | Con 86 registros seed va bien; a 50.000 la página se cae |
 | 16-P-05 | Sello de integridad (hash encadenado) | 🟢 Baja | Un `previous_hash` por fila haría detectable cualquier manipulación directa en DB. Valor alto para ISO 27001 A.8.15 |
 | 16-P-06 | Registro de IP y user-agent | 🟡 Media | Hoy se sabe quién y qué, no desde dónde |
@@ -109,6 +109,8 @@ Los exports aceptan y aplican los mismos filtros que la UI mantiene activos:
 | Acción | `action` | Coincidencia exacta contra `AuditLog.action` |
 | Tipo de entidad | `entity_type` | Coincidencia exacta contra `AuditLog.entity_type` |
 | ID de entidad | `entity_id` | Coincidencia exacta contra `AuditLog.entity_id` |
+| Desde / Hasta | `date_from`, `date_to` | Días completos, ambos extremos inclusive; cada extremo es opcional |
+| Autor | `user_id` | Coincidencia exacta contra `AuditLog.user_id` dentro de la organización |
 
 La UI envía solo filtros no vacíos desde `exportAuditLogs(format, filters)`. Los botones `Exportar PDF` y `Exportar XLSX` quedan deshabilitados mientras se genera el archivo para evitar descargas duplicadas.
 
@@ -169,6 +171,15 @@ cd PY-MK/frontend
 npm ci
 NEXT_PUBLIC_API_URL=/api/v1 npm run build
 ```
+
+---
+
+## Evidencia de 16-P-02 y 16-P-03
+
+- UI: `PY-MK/frontend/src/app/(admin)/dashboard/audit/page.tsx`. Los filtros se leen de la URL, conservan el enlace por `entity_id` y se eliminan con «Limpiar filtros» sin borrar otros parámetros.
+- Cliente: `PY-MK/frontend/src/lib/api/audit.ts`. `getAuditLogs()` envía fecha y autor para filtrar antes del límite del listado; `exportAuditLogs()` los combina con acción, entidad e ID para ambos formatos.
+- Navegador local con API simulada: enlace profundo, parámetros del listado y de ambas descargas, rango invertido sin petición de auditoría, rango del mismo día y limpieza de filtros. A 390 px, una columna y ancho de documento de 390 px.
+- Prueba de servidor: `PY-MK/backend/tests/test_audit_filtros_fecha_autor.py` cubre días inclusivos, rechazo del rango invertido, filtro por autor, aislamiento por organización y aceptación de filtros por XLSX. La ejecución local se detuvo al cargar `conftest.py`: `AssertionError: Status code 204 must not have a response body` en el router de repositorios de proyectos.
 
 ---
 

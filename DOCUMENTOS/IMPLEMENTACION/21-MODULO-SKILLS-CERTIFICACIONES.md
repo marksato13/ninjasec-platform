@@ -76,6 +76,24 @@
 
 ---
 
+## Avance de rutas de formación
+
+| # | Requisito | Estado | Evidencia |
+|---|-----------|--------|-----------|
+| ~~21-P-10~~ | Consultar y editar el avance propio, revisar el avance del equipo y validar módulos | ✅ Implementado | `study-progress.tsx` se integra en Formación → Rutas y en Mi perfil del portal. La vista de equipo se monta solo para administradores. |
+
+- ✅ `node node_modules/typescript/bin/tsc --noEmit -p .`. Código 0, sin salida.
+- ✅ `node node_modules/eslint/bin/eslint.js src/components/formacion src/lib/api/study.ts src/lib/query-keys.ts --max-warnings=0`. Código 0, sin salida.
+- ✅ Comprobación del esquema con datos sintéticos. Salida: `Límites de horas, evidencia, notas y estados verificados.`
+- ❌ La carga local en Playwright devolvió `500 Internal Server Error`. Next.js informó `ENOENT` para `.next/dev/required-server-files.json` después de que el arranque normal fallara con `spawn EPERM`.
+- ⏭️ El recorrido con datos sintéticos a 390 px quedó sin ejecutar. La herramienta de Playwright para preparar los datos exigió una aprobación indisponible.
+- Al cambiar las horas o la evidencia de un módulo validado, el servidor lo devuelve a `completed`, limpia `validated_by` y `validated_at`, y registra `revalidation_required` en auditoría. Las notas conservan la validación. La interfaz pide confirmación antes de guardar y recarga el estado devuelto por la API.
+- La cobertura de revalidación está en `tests/test_formacion.py::test_cambiar_la_evidencia_de_lo_validado_pide_validarlo_otra_vez` y las pruebas siguientes, que cubren horas, notas y guardado sin enviar `status`.
+- ✅ Revisión del PR #283. `node node_modules/typescript/bin/tsc --noEmit -p .` y `node node_modules/eslint/bin/eslint.js src/components/formacion src/components/perfil src/components/ui/modal.tsx src/lib/api/study.ts --max-warnings=0`. Ambos terminaron con código 0 y sin salida.
+- ✅ Comprobación de la caché con TanStack Query y datos sintéticos. Salida: `403 con datos previos, expulsión de equipo y detalle, y reintento autorizado verificados.`
+
+---
+
 ## ✅ Riesgo cerrado — 2026-08-06
 
 **`21-P-02` tenía consecuencia externa.** Si el directorio mostraba "CCNA — verificado" con una certificación caducada en 2024, se presentaba información falsa a un cliente.

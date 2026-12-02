@@ -1,6 +1,10 @@
 import { request, buildQuery } from "./client";
 
 export type JobApplicationItem = { id: number; full_name: string; email: string; status: string; desired_role?: string | null; phone?: string | null; skills_summary?: string | null; cv_url?: string | null; portfolio_url?: string | null; source?: string | null; line_id?: number | null; created_at?: string | null };
+export type JobApplicationListItem = JobApplicationItem & {
+  review_count: number;
+  average_score: number | null;
+};
 export type ApplicationAssignmentItem = { id: number; application_id: number; reviewer_user_id: number; assigned_by_user_id: number; role?: string | null; assigned_at?: string | null };
 export type ApplicationReviewItem = { id: number; application_id: number; reviewer_user_id: number; score: number; recommendation: string; notes?: string | null; created_at?: string | null };
 export type ApplicationNoteItem = { id: number; application_id: number; author_user_id: number; note: string; visibility: string; created_at?: string | null };
@@ -8,7 +12,7 @@ export type ApplicationAttachmentItem = { id: number; application_id: number; fi
 export type ApplicationEventItem = { id: number; application_id: number; event_type: string; payload_json?: string | null; created_at?: string | null };
 export type JobApplicationFilters = { status?: string; desired_role?: string; reviewer_id?: number; date_from?: string; date_to?: string };
 
-export async function getJobApplications(filters?: JobApplicationFilters): Promise<JobApplicationItem[]> { return request<JobApplicationItem[]>(`/job-applications/${buildQuery({ ...filters })}`); }
+export async function getJobApplications(filters?: JobApplicationFilters): Promise<JobApplicationListItem[]> { return request<JobApplicationListItem[]>(`/job-applications/${buildQuery({ ...filters })}`); }
 export async function getJobApplication(id: number): Promise<JobApplicationItem> { return request<JobApplicationItem>(`/job-applications/${id}`); }
 export async function updateJobApplicationStatus(id: number, status: string): Promise<JobApplicationItem> { return request<JobApplicationItem>(`/job-applications/${id}`, { method: "PATCH", body: JSON.stringify({ status }) }); }
 export async function assignJobApplicationReviewer(id: number, payload: { reviewer_user_id: number; role?: string | null }): Promise<ApplicationAssignmentItem> { return request<ApplicationAssignmentItem>(`/job-applications/${id}/assign`, { method: "POST", body: JSON.stringify(payload) }); }
