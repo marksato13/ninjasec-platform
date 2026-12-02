@@ -354,6 +354,7 @@
 
 .buscar {
   width: min(100%, 280px);
+  min-height: 44px;
 }
 
 .grupo {
@@ -388,6 +389,10 @@
 
 .logo {
   display: flex;
+  width: 100%;
+  height: 100%;
+  min-height: 44px;
+  text-align: start;
   align-items: center;
   gap: 10px;
   min-width: 0;
@@ -418,21 +423,279 @@
   color: var(--muted);
 }
 
-/* Solo con puntero real: en táctil el hover se queda pegado tras el toque. */
-@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-  .logo {
-    transition:
-      transform 160ms var(--ease-out, ease-out),
-      border-color 160ms var(--ease-out, ease-out);
-  }
-  .logo:hover {
-    transform: translateY(-1px);
-    border-color: var(--line-active);
-  }
-}
-
 @media (max-width: 420px) {
   .logos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   /* En móvil el logo va arriba: el nombre gana todo el ancho de la celda. */
   .logo { flex-direction: column; align-items: flex-start; padding: 10px; gap: 6px; font-size: 0.8rem; }
+}
+
+.lineChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lineFilter,
+.detailButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--row);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.lineFilter {
+  border-radius: 999px;
+}
+
+.lineFilter[aria-pressed="true"] {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  box-shadow: inset 0 0 0 1px var(--primary);
+}
+
+.drawerBackdrop:global(.modal-backdrop) {
+  place-items: stretch end;
+  padding: 0;
+  backdrop-filter: none;
+}
+
+.drawerBackdrop > :global(.modal) {
+  --drawer-x: 100%;
+  --drawer-y: 0%;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 0;
+  width: min(100%, 34rem);
+  height: 100%;
+  max-height: none;
+  overflow: hidden;
+  padding: 0;
+  border-block: 0;
+  border-inline-end: 0;
+  border-radius: 20px 0 0 20px;
+  background: var(--panel-strong);
+  color: var(--text);
+}
+
+.drawerBackdrop :global(.modal-header),
+.drawerBackdrop :global(.modal-body) {
+  padding-inline: max(20px, env(safe-area-inset-left)) max(20px, env(safe-area-inset-right));
+}
+
+.drawerBackdrop :global(.modal-header) {
+  padding-block: max(12px, env(safe-area-inset-top)) 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.drawerBackdrop :global(.modal-header button) {
+  min-width: 44px;
+  min-height: 44px;
+  color: var(--text);
+}
+
+.drawerBackdrop :global(.modal-body) {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-block: 16px max(20px, env(safe-area-inset-bottom));
+  scroll-padding-block: 12px;
+}
+
+.drawerTitle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 1.25rem;
+  text-wrap: balance;
+}
+
+.drawerMeta,
+.detailSection,
+.detailList,
+.aiResource {
+  display: grid;
+  gap: 8px;
+}
+
+.detailSection {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+
+.detailSection .detailSection {
+  padding-top: 12px;
+}
+
+.drawerMeta p,
+.detailSection :is(p, h4, h5, ul, pre) {
+  margin: 0;
+}
+
+.detailSection :is(h4, h5) {
+  color: var(--text);
+  font-size: 1rem;
+  text-wrap: balance;
+}
+
+.detailList {
+  padding: 0;
+  list-style: none;
+}
+
+.detailRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+
+.detailLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-height: 44px;
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.detailLink svg,
+.drawerTitle > :first-child {
+  flex-shrink: 0;
+}
+
+.detailBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  width: fit-content;
+  padding: 3px 8px;
+  border: 1px solid var(--badge-accent, var(--line));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--badge-accent, var(--text)) 9%, transparent);
+  color: var(--text);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.skillBadge { --badge-accent: var(--primary); }
+.mcpBadge { --badge-accent: var(--success); }
+.pluginBadge { --badge-accent: var(--warning); }
+
+.aiResource {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--row);
+}
+
+.command {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  gap: 8px;
+}
+
+.command pre {
+  flex: 1 1 12rem;
+  min-width: 0;
+  padding: 10px;
+  border-radius: 8px;
+  background: var(--panel-strong);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.ruta[tabindex="-1"] {
+  scroll-margin-top: 24px;
+}
+
+:is(.logo, .lineFilter, .detailButton, .detailLink),
+.drawerBackdrop :global(.modal-header button) {
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: var(--primary-soft);
+}
+
+:is(.logo, .lineFilter, .detailButton, .detailLink, .ruta[tabindex="-1"]):focus-visible,
+.drawerBackdrop :global(.modal-header button:focus-visible) {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :is(.logo, .lineFilter, .detailButton):hover {
+    border-color: var(--primary);
+    background: var(--row-hover);
+  }
+
+  .detailLink:hover {
+    text-decoration-thickness: 2px;
+  }
+}
+
+@media (max-width: 640px) {
+  .drawerBackdrop:global(.modal-backdrop) {
+    place-items: end stretch;
+  }
+
+  .drawerBackdrop > :global(.modal) {
+    --drawer-x: 0%;
+    --drawer-y: 100%;
+    width: 100%;
+    height: 100dvh;
+    border: 0;
+    border-radius: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .drawerBackdrop > :global(.modal) {
+    animation: drawer-enter 240ms cubic-bezier(0.32, 0.72, 0, 1);
+  }
+
+  :is(.logo, .lineFilter, .detailButton),
+  .drawerBackdrop :global(.modal-header button) {
+    transition: transform 150ms cubic-bezier(0.32, 0.72, 0, 1);
+  }
+
+  :is(.logo, .lineFilter, .detailButton):active,
+  .drawerBackdrop :global(.modal-header button:active) {
+    transform: scale(0.97);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drawerBackdrop :global(.modal-header button) {
+    animation: none;
+    transition: none;
+    transform: none;
+  }
+}
+
+@keyframes drawer-enter {
+  from {
+    transform: translate(var(--drawer-x), var(--drawer-y));
+    opacity: 0;
+  }
+
+  to {
+    transform: translate(0, 0);
+    opacity: 1;
+  }
 }
