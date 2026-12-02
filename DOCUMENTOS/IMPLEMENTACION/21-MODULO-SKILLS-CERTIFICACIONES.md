@@ -58,7 +58,7 @@
 | 21-P-04 | Certificaciones del equipo en el portal cliente | 🟡 Media | Argumento comercial desaprovechado: el cliente no ve que su auditor está certificado |
 | 21-P-05 | Adjuntar el certificado (PDF) | 🟡 Media | Hay `url` de validación pero no archivo. Depende del storage de `19-P-01` |
 | 21-P-06 | Niveles normalizados | 🟢 Baja | `level` es texto libre → "avanzado", "Avanzado", "senior" conviven sin criterio |
-| 21-P-07 | Matriz de capacidades del equipo | 🟢 Baja | Vista skill × colaborador para detectar puntos únicos de falla |
+| ~~21-P-07~~ | ~~Matriz de capacidades del equipo~~ | — | ✅ **Resuelto 2026-12-02**. En Formación → Equipo, la vista Por skill usa la matriz ya cargada para mostrar una columna por persona, contar las validaciones y ordenar los puntos únicos primero. [Evidencia](#matriz-por-skill) |
 | 21-P-08 | **Niveles del colaborador** | 🟡 Media | 5 niveles en Formación. Suma solo lo validado por otra persona; el ascenso lo decide un admin. Backend `modules/growth`, reglas en `app/core/niveles.py`, migración `20261207_01`. Tests en `tests/test_niveles_del_colaborador.py` |
 
 ---
@@ -70,6 +70,13 @@
 - ✅ Pasó `node node_modules/eslint/bin/eslint.js "src/app/(admin)/dashboard/collaborators" src/lib/api --max-warnings=0` desde `PY-MK/frontend`. Código 0, sin salida.
 - ✅ Pasó la prueba del componente con Playwright y perfiles sintéticos. Salida: `390 px | scrollWidth=390 | controles ≥44×44 px | etiquetas visibles | opciones ordenadas, intersección, retirada, foco, limpieza y nombres en tarjeta y tabla verificados.`
 - ❌ Falló `python -B -m pytest -q -p no:cacheprovider tests/test_colaboradores_skills.py` con `PYTHONPATH=.` desde `PY-MK/backend`. La prueba del contrato de `GET /collaborators/` cubre nombre, skills aprobadas y aislamiento por organización. La importación de `app/modules/projects/routers/repositories.py` detuvo la ejecución antes de la colección con `AssertionError: Status code 204 must not have a response body`.
+
+## Matriz por skill
+
+- ✅ Pasó `node node_modules/typescript/bin/tsc --noEmit -p .` en `PY-MK/frontend`. Código 0, sin salida.
+- ✅ Pasó `node node_modules/eslint/bin/eslint.js src/components/formacion --max-warnings=0` en `PY-MK/frontend`. Código 0, sin salida.
+- ✅ Pasó la comprobación del componente con datos sintéticos. Salida `Selector, marcas, conteos sin duplicados, orden y estado vacío verificados.`
+- ✅ Pasó la comprobación de la tabla renderizada con siete colaboradores sintéticos en Playwright. Salida `390 px: scroll interno, columna fija y página sin desborde.`
 
 ---
 
