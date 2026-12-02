@@ -195,7 +195,7 @@ def _build_inventory_summary(
     dev_stmt = (
         select(Device)
         .join(Integration, Device.integration_id == Integration.id)
-        .where(Integration.organization_id == user.organization_id)
+        .where(Device.organization_id == user.organization_id, Integration.organization_id == user.organization_id)
     )
     dev_stmt = limitar(dev_stmt, user, Integration.client_id)
     if client_id:

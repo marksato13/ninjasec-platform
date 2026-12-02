@@ -55,8 +55,17 @@ class Project(Base):
     area = relationship("Area", back_populates="projects")
     service = relationship("Service")
     product = relationship("Product", back_populates="projects")
+    line = relationship("BusinessLine", lazy="selectin", viewonly=True)
     members = relationship("ProjectMember", back_populates="project")
     docs = relationship("ProjectDoc", back_populates="project")
     requirements = relationship("ProjectRequirement", back_populates="project")
     recommendations = relationship("ProjectRecommendation", back_populates="project")
     tasks = relationship("ProjectTask", back_populates="project")
+
+    @property
+    def line_name(self) -> str | None:
+        return self.line.name if self.line else None
+
+    @property
+    def line_family(self) -> str | None:
+        return self.line.family if self.line else None

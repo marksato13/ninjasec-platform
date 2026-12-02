@@ -1,5 +1,7 @@
 "use client";
 
+import { ConMarca } from "./marca-icono";
+
 import { Check, Search } from "lucide-react";
 import { useId, useMemo, useState } from "react";
 
@@ -65,7 +67,7 @@ export function ChipPicker({ label, options, selected, onToggle, emptyText = "Si
             >
               {on ? <Check size={13} strokeWidth={2.4} aria-hidden="true" /> : null}
               {option.code ? <span className="chip__code">{option.code}</span> : null}
-              <span>{option.name}</span>
+              <ConMarca nombre={option.name} size={13} />
             </button>
           );
         })}

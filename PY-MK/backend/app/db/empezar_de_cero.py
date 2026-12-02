@@ -30,22 +30,23 @@ SE_CONSERVAN = frozenset({
     "doc_types", "nav_visibility", "organization_alert_thresholds", "study_plans", "study_modules",
     "compliance_frameworks", "compliance_controls", "hardening_rules", "threats", "vulnerabilities", "netdoctor_issues",
     "catalog_devices", "catalog_device_links", "catalog_device_summaries", "cve_inventory_cache", "ip_reputation_cache",
+    "workflow_template_versions", "workflow_template_steps", "line_module_policies",
 })
 
 # Se vacían. La prueba exige que toda tabla nueva entre en una de las dos listas.
 SE_VACIAN = frozenset({
-    "acceptance_cases", "application_assignments", "application_attachments", "application_events", "application_notes",
+    "acceptance_case_requirements", "acceptance_cases", "application_assignments", "application_attachments", "application_events", "application_notes",
     "application_reviews", "architecture_elements", "architecture_models", "architecture_relationships", "audit_logs",
     "audits", "client_contacts", "client_lines", "client_control_status", "client_profiles", "client_services", "client_sites",
     "client_system_deployments", "client_system_environments", "client_systems", "clients", "collaborator_profiles",
     "collection_snapshots", "device_configs", "device_connections", "devices", "integrations", "job_applications",
-    "leads", "level_changes", "payment_milestones", "project_devices", "project_docs", "project_members",
-    "project_recommendations", "project_requirements", "project_tasks", "project_updates", "projects", "quote_items",
+    "leads", "level_changes", "password_links", "payment_milestones", "project_devices", "project_docs", "project_evidence", "project_ideas", "project_links", "project_members",
+    "project_phases", "project_plan_steps", "project_plans", "project_recommendations", "project_repositories", "repository_access_requests", "project_requirements", "project_tasks", "project_updates", "projects", "quote_items",
     "quotes", "report_runs", "reports", "requirement_items", "requirement_versions", "review_attachments",
     "review_checklist_items", "review_findings", "review_recommendations", "risk_assets", "risk_threats",
     "risk_vulnerabilities", "risks", "security_reviews", "service_requests", "solution_leads", "solution_projects",
-    "solutions", "study_enrollments", "study_progress", "support_ticket_events", "support_tickets", "task_reviews",
-    "ticket_links", "user_certifications", "user_lines", "user_skills", "work_events", "work_orders", "work_requests",
+    "solutions", "study_enrollments", "study_progress", "study_repo_access_requests", "support_ticket_events", "support_tickets", "task_reviews",
+    "ticket_links", "user_certifications", "user_lines", "user_module_blocks", "user_capabilities", "user_skills", "work_events", "work_order_projects", "work_orders", "work_requests",
     "work_windows",
 })
 

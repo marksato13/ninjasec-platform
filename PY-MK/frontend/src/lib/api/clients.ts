@@ -4,6 +4,8 @@ export type DashboardClient = {
   id: number;
   organization_id?: number;
   company_name: string;
+  legal_name?: string | null;
+  tax_id?: string | null;
   commercial_status: string;
   sector?: string | null;
   size?: string | null;

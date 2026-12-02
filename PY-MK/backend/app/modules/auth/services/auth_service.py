@@ -79,7 +79,7 @@ class AuthService:
         return user
 
     def build_login_response(self, user: User) -> dict[str, object]:
-        token = create_access_token(user.email, extra={"role": user.role_code.value})
+        token = create_access_token(user.email, extra={"role": user.role_code.value, "tv": user.token_version})
         redirect_to = (
             "/dashboard"
             if user.role_code in {RoleCode.SUPER_ADMIN, RoleCode.ADMIN}

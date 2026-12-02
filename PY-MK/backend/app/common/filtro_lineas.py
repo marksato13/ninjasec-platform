@@ -8,6 +8,7 @@ relaciones. Una ruta nueva nace filtrada.
     admin con todas las líneas activas   todo, también lo que no tiene línea
     admin con algunas                    lo de esas líneas; varias se suman
     admin con ninguna                    nada
+    admin asignado a un proyecto         además, ese proyecto
     organización sin líneas activas      no se filtra
 
 A colaboradores y clientes no les afecta: los limita `alcance.py`.
@@ -29,21 +30,29 @@ from app.db.models.client import Client
 from app.db.models.enums import RoleCode
 from app.db.models.lead import Lead
 from app.db.models.project import Project
+from app.db.models.project_idea import ProjectIdea
 from app.db.models.service import Service
 from app.db.models.support_ticket import SupportTicket
 from app.db.models.work_order import WorkRequest
 
 # Tienen línea propia.
-CON_LINEA = frozenset({"projects", "leads", "work_requests", "support_tickets"})
+CON_LINEA = frozenset({"projects", "project_ideas", "leads", "work_requests", "support_tickets", "job_applications"})
 
 # Se ven si se ve aquello a lo que apuntan.
 POR_PADRE: dict[str, tuple[str, str]] = {
     "acceptance_cases": ("project_id", "projects"),
+    "acceptance_case_requirements": ("case_id", "acceptance_cases"),
     "payment_milestones": ("project_id", "projects"),
     "project_devices": ("project_id", "projects"),
     "project_docs": ("project_id", "projects"),
+    "project_evidence": ("project_id", "projects"),
     "project_members": ("project_id", "projects"),
+    "project_plans": ("project_id", "projects"),
+    "project_plan_steps": ("plan_id", "project_plans"),
     "project_recommendations": ("project_id", "projects"),
+    "project_repositories": ("project_id", "projects"),
+    "repository_access_requests": ("project_id", "projects"),
+    "project_phases": ("project_id", "projects"),
     "project_requirements": ("project_id", "projects"),
     "project_tasks": ("project_id", "projects"),
     "project_updates": ("project_id", "projects"),
@@ -57,6 +66,11 @@ POR_PADRE: dict[str, tuple[str, str]] = {
     "work_orders": ("quote_id", "quotes"),
     "support_ticket_events": ("ticket_id", "support_tickets"),
     "ticket_links": ("ticket_id", "support_tickets"),
+    "application_assignments": ("application_id", "job_applications"),
+    "application_attachments": ("application_id", "job_applications"),
+    "application_events": ("application_id", "job_applications"),
+    "application_notes": ("application_id", "job_applications"),
+    "application_reviews": ("application_id", "job_applications"),
     "client_contacts": ("client_id", "clients"),
     "client_sites": ("client_id", "clients"),
     "client_system_deployments": ("system_id", "client_systems"),
@@ -90,29 +104,28 @@ _SEC = frozenset({
 
 # De una persona: se ven si se ve a la persona.
 POR_PERSONA = frozenset({
-    "collaborator_profiles", "level_changes", "study_enrollments", "task_reviews", "user_certifications", "user_skills",
+    "collaborator_profiles", "level_changes", "study_enrollments", "study_repo_access_requests", "task_reviews", "user_certifications", "user_skills",
 })
 
 # Con regla escrita en `condicion`.
 ESPECIALES = frozenset({
     "clients", "client_systems", "client_services", "service_requests", "devices", "work_events", "audit_logs",
-    "study_progress", "risk_threats", "risk_vulnerabilities",
+    "study_progress", "risk_threats", "risk_vulnerabilities", "project_links",
+    "work_order_projects",
 })
 
 # Sin línea: solo para quien lo ve todo.
-SOLO_TODO = frozenset({
-    "job_applications", "application_assignments", "application_attachments", "application_events",
-    "application_notes", "application_reviews",
-})
+SOLO_TODO: frozenset[str] = frozenset()
 
 # Catálogos, configuración y lo que hace falta para autenticar. `client_profiles` va aquí
 # porque «usuarios sin empresa» se calcula por ausencia: filtrarla ofrecería los de otra línea.
 LIBRES = frozenset({
-    "organizations", "roles", "users", "user_lines", "client_lines", "client_profiles", "business_lines", "areas",
+    "organizations", "roles", "users", "user_lines", "user_module_blocks", "line_module_policies", "user_capabilities", "password_links", "client_lines", "client_profiles", "business_lines", "areas",
     "project_types", "products", "services", "skills", "doc_types", "nav_visibility", "organization_alert_thresholds",
     "study_plans", "study_modules", "compliance_frameworks", "compliance_controls", "hardening_rules", "threats",
     "vulnerabilities", "netdoctor_issues", "catalog_devices", "catalog_device_links", "catalog_device_summaries",
     "cve_inventory_cache", "ip_reputation_cache", "solutions",
+    "workflow_template_versions", "workflow_template_steps",
 })
 
 _T = Base.metadata.tables
@@ -154,6 +167,11 @@ class Limite:
         c = (lambda n: getattr(clase, n)) if clase is not None else (lambda n: _T[tabla].c[n])
         if tabla in _SEC and not self.sec:
             return c("id").in_(select(_T[tabla].c.id).where(false()))
+        if tabla == "projects":
+            # También los que tiene asignados, sean de la línea que sean. No abre su cliente: ver `_clientes`.
+            m = _T["project_members"]
+            return or_(c("line_id").in_(self.lineas),
+                       c("id").in_(select(m.c.project_id).where(m.c.user_id == self.user_id)))
         if tabla in CON_LINEA:
             return c("line_id").in_(self.lineas)
         if tabla in POR_PADRE:
@@ -179,6 +197,10 @@ class Limite:
         if tabla == "work_events":
             return or_(c("request_id").in_(self._ids("work_requests")), c("quote_id").in_(self._ids("quotes")),
                        c("work_order_id").in_(self._ids("work_orders")))
+        if tabla == "project_links":
+            return and_(c("from_project_id").in_(self._ids("projects")), c("to_project_id").in_(self._ids("projects")))
+        if tabla == "work_order_projects":
+            return and_(c("work_order_id").in_(self._ids("work_orders")), c("project_id").in_(self._ids("projects")))
         if tabla == "audit_logs":
             return c("user_id") == self.user_id
         if tabla == "study_progress":
@@ -196,10 +218,30 @@ def limite(db: Session) -> Limite | None:
     return db.info.get("limite_lineas")
 
 
+def gestiona(db: Session, proyecto: Project) -> bool:
+    """Quien lleva su línea. El asignado de otra línea lo ve y lo edita, pero no gestiona su equipo ni lo borra."""
+    lim = limite(db)
+    return lim is None or proyecto.line_id in lim.lineas
+
+
 def solo_personas(db: Session, stmt: Select, columna) -> Select:
     """Deja en la consulta solo a las personas que ve quien llama."""
     lim = limite(db)
     return stmt if lim is None else stmt.where(columna.in_(lim.personas()))
+
+
+def familias_de(db: Session, user) -> frozenset[str]:
+    """Familias (sec, dev) en las que trabaja. Un admin con todas las líneas, o quien no es admin, en las dos."""
+    ambas = frozenset({"sec", "dev"})
+    if user.role != RoleCode.ADMIN.value:
+        return ambas
+    activas = dict(db.execute(select(BusinessLine.id, BusinessLine.family).where(
+        BusinessLine.organization_id == user.organization_id, BusinessLine.is_active.is_(True))).all())
+    suyas = set(db.scalars(select(UserLine.line_id).where(UserLine.user_id == user.id))) & set(activas)
+    if suyas == set(activas):
+        return ambas
+    # Una línea sin familia sirve a las dos.
+    return frozenset(f for x in suyas for f in ((activas[x],) if activas[x] else ambas))
 
 
 def limite_de(db: Session, user) -> Limite | None:
@@ -254,9 +296,9 @@ def _poner_linea(db: Session, _contexto, _instancias) -> None:
     lim = limite(db)
     with db.no_autoflush:
         for obj in list(db.new):
-            if lim and not lim.lineas and isinstance(obj, (Client, Project, Lead, WorkRequest, SupportTicket)):
+            if lim and not lim.lineas and isinstance(obj, (Client, Project, ProjectIdea, Lead, WorkRequest, SupportTicket)):
                 raise HTTPException(status.HTTP_403_FORBIDDEN, "No tienes ninguna línea asignada.")
-            if isinstance(obj, (Project, Lead, WorkRequest, SupportTicket)) and obj.line_id is None:
+            if isinstance(obj, (Project, ProjectIdea, Lead, WorkRequest, SupportTicket)) and obj.line_id is None:
                 obj.line_id = _linea_para(db, obj, lim)
         if lim:
             db.info["clientes_nuevos"] = [o for o in db.new if isinstance(o, Client)]

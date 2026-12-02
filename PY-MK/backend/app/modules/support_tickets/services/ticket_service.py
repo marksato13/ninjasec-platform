@@ -195,7 +195,7 @@ class TicketService:
         if payload.device_id is not None:
             dev = self.db.get(Device, payload.device_id)
             integ = self.db.get(Integration, dev.integration_id) if dev and dev.integration_id else None
-            if integ is None or integ.organization_id != org or integ.client_id not in (None, cid):
+            if integ is None or dev.organization_id != org or integ.organization_id != org or integ.client_id not in (None, cid):
                 raise HTTPException(status_code=404, detail="Device not found")
         if payload.review_id is not None:
             rev = self.db.get(SecurityReview, payload.review_id)

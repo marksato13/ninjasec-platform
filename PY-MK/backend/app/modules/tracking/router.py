@@ -5,6 +5,9 @@
     POST  /tracking/projects/{id}/updates      publicar un avance             (equipo)
     PUT   /tracking/projects/{id}/devices      fijar los equipos del proyecto (equipo)
     PATCH /tracking/tasks/{id}/phase           a que fase pertenece una tarea (equipo)
+    GET   /tracking/projects/{id}/phases       etapas del proyecto, para editarlas (admin)
+    PUT   /tracking/projects/{id}/phases       nombre, peso, si aplica y % de cada etapa (admin)
+    POST  /tracking/projects/{id}/phases/sync-github  % de cada etapa desde los hitos de GitHub (admin)
 
 ## Quien ve que
 
@@ -19,7 +22,10 @@ exista. Esa regla es la que impide que un cliente descubra el proyecto de otro.
 
 from __future__ import annotations
 
+import json
 from datetime import datetime
+
+import httpx
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -29,6 +35,7 @@ from sqlalchemy.orm import Session
 
 from app.common.deps.auth import CurrentUser, get_current_user
 from app.common.deps.database import get_db
+from app.core.time_utils import utcnow
 from app.core import fases
 from app.db.models.client_profile import ClientProfile
 from app.db.models.client_site import ClientSite
@@ -38,9 +45,12 @@ from app.db.models.project import Project
 from app.db.models.project_member import ProjectMember
 from app.db.models.project_task import ProjectTask
 from app.db.models.project_tracking import ProjectDevice, ProjectUpdate
-from app.db.models.service import Service
 from app.db.models.user import User
 from app.modules.audit.services.audit_service import AuditService
+from app.db.models.project_phase import ProjectPhase
+from app.db.models.project_repository import ProjectRepository
+from app.modules.projects import etapas, github_sync
+from app.modules.projects.routers.plan import plan_aprobado
 
 router = APIRouter(prefix="/tracking", tags=["tracking"])
 
@@ -60,6 +70,34 @@ class FaseOut(BaseModel):
     state: Literal["done", "current", "todo"]
     tasks_total: int
     tasks_done: int
+    percent: int
+    source: etapas.Origen
+    weight: int
+
+
+class EtapaOut(BaseModel):
+    """Una etapa tal como la configura un admin: todas, aunque no apliquen."""
+
+    key: str
+    label: str
+    description: str | None
+    default_label: str
+    default_description: str
+    enabled: bool
+    weight: int
+    percent: int | None
+    repo_percent: int | None
+    repo_synced_at: datetime | None
+
+
+class EtapaIn(BaseModel):
+    key: str
+    label: str = Field(min_length=2, max_length=60)
+    description: str | None = Field(default=None, max_length=200)
+    enabled: bool = True
+    weight: int = Field(default=1, ge=0, le=10)
+    # None = que lo calcule el sistema (o lo lea del repositorio).
+    percent: int | None = Field(default=None, ge=0, le=100)
 
 
 class AhoraOut(BaseModel):
@@ -191,8 +229,7 @@ def _gestionar(db: Session, user: CurrentUser, project_id: int) -> Project:
 
 
 def _linea(db: Session, p: Project) -> Literal["dev", "infra"]:
-    cat = db.scalar(select(Service.category).where(Service.id == p.service_id)) if p.service_id else None
-    return fases.linea_de(cat)
+    return etapas.linea(db, p)
 
 
 def _equipo_out(d: Device) -> EquipoOut:
@@ -208,16 +245,28 @@ def construir_vista(db: Session, p: Project, puede_gestionar: bool) -> VistaOut:
     completado = p.status == ProjectStatus.COMPLETED
     i_actual = fases.indice(p.phase)
 
+    propias = etapas.filas(db, p.id)
     lista_fases: list[FaseOut] = []
     for i, clave in enumerate(fases.CLAVES):
         rotulo, desc = fases.ROTULOS[linea][clave]
+        f = propias.get(clave)
+        if f is not None and not f.enabled and clave != p.phase:
+            continue  # Esta etapa no aplica a este proyecto (salvo que el plan lo haya llevado ahí).
         estado = "done" if (completado or i < i_actual) else ("current" if i == i_actual else "todo")
         de_fase = [t for t in tareas if t.phase == clave]
+        hechas_fase = sum(1 for t in de_fase if t.status == ProjectTaskStatus.DONE)
+        pct, origen = etapas.porcentaje(f, estado, hechas_fase, len(de_fase))
         lista_fases.append(FaseOut(
-            key=clave, label=rotulo, description=desc, state=estado,
-            tasks_total=len(de_fase),
-            tasks_done=sum(1 for t in de_fase if t.status == ProjectTaskStatus.DONE),
+            key=clave, label=f.label if f else rotulo, description=(f.description if f else None) or desc,
+            state=estado, tasks_total=len(de_fase), tasks_done=hechas_fase,
+            percent=100 if completado else pct, source=origen, weight=f.weight if f else 1,
         ))
+    peso = sum(x.weight for x in lista_fases)
+    # Con etapas propias el avance total pondera las etapas; sin ellas, cuenta tareas como antes.
+    if propias and peso:
+        avance_total = round(sum(x.percent * x.weight for x in lista_fases) / peso)
+    else:
+        avance_total = round(100 * len(hechas) / len(tareas)) if tareas else 0
 
     nombres = {u.id: u for u in db.scalars(select(User).where(
         User.id.in_({t.assigned_user_id for t in tareas} | set(db.scalars(
@@ -244,7 +293,8 @@ def construir_vista(db: Session, p: Project, puede_gestionar: bool) -> VistaOut:
             working_now=m.user_id in en_curso))
 
     ids_eq = list(db.scalars(select(ProjectDevice.device_id).where(ProjectDevice.project_id == p.id)).all())
-    equipos = [_equipo_out(d) for d in db.scalars(select(Device).where(Device.id.in_(ids_eq))).all()] if ids_eq else []
+    equipos = [_equipo_out(d) for d in db.scalars(select(Device).where(
+        Device.id.in_(ids_eq), Device.organization_id == p.organization_id)).all()] if ids_eq else []
 
     q = select(ProjectUpdate).where(ProjectUpdate.project_id == p.id)
     if not puede_gestionar:
@@ -260,7 +310,8 @@ def construir_vista(db: Session, p: Project, puede_gestionar: bool) -> VistaOut:
         ids_sedes = list(db.scalars(select(ClientSite.id).where(ClientSite.client_id == p.client_id)).all())
         if ids_sedes:
             candidatos = [CandidatoOut(**_equipo_out(d).model_dump(), linked=d.id in ids_eq)
-                          for d in db.scalars(select(Device).where(Device.site_id.in_(ids_sedes))).all()]
+                          for d in db.scalars(select(Device).where(
+                              Device.site_id.in_(ids_sedes), Device.organization_id == p.organization_id)).all()]
         else:
             candidatos = []
 
@@ -270,7 +321,7 @@ def construir_vista(db: Session, p: Project, puede_gestionar: bool) -> VistaOut:
         phase=p.phase, paused=p.status == ProjectStatus.PAUSED,
         start_date=p.start_date.isoformat() if p.start_date else None,
         end_date=p.end_date.isoformat() if p.end_date else None,
-        progress_percent=round(100 * len(hechas) / len(tareas)) if tareas else 0,
+        progress_percent=avance_total,
         tasks_total=len(tareas), tasks_done=len(hechas),
         phases=lista_fases, now=ahora, next_up=proximas, team=equipo, devices=equipos,
         updates=[AvanceOut(id=a.id, kind=a.kind, phase=a.phase, title=a.title, body=a.body,
@@ -300,9 +351,16 @@ def cambiar_fase(project_id: int, payload: FaseIn, user: CurrentUser = Depends(g
     if not fases.es_valida(payload.phase):
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY,
                             f"Fase desconocida. Las validas son: {', '.join(fases.CLAVES)}.")
+    if not etapas.activa(db, p, payload.phase):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Esa etapa no aplica a este proyecto")
+    # Mismo bloqueo que el plan: si alguien lo aprueba a la vez, se espera y se vuelve a mirar.
+    db.execute(select(Project.id).where(Project.id == p.id).with_for_update())
+    db.refresh(p)
     if payload.phase != p.phase:
+        if plan_aprobado(db, p.id):
+            raise HTTPException(status.HTTP_409_CONFLICT, "La fase la lleva el plan: cierra o reabre sus pasos")
         anterior, p.phase = p.phase, payload.phase
-        rotulo = fases.ROTULOS[_linea(db, p)][payload.phase][0]
+        rotulo = etapas.rotulo(db, p, payload.phase)
         db.add(ProjectUpdate(
             organization_id=p.organization_id, project_id=p.id, author_user_id=user.id,
             kind="phase_change", phase=payload.phase, title=f"Pasamos a: {rotulo}",
@@ -313,6 +371,137 @@ def cambiar_fase(project_id: int, payload: FaseIn, user: CurrentUser = Depends(g
             metadata_json=f'{{"de": "{anterior}", "a": "{payload.phase}"}}')
         db.commit()
     return construir_vista(db, p, True)
+
+
+def _etapas_out(db: Session, p: Project) -> list[EtapaOut]:
+    linea, propias = _linea(db, p), etapas.filas(db, p.id)
+    salida = []
+    for clave in fases.CLAVES:
+        rotulo, desc = fases.ROTULOS[linea][clave]
+        f = propias.get(clave)
+        salida.append(EtapaOut(
+            key=clave, label=f.label if f else rotulo, description=f.description if f else None,
+            default_label=rotulo, default_description=desc,
+            enabled=f.enabled if f else True, weight=f.weight if f else 1,
+            percent=f.percent if f else None, repo_percent=f.repo_percent if f else None,
+            repo_synced_at=f.repo_synced_at if f else None))
+    return salida
+
+
+def _admin_del_proyecto(db: Session, user: CurrentUser, project_id: int) -> Project:
+    p, _ = _cargar(db, user, project_id)
+    if user.role not in _ADMINS:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Insufficient permissions")
+    return p
+
+
+@router.get("/projects/{project_id}/phases", response_model=list[EtapaOut])
+def ver_etapas(project_id: int, user: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)):
+    return _etapas_out(db, _admin_del_proyecto(db, user, project_id))
+
+
+@router.put("/projects/{project_id}/phases", response_model=list[EtapaOut])
+def editar_etapas(project_id: int, payload: list[EtapaIn], user: CurrentUser = Depends(get_current_user),
+                  db: Session = Depends(get_db)):
+    p = _admin_del_proyecto(db, user, project_id)
+    claves = [e.key for e in payload]
+    if not payload or len(set(claves)) != len(claves) or any(not fases.es_valida(c) for c in claves):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY,
+                            f"Cada etapa una vez, y solo estas: {', '.join(fases.CLAVES)}.")
+    propias = etapas.filas(db, p.id)
+    activas = {c for c in fases.CLAVES if (propias[c].enabled if c in propias else True)}
+    for e in payload:
+        (activas.add if e.enabled else activas.discard)(e.key)
+    if not activas:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Al menos una etapa tiene que aplicar")
+    if p.phase not in activas:
+        raise HTTPException(status.HTTP_409_CONFLICT,
+                            "El proyecto está en esa etapa: muévelo a otra antes de quitarla")
+    if sum(e.weight for e in payload if e.enabled) == 0 and all(
+            (propias[c].weight if c in propias else 1) == 0 for c in activas - set(claves)):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Alguna etapa activa tiene que pesar")
+
+    cambios = []
+    for e in payload:
+        f = propias.get(e.key)
+        if f is None:
+            f = ProjectPhase(organization_id=p.organization_id, project_id=p.id, key=e.key)
+            db.add(f)
+        f.label, f.description = e.label.strip(), (e.description or "").strip() or None
+        f.enabled, f.weight, f.percent = e.enabled, e.weight, e.percent
+        f.updated_by, f.updated_at = user.id, utcnow()
+        cambios.append(e.key)
+    AuditService(db).record(
+        organization_id=p.organization_id, action="update", entity_type="project_phases",
+        entity_id=str(p.id), user_id=user.id, metadata_json=json.dumps({"etapas": cambios}))
+    db.commit()
+    return _etapas_out(db, p)
+
+
+class RepoSyncOut(BaseModel):
+    name: str
+    status: Literal["ok", "sin_app", "error"]
+    milestones: int
+    manifest: bool
+
+
+class SyncOut(BaseModel):
+    phases: list[EtapaOut]
+    repositories: list[RepoSyncOut]
+
+
+@router.post("/projects/{project_id}/phases/sync-github", response_model=SyncOut)
+def sincronizar_github(project_id: int, user: CurrentUser = Depends(get_current_user),
+                       db: Session = Depends(get_db)):
+    """Lee los hitos de los repositorios del proyecto y guarda el % de cada etapa."""
+    p = _admin_del_proyecto(db, user, project_id)
+    repos = [(r, repo_de) for r in db.scalars(select(ProjectRepository).where(
+        ProjectRepository.project_id == p.id)).all() if (repo_de := github_sync.repo_de(r.url))]
+    if not repos:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "El proyecto no tiene repositorios de GitHub")
+
+    rotulos = {e.key: e.label for e in _etapas_out(db, p)}
+    suma: dict[str, list[int]] = {}
+    informe: list[RepoSyncOut] = []
+    for r, (owner, nombre) in repos:
+        try:
+            manifiesto, hitos = github_sync.leer_repo(owner, nombre)
+        except github_sync.SinConfigurar:
+            raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE,
+                                "La GitHub App no está configurada en el servidor") from None
+        except github_sync.NoInstalada:
+            informe.append(RepoSyncOut(name=r.name, status="sin_app", milestones=0, manifest=False))
+            continue
+        except (httpx.HTTPError, KeyError, ValueError):
+            informe.append(RepoSyncOut(name=r.name, status="error", milestones=0, manifest=False))
+            continue
+        for clave, (cerrados, total) in github_sync.conteos(manifiesto, hitos, rotulos).items():
+            acc = suma.setdefault(clave, [0, 0])
+            acc[0] += cerrados
+            acc[1] += total
+        informe.append(RepoSyncOut(name=r.name, status="ok", milestones=len(hitos), manifest=manifiesto is not None))
+
+    if any(x.status == "ok" for x in informe):
+        propias, ahora = etapas.filas(db, p.id), utcnow()
+        linea = _linea(db, p)
+        for clave in fases.CLAVES:
+            f = propias.get(clave)
+            if clave not in suma and f is None:
+                continue
+            if f is None:
+                f = ProjectPhase(organization_id=p.organization_id, project_id=p.id, key=clave,
+                                 label=fases.ROTULOS[linea][clave][0], enabled=True, weight=1)
+                db.add(f)
+            cerrados, total = suma.get(clave, (0, 0))
+            # Un hito que desapareció deja la etapa sin dato del repo: vuelve a calcularse.
+            f.repo_percent = round(100 * cerrados / total) if total else None
+            f.repo_synced_at = ahora
+        AuditService(db).record(
+            organization_id=p.organization_id, action="update", entity_type="project_phases_sync",
+            entity_id=str(p.id), user_id=user.id,
+            metadata_json=json.dumps({"etapas": sorted(suma), "repos": [x.status for x in informe]}))
+        db.commit()
+    return SyncOut(phases=_etapas_out(db, p), repositories=informe)
 
 
 @router.post("/projects/{project_id}/updates", response_model=VistaOut,
@@ -339,7 +528,7 @@ def fijar_equipos(project_id: int, payload: EquiposIn, user: CurrentUser = Depen
         # otra organizacion. Un id ajeno se trata como inexistente.
         sedes = db.scalars(select(ClientSite.id).where(ClientSite.client_id == p.client_id)).all()
         validos = set(db.scalars(select(Device.id).where(
-            Device.id.in_(pedidos), Device.site_id.in_(list(sedes) or [-1]))).all())
+            Device.id.in_(pedidos), Device.organization_id == p.organization_id, Device.site_id.in_(list(sedes) or [-1]))).all())
         if validos != pedidos:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "Device not found")
     actuales = {d.device_id: d for d in db.scalars(

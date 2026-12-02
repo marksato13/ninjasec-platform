@@ -73,13 +73,13 @@ export function NotificationCenter() {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
 
-  const { data: alertsRaw = [] } = useQuery<AlertItem[]>({
+  const socketStatus = useAlertsSocket();
+  const { data: alerts = [] } = useQuery<AlertItem[]>({
     queryKey: QK.alerts(undefined),
     queryFn: () => getAlerts(undefined),
-    refetchInterval: 60_000,
+    enabled: socketStatus === "fallback",
+    refetchInterval: socketStatus === "fallback" ? 60_000 : false,
   });
-  const { pushedAlerts } = useAlertsSocket(true);
-  const alerts = pushedAlerts ?? alertsRaw;
 
   const criticalCount = alerts.filter((a) => a.severity === "critical").length;
   const totalCount = alerts.length;

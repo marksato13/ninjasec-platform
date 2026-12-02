@@ -3,6 +3,8 @@ import { request } from "./client";
 export type CollaboratorProfile = {
   id: number;
   user_id: number;
+  full_name: string | null;
+  approved_skills: string[];
   position_title?: string | null;
   bio?: string | null;
   skills_json?: string | null;

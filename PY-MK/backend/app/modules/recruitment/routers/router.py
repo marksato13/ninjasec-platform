@@ -5,12 +5,13 @@ from app.core.time_utils import utcnow
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
 from fastapi.responses import FileResponse
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.common.deps.auth import CurrentUser, require_roles
 from app.common.deps.database import get_db
 from app.common.email import avisar_postulacion_nueva
+from app.common.filtro_lineas import limite
 from app.common.rate_limit import rate_limit
 from app.common.storage import DOCUMENT_TYPES, storage
 from app.db.models.application_assignment import ApplicationAssignment
@@ -24,6 +25,7 @@ from app.db.models.enums import (
     RoleCode,
 )
 from app.db.models.job_application import JobApplication
+from app.db.models.organization import Organization
 from app.db.models.user import User
 from app.modules.audit.services.audit_service import AuditService
 from app.modules.recruitment.schemas import (
@@ -37,6 +39,7 @@ from app.modules.recruitment.schemas import (
     ApplicationReviewCreate,
     ApplicationReviewRead,
     JobApplicationCreate,
+    JobApplicationListItem,
     JobApplicationRead,
     JobApplicationUpdate,
 )
@@ -45,9 +48,14 @@ from app.modules.recruitment.services import HiringService
 router = APIRouter(prefix="/job-applications", tags=["job-applications"])
 
 
-def _get_application(db: Session, application_id: int) -> JobApplication:
+def _get_application(
+    db: Session, application_id: int, current_user: CurrentUser
+) -> JobApplication:
     application = db.scalar(
-        select(JobApplication).where(JobApplication.id == application_id)
+        select(JobApplication).where(
+            JobApplication.id == application_id,
+            JobApplication.organization_id == current_user.organization_id,
+        )
     )
     if not application:
         raise HTTPException(status_code=404, detail="Application not found")
@@ -57,7 +65,7 @@ def _get_application(db: Session, application_id: int) -> JobApplication:
 def _ensure_application_access(
     db: Session, application_id: int, current_user: CurrentUser
 ) -> JobApplication:
-    application = _get_application(db, application_id)
+    application = _get_application(db, application_id, current_user)
     if current_user.role in (RoleCode.SUPER_ADMIN.value, RoleCode.ADMIN.value):
         return application
 
@@ -100,7 +108,7 @@ def _record_audit_log(
     )
 
 
-@router.get("/", response_model=list[JobApplicationRead])
+@router.get("/", response_model=list[JobApplicationListItem])
 def list_job_applications(
     status_filter: JobApplicationStatus | None = Query(default=None, alias="status"),
     desired_role: str | None = Query(default=None),
@@ -115,7 +123,7 @@ def list_job_applications(
         )
     ),
     db: Session = Depends(get_db),
-) -> list[JobApplicationRead]:
+) -> list[JobApplicationListItem]:
     if current_user.role == RoleCode.COLLABORATOR.value:
         stmt = (
             select(JobApplication)
@@ -138,6 +146,7 @@ def list_job_applications(
                 .distinct()
             )
 
+    stmt = stmt.where(JobApplication.organization_id == current_user.organization_id)
     if status_filter is not None:
         stmt = stmt.where(JobApplication.status == status_filter)
     if desired_role:
@@ -151,7 +160,31 @@ def list_job_applications(
             JobApplication.created_at <= datetime.combine(date_to, time.max)
         )
 
-    return [JobApplicationRead.model_validate(item) for item in db.scalars(stmt).all()]
+    review_summary = (
+        select(
+            ApplicationReview.application_id,
+            func.count(ApplicationReview.id).label("review_count"),
+            func.round(func.avg(ApplicationReview.score), 1).label("average_score"),
+        )
+        .join(User, User.id == ApplicationReview.reviewer_user_id)
+        .where(User.organization_id == current_user.organization_id)
+        .group_by(ApplicationReview.application_id)
+        .subquery()
+    )
+    stmt = stmt.outerjoin(
+        review_summary, review_summary.c.application_id == JobApplication.id
+    ).add_columns(
+        func.coalesce(review_summary.c.review_count, 0),
+        review_summary.c.average_score,
+    )
+    return [
+        JobApplicationListItem(
+            **JobApplicationRead.model_validate(application).model_dump(),
+            review_count=review_count,
+            average_score=average_score,
+        )
+        for application, review_count, average_score in db.execute(stmt)
+    ]
 
 
 # 15-P-05 — Unico endpoint sin autenticacion de toda la API.
@@ -172,8 +205,16 @@ public_application_limit = rate_limit(
 def create_job_application(
     payload: JobApplicationCreate, db: Session = Depends(get_db)
 ) -> JobApplicationRead:
+    # Sin sesión: el formulario es del sitio y el sitio, de la primera organización, como en leads.
+    org_id = db.scalar(select(func.min(Organization.id)))
+    if org_id is None:
+        raise HTTPException(status_code=503, detail="El sitio aún no tiene organización")
     application = JobApplication(
-        **{**payload.model_dump(), "status": JobApplicationStatus.NEW}
+        **{
+            **payload.model_dump(),
+            "status": JobApplicationStatus.NEW,
+            "organization_id": org_id,
+        }
     )
     db.add(application)
     db.commit()
@@ -283,14 +324,16 @@ def assign_application_reviewer(
     ),
     db: Session = Depends(get_db),
 ) -> ApplicationAssignmentRead:
-    application = _get_application(db, application_id)
+    application = _get_application(db, application_id, current_user)
     reviewer = db.scalar(
         select(User).where(
             User.id == payload.reviewer_user_id,
             User.organization_id == current_user.organization_id,
         )
     )
-    if not reviewer or reviewer.role_code == RoleCode.CLIENT:
+    lim = limite(db)
+    ajeno = lim is not None and reviewer is not None and reviewer.id not in set(db.scalars(lim.personas()))
+    if not reviewer or ajeno or reviewer.role_code == RoleCode.CLIENT:
         raise HTTPException(status_code=404, detail="Reviewer not found")
 
     existing = db.scalar(

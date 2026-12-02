@@ -44,7 +44,8 @@ class LeadService:
     def create(self, payload: LeadCreate) -> Lead:
         lead = Lead(
             **{**payload.model_dump(), "status": LeadStatus.NEW},
-            organization_id=self._site_organization_id(),
+            # Con sesión del equipo es de su organización; la línea la pone `filtro_lineas`.
+            organization_id=self.current_user.organization_id if self.current_user else self._site_organization_id(),
         )
         self.db.add(lead)
         self.db.commit()

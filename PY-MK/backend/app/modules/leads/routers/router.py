@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, status
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
-from app.common.deps.auth import CurrentUser, require_roles
+from app.common.deps.auth import CurrentUser, get_current_user_optional, require_roles
 from app.common.deps.database import get_db
 from app.common.email import avisar_lead_nuevo
 from app.common.rate_limit import rate_limit
@@ -119,8 +119,14 @@ public_lead_limit = rate_limit(max_requests=5, window_seconds=3600, name="lead")
     status_code=status.HTTP_201_CREATED,
     dependencies=[Depends(public_lead_limit)],
 )
-def create_lead(payload: LeadCreate, db: Session = Depends(get_db)) -> LeadRead:
-    lead = LeadService(db).create(payload)
+def create_lead(
+    payload: LeadCreate,
+    current_user: CurrentUser | None = Depends(get_current_user_optional),
+    db: Session = Depends(get_db),
+) -> LeadRead:
+    # Público. Un cliente o colaborador con sesión cuenta como visitante.
+    equipo = current_user is not None and current_user.role in (RoleCode.SUPER_ADMIN.value, RoleCode.ADMIN.value)
+    lead = LeadService(db, current_user if equipo else None).create(payload)
 
     # 08-P-06. El aviso va DESPUES de crear el lead y nunca lanza: el dato ya
     # esta guardado, asi que un SMTP caido cuesta el correo, nunca el lead.

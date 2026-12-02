@@ -1,5 +1,7 @@
 "use client";
 
+import { ConMarca } from "@/components/ui/marca-icono";
+
 import Link from "next/link";
 import { notFound, useParams } from "next/navigation";
 import { useState } from "react";
@@ -125,7 +127,7 @@ export default function IntegrationDetailPage() {
     <section className="page-stack">
       <div className="section-heading">
         <div>
-          <p className="eyebrow">Consola {guardada.connector_type}</p>
+          <div className="eyebrow">Consola <ConMarca nombre={guardada.connector_type} size={14} /></div>
           <h2>{guardada.name}</h2>
         </div>
         <div className="panel-actions">

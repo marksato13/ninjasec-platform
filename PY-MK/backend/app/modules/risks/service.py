@@ -46,7 +46,8 @@ class RiskService:
     def _validate_device(self, device_id: int | None, client_id: int) -> None:
         if device_id is None:
             return
-        device = self.db.scalar(select(Device).join(Device.integration).where(Device.id == device_id))
+        device = self.db.scalar(select(Device).join(Device.integration).where(
+            Device.id == device_id, Device.organization_id == self.current_user.organization_id))
         if not device or device.integration.client_id != client_id or device.integration.organization_id != self.current_user.organization_id:
             raise HTTPException(404, "Dispositivo no encontrado")
 

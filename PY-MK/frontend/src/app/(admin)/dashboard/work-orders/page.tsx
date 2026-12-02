@@ -6,6 +6,8 @@ import { useQuery } from "@tanstack/react-query";
 import { ClipboardList } from "lucide-react";
 
 import { getWorkOrders } from "@/lib/api";
+import { AvisoModo } from "@/components/dashboard/chip-linea";
+import { useLineas } from "@/lib/hooks/use-lineas";
 import { QK } from "@/lib/query-keys";
 import { ORDEN } from "@/components/ordenes/etiquetas";
 import { Insignia } from "@/components/ordenes/piezas";
@@ -15,7 +17,9 @@ import s from "@/components/ordenes/ordenes.module.css";
 export default function OrdenesPage() {
   const [estado, setEstado] = useState("");
   const [tecnico, setTecnico] = useState("");
-  const { data: ordenes = [], isLoading, error } = useQuery({ queryKey: QK.workOrders(), queryFn: getWorkOrders });
+  const { data: todas = [], isLoading, error } = useQuery({ queryKey: QK.workOrders(), queryFn: getWorkOrders });
+  const { modo, nombre: nombreLinea, enModo } = useLineas();
+  const ordenes = todas.filter((o) => enModo(o.line_id));
 
   const tecnicos = [...new Map(ordenes.filter((o) => o.assigned_to).map((o) => [o.assigned_to, o.assignee_name ?? ""]))];
   const visibles = ordenes.filter((o) => (!estado || o.status === estado) && (!tecnico || String(o.assigned_to) === tecnico));
@@ -24,7 +28,7 @@ export default function OrdenesPage() {
   return (
     <section className="page-stack">
       <div className="section-heading">
-        <div><h2>Órdenes de trabajo</h2></div>
+        <div><h2>Órdenes de trabajo</h2><AvisoModo modo={modo} visibles={ordenes.length} total={todas.length} /></div>
         {porCerrar ? (
           <button className="button button-secondary button-sm" type="button" onClick={() => { setEstado("accepted"); setTecnico(""); }}>
             {porCerrar === 1 ? "1 aceptada sin cerrar" : `${porCerrar} aceptadas sin cerrar`}
@@ -47,7 +51,7 @@ export default function OrdenesPage() {
           : visibles.length === 0 ? (
             <div className="empty-state">
               <ClipboardList size={24} aria-hidden="true" />
-              {ordenes.length ? "Ninguna orden con estos filtros." : "Todavía no hay órdenes. Se crean al aprobar una cotización."}
+              {todas.length ? "Ninguna orden con estos filtros." : "Todavía no hay órdenes. Se crean al aprobar una cotización."}
             </div>
           ) : (
             <div className={s.tarjetas}>
@@ -60,6 +64,7 @@ export default function OrdenesPage() {
                   <span className="muted-small">
                     {[o.client_name, o.site_name, o.assignee_name ?? "Sin responsable", o.scheduled_for ? fechaCorta(o.scheduled_for) : "Sin fecha"].filter(Boolean).join(", ")}
                   </span>
+                  {nombreLinea(o.line_id) ? <span className="tag">{nombreLinea(o.line_id)}</span> : null}
                 </div>
               ))}
             </div>

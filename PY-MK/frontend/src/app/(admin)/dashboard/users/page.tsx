@@ -11,6 +11,7 @@ import { confirmDeleteStrict, notifyError, notifySuccess } from "@/lib/alerts";
 import { getStoredUser } from "@/lib/auth";
 import { QK } from "@/lib/query-keys";
 import { UserForm } from "@/components/forms/user-form";
+import { EnlaceClave } from "@/components/usuarios/enlace-clave";
 import { JOB_TITLE_OPTIONS } from "@/lib/constants";
 import {
   formatRoleLabel,
@@ -395,6 +396,7 @@ export default function UsersPage() {
                           <div className="card-actions">
                             <button className="button button-secondary" type="button" onClick={() => openView(user)}>Ver</button>
                             <button className="button button-ghost" type="button" onClick={() => startEdit(user)}>Editar</button>
+                            {isSuperAdmin && <EnlaceClave user={user} />}
                             {isSuperAdmin && <button className="button button-danger button-sm" type="button" onClick={() => handleDelete(user.id)}>Eliminar</button>}
                           </div>
                         </article>
@@ -443,6 +445,7 @@ export default function UsersPage() {
                   <span className="muted-small">{lastLoginLabel(user.last_login_at) ?? "Nunca"}</span>
                   <span className="panel-actions">
                     <button className="button button-ghost button-sm" type="button" onClick={() => startEdit(user)}>Editar</button>
+                    {isSuperAdmin && <EnlaceClave user={user} />}
                     {isSuperAdmin && <button className="button button-danger button-sm" type="button" onClick={() => handleDelete(user.id)}>Eliminar</button>}
                   </span>
                 </div>

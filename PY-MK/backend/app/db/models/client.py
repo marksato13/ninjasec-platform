@@ -20,6 +20,8 @@ class Client(Base):
         ForeignKey("organizations.id"), nullable=False
     )
     company_name: Mapped[str] = mapped_column(String(160), nullable=False)
+    legal_name: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    tax_id: Mapped[str | None] = mapped_column(String(11), nullable=True)
     commercial_status: Mapped[ClientStatus] = mapped_column(
         Enum(ClientStatus, name="client_status_enum"), default=ClientStatus.PROSPECT
     )

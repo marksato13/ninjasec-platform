@@ -6,7 +6,7 @@ from app.common.deps.auth import get_current_user
 from app.common.rate_limit import rate_limit
 from app.common.deps.database import get_db
 from app.core.config import settings
-from app.core.security import hash_password, verify_password
+from app.core.security import create_access_token, verify_password
 from app.db.models.user import User
 from app.modules.auth.schemas import (
     CurrentUser,
@@ -16,6 +16,7 @@ from app.modules.auth.schemas import (
     LoginResponse,
 )
 from app.modules.auth.services.auth_service import AuthService
+from app.modules.auth.services.clave_service import poner_clave, usar_enlace
 from app.modules.audit.services.audit_service import AuditService
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -30,6 +31,13 @@ class PasswordChange(BaseModel):
     current_password: str
     new_password: str = Field(min_length=8, max_length=128)
 
+
+class PasswordLinkUse(BaseModel):
+    token: str = Field(min_length=20, max_length=200)
+    new_password: str = Field(min_length=8, max_length=128)
+
+
+link_limit = rate_limit(max_requests=20, window_seconds=300, name="password_link")
 
 # Auditoria 2026-11-25 (B1): sin esto se podian probar claves sin freno.
 # 10 intentos en 5 minutos por IP: sobra para quien se equivoca.
@@ -93,8 +101,9 @@ def change_password(
         raise HTTPException(status_code=404, detail="User not found")
     if not verify_password(payload.current_password, user.password_hash):
         raise HTTPException(status_code=400, detail="Contraseña actual incorrecta")
-    user.password_hash = hash_password(payload.new_password)
-    db.commit()
+    if payload.new_password == payload.current_password:
+        raise HTTPException(status_code=400, detail="La contraseña nueva debe ser distinta de la actual")
+    poner_clave(db, user, payload.new_password)
     AuditService(db).record(
         current_user.organization_id,
         "user.password_changed",
@@ -102,7 +111,21 @@ def change_password(
         str(user.id),
         current_user.id,
     )
-    return {"message": "Contraseña actualizada"}
+    # Las demás sesiones se cierran; esta sigue con un token nuevo.
+    token = create_access_token(user.email, extra={"role": user.role_code.value, "tv": user.token_version})
+    return {"message": "Contraseña actualizada", "access_token": token}
+
+
+@router.post("/password-link", dependencies=[Depends(link_limit)])
+def use_password_link(payload: PasswordLinkUse, db: Session = Depends(get_db)) -> dict[str, str]:
+    """Pública: quien tiene el enlace elige su contraseña, una sola vez."""
+    user = usar_enlace(db, payload.token)
+    if user is None:
+        db.rollback()
+        raise HTTPException(status_code=400, detail="El enlace ya se usó, caducó o no es válido. Pide uno nuevo.")
+    poner_clave(db, user, payload.new_password)
+    AuditService(db).record(user.organization_id, "user.password_link_used", "users", str(user.id), user.id)
+    return {"message": "Contraseña guardada"}
 
 
 @router.post("/logout")

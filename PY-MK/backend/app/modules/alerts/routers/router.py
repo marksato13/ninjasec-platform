@@ -11,6 +11,8 @@ from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
 from app.common.filtro_lineas import aplicar as aplicar_lineas
+from app.common.modulos_persona import apagados
+from app.core.modulos import POR_ALERTA
 from app.common.deps.auth import CurrentUser, get_current_user, require_roles
 from app.common.deps.database import get_db
 from app.db.models.client_site import ClientSite
@@ -114,6 +116,9 @@ def compute_active_alerts(
         )
     )
 
+    sin_acceso = apagados(db, user)
+    alerts = [a for a in alerts if POR_ALERTA.get(a.entity_type) not in sin_acceso]
+
     # Ordenar: critical primero, luego warning, luego info
     _order = {"critical": 0, "warning": 1, "info": 2}
     alerts.sort(key=lambda a: _order.get(a.severity, 9))
@@ -185,6 +190,7 @@ def refresh_alerts(
     unreviewed_stmt = select(Device).join(
         Integration, Device.integration_id == Integration.id
     ).where(
+        Device.organization_id == org_id,
         Integration.organization_id == org_id,
         Device.status.notin_(list(_INACTIVE_DEVICE) + ["pending_review"]),
     )
@@ -291,6 +297,11 @@ async def alerts_websocket(websocket: WebSocket, client_id: int | None = None):
                     {"type": "alerts", "data": [a.model_dump(mode="json") for a in alerts]}
                 )
             await asyncio.sleep(_WS_POLL_SECONDS)
+            # La sesión pudo cerrarse (contraseña nueva, cuenta desactivada).
+            current_user = await run_in_threadpool(_resolve_ws_user, token)
+            if not current_user:
+                await websocket.close(code=4401)
+                return
     except WebSocketDisconnect:
         pass
     except Exception:

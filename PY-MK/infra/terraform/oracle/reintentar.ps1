@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Reintenta `terraform apply` hasta que Oracle tenga hueco para la maquina ARM gratuita.
+  Reintenta `tofu apply` (OpenTofu) hasta que Oracle tenga hueco para la maquina ARM gratuita.
 
 .DESCRIPTION
   Oracle responde "Out of host capacity" casi siempre en la region de Santiago. Este bucle lo
@@ -9,7 +9,7 @@
   - Corre en tu PC, FUERA de Claude: no gasta tokens.
   - Solo reintenta ante falta de capacidad o limite de peticiones. Cualquier otro error PARA el
     bucle y lo dice, porque repetirlo no lo arreglaria.
-  - Antes de cada ronda comprueba si la maquina ya existe en el estado de Terraform.
+  - Antes de cada ronda comprueba si la maquina ya existe en el estado.
 
 .EXAMPLE
   .\reintentar.ps1                       # bucle
@@ -22,6 +22,7 @@ param(
   [int]$EsperaMin   = 5,
   [int]$EsperaMax   = 12,
   [int]$EsperaLimite = 20,
+  [string]$Bin      = 'tofu',   # OpenTofu; con -Bin terraform sigue funcionando igual
   [switch]$UnaVez
 )
 
@@ -39,25 +40,31 @@ function Escribir($m) {
 }
 
 if (-not (Test-Path $VarFile)) { throw "Falta $VarFile (copia terraform.tfvars.example y rellenalo)." }
-if (-not (Get-Command terraform -ErrorAction SilentlyContinue)) { throw 'terraform no esta en el PATH.' }
+if (-not (Get-Command $Bin -ErrorAction SilentlyContinue)) {
+  # winget instala tofu en su carpeta de paquetes y a veces no crea el acceso en el PATH.
+  $hallado = Get-ChildItem (Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Packages') -Filter "$Bin.exe" -Recurse -ErrorAction SilentlyContinue |
+    Select-Object -First 1 -ExpandProperty FullName
+  if (-not $hallado) { throw "$Bin no esta en el PATH ni en los paquetes de winget." }
+  $Bin = $hallado
+}
 
 New-Item -ItemType Directory -Force -Path $StateDir | Out-Null
-Escribir 'inicio: terraform init'
-terraform init -input=false -upgrade=false | Out-Null
-if ($LASTEXITCODE -ne 0) { throw 'terraform init fallo' }
-terraform validate | Out-Null
-if ($LASTEXITCODE -ne 0) { throw 'terraform validate fallo' }
+Escribir "inicio: $Bin init"
+& $Bin init -input=false -upgrade=false | Out-Null
+if ($LASTEXITCODE -ne 0) { throw "$Bin init fallo" }
+& $Bin validate | Out-Null
+if ($LASTEXITCODE -ne 0) { throw "$Bin validate fallo" }
 
 $ronda = 0
 while ($true) {
   $ronda++
-  $existe = terraform state list -state="$state" 2>$null | Select-String 'oci_core_instance.arm'
-  if ($existe) { Escribir 'La maquina ya esta en el estado de Terraform. Fin.'; break }
+  $existe = & $Bin state list -state="$state" 2>$null | Select-String 'oci_core_instance.arm'
+  if ($existe) { Escribir 'La maquina ya esta en el estado. Fin.'; break }
 
-  $salida = terraform apply -auto-approve -input=false -no-color -state="$state" -var-file="$VarFile" 2>&1 | Out-String
+  $salida = & $Bin apply -auto-approve -input=false -no-color -state="$state" -var-file="$VarFile" 2>&1 | Out-String
   if ($LASTEXITCODE -eq 0) {
     Escribir "CREADA en la ronda $ronda."
-    terraform output -state="$state" -no-color | ForEach-Object { Escribir $_ }
+    & $Bin output -state="$state" -no-color | ForEach-Object { Escribir $_ }
     break
   }
 

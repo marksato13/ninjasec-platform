@@ -19,6 +19,7 @@ import {
 import { notifyError, notifySuccess } from "@/lib/alerts";
 import { QK } from "@/lib/query-keys";
 import { Modal } from "@/components/ui/modal";
+import { ListaMarcas } from "@/components/ui/marca-icono";
 import { ENTORNO, ESTADO_SISTEMA, PLAN_SOPORTE, fechaCorta, mensajeError } from "./etiquetas";
 import { FormSistema } from "./form-sistema";
 import s from "./ninja-dev.module.css";
@@ -145,7 +146,7 @@ export function SistemasLista({ clientId }: Props) {
               <Link key={x.id} href={`/dashboard/sistemas/${x.id}`} className={`table-row ${s.fila} ${s.sistemas}`}>
                 <span>
                   <div className={s.nombre}>{x.name}</div>
-                  <div className="muted-small">{x.stack || "—"} · {PLAN_SOPORTE[x.support_plan]}</div>
+                  <div className="muted-small"><ListaMarcas texto={x.stack || "—"} /> · {PLAN_SOPORTE[x.support_plan]}</div>
                 </span>
                 <span className={s.celda}>{x.client_name ?? nombreCliente[x.client_id] ?? `#${x.client_id}`}</span>
                 <span>

@@ -84,7 +84,7 @@ def test_cliente_no_ve_borradores_ni_gestiona(db, http_client):
     oid = c.orden()
     assert c.post(f"/work-orders/{oid}/assign", c.cli, {"assigned_to": c.tec_u.id}).status_code == 403
     orden = c.get(f"/work-orders/{oid}", c.cli).json()
-    assert "assigned_to" not in orden and "contact_phone" not in orden
+    assert "assigned_to" not in orden and "contact_phone" not in orden and "line_id" not in orden
     lista = c.get("/work-orders", c.cli)
     assert lista.json()[0]["id"] == oid and "assigned_to" not in lista.text and "contact_phone" not in lista.text
 

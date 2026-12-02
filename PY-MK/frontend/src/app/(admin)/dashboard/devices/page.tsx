@@ -1,5 +1,7 @@
 "use client";
 
+import { ConMarca } from "@/components/ui/marca-icono";
+
 import { useState } from "react";
 import { AlertTriangle } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -480,7 +482,7 @@ export default function DashboardDevicesPage() {
                     {TELEMETRIA && <div><span className="card-label">Cliente</span><span>{clientName(device.integration_id)}</span></div>}
                     {TELEMETRIA && <div><span className="card-label">Consola</span><span>{integrationName(device.integration_id)}</span></div>}
                     {siteName(device.site_id) && <div><span className="card-label">Sede</span><span>{siteName(device.site_id)}</span></div>}
-                    {device.vendor && <div><span className="card-label">Fabricante</span><span>{device.vendor}{device.model ? ` · ${device.model}` : ""}</span></div>}
+                    {device.vendor && <div><span className="card-label">Fabricante</span><ConMarca nombre={`${device.vendor}${device.model ? ` · ${device.model}` : ""}`} marca={device.vendor} size={14} /></div>}
                     {userName(device.responsible_user_id) && (
                       <div><span className="card-label">Responsable</span><span>{userName(device.responsible_user_id)}</span></div>
                     )}

@@ -674,9 +674,10 @@ def run(db: Session) -> None:
     ]
     apps_created = 0
     for name, email, role, summary, source, status_ in applications_data:
-        if db.scalar(select(JobApplication).where(JobApplication.email == email)):
+        if db.scalar(select(JobApplication).where(JobApplication.email == email, JobApplication.organization_id == org_id)):
             continue
         db.add(JobApplication(
+            organization_id=org_id,
             full_name=name, email=email, desired_role=role,
             skills_summary=summary, source=source, status=status_,
             phone="+51 9" + str(random.randint(10000000, 99999999)),

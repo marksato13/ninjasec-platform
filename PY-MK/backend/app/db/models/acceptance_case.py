@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, Integer, String, Text
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.time_utils import utcnow
@@ -38,3 +38,19 @@ class AcceptanceCase(Base):
     created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utcnow, onupdate=utcnow)
+
+
+class AcceptanceCaseRequirement(Base):
+    """Qué requisito comprueba un caso.
+
+    Se enlaza por código y no por `requirement_items.id`: cada versión copia sus filas,
+    y el código conserva el significado en todo el proyecto.
+    """
+
+    __tablename__ = "acceptance_case_requirements"
+    __table_args__ = (UniqueConstraint("case_id", "requirement_code", name="uq_acceptance_case_requirements"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    organization_id: Mapped[int] = mapped_column(ForeignKey("organizations.id"), nullable=False, index=True)
+    case_id: Mapped[int] = mapped_column(ForeignKey("acceptance_cases.id", ondelete="CASCADE"), nullable=False)
+    requirement_code: Mapped[str] = mapped_column(String(20), nullable=False)

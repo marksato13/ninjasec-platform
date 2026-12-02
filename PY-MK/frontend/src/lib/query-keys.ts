@@ -1,3 +1,5 @@
+import { getStoredUser } from "@/lib/auth";
+
 // Centralized TanStack Query key factory
 // Usage: queryKey: QK.users()  |  queryClient.invalidateQueries({ queryKey: QK.users() })
 
@@ -75,21 +77,33 @@ export const QK = {
   projectTeamCerts: (id: number)               => ["certifications", "project", id] as const,
 
   // Menus editables por rol
-  navMe:           ()                          => ["nav", "me"]                  as const,
+  misLineas:       ()                          => ["business-lines", "me", getStoredUser()?.id ?? null] as const,
+  navMe:           ()                          => ["nav", "me", getStoredUser()?.id ?? null] as const,
   navConfig:       ()                          => ["nav", "config"]              as const,
   businessLines:   ()                          => ["business-lines"]             as const,
+  projectLinks: (id: number)                   => ["project-links", id]          as const,
+  moduleAccess: ()                             => ["module-access"]              as const,
+  accessMatrix: ()                             => ["module-access", "matrix"]    as const,
+  myAccess: ()                                 => ["module-access", "me", getStoredUser()?.id ?? null] as const,
   lineClassification: ()                       => ["business-lines-classification"] as const,
   businessLinesAccess: ()                      => ["business-lines-access"]      as const,
   businessLinesScope: (id: number)             => ["business-lines-scope", id]   as const,
 
   // Formacion
   studyPlans:      ()                          => ["study", "plans"]           as const,
+  studyPlansByLine: (line: string)             => ["study", "plans", line]     as const,
+  studyPlan:       (id: number | undefined)    => ["study", "plan", id]        as const,
+  studyRepositoryAccess: ()                    => ["study", "repository-access"] as const,
   studyMe:         ()                          => ["study", "me"]              as const,
   studyMine:       (id: number)                => ["study", "me", id]          as const,
   studyTeam:       ()                          => ["study", "team"]            as const,
+  studyTeamDetail: (id: number)                => ["study", "team", id]        as const,
 
   // Seguimiento de proyectos
   tracking:        (id: number)                => ["tracking", id]               as const,
+  trackingPhases:  (id: number)                => ["tracking-phases", id]        as const,
+  projectEvidence: (id: number)                => ["project-evidence", id, getStoredUser()?.id ?? null] as const,
+  projectPlan:     (id: number)                => ["project-plan", id]           as const,
   paymentMilestones: (id: number)              => ["payment-milestones", id]     as const,
 
   // Ventanas de trabajo
@@ -100,6 +114,7 @@ export const QK = {
   clientSystem:    (id: number)                => ["client-systems", "detail", id] as const,
   deployments:     (f?: object)               => ["deployments", f]             as const,
   acceptance:      (projectId: number)         => ["acceptance", projectId]      as const,
+  acceptanceCoverage: (projectId: number)      => ["acceptance-coverage", projectId] as const,
   levantamiento:   (projectId: number)         => ["levantamiento", projectId]   as const,
 
   // Docs
@@ -114,6 +129,7 @@ export const QK = {
   areas:           ()                          => ["areas"]                      as const,
   projectTypes:    ()                          => ["project-types"]              as const,
   products:        ()                          => ["products"]                   as const,
+  productsManagement: ()                       => ["products", "manage"]         as const,
   architectureModels: ()                       => ["architecture-models"]         as const,
 
   // Risks
@@ -149,6 +165,8 @@ export const QK = {
   quote:           (id: number)                => ["quotes", id]                  as const,
   workOrders:      ()                          => ["work-orders"]                 as const,
   workOrder:       (id: number)                => ["work-orders", id]             as const,
+  workOrderProjects: (id: number)              => ["work-order-projects", id, getStoredUser()?.id ?? null] as const,
+  projectWorkOrders: (id: number)              => ["work-orders", "project", id, getStoredUser()?.id ?? null] as const,
 
   niveles:          ()                         => ["growth", "levels"]            as const,
   miProgreso:       ()                         => ["growth", "me"]                as const,
@@ -156,6 +174,11 @@ export const QK = {
   tareasPorValidar: ()                         => ["growth", "pending-tasks"]     as const,
 
   solutions:        ()                         => ["solutions"]                   as const,
+  projectRepositories: (id: number)            => ["project-repositories", id]    as const,
+  repositoryAccess: (id: number)               => ["repository-access", id]       as const,
+  workflowTemplates: ()                        => ["workflow-templates"]         as const,
+  repositoryStructures: ()                    => ["repository-structures"]      as const,
+  ideas:            ()                         => ["project-ideas"]               as const,
   relatedProjects:  (id: number)               => ["solutions", "related", id]    as const,
 
   // Claves raíz para invalidar por prefijo
@@ -165,6 +188,7 @@ export const QK = {
   deploymentsAll: () => ["deployments"] as const,
   studyAll: () => ["study"] as const,
   myTasks: () => ["portal-my-tasks"] as const,
+  portalProjectTasks: (id: number) => ["portal-project-tasks", id, getStoredUser()?.id ?? null] as const,
   lastExports: () => ["last-exports"] as const,
   userCertificationsAll: () => ["user-certifications", "all"] as const,
 } as const;

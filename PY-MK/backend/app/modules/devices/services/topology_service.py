@@ -39,10 +39,11 @@ def equipos_del_cliente(client_id: int, organization_id: int):
         .outerjoin(Integration, Device.integration_id == Integration.id)
         .outerjoin(ClientSite, Device.site_id == ClientSite.id)
         .where(
+            Device.organization_id == organization_id,
             or_(
                 and_(Integration.client_id == client_id, Integration.organization_id == organization_id),
                 and_(ClientSite.client_id == client_id, ClientSite.client.has(organization_id=organization_id)),
-            )
+            ),
         )
     )
 
@@ -73,10 +74,8 @@ class TopologyService:
         device_ids = [d.id for d in devices]
         nodes: list[TopologyNode] = []
         for d in devices:
-            owner_name: str | None = None
-            if d.responsible_user_id:
-                user = self.db.get(User, d.responsible_user_id)
-                owner_name = user.full_name if user else None
+            user = self.db.get(User, d.responsible_user_id) if d.responsible_user_id else None
+            owner = user if user and user.organization_id == d.organization_id else None
             nodes.append(TopologyNode(
                 id=d.id,
                 label=d.hostname,
@@ -88,8 +87,8 @@ class TopologyService:
                 criticality=d.criticality,
                 data_classification=d.data_classification,
                 site_id=d.site_id,
-                responsible_user_id=d.responsible_user_id,
-                responsible_user_name=owner_name,
+                responsible_user_id=owner.id if owner else None,
+                responsible_user_name=owner.full_name if owner else None,
                 integration_id=d.integration_id,
             ))
 
@@ -155,7 +154,7 @@ class TopologyService:
         confirmación explícita por cada candidato.
         """
         source = self.db.get(Device, device_id)
-        if not source:
+        if not source or source.organization_id != self.current_user.organization_id:
             raise HTTPException(status_code=404, detail=f"Device {device_id} not found")
         integration = self.db.get(Integration, source.integration_id) if source.integration_id else None
         if not integration or not ve_integracion(self.db, self.current_user, integration.id):
@@ -167,6 +166,7 @@ class TopologyService:
             .where(
                 Integration.client_id == integration.client_id,
                 Integration.organization_id == self.current_user.organization_id,
+                Device.organization_id == self.current_user.organization_id,
                 Device.id != device_id,
                 Device.ip_address.is_not(None),
             )

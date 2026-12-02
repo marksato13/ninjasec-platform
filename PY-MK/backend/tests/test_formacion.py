@@ -134,10 +134,13 @@ def _modulos(db, plan):
 # --- planes ---------------------------------------------------------------
 
 
-def test_un_cliente_no_ve_los_planes(db, http_client, org):
+def test_un_cliente_no_ve_los_planes(db, http_client, org, plan):
+    """Desde 20261219 un cliente puede estudiar rutas que le asigna un admin; las demás no
+    existen para él: la lista llega vacía y el detalle responde 404."""
     _usuario(db, org, RoleCode.CLIENT, "form-cliente@ninjasec.local")
     t = _token(http_client, "form-cliente@ninjasec.local")
-    assert http_client.get(f"{API}/plans", headers=_auth(t)).status_code == 403
+    assert http_client.get(f"{API}/plans", headers=_auth(t)).json() == []
+    assert http_client.get(f"{API}/plans/{plan.id}", headers=_auth(t)).status_code == 404
 
 
 def test_el_colaborador_lista_y_ve_un_plan(http_client, colab, plan):
@@ -243,6 +246,75 @@ def test_lo_validado_no_se_puede_retroceder(db, http_client, colab, admin, plan)
     pid = db.scalar(select(StudyProgress.id).where(StudyProgress.module_id == corto.id))
     http_client.post(f"{API}/progress/{pid}/validate", headers=_auth(admin))
     assert _marcar(http_client, colab, insc["id"], corto.id, "pending").status_code == 409
+
+
+def _validado(db, http_client, colab, admin, plan):
+    insc = _inscribir(http_client, colab, plan.id)
+    corto, _ = _modulos(db, plan)
+    _marcar(http_client, colab, insc["id"], corto.id, "completed",
+            evidence_url="https://github.com/ejemplo/lab-1", hours_spent=3)
+    pid = db.scalar(select(StudyProgress.id).where(StudyProgress.module_id == corto.id))
+    assert http_client.post(f"{API}/progress/{pid}/validate", headers=_auth(admin)).status_code == 200
+    return insc, corto, pid
+
+
+def test_cambiar_la_evidencia_de_lo_validado_pide_validarlo_otra_vez(db, http_client, colab, admin, plan):
+    insc, corto, pid = _validado(db, http_client, colab, admin, plan)
+    r = _marcar(http_client, colab, insc["id"], corto.id, "completed",
+                evidence_url="https://github.com/ejemplo/otra-cosa")
+    assert r.status_code == 200
+    fila = db.get(StudyProgress, pid)
+    db.refresh(fila)
+    assert fila.status == "completed"
+    assert fila.validated_by is None and fila.validated_at is None
+    assert fila.evidence_url == "https://github.com/ejemplo/otra-cosa"
+    assert http_client.get(f"{API}/team", headers=_auth(admin)).json()[0]["pending_validation"] == 1
+
+
+def test_cambiar_las_horas_de_lo_validado_pide_validarlo_otra_vez(db, http_client, colab, admin, plan):
+    insc, corto, pid = _validado(db, http_client, colab, admin, plan)
+    _marcar(http_client, colab, insc["id"], corto.id, "completed", hours_spent=9)
+    fila = db.get(StudyProgress, pid)
+    db.refresh(fila)
+    assert fila.status == "completed" and fila.validated_by is None
+
+
+def test_las_notas_o_repetir_lo_mismo_no_quitan_la_validacion(db, http_client, colab, admin, plan):
+    insc, corto, pid = _validado(db, http_client, colab, admin, plan)
+    validado_en = db.get(StudyProgress, pid).validated_at
+    _marcar(http_client, colab, insc["id"], corto.id, "completed", notes="Repasé la parte 2",
+            evidence_url="https://github.com/ejemplo/lab-1", hours_spent=3)
+    fila = db.get(StudyProgress, pid)
+    db.refresh(fila)
+    assert fila.status == "validated"
+    assert fila.validated_at == validado_en
+    assert fila.notes == "Repasé la parte 2"
+
+
+def test_guardar_sin_estado_no_pisa_el_que_cambio_otra_pestana(db, http_client, colab, plan):
+    insc = _inscribir(http_client, colab, plan.id)
+    corto, _ = _modulos(db, plan)
+    _marcar(http_client, colab, insc["id"], corto.id, "in_progress")
+    # Otra pestaña lo completa...
+    _marcar(http_client, colab, insc["id"], corto.id, "completed")
+    # ...y esta, que aún lo cree «en curso», guarda solo una nota sin mandar estado.
+    r = http_client.patch(f"{API}/me/{insc['id']}/modules/{corto.id}", headers=_auth(colab),
+                          json={"notes": "Apunte"})
+    assert r.status_code == 200, r.text
+    fila = db.scalar(select(StudyProgress).where(StudyProgress.module_id == corto.id))
+    db.refresh(fila)
+    assert fila.status == "completed"
+    assert fila.notes == "Apunte"
+
+
+def test_cambiar_la_evidencia_sin_mandar_estado_tambien_pide_revalidar(db, http_client, colab, admin, plan):
+    insc, corto, pid = _validado(db, http_client, colab, admin, plan)
+    r = http_client.patch(f"{API}/me/{insc['id']}/modules/{corto.id}", headers=_auth(colab),
+                          json={"evidence_url": "https://github.com/ejemplo/otra"})
+    assert r.status_code == 200, r.text
+    fila = db.get(StudyProgress, pid)
+    db.refresh(fila)
+    assert fila.status == "completed" and fila.validated_by is None
 
 
 def test_no_se_valida_lo_que_no_esta_completado(db, http_client, colab, admin, plan):

@@ -4,6 +4,7 @@ import { Activity, BrickWall, KeyRound, Network, Server, Workflow, type LucideIc
 
 import { DiagramaProyecto } from "@/components/public/diagrama-proyecto";
 import { PublicPageShell } from "@/components/public/public-page-shell";
+import { ConMarca } from "@/components/ui/marca-icono";
 import {
   AREAS_EN_PREPARACION,
   EVIDENCIA_ETIQUETA,
@@ -80,7 +81,7 @@ function Tarjeta({ p }: { p: ProyectoPublico }) {
             {ev.texto}
           </span>
           {p.tecnologias.map((t) => (
-            <span key={t} className="pill" style={{ fontSize: "0.72rem" }}>{t}</span>
+            <span key={t} className="pill max-w-full whitespace-normal" style={{ fontSize: "0.72rem" }}><ConMarca nombre={t} size={13} /></span>
           ))}
         </div>
         <h3 style={{ margin: 0 }}>{p.titulo}</h3>
@@ -150,7 +151,7 @@ function Tarjeta({ p }: { p: ProyectoPublico }) {
               target="_blank"
               rel="noopener noreferrer"
             >
-              {e.texto} ↗
+              <ConMarca nombre={`${e.texto} ↗`} url={e.href} />
             </a>
           ))}
         </div>
