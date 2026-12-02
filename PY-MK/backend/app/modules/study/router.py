@@ -39,6 +39,7 @@ from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field, field_validator
+from pydantic.json_schema import SkipJsonSchema
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -204,7 +205,9 @@ class EnrollIn(BaseModel):
 class AvanceIn(BaseModel):
     # Opcional: guardar solo horas, evidencia o notas no debe reenviar un estado viejo
     # (otra pestaña pudo cambiarlo entretanto). Sin status, el estado no se toca.
-    status: Estado | None = None
+    # SkipJsonSchema: el contrato publica el mismo enum, ahora opcional; un anyOf con
+    # null lo leeria el control de OpenAPI como valores de enum eliminados.
+    status: Estado | SkipJsonSchema[None] = None
     hours_spent: int | None = Field(default=None, ge=0, le=1000)
     evidence_url: str | None = Field(default=None, max_length=500)
     notes: str | None = Field(default=None, max_length=2000)
