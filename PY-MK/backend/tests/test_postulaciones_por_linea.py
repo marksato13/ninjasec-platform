@@ -47,7 +47,8 @@ def e(db):
         db.flush()
         db.add_all([UserLine(user_id=u[quien].id, line_id=z.id) for z in suyas])
         h[quien] = {"Authorization": f"Bearer {create_access_token(u[quien].email, extra={'role': rol.value})}"}
-    apps = {n: JobApplication(full_name=f"postula {n}", email=f"{n}-{x}@example.com", line_id=z, status=JobApplicationStatus.OFFER)
+    apps = {n: JobApplication(full_name=f"postula {n}", email=f"{n}-{x}@example.com", line_id=z, status=JobApplicationStatus.OFFER,
+                              organization_id=(otra if n == "ajena" else o).id)
             for n, z in (("sec", sec.id), ("dev", dev.id), ("sin", None), ("ajena", ajena.id))}
     db.add_all(apps.values())
     db.flush()

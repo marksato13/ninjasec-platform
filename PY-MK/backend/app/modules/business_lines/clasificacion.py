@@ -12,7 +12,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import delete, or_, select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.common.deps.auth import CurrentUser, require_roles
@@ -64,10 +64,6 @@ class LineasIn(BaseModel):
 
 
 def _de_la_organizacion(modelo, org: int):
-    if modelo is JobApplication:
-        # No lleva organización: es de la de su línea. Sin línea, de quien la clasifique.
-        return or_(modelo.line_id.is_(None), modelo.line_id.in_(
-            select(BusinessLine.id).where(BusinessLine.organization_id == org)))
     return modelo.organization_id == org
 
 
@@ -95,7 +91,7 @@ def listar(user: CurrentUser = Depends(_SUPER_ADMIN), db: Session = Depends(get_
 
 @router.get("/applications", response_model=list[PostulacionClasificadaOut])
 def listar_postulaciones(user: CurrentUser = Depends(_SUPER_ADMIN), db: Session = Depends(get_db)):
-    """Las postulaciones van aparte: su tabla no lleva organización."""
+    """Las postulaciones de la organización."""
     filas = db.execute(select(JobApplication.id, JobApplication.full_name, JobApplication.line_id).where(
         _de_la_organizacion(JobApplication, user.organization_id)).order_by(JobApplication.full_name, JobApplication.id))
     salida = [PostulacionClasificadaOut(id=i, name=n, line_ids=[x] if x else []) for i, n, x in filas]

@@ -799,6 +799,7 @@ def seed_initial_data(db: Session) -> None:
     )
     if not demo_application:
         demo_application = JobApplication(
+            organization_id=organization.id,
             full_name="Carlos Bravo",
             email="talent@ninjasec.local",
             phone="+51 999 111 222",
@@ -818,6 +819,7 @@ def seed_initial_data(db: Session) -> None:
     )
     if not demo_application_2:
         demo_application_2 = JobApplication(
+            organization_id=organization.id,
             full_name="Lucia Vargas",
             email="talent2@ninjasec.local",
             phone="+51 999 222 333",

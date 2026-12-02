@@ -80,9 +80,10 @@ def test_document_upload_list_and_download(
 
 
 def test_cv_upload_is_persisted_listed_and_downloadable(
-    http_client, admin_token, db, temporary_storage
+    http_client, admin_token, db, temporary_storage, seed_data
 ):
     application = JobApplication(
+        organization_id=seed_data["org"].id,
         full_name="Candidata Storage",
         email="candidata.storage@example.com",
         cv_url="https://example.com/cv-original.pdf",
@@ -153,10 +154,11 @@ def test_rejects_document_larger_than_storage_limit(
 
 
 def test_external_urls_remain_available_without_storage_migration(
-    http_client, admin_token, db
+    http_client, admin_token, db, seed_data
 ):
     external_cv_url = "https://example.com/cv-historico.pdf"
     application = JobApplication(
+        organization_id=seed_data["org"].id,
         full_name="Candidata URL externa",
         email="candidata.url.externa@example.com",
         cv_url=external_cv_url,
