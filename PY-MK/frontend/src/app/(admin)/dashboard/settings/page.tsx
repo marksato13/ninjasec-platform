@@ -442,9 +442,12 @@ export default function DashboardSettingsPage() {
 
       {isSuperAdmin && (
         <article className="panel">
-          <div className="panel-head">
+          <div className="panel-head flex-wrap gap-2">
             <div><p className="eyebrow">Accesos</p><h3>Líneas y accesos</h3></div>
-            <Link className="button button-primary button-sm" href="/dashboard/settings/lineas">Gestionar líneas</Link>
+            <div className="flex flex-wrap gap-2">
+              <Link className="button button-primary !min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" href="/dashboard/settings/lineas">Gestionar líneas</Link>
+              <Link className="button button-ghost !min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" href="/dashboard/settings/accesos">Gestionar accesos con niveles</Link>
+            </div>
           </div>
           <p style={{ color: "var(--muted)", margin: 0, fontSize: "0.88rem" }}>
             Crea líneas de negocio y decide en cuáles trabaja cada admin y colaborador.
