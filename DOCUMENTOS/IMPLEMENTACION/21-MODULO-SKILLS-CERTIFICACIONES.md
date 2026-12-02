@@ -54,12 +54,22 @@
 |---|-----------|-----------|---------|
 | ~~21-P-01~~ | ~~**Re-verificación al editar**~~ | — | ✅ **Resuelto 2026-08-06**: `app/common/verification.py` → `revoke_verification_if_changed()`. Editar `level` de una skill aprobada la devuelve a `pending` y limpia `verified_by`/`verified_at`. Reenviar el mismo valor no revoca. Tests en `tests/test_reverification_on_edit.py` (6) |
 | ~~21-P-02~~ | ~~**Expiración automática**~~ | — | ✅ **Resuelto 2026-08-06**: campos derivados `is_expired`, `days_until_expiry` y `effective_status` en `UserCertificationRead`. No muta el `status` almacenado: se recalcula en cada lectura. UI en gris con "vencida" + aviso a 30 días. Tests en `tests/test_certifications_expiry.py` (5) |
-| 21-P-03 | Filtro de colaboradores por skill | 🟡 Media | "Muéstrame quién sabe FortiGate" no se puede responder desde la UI |
+| ~~21-P-03~~ | ~~Filtro de colaboradores por skill~~ | — | ✅ Implementado en el directorio. Las opciones salen de las skills aprobadas y se ordenan alfabéticamente. El filtro exige todas las skills elegidas, muestra chips que se pueden quitar y se reinicia con los demás filtros. El nombre del perfil se usa en tarjetas y filas si falta en el directorio de usuarios. |
 | 21-P-04 | Certificaciones del equipo en el portal cliente | 🟡 Media | Argumento comercial desaprovechado: el cliente no ve que su auditor está certificado |
 | 21-P-05 | Adjuntar el certificado (PDF) | 🟡 Media | Hay `url` de validación pero no archivo. Depende del storage de `19-P-01` |
 | 21-P-06 | Niveles normalizados | 🟢 Baja | `level` es texto libre → "avanzado", "Avanzado", "senior" conviven sin criterio |
 | 21-P-07 | Matriz de capacidades del equipo | 🟢 Baja | Vista skill × colaborador para detectar puntos únicos de falla |
 | 21-P-08 | **Niveles del colaborador** | 🟡 Media | 5 niveles en Formación. Suma solo lo validado por otra persona; el ascenso lo decide un admin. Backend `modules/growth`, reglas en `app/core/niveles.py`, migración `20261207_01`. Tests en `tests/test_niveles_del_colaborador.py` |
+
+---
+
+### Evidencia de 21-P-03
+
+- Frontend: `PY-MK/frontend/src/app/(admin)/dashboard/collaborators/page.tsx` y `PY-MK/frontend/src/lib/api/collaborators.ts`.
+- ✅ Pasó `node node_modules/typescript/bin/tsc --noEmit -p .` desde `PY-MK/frontend`. Código 0, sin salida.
+- ✅ Pasó `node node_modules/eslint/bin/eslint.js "src/app/(admin)/dashboard/collaborators" src/lib/api --max-warnings=0` desde `PY-MK/frontend`. Código 0, sin salida.
+- ✅ Pasó la prueba del componente con Playwright y perfiles sintéticos. Salida: `390 px | scrollWidth=390 | controles ≥44×44 px | etiquetas visibles | opciones ordenadas, intersección, retirada, foco, limpieza y nombres en tarjeta y tabla verificados.`
+- ❌ Falló `python -B -m pytest -q -p no:cacheprovider tests/test_colaboradores_skills.py` con `PYTHONPATH=.` desde `PY-MK/backend`. La prueba del contrato de `GET /collaborators/` cubre nombre, skills aprobadas y aislamiento por organización. La importación de `app/modules/projects/routers/repositories.py` detuvo la ejecución antes de la colección con `AssertionError: Status code 204 must not have a response body`.
 
 ---
 
