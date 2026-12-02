@@ -172,3 +172,37 @@ export const projectEvidenceFormSchema = z.object({
 });
 
 export type ProjectEvidenceFormValues = z.infer<typeof projectEvidenceFormSchema>;
+
+const studyLink = z.string().refine((value) => {
+  const link = value.trim();
+  if (!link) return true;
+  if (!/^https:\/\/[^/?#\\]/.test(link) || link.length > 500 || /\s/.test(link)) return false;
+  return URL.canParse(link) && new URL(link).hostname.includes(".");
+}, "Escribe un enlace https:// con dominio y hasta 500 caracteres.");
+
+export const studyPlanEditSchema = z.object({
+  line: z.enum(["", "dev", "sec", "infra", "cloud", "automate", "auditoria"]),
+  provider: z.enum(["fabricante", "ninjatech"]),
+  audience: z.enum(["colaborador", "cliente", "ambos"]),
+  repository_url: studyLink,
+});
+
+export const studyModuleLinkSchema = z.object({ resource_url: studyLink });
+
+export const studyAssignmentSchema = z.object({
+  user_id: z.string().regex(/^[1-9]\d*$/, "Selecciona una persona."),
+  target_date: z.union([z.literal(""), z.iso.date("Selecciona una fecha válida.")]),
+  weekly_hours: z.string().refine(
+    (hours) => hours === "" || (/^\d+$/.test(hours) && Number(hours) >= 1 && Number(hours) <= 80),
+    "Escribe un número entero entre 1 y 80.",
+  ),
+});
+
+const githubUserPattern = /^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/;
+export const studyRepositoryAccessSchema = z.object({
+  github_user: z.string().refine(
+    (user) => githubUserPattern.test(user.trim().replace(/^@/, "")),
+    "Escribe un usuario válido de GitHub, de 1 a 39 caracteres.",
+  ),
+  note: z.string().max(300, "La nota admite hasta 300 caracteres."),
+});
