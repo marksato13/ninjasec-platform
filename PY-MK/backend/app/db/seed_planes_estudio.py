@@ -1,4 +1,4 @@
-"""Contenido de los planes de estudio: Fortinet NSE 4 y Cisco CCNA.
+"""Contenido de los planes de estudio y del catálogo de rutas de formación.
 
 Separado de `seed.py` a propósito: esto es **contenido**, no datos de
 prueba. Se puede volver a ejecutar cuando el temario cambie, sin arrastrar
@@ -21,6 +21,9 @@ Cada módulo lleva tres cosas que no suelen estar juntas en un temario:
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -36,6 +39,9 @@ NSE4 = {
     "name": "Fortinet NSE 4 — FortiGate Security e Infrastructure",
     "slug": "fortinet-nse4",
     "area": "Ciberseguridad",
+    "line": "sec",
+    "provider": "fabricante",
+    "audience": "colaborador",
     "vendor": "Fortinet",
     "exam_code": "NSE4_FGT",
     "target_certification": "Fortinet NSE 4 Network Security Professional",
@@ -351,6 +357,9 @@ CCNA = {
     "name": "Cisco CCNA 200-301",
     "slug": "cisco-ccna-200-301",
     "area": "Redes",
+    "line": "infra",
+    "provider": "fabricante",
+    "audience": "colaborador",
     "vendor": "Cisco",
     "exam_code": "200-301",
     "target_certification": "Cisco Certified Network Associate (CCNA)",
@@ -595,6 +604,16 @@ CCNA = {
 # --------------------------------------------------------------------------
 
 PLANES = [NSE4, CCNA]
+RUTAS = json.loads(Path(__file__).with_name("rutas_formacion.json").read_text(encoding="utf-8"))
+
+AREAS_BY_LINE = {
+    "dev": "Desarrollo",
+    "sec": "Ciberseguridad",
+    "infra": "Infraestructura",
+    "cloud": "Nube",
+    "automate": "Automatización",
+    "auditoria": "Auditoría",
+}
 
 
 def _horas_del_plan(plan: dict) -> int:
@@ -615,8 +634,8 @@ def sembrar_planes_de_estudio(db: Session, organization_id: int | None = None) -
     """Crea o actualiza los planes de estudio. Devuelve cuántos tocó.
 
     Idempotente: busca por `(organization_id, slug)`. Si el plan existe, se
-    actualizan sus datos y se reemplazan sus módulos, para que al corregir un
-    temario no queden módulos sueltos de la versión anterior.
+    actualizan sus datos y módulos por posición. Los módulos retirados del
+    temario solo se eliminan si no tienen avance registrado.
     """
     if organization_id is None:
         organizacion = db.scalar(
@@ -629,8 +648,9 @@ def sembrar_planes_de_estudio(db: Session, organization_id: int | None = None) -
             )
         organization_id = organizacion.id
 
-    tocados = 0
-    for datos in PLANES:
+    plans_by_slug = {route["slug"]: route for route in RUTAS}
+    plans_by_slug.update((plan["slug"], plan) for plan in PLANES)
+    for datos in plans_by_slug.values():
         plan = db.scalar(
             select(StudyPlan).where(
                 StudyPlan.organization_id == organization_id,
@@ -642,38 +662,40 @@ def sembrar_planes_de_estudio(db: Session, organization_id: int | None = None) -
             db.add(plan)
 
         plan.name = datos["name"]
-        plan.area = datos["area"]
-        plan.vendor = datos["vendor"]
-        plan.exam_code = datos["exam_code"]
-        plan.target_certification = datos["target_certification"]
+        plan.area = datos.get("area") or AREAS_BY_LINE[datos["line"]]
+        plan.vendor = datos.get("vendor")
+        plan.exam_code = datos.get("exam_code")
+        plan.target_certification = datos.get("target_certification")
         plan.estimated_hours = datos["estimated_hours"]
         plan.description = datos["description"]
         plan.is_active = True
-        db.flush()
+        plan.line = datos["line"]
+        plan.provider = datos["provider"]
+        plan.audience = datos["audience"]
+        if "repository_url" in datos:
+            plan.repository_url = datos["repository_url"]
 
-        # Se reemplazan: al corregir un temario no pueden quedar módulos
-        # sueltos de la versión anterior.
-        for viejo in list(plan.modules):
-            db.delete(viejo)
-        db.flush()
+        modules_by_position = {module.position: module for module in plan.modules}
+        for index, data in enumerate(datos["modules"], start=1):
+            position = data.get("position", index)
+            module = modules_by_position.pop(position, None)
+            if module is None:
+                module = StudyModule(position=position)
+                plan.modules.append(module)
+            module.title = data["title"]
+            module.objective = data.get("objective")
+            module.topics = data.get("topics")
+            module.lab = data.get("lab")
+            module.estimated_hours = data.get("estimated_hours")
+            module.weight_percent = data.get("weight_percent")
+            module.resource_url = data.get("resource_url")
 
-        for posicion, modulo in enumerate(datos["modules"], start=1):
-            db.add(
-                StudyModule(
-                    plan_id=plan.id,
-                    position=posicion,
-                    title=modulo["title"],
-                    objective=modulo.get("objective"),
-                    topics=modulo.get("topics"),
-                    lab=modulo.get("lab"),
-                    estimated_hours=modulo.get("estimated_hours"),
-                    weight_percent=modulo.get("weight_percent"),
-                )
-            )
-        tocados += 1
+        for module in modules_by_position.values():
+            if not module.progress:
+                plan.modules.remove(module)
 
     db.commit()
-    return tocados
+    return len(plans_by_slug)
 
 
 if __name__ == "__main__":  # pragma: no cover
