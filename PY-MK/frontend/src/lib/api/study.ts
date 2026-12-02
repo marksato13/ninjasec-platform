@@ -49,7 +49,7 @@ export const getMisInscripciones = () => request<Inscripcion[]>("/study/me");
 export const getMiInscripcion = (id: number) => request<InscripcionDetalle>(`/study/me/${id}`);
 export const marcarAvance = (
   enrollmentId: number, moduleId: number,
-  body: { status: EstadoModulo; hours_spent?: number | null; evidence_url?: string | null; notes?: string | null },
+  body: { status?: EstadoModulo; hours_spent?: number | null; evidence_url?: string | null; notes?: string | null },
 ) => request<Inscripcion>(`/study/me/${enrollmentId}/modules/${moduleId}`, { method: "PATCH", body: JSON.stringify(body) });
 export const getAvanceEquipo = () => request<FilaEquipo[]>("/study/team");
 export const validarModulo = (progressId: number) =>
