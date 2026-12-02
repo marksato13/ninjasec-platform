@@ -64,7 +64,8 @@ Cuerpo `{ policies: Record<string, "read" | "none" | null> }`. `null` quita el l
 ### `GET /module-access/me` (cualquier usuario del panel)
 
 ```ts
-interface MiAcceso { role: string; modules: Record<string, Nivel>; capabilities: string[] }
+interface MiAcceso { role: string; modules: Record<string, Nivel>; menus: Record<string, Nivel>; capabilities: string[] }
+// menus: ruta del menú ("/dashboard/leads") → nivel del módulo al que pertenece
 ```
 
 Para que el frontend oculte lo que no se puede usar. El backend lo impide igualmente.

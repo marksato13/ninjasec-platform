@@ -67,6 +67,8 @@ export interface CambioAccesoPersona {
 export interface MiAcceso {
   role: string;
   modules: Record<string, NivelAcceso>;
+  /** Ruta del menú (/dashboard/leads) → nivel del módulo al que pertenece. */
+  menus: Record<string, NivelAcceso>;
   capabilities: string[];
 }
 
