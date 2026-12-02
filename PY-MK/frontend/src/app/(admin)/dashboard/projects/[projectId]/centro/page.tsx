@@ -11,20 +11,18 @@ export default function CentroDelProyectoPage() {
   const params = useParams();
   const id = Number(params?.projectId);
 
-  if (!Number.isFinite(id)) return <div className="state-panel">Proyecto no válido.</div>;
+  if (!Number.isFinite(id) || id <= 0) return <div className="state-panel">Proyecto no válido.</div>;
 
   return (
-    <section className="page-stack">
-      <div className="section-heading">
-        <div>
-          <p className="eyebrow">Proyecto</p>
-          <h2>Centro de mando</h2>
-        </div>
-        <div className="panel-actions">
+    <section className="page-stack [&_.input]:min-h-11 [&_.button]:min-h-11 [&_.button]:min-w-11
+      [&_.button]:[transition:transform_120ms_ease-out] motion-reduce:[&_.button]:[transition:none]">
+      <header className="section-heading !items-center !border-0 !bg-transparent !p-0 !shadow-none">
+        <div><h2>Centro de mando</h2></div>
+        <nav className="panel-actions" aria-label="Navegación del proyecto">
           <Link className="button button-ghost" href={`/dashboard/projects/${id}`}>Detalle del proyecto</Link>
-          <Link className="button button-ghost" href="/dashboard/projects">Volver</Link>
-        </div>
-      </div>
+          <Link className="button button-ghost" href="/dashboard/projects">Volver a proyectos</Link>
+        </nav>
+      </header>
       <SeguimientoVista proyectoId={id} modo="equipo" />
       <HitosDePago projectId={id} />
     </section>
