@@ -30,3 +30,33 @@ Tacha cada pendiente solo cuando haya evidencia verificable y anótala junto al 
 | Migración `20261220_01` sobre una base con datos | ⏭️ No se ejecutó en local | Las pruebas crean el esquema desde los modelos; la migración corre en el CI y al desplegar, con respaldo previo |
 
 Pruebas locales con FastAPI 0.165.0 fijado: `PYTHONPATH="<deps-fastapi165>;." python -m pytest`.
+
+## Evidencia de la interfaz (Hana y Ren)
+
+### Accesos granulares (37-P)
+
+
+### Frontend: aviso y capacidad de instructor
+
+- [x] Consultar el acceso efectivo con React Query, resolver rutas por el prefijo de menú más específico y omitir el aviso si la consulta falla. Evidencia: `use-mi-acceso.ts`, `aviso-solo-lectura.tsx` y el layout del panel.
+- [x] Mostrar las funciones de instructor en Rutas de estudio por rol administrativo o por `training.instructor`. Las pestañas de certificaciones, skills y niveles conservan sus permisos. Evidencia: `rutas-estudio.tsx`.
+- [x] Verificación estática desde `PY-MK/frontend`: `node node_modules/typescript/bin/tsc --noEmit -p .` y ESLint de los cuatro archivos TypeScript modificados con `--max-warnings=0`, ambos con salida 0.
+- [ ] Verificación integrada con `/module-access/me`: el backend llegó en #298 y está desplegado (#300); falta la prueba en producción.
+
+### 37-P · Pantalla Accesos
+
+
+- ✅ Vista **Por persona** con búsqueda, niveles por módulo, origen efectivo, techo del rol y permisos finos.
+- ✅ Vista **Por línea** con límites por módulo y **Quién ve qué** con el nivel o permiso de cada persona y su motivo.
+- ✅ Guard de super admin y enlaces desde Configuración y el panel de módulos de Líneas.
+- ✅ Guardado inmediato, conservación del valor confirmado ante errores e invalidación de la matriz.
+
+### Verificación del frontend
+
+| Puerta | Estado | Evidencia |
+| --- | --- | --- |
+| TypeScript | ✅ Pasó | `node node_modules/typescript/bin/tsc --noEmit -p .` terminó con código `0` y salida vacía. |
+| ESLint de los archivos modificados | ✅ Pasó | `node node_modules/eslint/bin/eslint.js --max-warnings=0` sobre las páginas Accesos y Configuración y el componente de módulos terminó con código `0` y salida vacía. |
+| Navegador con matriz sintética local | ✅ Pasó | `8 comprobaciones aprobadas`. Se observaron una alerta ante el fallo, los ajustes y restablecimientos enviados, cinco guardados seguidos de una recarga y los estados y motivos en la consulta de instructor. Se comprobó también el guard, la búsqueda, el orden en móvil y el foco de las pestañas. |
+| Integración con el backend | ⏭️ No se ejecutó | El endpoint de matriz está en desarrollo. |
+| Build, npm audit, Gitleaks, Semgrep y Trivy | ⏭️ No se ejecutaron | Las puertas locales del encargo fueron TypeScript, ESLint y una prueba con datos sintéticos. |
