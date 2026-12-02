@@ -62,7 +62,7 @@ def test_ninguna_ruta_abre_la_de_otra_organizacion(http_client, db, dos, tempora
         ("get", base, {}), ("patch", base, {"json": {"status": "hired"}}),
         ("post", f"{base}/assign", {"json": {"reviewer_user_id": mia["c"]}}), ("get", f"{base}/assignments", {}),
         ("post", f"{base}/reviews", {"json": {"score": 1, "recommendation": "hold"}}), ("get", f"{base}/reviews", {}),
-        ("post", f"{base}/notes", {"json": {"note": "x", "visibility": "internal"}}), ("get", f"{base}/notes", {}),
+        ("post", f"{base}/notes", {"json": {"note": "nota ajena", "visibility": "internal"}}), ("get", f"{base}/notes", {}),
         ("post", f"{base}/attachments", {"json": {"file_url": "https://example.com/x", "file_type": "pdf"}}),
         ("post", f"{base}/attachments/upload", {"files": {"file": ("cv.pdf", b"%PDF-1.4 %%EOF", "application/pdf")}}),
         ("get", f"{base}/attachments", {}), ("get", f"{base}/attachments/{adjunto.id}/download", {}),
