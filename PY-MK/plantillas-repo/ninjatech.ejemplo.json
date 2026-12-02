@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "template": "api-fastapi",
+  "omitted": [
+    {
+      "path": "tests/",
+      "reason": "Las pruebas se mantienen en app/pruebas/."
+    }
+  ]
+}

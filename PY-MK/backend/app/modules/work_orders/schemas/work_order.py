@@ -6,7 +6,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.modules.client_systems.router import _sin_secretos
 
@@ -77,6 +77,26 @@ class WorkOrderStatusIn(_Limpio):
     note: str | None = Field(default=None, max_length=1000)
     # Solo el equipo puede dejar una nota que el cliente no ve.
     internal: bool = False
+
+
+class WorkOrderProjectsIn(BaseModel):
+    """Solo los cambios: así dos personas a la vez no se borran lo que puso la otra."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    add: list[int] = Field(default_factory=list, max_length=50)
+    remove: list[int] = Field(default_factory=list, max_length=50)
+
+    @model_validator(mode="after")
+    def _sin_contradicciones(self) -> WorkOrderProjectsIn:
+        if set(self.add) & set(self.remove):
+            raise ValueError("Un proyecto no se puede poner y quitar a la vez.")
+        return self
+
+
+class WorkOrderProjectOut(BaseModel):
+    id: int
+    name: str
 
 
 class WorkEventOut(BaseModel):

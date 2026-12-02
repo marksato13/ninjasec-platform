@@ -59,7 +59,7 @@ class ClientService:
             self.db.execute(
                 select(Integration.client_id, func.count(Device.id))
                 .join(Device, Device.integration_id == Integration.id)
-                .where(Integration.client_id.in_(client_ids))
+                .where(Integration.client_id.in_(client_ids), Device.organization_id == Integration.organization_id)
                 .group_by(Integration.client_id)
             ).all()
         )

@@ -190,6 +190,7 @@ def refresh_alerts(
     unreviewed_stmt = select(Device).join(
         Integration, Device.integration_id == Integration.id
     ).where(
+        Device.organization_id == org_id,
         Integration.organization_id == org_id,
         Device.status.notin_(list(_INACTIVE_DEVICE) + ["pending_review"]),
     )
