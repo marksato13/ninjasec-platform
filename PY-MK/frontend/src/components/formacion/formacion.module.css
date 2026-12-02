@@ -310,6 +310,90 @@
   .filaHead { display: none; }
 }
 
+.skillMatrixScroll {
+  position: relative;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel-strong);
+}
+
+.skillMatrixScroll:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.skillMatrix {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.875rem;
+}
+
+.skillMatrix :is(th, td) {
+  min-width: 6rem;
+  padding: 10px 12px;
+  border-inline-end: 1px solid var(--line);
+  border-block-end: 1px solid var(--line);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.skillMatrix :is(th, td):last-child { border-inline-end: 0; }
+.skillMatrix tbody tr:last-child > * { border-block-end: 0; }
+
+.skillMatrix thead th {
+  max-width: 10rem;
+  background: var(--table-head);
+  color: var(--muted);
+}
+
+.skillMatrix th:first-child {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  width: clamp(7rem, 38vw, 14rem);
+  min-width: clamp(7rem, 38vw, 14rem);
+  max-width: 14rem;
+  background: var(--panel-strong);
+  text-align: start;
+}
+
+.skillMatrix thead th:first-child {
+  background: linear-gradient(var(--table-head), var(--table-head)), var(--panel-strong);
+}
+
+.approvedSkill {
+  color: var(--text);
+  background: color-mix(in srgb, var(--success) 16%, var(--panel-strong));
+}
+
+.approvedSkill svg {
+  display: inline-block;
+  vertical-align: middle;
+}
+
+.singlePoint {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.singlePoint svg {
+  flex-shrink: 0;
+  color: var(--warning);
+}
+
+.peopleCount {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
 .chips {
   display: flex;
   flex-wrap: wrap;
