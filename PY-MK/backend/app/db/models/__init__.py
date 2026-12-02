@@ -68,6 +68,7 @@ from app.db.models.project_idea import ProjectIdea
 from app.db.models.project_plan import ProjectPlan, ProjectPlanStep
 from app.db.models.project_evidence import ProjectEvidence
 from app.db.models.project_repository import ProjectRepository
+from app.db.models.repository_access_request import RepositoryAccessRequest
 from app.db.models.workflow_template import WorkflowTemplateStep, WorkflowTemplateVersion
 from app.db.models.solution import Solution, SolutionLead, SolutionProject
 from app.db.models.nav_visibility import NavVisibility
