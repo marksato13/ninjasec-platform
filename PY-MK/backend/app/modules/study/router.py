@@ -448,11 +448,25 @@ def marcar_avance(enrollment_id: int, module_id: int, payload: AvanceIn,
         raise HTTPException(status.HTTP_409_CONFLICT,
                             "Este módulo ya fue validado por un tutor; no se puede retroceder.")
     ahora = utcnow()
+    # La validacion se dio sobre una evidencia y unas horas concretas. Si quien estudia
+    # cambia cualquiera de las dos, lo validado ya no es lo que hay: vuelve a
+    # «completado» y pide otra validacion. Las notas son suyas y no invalidan nada.
+    revalidar = fila.status == "validated" and any(
+        getattr(payload, campo) is not None and getattr(payload, campo) != getattr(fila, campo)
+        for campo in ("hours_spent", "evidence_url"))
     if payload.status != "pending" and fila.started_at is None:
         fila.started_at = ahora
-    fila.completed_at = ahora if payload.status == "completed" else None
-    if fila.status != "validated":
+    if fila.status != "validated" or revalidar:
+        # Un modulo validado que no cambia conserva su fecha de completado.
+        fila.completed_at = ahora if payload.status == "completed" else None
         fila.status = payload.status
+    if revalidar:
+        fila.validated_by = None
+        fila.validated_at = None
+        AuditService(db).record(
+            organization_id=user.organization_id, action="revalidation_required",
+            entity_type="study_progress", entity_id=str(fila.id), user_id=user.id,
+        )
     for campo in ("hours_spent", "evidence_url", "notes"):
         valor = getattr(payload, campo)
         if valor is not None:
