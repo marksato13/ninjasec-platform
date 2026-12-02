@@ -277,8 +277,9 @@ function RepositoryRequests({ requests }: { requests: ReturnType<typeof useRepos
 export function RutasEstudio({ userId }: { userId: number | undefined }) {
   const role = getStoredUser()?.role;
   const admin = isAdminRole(role ?? "");
-  const { tienePermiso } = useMiAcceso();
-  const canInstruct = admin || tienePermiso("training.instructor");
+  const { tienePermiso, cargado } = useMiAcceso();
+  // Con el acceso cargado manda el permiso (a un admin se le puede quitar); si no carga, el rol.
+  const canInstruct = cargado ? tienePermiso("training.instructor") : admin;
   const params = useSearchParams();
   const pathname = usePathname();
   const selectedSlug = params.get("ruta");

@@ -38,5 +38,8 @@ export function useMiAcceso() {
     return isSuperAdmin || (access?.capabilities.includes(codigo) ?? false);
   }
 
-  return { nivelDeRuta, tienePermiso };
+  /** true cuando ya se sabe lo que el servidor permite; antes, mejor no esconder nada. */
+  const cargado = isSuperAdmin || (isSuccess && Boolean(access));
+
+  return { nivelDeRuta, tienePermiso, cargado };
 }
