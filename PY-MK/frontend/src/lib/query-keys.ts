@@ -185,6 +185,7 @@ export const QK = {
   deploymentsAll: () => ["deployments"] as const,
   studyAll: () => ["study"] as const,
   myTasks: () => ["portal-my-tasks"] as const,
+  portalProjectTasks: (id: number) => ["portal-project-tasks", id, getStoredUser()?.id ?? null] as const,
   lastExports: () => ["last-exports"] as const,
   userCertificationsAll: () => ["user-certifications", "all"] as const,
 } as const;
