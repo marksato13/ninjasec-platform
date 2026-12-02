@@ -1,5 +1,6 @@
 "use client";
 
+import { useSearchParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Compass, ExternalLink } from "lucide-react";
 
@@ -11,6 +12,12 @@ import { EmptyState } from "@/components/ui/empty-state";
 import s from "./formacion.module.css";
 import { plataformaDe } from "./utils";
 
+function focusStudyPlan(node: HTMLElement | null) {
+  if (!node) return;
+  node.focus({ preventScroll: true });
+  node.scrollIntoView({ block: "start" });
+}
+
 const normal = (t: string | null | undefined) => (t ?? "").trim().toLowerCase();
 
 /**
@@ -19,6 +26,7 @@ const normal = (t: string | null | undefined) => (t ?? "").trim().toLowerCase();
  * estas preparando, y se da por obtenida cuando su certificacion queda validada.
  */
 export function RutasEstudio({ userId }: { userId: number | undefined }) {
+  const selectedSlug = useSearchParams().get("ruta");
   const qc = useQueryClient();
   const planes = useQuery({ queryKey: QK.studyPlans(), queryFn: getPlanes });
   const mias = useQuery({ queryKey: QK.studyMe(), queryFn: getMisInscripciones });
@@ -60,8 +68,15 @@ export function RutasEstudio({ userId }: { userId: number | undefined }) {
           const plataforma = plataformaDe(p.vendor, p.name, p.target_certification);
           const obtenida = p.target_certification ? obtenidas.has(normal(p.target_certification)) : false;
           const enCurso = preparando.has(p.id);
+          const selected = p.slug === selectedSlug;
           return (
-            <section key={p.id} className={s.ruta}>
+            <section
+              key={p.id}
+              className={s.ruta}
+              ref={selected ? focusStudyPlan : undefined}
+              tabIndex={selected ? -1 : undefined}
+              aria-label={selected ? p.name : undefined}
+            >
               <div className={s.credHead}>
                 <h4>{p.name}</h4>
                 {obtenida ? (
