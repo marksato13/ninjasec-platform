@@ -671,8 +671,11 @@ def sembrar_planes_de_estudio(db: Session, organization_id: int | None = None) -
         plan.is_active = True
         plan.line = datos["line"]
         plan.provider = datos["provider"]
-        plan.audience = datos["audience"]
-        if "repository_url" in datos:
+        # A quién va y su repositorio los puede cambiar un admin desde la plataforma:
+        # resembrar no pisa esa decisión, solo rellena lo que está vacío.
+        if plan.id is None or not plan.audience:
+            plan.audience = datos["audience"]
+        if datos.get("repository_url") and not plan.repository_url:
             plan.repository_url = datos["repository_url"]
 
         modules_by_position = {module.position: module for module in plan.modules}

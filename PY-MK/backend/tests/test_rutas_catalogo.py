@@ -105,3 +105,24 @@ def test_reseeding_keeps_progress_and_prefers_builtin_plan(db, seed_data, monkey
             if (module := db.get(StudyModule, module_id)) is not None:
                 db.delete(module)
         db.commit()
+
+
+def test_resembrar_no_pisa_lo_que_cambio_un_admin(db, seed_data):
+    from sqlalchemy import select
+
+    from app.db import seed_planes_estudio as catalog
+    from app.db.models.study_plan import StudyPlan
+
+    org_id = seed_data["org"].id
+    catalog.sembrar_planes_de_estudio(db, org_id)
+    ruta = next(r for r in catalog.RUTAS if r.get("repository_url"))
+    plan = db.scalar(select(StudyPlan).where(StudyPlan.organization_id == org_id, StudyPlan.slug == ruta["slug"]))
+    plan.repository_url = "https://github.com/otra-org/otro-repo"
+    plan.audience = "colaborador" if ruta["audience"] != "colaborador" else "ambos"
+    elegido = plan.audience
+    db.commit()
+
+    catalog.sembrar_planes_de_estudio(db, org_id)
+    db.refresh(plan)
+    assert plan.repository_url == "https://github.com/otra-org/otro-repo"
+    assert plan.audience == elegido
