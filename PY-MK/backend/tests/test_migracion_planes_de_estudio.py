@@ -26,6 +26,12 @@ MIGRACION = "app.db.migrations.versions.20261123_01_planes_de_estudio"
 
 TABLAS = ("study_plans", "study_modules", "study_enrollments", "study_progress")
 
+# Columnas que añadieron migraciones posteriores. Se comprueban en `test_rutas_de_formacion`.
+POSTERIORES = {
+    "study_plans": {"line", "provider", "audience", "repository_url"},
+    "study_modules": {"resource_url"},
+}
+
 
 class _OpFalso:
     """Un `op` que no toca nada: solo apunta lo que le piden."""
@@ -110,7 +116,7 @@ def test_crea_exactamente_las_cuatro_tablas(migracion_ejecutada):
 
 @pytest.mark.parametrize("tabla", TABLAS)
 def test_las_columnas_coinciden_con_el_modelo(migracion_ejecutada, tabla):
-    del_modelo = set(Base.metadata.tables[tabla].columns.keys())
+    del_modelo = set(Base.metadata.tables[tabla].columns.keys()) - POSTERIORES.get(tabla, set())
     de_la_migracion = set(migracion_ejecutada.tablas[tabla]["columnas"])
 
     faltan = del_modelo - de_la_migracion

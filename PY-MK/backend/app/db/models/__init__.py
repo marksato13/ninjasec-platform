@@ -81,6 +81,7 @@ from app.db.models.study_plan import (
     StudyModule,
     StudyPlan,
     StudyProgress,
+    StudyRepoAccessRequest,
 )
 from app.db.models.support_ticket import SupportTicket, SupportTicketEvent, TicketLink
 from app.db.models.work_order import Quote, QuoteItem, WorkEvent, WorkOrder, WorkRequest
@@ -167,6 +168,7 @@ __all__ = [
     "StudyModule",
     "StudyPlan",
     "StudyProgress",
+    "StudyRepoAccessRequest",
     "SupportTicket",
     "SupportTicketEvent",
     "TicketLink",
