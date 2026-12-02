@@ -7,7 +7,9 @@ from app.common.deps.database import get_db
 from app.common.storage import IMAGE_TYPES, storage
 from app.db.models.collaborator_profile import CollaboratorProfile
 from app.db.models.user import User
-from app.db.models.enums import RoleCode
+from app.db.models.enums import RoleCode, SkillStatus
+from app.db.models.skill import Skill
+from app.db.models.user_skill import UserSkill
 from app.db.repositories.base import Repository
 from app.modules.collaborators.schemas import CollaboratorCreate, CollaboratorRead, CollaboratorUpdate
 
@@ -22,11 +24,29 @@ def list_collaborators(
     db: Session = Depends(get_db),
 ) -> list[CollaboratorRead]:
     stmt = (
-        select(CollaboratorProfile)
+        select(CollaboratorProfile, User.full_name)
         .join(User, CollaboratorProfile.user_id == User.id)
         .where(User.organization_id == current_user.organization_id)
     )
-    return [CollaboratorRead.model_validate(item) for item in db.scalars(stmt).all()]
+    filas = db.execute(stmt).all()
+    # Las skills se piden solo para los usuarios ya filtrados por organización: una
+    # consulta, sin N+1, y nunca de otra organización. Solo aprobadas, como la matriz.
+    ids = [perfil.user_id for perfil, _ in filas]
+    skills: dict[int, list[str]] = {i: [] for i in ids}
+    if ids:
+        for user_id, nombre in db.execute(
+            select(UserSkill.user_id, Skill.name)
+            .join(Skill, Skill.id == UserSkill.skill_id)
+            .where(UserSkill.user_id.in_(ids), UserSkill.status == SkillStatus.APPROVED)
+            .order_by(Skill.name)
+        ):
+            skills[user_id].append(nombre)
+    return [
+        CollaboratorRead.model_validate(perfil).model_copy(
+            update={"full_name": nombre, "approved_skills": skills.get(perfil.user_id, [])}
+        )
+        for perfil, nombre in filas
+    ]
 
 
 @router.post("/", response_model=CollaboratorRead, status_code=status.HTTP_201_CREATED)
