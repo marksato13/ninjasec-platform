@@ -182,7 +182,7 @@ class LineaMatriz(BaseModel):
     policies: dict[str, NivelT]
 
 
-class NivelOut(BaseModel):
+class NivelEfectivoOut(BaseModel):
     level: NivelT
     source: OrigenT
     override: NivelT | None
@@ -201,7 +201,7 @@ class PersonaMatriz(BaseModel):
     role_code: str
     is_active: bool
     line_ids: list[int]
-    modules: dict[str, NivelOut]
+    modules: dict[str, NivelEfectivoOut]
     capabilities: dict[str, CapacidadOut]
 
 
@@ -245,7 +245,7 @@ def _fila(u: User, suyas: set[int], ajustes: dict[str, str], finos: dict[str, bo
     return PersonaMatriz(
         user_id=u.id, full_name=u.full_name, email=u.email, role_code=rol, is_active=u.is_active,
         line_ids=sorted(suyas & d.activas.keys()),
-        modules={c: NivelOut(level=n.level, source=n.source, override=n.override) for c, n in mods.items()},
+        modules={c: NivelEfectivoOut(level=n.level, source=n.source, override=n.override) for c, n in mods.items()},
         capabilities={c: CapacidadOut(granted=g, source=s, override=o) for c, (g, s, o) in perms.items()})
 
 
