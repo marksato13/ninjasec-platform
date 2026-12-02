@@ -125,8 +125,14 @@ services:
       IS_PRODUCTION:               "true"
       APP_ENV:                     production
       STORAGE_PATH:                /data/uploads
+      # GitHub App de solo lectura (avance de etapas desde los hitos). Vacio = la
+      # sincronizacion responde 503. La clave .pem vive en infra/secretos/ de la VM
+      # (fuera de git: .gitignore excluye *.pem y *secret*) y entra solo lectura.
+      GITHUB_APP_ID:               ${GITHUB_APP_ID:-}
+      GITHUB_APP_PRIVATE_KEY_PATH: ${GITHUB_APP_PRIVATE_KEY_PATH:-}
     volumes:
       - uploads_data:/data/uploads
+      - ./secretos:/run/secretos:ro
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8024/health')"]
       interval: 30s
