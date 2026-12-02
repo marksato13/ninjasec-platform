@@ -134,10 +134,13 @@ def _modulos(db, plan):
 # --- planes ---------------------------------------------------------------
 
 
-def test_un_cliente_no_ve_los_planes(db, http_client, org):
+def test_un_cliente_no_ve_los_planes(db, http_client, org, plan):
+    """Desde 20261219 un cliente puede estudiar rutas que le asigna un admin; las demás no
+    existen para él: la lista llega vacía y el detalle responde 404."""
     _usuario(db, org, RoleCode.CLIENT, "form-cliente@ninjasec.local")
     t = _token(http_client, "form-cliente@ninjasec.local")
-    assert http_client.get(f"{API}/plans", headers=_auth(t)).status_code == 403
+    assert http_client.get(f"{API}/plans", headers=_auth(t)).json() == []
+    assert http_client.get(f"{API}/plans/{plan.id}", headers=_auth(t)).status_code == 404
 
 
 def test_el_colaborador_lista_y_ve_un_plan(http_client, colab, plan):

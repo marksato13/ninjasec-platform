@@ -35,14 +35,17 @@ from datetime import date, datetime
 import json
 import re
 from typing import Literal
+from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.common.deps.auth import CurrentUser, require_roles
 from app.common.deps.database import get_db
+from app.common.filtro_lineas import solo_personas
 from app.core.time_utils import utcnow
 from app.db.models.enums import RoleCode
 from app.db.models.study_plan import (
@@ -74,9 +77,23 @@ def _https(v: str | None) -> str | None:
     v = (v or "").strip()
     if not v:
         return None
-    if not v.startswith("https://") or len(v) > 500 or any(c.isspace() for c in v):
-        raise ValueError("Debe ser un enlace https:// de hasta 500 caracteres")
+    partes = urlsplit(v)
+    if (not v.startswith("https://") or partes.scheme != "https" or not partes.hostname
+            or "." not in partes.hostname or len(v) > 500 or any(c.isspace() for c in v)):
+        raise ValueError("Debe ser un enlace https:// con dominio, de hasta 500 caracteres")
     return v
+
+
+def _guardar_o_409(db: Session, mensaje: str) -> None:
+    """`flush` que convierte un choque con una restricción única en 409, no en 500.
+
+    Dos peticiones simultáneas pueden pasar la comprobación previa; la base se queda con una.
+    """
+    try:
+        db.flush()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status.HTTP_409_CONFLICT, mensaje) from None
 
 Estado = Literal["pending", "in_progress", "completed"]
 HECHOS = {"completed", "validated"}
@@ -282,9 +299,10 @@ def _out(db, insc, plan) -> InscripcionOut:
     )
 
 
-def _inscrito(db: Session, user_id: int, plan_id: int) -> bool:
+def _inscrito(db: Session, user_id: int, plan_id: int, organization_id: int) -> bool:
     return db.scalar(select(StudyEnrollment.id).where(
-        StudyEnrollment.user_id == user_id, StudyEnrollment.plan_id == plan_id)) is not None
+        StudyEnrollment.user_id == user_id, StudyEnrollment.plan_id == plan_id,
+        StudyEnrollment.organization_id == organization_id)) is not None
 
 
 def _plan_out(db: Session, p: StudyPlan) -> PlanOut:
@@ -313,7 +331,7 @@ def _plan_de_org(db: Session, user: CurrentUser, plan_id: int) -> StudyPlan:
     if plan is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Plan no encontrado")
     # Un cliente solo sabe de las rutas que le asignaron.
-    if user.role == RoleCode.CLIENT.value and not _inscrito(db, user.id, plan.id):
+    if user.role == RoleCode.CLIENT.value and not _inscrito(db, user.id, plan.id, user.organization_id):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Plan no encontrado")
     return plan
 
@@ -333,14 +351,15 @@ def listar_planes(line: Linea | None = None, user: CurrentUser = Depends(_ESTUDI
     if line is not None:
         q = q.where(StudyPlan.line == line)
     if user.role == RoleCode.CLIENT.value:
-        q = q.where(StudyPlan.id.in_(select(StudyEnrollment.plan_id).where(StudyEnrollment.user_id == user.id)))
+        q = q.where(StudyPlan.id.in_(select(StudyEnrollment.plan_id).where(
+            StudyEnrollment.user_id == user.id, StudyEnrollment.organization_id == user.organization_id)))
     return [_plan_out(db, p) for p in db.scalars(q.order_by(StudyPlan.name)).all()]
 
 
 @router.get("/plans/{plan_id}", response_model=PlanDetalle)
 def ver_plan(plan_id: int, user: CurrentUser = Depends(_ESTUDIA), db: Session = Depends(get_db)):
     p = _plan_de_org(db, user, plan_id)
-    ve = user.role in _ADMINS or _inscrito(db, user.id, p.id)
+    ve = user.role in _ADMINS or _inscrito(db, user.id, p.id, user.organization_id)
     return PlanDetalle(
         **_plan_out(db, p).model_dump(),
         modules=[_modulo_out(m, ve) for m in _modulos(db, p.id)],
@@ -365,7 +384,7 @@ def inscribirse(plan_id: int, payload: EnrollIn, user: CurrentUser = Depends(_ST
         started_at=date.today(), target_date=payload.target_date, weekly_hours=payload.weekly_hours,
     )
     db.add(insc)
-    db.flush()
+    _guardar_o_409(db, "Ya estás inscrito en este plan")
     AuditService(db).record(
         organization_id=user.organization_id, action="create", entity_type="study_enrollment",
         entity_id=str(insc.id), user_id=user.id,
@@ -549,8 +568,11 @@ def editar_modulo(module_id: int, payload: ModuloEditar, user: CurrentUser = Dep
 @router.post("/plans/{plan_id}/assign", response_model=InscripcionOut, status_code=status.HTTP_201_CREATED)
 def asignar(plan_id: int, payload: AsignarIn, user: CurrentUser = Depends(_ADMIN), db: Session = Depends(get_db)):
     plan = _plan_de_org(db, user, plan_id)
-    persona = db.get(User, payload.user_id)
-    if persona is None or persona.organization_id != user.organization_id or not persona.is_active:
+    # Un admin limitado a ciertas líneas solo asigna a las personas que ve.
+    persona = db.scalar(solo_personas(db, select(User).where(
+        User.id == payload.user_id, User.organization_id == user.organization_id,
+        User.is_active == True), User.id))  # noqa: E712
+    if persona is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Persona no encontrada")
     rol = persona.role_code.value if hasattr(persona.role_code, "value") else str(persona.role_code)
     es_cliente = rol == RoleCode.CLIENT.value
@@ -558,13 +580,13 @@ def asignar(plan_id: int, payload: AsignarIn, user: CurrentUser = Depends(_ADMIN
         raise HTTPException(status.HTTP_409_CONFLICT, "Esta ruta es solo para colaboradores")
     if not es_cliente and plan.audience == "cliente":
         raise HTTPException(status.HTTP_409_CONFLICT, "Esta ruta es solo para clientes")
-    if _inscrito(db, persona.id, plan.id):
+    if _inscrito(db, persona.id, plan.id, user.organization_id):
         raise HTTPException(status.HTTP_409_CONFLICT, "Ya sigue esta ruta")
     insc = StudyEnrollment(
         organization_id=user.organization_id, user_id=persona.id, plan_id=plan.id,
         started_at=date.today(), target_date=payload.target_date, weekly_hours=payload.weekly_hours)
     db.add(insc)
-    db.flush()
+    _guardar_o_409(db, "Ya sigue esta ruta")
     AuditService(db).record(
         organization_id=user.organization_id, action="assign", entity_type="study_enrollment",
         entity_id=str(insc.id), user_id=user.id,
@@ -574,7 +596,9 @@ def asignar(plan_id: int, payload: AsignarIn, user: CurrentUser = Depends(_ADMIN
 
 
 def _pedido_out(db: Session, x: StudyRepoAccessRequest) -> PedidoOut:
-    plan, persona = db.get(StudyPlan, x.plan_id), db.get(User, x.user_id)
+    plan = db.scalar(select(StudyPlan).where(StudyPlan.id == x.plan_id,
+                                             StudyPlan.organization_id == x.organization_id))
+    persona = db.scalar(select(User).where(User.id == x.user_id, User.organization_id == x.organization_id))
     return PedidoOut(id=x.id, plan_id=x.plan_id, plan_name=plan.name if plan else "—", user_id=x.user_id,
                      user_name=persona.full_name if persona else "—", github_user=x.github_user, note=x.note,
                      status=x.status, created_at=x.created_at, resolved_at=x.resolved_at)
@@ -586,7 +610,7 @@ def pedir_acceso(plan_id: int, payload: PedidoIn, user: CurrentUser = Depends(_E
     plan = _plan_de_org(db, user, plan_id)
     if not plan.repository_url:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Esta ruta no tiene repositorio")
-    if not _inscrito(db, user.id, plan.id):
+    if not _inscrito(db, user.id, plan.id, user.organization_id):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Inscríbete en la ruta para pedir acceso a su repositorio")
     ya = db.scalar(select(StudyRepoAccessRequest.id).where(
         StudyRepoAccessRequest.plan_id == plan.id, StudyRepoAccessRequest.user_id == user.id,
@@ -597,7 +621,7 @@ def pedir_acceso(plan_id: int, payload: PedidoIn, user: CurrentUser = Depends(_E
                                github_user=payload.github_user, note=(payload.note or "").strip() or None,
                                status="pendiente")
     db.add(x)
-    db.flush()
+    _guardar_o_409(db, "Ya tienes un pedido pendiente para esta ruta")
     AuditService(db).record(
         organization_id=user.organization_id, action="study_repository_access.requested",
         entity_type="study_repo_access_requests", entity_id=str(x.id), user_id=user.id)
