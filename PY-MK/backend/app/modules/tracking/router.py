@@ -7,6 +7,7 @@
     PATCH /tracking/tasks/{id}/phase           a que fase pertenece una tarea (equipo)
     GET   /tracking/projects/{id}/phases       etapas del proyecto, para editarlas (admin)
     PUT   /tracking/projects/{id}/phases       nombre, peso, si aplica y % de cada etapa (admin)
+    POST  /tracking/projects/{id}/phases/sync-github  % de cada etapa desde los hitos de GitHub (admin)
 
 ## Quien ve que
 
@@ -23,6 +24,8 @@ from __future__ import annotations
 
 import json
 from datetime import datetime
+
+import httpx
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -45,7 +48,8 @@ from app.db.models.project_tracking import ProjectDevice, ProjectUpdate
 from app.db.models.user import User
 from app.modules.audit.services.audit_service import AuditService
 from app.db.models.project_phase import ProjectPhase
-from app.modules.projects import etapas
+from app.db.models.project_repository import ProjectRepository
+from app.modules.projects import etapas, github_sync
 from app.modules.projects.routers.plan import plan_aprobado
 
 router = APIRouter(prefix="/tracking", tags=["tracking"])
@@ -432,6 +436,72 @@ def editar_etapas(project_id: int, payload: list[EtapaIn], user: CurrentUser = D
         entity_id=str(p.id), user_id=user.id, metadata_json=json.dumps({"etapas": cambios}))
     db.commit()
     return _etapas_out(db, p)
+
+
+class RepoSyncOut(BaseModel):
+    name: str
+    status: Literal["ok", "sin_app", "error"]
+    milestones: int
+    manifest: bool
+
+
+class SyncOut(BaseModel):
+    phases: list[EtapaOut]
+    repositories: list[RepoSyncOut]
+
+
+@router.post("/projects/{project_id}/phases/sync-github", response_model=SyncOut)
+def sincronizar_github(project_id: int, user: CurrentUser = Depends(get_current_user),
+                       db: Session = Depends(get_db)):
+    """Lee los hitos de los repositorios del proyecto y guarda el % de cada etapa."""
+    p = _admin_del_proyecto(db, user, project_id)
+    repos = [(r, repo_de) for r in db.scalars(select(ProjectRepository).where(
+        ProjectRepository.project_id == p.id)).all() if (repo_de := github_sync.repo_de(r.url))]
+    if not repos:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "El proyecto no tiene repositorios de GitHub")
+
+    rotulos = {e.key: e.label for e in _etapas_out(db, p)}
+    suma: dict[str, list[int]] = {}
+    informe: list[RepoSyncOut] = []
+    for r, (owner, nombre) in repos:
+        try:
+            manifiesto, hitos = github_sync.leer_repo(owner, nombre)
+        except github_sync.SinConfigurar:
+            raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE,
+                                "La GitHub App no está configurada en el servidor") from None
+        except github_sync.NoInstalada:
+            informe.append(RepoSyncOut(name=r.name, status="sin_app", milestones=0, manifest=False))
+            continue
+        except (httpx.HTTPError, KeyError, ValueError):
+            informe.append(RepoSyncOut(name=r.name, status="error", milestones=0, manifest=False))
+            continue
+        for clave, (cerrados, total) in github_sync.conteos(manifiesto, hitos, rotulos).items():
+            acc = suma.setdefault(clave, [0, 0])
+            acc[0] += cerrados
+            acc[1] += total
+        informe.append(RepoSyncOut(name=r.name, status="ok", milestones=len(hitos), manifest=manifiesto is not None))
+
+    if any(x.status == "ok" for x in informe):
+        propias, ahora = etapas.filas(db, p.id), utcnow()
+        linea = _linea(db, p)
+        for clave in fases.CLAVES:
+            f = propias.get(clave)
+            if clave not in suma and f is None:
+                continue
+            if f is None:
+                f = ProjectPhase(organization_id=p.organization_id, project_id=p.id, key=clave,
+                                 label=fases.ROTULOS[linea][clave][0], enabled=True, weight=1)
+                db.add(f)
+            cerrados, total = suma.get(clave, (0, 0))
+            # Un hito que desapareció deja la etapa sin dato del repo: vuelve a calcularse.
+            f.repo_percent = round(100 * cerrados / total) if total else None
+            f.repo_synced_at = ahora
+        AuditService(db).record(
+            organization_id=p.organization_id, action="update", entity_type="project_phases_sync",
+            entity_id=str(p.id), user_id=user.id,
+            metadata_json=json.dumps({"etapas": sorted(suma), "repos": [x.status for x in informe]}))
+        db.commit()
+    return SyncOut(phases=_etapas_out(db, p), repositories=informe)
 
 
 @router.post("/projects/{project_id}/updates", response_model=VistaOut,

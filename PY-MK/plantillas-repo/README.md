@@ -11,3 +11,13 @@ Cada archivo JSON tiene un límite de 256 KiB. El catálogo se valida completo: 
 Salidas: `0` si todas las carpetas están presentes o justificadas, `1` si falta alguna carpeta utilizable y `2` si el manifiesto o el catálogo no se pueden validar.
 
 Si cambia el catálogo original, regenera `estructuras.json` desde la raíz de este repositorio con `python -B PY-MK/backend/scripts/generar_estructuras.py` y distribuye la copia actualizada.
+
+## Avance de cada etapa desde GitHub
+
+NinjaTech mide el % de cada etapa con los **hitos** (milestones) del repositorio: issues cerrados entre issues totales. Opcionalmente, `etapas` en `ninjatech.json` dice qué hito mide cada etapa (claves: `diagnostico`, `planificacion`, `implementacion`, `transferencia`, `acompanamiento`):
+
+```json
+"etapas": { "implementacion": { "hito": "Desarrollo" } }
+```
+
+Sin `etapas`, se usa el hito cuyo título coincide con el nombre de la etapa en el proyecto (sin tildes ni mayúsculas). La lectura la hace la GitHub App de NinjaTech, de solo lectura, desde el botón «Sincronizar con GitHub» del proyecto. Lo que un admin pone a mano sigue ganando.
