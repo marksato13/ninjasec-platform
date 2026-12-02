@@ -1,7 +1,9 @@
-# Máquina ARM gratuita en Oracle Cloud, con Terraform
+# Máquina ARM gratuita en Oracle Cloud, con OpenTofu
 
 Crea **una** máquina `VM.Standard.A1.Flex` (Always Free) reutilizando la red que ya existe.
 Sirve para salir de la máquina de pago antes de que caduque el crédito de prueba.
+
+Se usa **OpenTofu** (`tofu`), no Terraform: es la misma sintaxis HCL y el mismo proveedor `oracle/oci`, con licencia abierta (MPL 2.0, Linux Foundation) y cifrado del estado incluido. El código no cambia; `reintentar.ps1 -Bin terraform` sigue funcionando si hiciera falta.
 
 ## Qué garantiza
 
@@ -16,7 +18,7 @@ Sirve para salir de la máquina de pago antes de que caduque el crédito de prue
 ```powershell
 # 1. Una vez: copia terraform.tfvars.example a ~\.oci\terraform\arm.tfvars y rellénalo.
 # 2. Prueba en seco (solo lectura):
-terraform plan -state="$HOME\.oci\terraform\arm.tfstate" -var-file="$HOME\.oci\terraform\arm.tfvars"
+tofu plan -state="$HOME\.oci\terraform\arm.tfstate" -var-file="$HOME\.oci\terraform\arm.tfvars"
 # 3. Reintenta hasta que Oracle tenga hueco (se detiene solo):
 .\reintentar.ps1
 ```
@@ -34,6 +36,6 @@ paso aparte y **no se hace desde aquí**: hay que respaldar la base antes y copi
 ## Pendiente conocido
 
 - La máquina de pago actual (`ninjasec-pago`) se creó con el SDK y **no** está en este estado.
-  Importarla (`terraform import`) es opcional; no hace falta para migrar.
+  Importarla (`tofu import`) es opcional; no hace falta para migrar.
 - El estado es local. Con una sola persona basta; si el equipo crece, conviene un backend remoto
   (Object Storage de Oracle, que también es gratuito dentro de los límites).
