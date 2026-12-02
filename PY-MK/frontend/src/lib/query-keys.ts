@@ -167,6 +167,7 @@ export const QK = {
 
   solutions:        ()                         => ["solutions"]                   as const,
   projectRepositories: (id: number)            => ["project-repositories", id]    as const,
+  repositoryAccess: (id: number)               => ["repository-access", id]       as const,
   workflowTemplates: ()                        => ["workflow-templates"]         as const,
   repositoryStructures: ()                    => ["repository-structures"]      as const,
   ideas:            ()                         => ["project-ideas"]               as const,

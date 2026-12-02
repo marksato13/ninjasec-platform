@@ -91,4 +91,6 @@ def test_estructura_del_catalogo(http_client, db, e):
     assert http_client.put(ruta, json={"name": "Otro"}, headers=otra.h["sup"]).status_code == 404
     d = http_client.get(e.url, headers=e.h["sup"]).json()[0]
     assert (d["name"], d["template_code"], d["url"]) == ("Otro", None, "https://github.com/empresa/sistema")
-    assert http_client.put(ruta, json={"name": "Otro", "url": "https://otro.example"}, headers=e.h["dev"]).status_code == 422
+    # Desde que el enlace se edita (pedir acceso), la dirección también cambia.
+    r = http_client.put(ruta, json={"name": "Otro", "url": "https://otro.example"}, headers=e.h["dev"])
+    assert r.status_code == 200 and r.json()["url"] == "https://otro.example", r.text

@@ -60,7 +60,17 @@ type RepositoryInput = { name: string; template_code?: string | null };
 export const getProjectRepositories = (projectId: number) => request<RepositorioProyecto[]>(`/projects/${projectId}/repositories`);
 export const createProjectRepository = (projectId: number, d: RepositoryInput & { url: string }) =>
   request<RepositorioProyecto>(`/projects/${projectId}/repositories`, { method: "POST", body: JSON.stringify(d) });
-export const updateProjectRepository = (projectId: number, id: number, d: Required<RepositoryInput>) =>
+export const updateProjectRepository = (projectId: number, id: number, d: Required<RepositoryInput> & { url?: string }) =>
   request<RepositorioProyecto>(`/projects/${projectId}/repositories/${id}`, { method: "PUT", body: JSON.stringify(d) });
+export type PedidoAcceso = {
+  id: number; repository_id: number; requested_by: number; requester_name: string | null; github_user: string;
+  note: string | null; status: "pendiente" | "concedido" | "rechazado"; resolved_at: string | null; created_at: string;
+};
+export const getRepositoryAccessRequests = (projectId: number) =>
+  request<PedidoAcceso[]>(`/projects/${projectId}/repositories/access-requests`);
+export const requestRepositoryAccess = (projectId: number, repositoryId: number, d: { github_user: string; note?: string }) =>
+  request<PedidoAcceso>(`/projects/${projectId}/repositories/${repositoryId}/access-requests`, { method: "POST", body: JSON.stringify(d) });
+export const answerRepositoryAccess = (projectId: number, id: number, status: "concedido" | "rechazado") =>
+  request<PedidoAcceso>(`/projects/${projectId}/repositories/access-requests/${id}`, { method: "PUT", body: JSON.stringify({ status }) });
 export const deleteProjectRepository = (projectId: number, id: number) =>
   request<void>(`/projects/${projectId}/repositories/${id}`, { method: "DELETE" });
