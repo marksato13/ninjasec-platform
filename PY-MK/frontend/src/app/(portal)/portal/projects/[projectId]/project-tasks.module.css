@@ -1,0 +1,90 @@
+.section {
+  container: project-tasks / inline-size;
+  display: grid;
+  gap: 1rem;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.section :is(h3, h4, p, ul) {
+  margin: 0;
+}
+
+.header,
+.selector,
+.columnHeading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.header,
+.columnHeading {
+  justify-content: space-between;
+}
+
+.header h3 {
+  font-size: 1.15rem;
+  font-weight: 700;
+  text-wrap: balance;
+}
+
+.selector button {
+  min-block-size: 44px;
+  touch-action: manipulation;
+}
+
+.board,
+.cards {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@container project-tasks (min-width: 46rem) {
+  .board {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.column {
+  display: grid;
+  align-content: start;
+  gap: 0.75rem;
+  padding: 0.75rem;
+  border: 1px solid var(--line);
+  border-block-start: 3px solid var(--status-accent, var(--line));
+  border-radius: 0.75rem;
+}
+
+.column[data-status="pending"] { --status-accent: var(--warning); }
+.column[data-status="in_progress"] { --status-accent: var(--primary); }
+.column[data-status="done"] { --status-accent: var(--success); }
+
+.columnHeading {
+  font-weight: 700;
+}
+
+.count {
+  padding-inline: 0.5rem;
+  border-radius: 1rem;
+  background: var(--panel);
+  font-variant-numeric: tabular-nums;
+}
+
+.cards {
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background: var(--panel);
+}
+
+.muted { color: var(--muted); }

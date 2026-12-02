@@ -1,4 +1,19 @@
 import { z } from "zod";
+import { EVIDENCE_STEPS, PLAN_FORMALITIES, WORKFLOW_PHASES } from "@/lib/labels";
+
+const phaseWeight = z.string().regex(/^(?:[0-9]|10)$/, "Escribe un peso entero de 0 a 10.");
+const phasePercent = z.string().regex(/^(?:[0-9]{1,2}|100)?$/, "Escribe un porcentaje entero de 0 a 100 o déjalo vacío.");
+
+export const phaseSettingsSchema = z.object({
+  phases: z.array(z.object({
+    key: z.string(),
+    label: z.string().trim().min(2, "Escribe al menos 2 caracteres.").max(60, "Usa como máximo 60 caracteres."),
+    description: z.string().max(200, "Usa como máximo 200 caracteres."),
+    enabled: z.boolean(),
+    weight: phaseWeight,
+    percent: phasePercent,
+  })),
+});
 
 export const loginSchema = z.object({
   email: z.string().email("Email inválido").min(5).max(180),
@@ -11,7 +26,7 @@ export const userFormSchema = z
   .object({
     fullName: z.string().min(2, "Ingresa el nombre completo"),
     email: z.string().email("Correo invalido"),
-    password: z.string().min(6, "Minimo 6 caracteres"),
+    password: z.string().min(8, "Mínimo 8 caracteres").max(128, "Máximo 128 caracteres"),
     role: z.enum(["admin", "collaborator", "client"]),
     jobTitle: z.string().optional(),
     customJobTitle: z.string().optional(),
@@ -40,7 +55,7 @@ export type UserEditFormValues = z.infer<typeof userEditFormSchema>;
 export const clientFormSchema = z.object({
   companyName: z.string().min(2, "Ingresa el nombre de la empresa"),
   contactName: z.string().optional(),
-  contactEmail: z.string().email("Correo invalido").optional(),
+  contactEmail: z.string().email("Correo inválido").or(z.literal("")).optional(),
   sector: z.string().optional(),
   city: z.string().optional(),
   country: z.string().optional(),
@@ -81,10 +96,123 @@ export const projectFormSchema = z
 export type ProjectFormValues = z.infer<typeof projectFormSchema>;
 
 export const projectEditFormSchema = z.object({
+  name: z.string().trim().min(2, "Escribe el nombre").max(160, "El nombre es muy largo"),
   status: z.enum(["planning", "active", "paused", "completed"]),
-  description: z.string().optional(),
+  description: z.string().trim().max(255, "La descripción admite 255 caracteres").optional(),
   startDate: z.string().optional(),
   endDate: z.string().optional(),
-});
+  budgetLabel: z.string().trim().max(80, "El presupuesto admite 80 caracteres").optional(),
+  projectTypeId: z.string().optional(),
+  areaId: z.string().optional(),
+  serviceId: z.string().optional(),
+  productId: z.string().optional(),
+}).refine((v) => v.serviceId || v.productId, { message: "Elige un servicio o un producto", path: ["serviceId"] });
 
 export type ProjectEditFormValues = z.infer<typeof projectEditFormSchema>;
+
+const workflowCode = z.string().min(2, "Usa al menos 2 caracteres.").max(40)
+  .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "Usa minúsculas, números y guiones entre palabras.");
+
+export const workflowFormSchema = z.object({
+  code: workflowCode,
+  name: z.string().trim().min(3, "Escribe un nombre de al menos 3 caracteres.").max(160),
+  summary: z.string().trim().max(300),
+  formality: z.enum(["basica", "media", "alta"]),
+  service_id: z.string(),
+  steps: z.array(z.object({
+    code: workflowCode,
+    title: z.string().trim().min(3, "Escribe un título de al menos 3 caracteres.").max(200),
+    phase: z.enum(WORKFLOW_PHASES),
+    required: z.boolean(),
+    closure_rule: z.string().trim().min(5, "Escribe una regla de al menos 5 caracteres.").max(300),
+    evidence: z.string().trim().max(300),
+  })).max(60),
+});
+
+export type WorkflowFormValues = z.infer<typeof workflowFormSchema>;
+
+export const projectPlanDraftSchema = z.object({
+  formality_level: z.enum(PLAN_FORMALITIES),
+  steps: z.array(z.object({
+    stepId: z.number().optional(),
+    title: z.string().trim().min(3, "Escribe al menos 3 caracteres.").max(200),
+    phase: z.enum(WORKFLOW_PHASES),
+    required: z.boolean(),
+    closure_rule: z.string().trim().min(5, "Escribe al menos 5 caracteres.").max(300),
+    evidence: z.string().trim().max(300).nullable(),
+  })).max(80),
+});
+
+export type ProjectPlanDraftValues = z.infer<typeof projectPlanDraftSchema>;
+
+export const projectEvidenceFormSchema = z.object({
+  kind: z.enum(EVIDENCE_STEPS, { error: "Elige un paso." }),
+  title: z.string().trim().min(3, "Escribe al menos 3 caracteres.").max(160, "Usa hasta 160 caracteres."),
+  url: z.string().trim().max(500, "Usa hasta 500 caracteres.").superRefine((value, ctx) => {
+    const authority = /^https:\/\/([^/?#]+)/i.exec(value)?.[1];
+    const fragment = value.indexOf("#");
+    let url: URL;
+    try {
+      url = new URL(value);
+      if (!authority || /[\s\x00-\x1f\\]/.test(value)) throw new Error();
+    } catch {
+      ctx.addIssue({ code: "custom", message: "Escribe un enlace válido que empiece por https://." });
+      return;
+    }
+
+    if (authority.includes("@") || Array.from(url.searchParams.keys()).some((key) => key !== "node-id")) {
+      ctx.addIssue({ code: "custom", message: "Quita de la dirección el usuario y lo que va después de «?»." });
+    } else if (fragment !== -1 && !/^[\p{L}\p{N}_-]{0,80}$/u.test(value.slice(fragment + 1))) {
+      ctx.addIssue({ code: "custom", message: "Quita de la dirección lo que va después de «#»." });
+    }
+  }),
+  tool: z.string().trim().max(40, "Usa hasta 40 caracteres."),
+  requirement_code: z.string().trim().max(20, "Usa hasta 20 caracteres."),
+  client_visible: z.boolean(),
+});
+
+export type ProjectEvidenceFormValues = z.infer<typeof projectEvidenceFormSchema>;
+
+const studyLink = z.string().refine((value) => {
+  const link = value.trim();
+  if (!link) return true;
+  if (!/^https:\/\/[^/?#\\]/.test(link) || link.length > 500 || /\s/.test(link)) return false;
+  return URL.canParse(link) && new URL(link).hostname.includes(".");
+}, "Escribe un enlace https:// con dominio y hasta 500 caracteres.");
+
+export const studyPlanEditSchema = z.object({
+  line: z.enum(["", "dev", "sec", "infra", "cloud", "automate", "auditoria"]),
+  provider: z.enum(["fabricante", "ninjatech"]),
+  audience: z.enum(["colaborador", "cliente", "ambos"]),
+  repository_url: studyLink,
+});
+
+export const studyModuleLinkSchema = z.object({ resource_url: studyLink });
+
+export const studyAssignmentSchema = z.object({
+  user_id: z.string().regex(/^[1-9]\d*$/, "Selecciona una persona."),
+  target_date: z.union([z.literal(""), z.iso.date("Selecciona una fecha válida.")]),
+  weekly_hours: z.string().refine(
+    (hours) => hours === "" || (/^\d+$/.test(hours) && Number(hours) >= 1 && Number(hours) <= 80),
+    "Escribe un número entero entre 1 y 80.",
+  ),
+});
+
+const githubUserPattern = /^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/;
+export const studyRepositoryAccessSchema = z.object({
+  github_user: z.string().refine(
+    (user) => githubUserPattern.test(user.trim().replace(/^@/, "")),
+    "Escribe un usuario válido de GitHub, de 1 a 39 caracteres.",
+  ),
+  note: z.string().max(300, "La nota admite hasta 300 caracteres."),
+});
+
+export const studyProgressSchema = z.object({
+  status: z.enum(["pending", "in_progress", "completed"]),
+  hours: z.string().refine(
+    (value) => value === "" || (/^\d+$/.test(value) && Number(value) <= 1000),
+    "Escribe un número entero entre 0 y 1000.",
+  ),
+  evidence: z.string().refine((value) => Array.from(value).length <= 500, "Usa como máximo 500 caracteres."),
+  notes: z.string().refine((value) => Array.from(value).length <= 2000, "Usa como máximo 2000 caracteres."),
+});

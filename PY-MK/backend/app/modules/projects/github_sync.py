@@ -1,0 +1,131 @@
+"""Lee de GitHub el avance de cada etapa con la GitHub App de NinjaTech (solo lectura).
+
+Cómo se mide una etapa: por sus **hitos** (milestones) de GitHub, issues cerrados entre
+issues totales. Qué hito es de qué etapa:
+
+1. si el repositorio tiene `ninjatech.json` con `"etapas": {"diagnostico": {"hito": "Descubrimiento"}}`,
+   manda eso;
+2. si no, el hito cuyo título coincide con la clave o con el nombre de la etapa en el proyecto
+   (sin mayúsculas ni tildes).
+
+La clave privada de la app vive en un archivo del servidor (`GITHUB_APP_PRIVATE_KEY_PATH`),
+nunca en la base ni en el repositorio. Cada lectura pide un token de instalación que caduca
+en una hora y solo puede leer.
+"""
+
+from __future__ import annotations
+
+import base64
+import json
+import re
+import time
+import unicodedata
+from dataclasses import dataclass
+from pathlib import Path
+
+import httpx
+import jwt
+
+from app.core import fases
+from app.core.config import settings
+
+API = "https://api.github.com"
+_URL = re.compile(r"^https://github\.com/([A-Za-z0-9](?:[A-Za-z0-9-]{0,38}))/([A-Za-z0-9._-]{1,100}?)(?:\.git)?/?$")
+_MANIFIESTO_MAX = 256 * 1024
+
+
+class SinConfigurar(Exception):
+    """El servidor no tiene la GitHub App configurada."""
+
+
+class NoInstalada(Exception):
+    """La app no está instalada en ese repositorio."""
+
+
+@dataclass(frozen=True)
+class Hito:
+    titulo: str
+    abiertos: int
+    cerrados: int
+
+
+def repo_de(url: str) -> tuple[str, str] | None:
+    m = _URL.match((url or "").strip())
+    return (m[1], m[2]) if m else None
+
+
+def _cabeceras(token: str) -> dict[str, str]:
+    return {"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json",
+            "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "ninjatech-sync"}
+
+
+def _jwt_de_la_app() -> str:
+    if not settings.github_app_id or not settings.github_app_private_key_path:
+        raise SinConfigurar
+    try:
+        clave = Path(settings.github_app_private_key_path).read_text(encoding="utf-8")
+    except OSError as e:
+        raise SinConfigurar from e
+    ahora = int(time.time())
+    return jwt.encode({"iat": ahora - 60, "exp": ahora + 540, "iss": str(settings.github_app_id)}, clave,
+                      algorithm="RS256")
+
+
+def _token(c: httpx.Client, owner: str, repo: str) -> str:
+    h = _cabeceras(_jwt_de_la_app())
+    r = c.get(f"{API}/repos/{owner}/{repo}/installation", headers=h)
+    if r.status_code == 404:
+        raise NoInstalada
+    r.raise_for_status()
+    r = c.post(f"{API}/app/installations/{r.json()['id']}/access_tokens", headers=h,
+               json={"repositories": [repo], "permissions": {"contents": "read", "issues": "read", "metadata": "read"}})
+    r.raise_for_status()
+    return r.json()["token"]
+
+
+def leer_repo(owner: str, repo: str) -> tuple[dict | None, list[Hito]]:
+    """(manifiesto o None, hitos). Lanza SinConfigurar, NoInstalada o httpx.HTTPError."""
+    with httpx.Client(timeout=15) as c:
+        h = _cabeceras(_token(c, owner, repo))
+        manifiesto = None
+        r = c.get(f"{API}/repos/{owner}/{repo}/contents/ninjatech.json", headers=h)
+        if r.status_code == 200:
+            datos = r.json()
+            if isinstance(datos, dict) and datos.get("size", 0) <= _MANIFIESTO_MAX and datos.get("encoding") == "base64":
+                try:
+                    manifiesto = json.loads(base64.b64decode(datos["content"]))
+                except (ValueError, KeyError):
+                    manifiesto = None
+        hitos: list[Hito] = []
+        for pagina in (1, 2, 3):
+            r = c.get(f"{API}/repos/{owner}/{repo}/milestones", headers=h,
+                      params={"state": "all", "per_page": 100, "page": pagina})
+            r.raise_for_status()
+            lote = r.json()
+            hitos += [Hito(str(x.get("title") or ""), int(x.get("open_issues") or 0), int(x.get("closed_issues") or 0))
+                      for x in lote]
+            if len(lote) < 100:
+                break
+    return (manifiesto if isinstance(manifiesto, dict) else None), hitos
+
+
+def _norm(s: str) -> str:
+    s = unicodedata.normalize("NFKD", s or "")
+    return " ".join("".join(ch for ch in s if not unicodedata.combining(ch)).lower().split())
+
+
+def conteos(manifiesto: dict | None, hitos: list[Hito], rotulos: dict[str, str]) -> dict[str, tuple[int, int]]:
+    """Por etapa: (issues cerrados, issues totales) de sus hitos. Solo etapas con algún issue."""
+    etapas = manifiesto.get("etapas") if isinstance(manifiesto, dict) else None
+    salida: dict[str, tuple[int, int]] = {}
+    for clave in fases.CLAVES:
+        decl = etapas.get(clave) if isinstance(etapas, dict) else None
+        if isinstance(decl, dict) and isinstance(decl.get("hito"), str) and decl["hito"].strip():
+            nombres = {_norm(decl["hito"])}
+        else:
+            nombres = {_norm(clave), _norm(rotulos.get(clave, ""))} - {""}
+        elegidos = [h for h in hitos if _norm(h.titulo) in nombres]
+        total = sum(h.abiertos + h.cerrados for h in elegidos)
+        if total:
+            salida[clave] = (sum(h.cerrados for h in elegidos), total)
+    return salida

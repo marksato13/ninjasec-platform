@@ -6,10 +6,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { getWorkOrder, moveWorkOrder, type OrdenDetalle } from "@/lib/api";
 import { askReason, confirmAction, notifyError, notifySuccess } from "@/lib/alerts";
+import { getStoredUser, isAdminRole } from "@/lib/auth";
 import { QK } from "@/lib/query-keys";
 import { AsignarOrden } from "@/components/ordenes/asignar-orden";
 import { ORDEN } from "@/components/ordenes/etiquetas";
 import { DatosDeOrden, Historial, Insignia } from "@/components/ordenes/piezas";
+import { WorkOrderProjects } from "@/components/ordenes/work-order-projects";
 import { mensajeError } from "@/components/ninja-dev/etiquetas";
 import s from "@/components/ordenes/ordenes.module.css";
 
@@ -51,26 +53,31 @@ export default function OrdenPage() {
   if (isLoading) return <div className="empty-state">Cargando orden…</div>;
   if (error || !o) return <p className="form-error" role="alert">No se pudo cargar la orden: {mensajeError(error) ?? "no existe"}</p>;
 
+  const canEdit = isAdminRole(getStoredUser()?.role ?? "");
+
   return (
     <section className="page-stack">
       <div className="section-heading">
         <div>
-          <Link className="link-inline" href="/dashboard/work-orders">Órdenes de trabajo</Link>
+          <Link className="link-inline" href={canEdit ? "/dashboard/work-orders" : "/dashboard/mis-ordenes"}>
+            {canEdit ? "Órdenes de trabajo" : "Mis órdenes"}
+          </Link>
           <h2>{o.number}: {o.title}</h2>
         </div>
         <Insignia estado={o.status} de={ORDEN} />
       </div>
       <article className="panel" style={{ display: "grid", gap: 16 }}>
         <DatosDeOrden o={o} />
-        {o.status === "pending_assignment" || o.status === "assigned" ? <AsignarOrden key={`${o.id}-${o.assigned_to}`} o={o} onCambio={guardar} /> : null}
-        <div className={s.fila}>
+        {canEdit && (o.status === "pending_assignment" || o.status === "assigned") ? <AsignarOrden key={`${o.id}-${o.assigned_to}`} o={o} onCambio={guardar} /> : null}
+        {canEdit ? <div className={s.fila}>
           {o.status === "completed" ? <button className="button button-primary button-sm" type="button" disabled={mover.isPending} onClick={aceptar}>Registrar conformidad</button> : null}
           {o.status === "accepted" ? <button className="button button-primary button-sm" type="button" disabled={mover.isPending} onClick={cerrar}>Cerrar orden</button> : null}
           {o.status === "pending_assignment" || o.status === "assigned" ? (
             <button className="button button-ghost button-sm" type="button" disabled={mover.isPending} onClick={cancelar}>Cancelar orden</button>
           ) : null}
-        </div>
+        </div> : null}
       </article>
+      <WorkOrderProjects key={o.id} orderId={o.id} clientId={o.client_id} canEdit={canEdit} />
       <Historial eventos={o.events} de={ORDEN} />
     </section>
   );

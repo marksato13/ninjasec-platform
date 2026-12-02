@@ -1,9 +1,10 @@
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.common.deps.auth import CurrentUser, require_roles
 from app.common.deps.database import get_db
+from app.common.alcance import condicion_equipos
 from app.db.models.catalog_device import CatalogDevice
 from app.db.models.catalog_device_link import CatalogDeviceLink
 from app.db.models.catalog_device_summary import CatalogDeviceSummary
@@ -50,10 +51,7 @@ def _instance_count(db: Session, current_user: CurrentUser, brand: str, model: s
         .outerjoin(Integration, Device.integration_id == Integration.id)
         .outerjoin(ClientSite, Device.site_id == ClientSite.id)
         .where(
-            or_(
-                Integration.organization_id == current_user.organization_id,
-                ClientSite.client.has(organization_id=current_user.organization_id),
-            ),
+            condicion_equipos(current_user),
             func.lower(Device.vendor) == brand.lower(),
             func.lower(Device.model) == model.lower(),
         )

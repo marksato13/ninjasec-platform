@@ -8,7 +8,7 @@ import { notifyError } from "@/lib/alerts";
 import { QK } from "@/lib/query-keys";
 
 const TIPO: Record<Clasificado["entity"], string> = {
-  client: "Clientes", project: "Proyectos", service: "Servicios", lead: "Posibles clientes", request: "Solicitudes", ticket: "Tickets",
+  client: "Clientes", project: "Proyectos", service: "Servicios", lead: "Posibles clientes", request: "Solicitudes", ticket: "Tickets", application: "Postulaciones",
 };
 const mensaje = (e: unknown) => (e instanceof Error ? e.message : undefined);
 

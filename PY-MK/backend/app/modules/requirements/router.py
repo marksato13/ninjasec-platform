@@ -31,15 +31,17 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field, field_validator
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.common.deps.auth import CurrentUser, get_current_user
 from app.common.deps.database import get_db
 from app.core.time_utils import utcnow
+from app.db.models.acceptance_case import AcceptanceCase, AcceptanceCaseRequirement
 from app.db.models.enums import RoleCode
 from app.db.models.project import Project
+from app.db.models.project_evidence import ProjectEvidence
 from app.db.models.requirement_version import RequirementItem, RequirementVersion
 from app.modules.acceptance.router import _proyecto
 from app.modules.audit.services.audit_service import AuditService
@@ -240,6 +242,20 @@ def _vista(db: Session, user: CurrentUser, p: Project) -> RequisitosClienteOut |
     )
 
 
+def _soltar_pruebas(db: Session, p: Project) -> None:
+    """Quita de los casos y de las evidencias los códigos que ya no existen: ese número puede volver a usarse para otra cosa."""
+    db.flush()
+    vivos = (select(RequirementItem.code).join(RequirementVersion, RequirementVersion.id == RequirementItem.version_id)
+             .where(RequirementVersion.project_id == p.id))
+    db.execute(delete(AcceptanceCaseRequirement).where(
+        AcceptanceCaseRequirement.case_id.in_(select(AcceptanceCase.id).where(AcceptanceCase.project_id == p.id)),
+        AcceptanceCaseRequirement.requirement_code.not_in(vivos),
+    ).execution_options(synchronize_session=False))
+    db.execute(update(ProjectEvidence).where(
+        ProjectEvidence.project_id == p.id, ProjectEvidence.requirement_code.not_in(vivos),
+    ).values(requirement_code=None).execution_options(synchronize_session=False))
+
+
 def _auditar(db: Session, user: CurrentUser, v: RequirementVersion, accion: str, extra: dict | None = None) -> None:
     """record() hace el commit: el cambio y su auditoría se guardan juntos."""
     datos = {"project_id": v.project_id, "number": v.number, "status": v.status, **(extra or {})}
@@ -309,6 +325,7 @@ def quitar_borrador(version_id: int, user: CurrentUser = Depends(get_current_use
     datos = RequirementVersion(id=v.id, organization_id=v.organization_id, project_id=v.project_id,
                                number=v.number, status=v.status)
     db.delete(v)
+    _soltar_pruebas(db, p)
     _auditar(db, user, datos, "deleted")
     return _vista(db, user, p)
 
@@ -395,5 +412,6 @@ def quitar_item(item_id: int, user: CurrentUser = Depends(get_current_user), db:
     _borrador(v)
     codigo = i.code
     db.delete(i)
+    _soltar_pruebas(db, p)
     _auditar(db, user, v, "item_deleted", {"code": codigo})
     return _vista(db, user, p)

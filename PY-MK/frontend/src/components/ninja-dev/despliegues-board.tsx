@@ -18,6 +18,7 @@ import { getStoredUser } from "@/lib/auth";
 import { QK } from "@/lib/query-keys";
 import { Modal } from "@/components/ui/modal";
 import { ENTORNO, RESULTADO, fechaCorta, mensajeError } from "./etiquetas";
+import { EntornoMarca } from "./entorno-marca";
 import s from "./ninja-dev.module.css";
 
 const VACIO = {
@@ -213,7 +214,7 @@ export function DesplieguesBoard({ systemId }: Props) {
                 <div className={s.nombre}>{d.version}</div>
                 <div className="muted-small">{d.system_name}</div>
               </span>
-              <span><span className={`badge ${ENTORNO[d.environment_kind].cls}`}>{ENTORNO[d.environment_kind].label}</span></span>
+              <span><span className={`badge ${ENTORNO[d.environment_kind].cls}`}><EntornoMarca despliegue={d} sistemas={sistemas} /></span></span>
               <span className={s.celda}>{d.summary}</span>
               <span className={s.celda}>{fechaCorta(d.deployed_at)}</span>
               <span><span className={`badge ${RESULTADO[d.result].cls}`}>{RESULTADO[d.result].label}</span></span>
@@ -227,7 +228,7 @@ export function DesplieguesBoard({ systemId }: Props) {
         {sel && (
           <div className="entity-form">
             <div className={s.etiquetas}>
-              <span className={`badge ${ENTORNO[sel.environment_kind].cls}`}>{ENTORNO[sel.environment_kind].label}</span>
+              <span className={`badge ${ENTORNO[sel.environment_kind].cls}`}><EntornoMarca despliegue={sel} sistemas={sistemas} /></span>
               <span className={`badge ${RESULTADO[sel.result].cls}`}>{RESULTADO[sel.result].label}</span>
               {sel.published_update_id && <span className="badge badge-info">Publicado en la bitácora</span>}
             </div>

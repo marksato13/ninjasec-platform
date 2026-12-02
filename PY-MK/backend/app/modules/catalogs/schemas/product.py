@@ -1,5 +1,7 @@
 from datetime import datetime
 
+from pydantic import BaseModel
+
 from app.common.schemas.base import ORMModel
 
 
@@ -12,3 +14,8 @@ class ProductRead(ORMModel):
     summary: str | None = None
     is_active: bool
     created_at: datetime | None = None
+
+
+class ProductUpdate(BaseModel):
+    is_active: bool
+    confirm_deactivation: bool = False

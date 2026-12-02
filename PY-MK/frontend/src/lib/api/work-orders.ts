@@ -1,4 +1,4 @@
-import { request } from "./client";
+import { buildQuery, request } from "./client";
 
 /**
  * Solicitudes, cotizaciones y órdenes de trabajo (planificación 36).
@@ -16,7 +16,7 @@ export type EventoTrabajo = { from_status: string | null; to_status: string; not
 
 export type Solicitud = {
   id: number; client_id: number; site_id: number | null; title: string; description: string | null;
-  priority: Prioridad; status: EstadoSolicitud; created_at: string;
+  priority: Prioridad; status: EstadoSolicitud; line_id: number | null; created_at: string;
 };
 export type SolicitudDetalle = Solicitud & { events: EventoTrabajo[] };
 export type SolicitudInput = {
@@ -35,16 +35,17 @@ export type CotizacionInput = {
   valid_until: string; currency: "PEN" | "USD"; with_igv: boolean;
 };
 
-/** El cliente no recibe quién la atiende ni el contacto de la sede. */
+/** El cliente no recibe la línea, quién la atiende ni el contacto de la sede. */
 export type Orden = {
   id: number; number: string; status: EstadoOrden; client_id: number; client_name: string; site_name: string | null;
   site_address: string | null; title: string; scheduled_for: string | null; started_at: string | null;
   completed_at: string | null; accepted_at: string | null; closed_at: string | null; completion_note: string | null;
-  assigned_to?: number | null; assignee_name?: string | null; contact_name?: string | null; contact_phone?: string | null;
+  line_id?: number | null; assigned_to?: number | null; assignee_name?: string | null; contact_name?: string | null; contact_phone?: string | null;
 };
 export type OrdenDetalle = Orden & {
   items: { kind: TipoItem; description: string; quantity: string }[]; events: EventoTrabajo[];
 };
+export type WorkOrderProject = { id: number; name: string };
 
 const enviar = <T>(ruta: string, cuerpo?: unknown, method = "POST") =>
   request<T>(ruta, { method, ...(cuerpo === undefined ? {} : { body: JSON.stringify(cuerpo) }) });
@@ -65,7 +66,13 @@ export const decideQuote = (id: number, decision: "approved" | "rejected", note?
 export const newQuoteVersion = (id: number) => enviar<CotizacionDetalle>(`/quotes/${id}/versions`);
 
 export const getWorkOrders = () => request<Orden[]>("/work-orders");
+export const getProjectWorkOrders = (projectId: number, signal?: AbortSignal) =>
+  request<Orden[]>(`/work-orders${buildQuery({ project_id: projectId })}`, { signal });
 export const getWorkOrder = (id: number) => request<OrdenDetalle>(`/work-orders/${id}`);
+export const getWorkOrderProjects = (id: number, signal?: AbortSignal) =>
+  request<WorkOrderProject[]>(`/work-orders/${id}/projects`, { signal });
+export const changeWorkOrderProjects = (id: number, changes: { add: number[]; remove: number[] }) =>
+  enviar<WorkOrderProject[]>(`/work-orders/${id}/projects`, changes, "PATCH");
 export const assignWorkOrder = (id: number, p: { assigned_to: number; scheduled_for: string | null }) =>
   enviar<OrdenDetalle>(`/work-orders/${id}/assign`, p);
 export const moveWorkOrder = (

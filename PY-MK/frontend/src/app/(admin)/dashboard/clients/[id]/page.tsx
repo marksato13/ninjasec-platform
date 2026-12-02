@@ -415,6 +415,8 @@ export default function ClientDetailPage() {
           <div className="card-meta">
             <div><span className="card-label">Empresa</span><span>{client.company_name}</span></div>
             <div><span className="card-label">Estado</span><span>{formatClientStatus(client.commercial_status)}</span></div>
+            <div><span className="card-label">Razón social</span><span>{client.legal_name || "-"}</span></div>
+            <div><span className="card-label">RUC</span><span>{client.tax_id || "-"}</span></div>
             <div><span className="card-label">Sector</span><span>{client.sector || "-"}</span></div>
             <div><span className="card-label">Tamaño</span><span>{client.size || "-"}</span></div>
             <div><span className="card-label">Notas</span><span>{client.notes || "-"}</span></div>

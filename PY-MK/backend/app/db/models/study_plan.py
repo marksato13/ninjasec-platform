@@ -6,8 +6,8 @@ Por qué existe, y por qué no se cuelga de lo que ya había:
   no guardaba es **el camino**: qué hay que estudiar, en qué orden y por
   dónde vas.
 - `UserSkill` guarda qué sabe alguien, no qué está aprendiendo.
-- `recruitment` **no tiene `organization_id`**, así que colgar de ahí un plan
-  de estudio heredaría esa fuga. Estas tablas llevan el suyo propio.
+- `recruitment` no tenía `organization_id` cuando se diseñó (lo lleva desde
+  #109). Estas tablas llevan el suyo propio.
 
 Decisión de diseño, tomada el 2026-11-23: **el plan se define por área y se
 asigna a una persona.** Sirve para una sola persona estudiando hoy y escala a
@@ -19,6 +19,7 @@ from __future__ import annotations
 from datetime import date, datetime
 
 from sqlalchemy import (
+    CheckConstraint,
     Date,
     DateTime,
     ForeignKey,
@@ -27,6 +28,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -44,6 +46,9 @@ class StudyPlan(Base):
         # a otro -- y de paso le confirmara que existe. No se repite aquí.
         UniqueConstraint("organization_id", "slug", name="uq_study_plan_org_slug"),
         Index("ix_study_plans_org", "organization_id"),
+        CheckConstraint("line IS NULL OR line IN ('dev', 'sec', 'infra', 'cloud', 'automate', 'auditoria')", name="line"),
+        CheckConstraint("provider IN ('fabricante', 'ninjatech')", name="provider"),
+        CheckConstraint("audience IN ('colaborador', 'cliente', 'ambos')", name="audience"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -70,6 +75,22 @@ class StudyPlan(Base):
 
     estimated_hours: Mapped[int | None] = mapped_column(Integer, nullable=True)
     is_active: Mapped[bool] = mapped_column(default=True)
+
+    line: Mapped[str | None] = mapped_column(String(12), nullable=True)
+    """Línea de NinjaTech: dev, sec, infra, cloud, automate o auditoria. Filtra las rutas."""
+
+    provider: Mapped[str] = mapped_column(String(12), nullable=False, default="fabricante",
+                                          server_default=text("'fabricante'"))
+    """abricante (Cisco, Fortinet…: se estudia en su plataforma) o 
+injatech (ruta propia)."""
+
+    audience: Mapped[str] = mapped_column(String(12), nullable=False, default="colaborador",
+                                          server_default=text("'colaborador'"))
+    """A quién se puede asignar: colaborador, cliente o ambos."""
+
+    repository_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    """Repositorio de la ruta (p. ej. los de automatización de NinjaTech). Solo lo ve
+    quien está inscrito o un admin; el resto puede pedir acceso al inscribirse."""
 
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
@@ -111,6 +132,9 @@ class StudyModule(Base):
     """El laboratorio que lo demuestra. Sin práctica no hay NSE4 ni CCNA."""
 
     estimated_hours: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    resource_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    """Material del módulo: carpeta del repositorio, curso oficial o laboratorio."""
+
     weight_percent: Mapped[int | None] = mapped_column(Integer, nullable=True)
     """Cuánto pesa en el examen real, si el fabricante lo publica. Sirve para
     decidir dónde meter las horas cuando van justas."""
@@ -219,3 +243,29 @@ class StudyProgress(Base):
     enrollment = relationship("StudyEnrollment", back_populates="progress")
     module = relationship("StudyModule", back_populates="progress")
     validator = relationship("User", foreign_keys=[validated_by])
+
+
+class StudyRepoAccessRequest(Base):
+    """Alguien inscrito en una ruta pide entrar a su repositorio.
+
+    Solo puede pedirlo quien está inscrito. La invitación en GitHub la hace un admin a mano:
+    aquí queda el pedido y su respuesta.
+    """
+
+    __tablename__ = "study_repo_access_requests"
+    __table_args__ = (
+        CheckConstraint("status IN ('pendiente', 'concedido', 'rechazado')", name="status"),
+        Index("uq_study_repo_access_pending", "plan_id", "user_id", unique=True,
+              postgresql_where=text("status = 'pendiente'"), sqlite_where=text("status = 'pendiente'")),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    organization_id: Mapped[int] = mapped_column(ForeignKey("organizations.id"), nullable=False, index=True)
+    plan_id: Mapped[int] = mapped_column(ForeignKey("study_plans.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
+    github_user: Mapped[str] = mapped_column(String(39), nullable=False)
+    note: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    status: Mapped[str] = mapped_column(String(10), nullable=False, default="pendiente")
+    resolved_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utcnow)

@@ -59,7 +59,7 @@ class ClientService:
             self.db.execute(
                 select(Integration.client_id, func.count(Device.id))
                 .join(Device, Device.integration_id == Integration.id)
-                .where(Integration.client_id.in_(client_ids))
+                .where(Integration.client_id.in_(client_ids), Device.organization_id == Integration.organization_id)
                 .group_by(Integration.client_id)
             ).all()
         )
@@ -93,6 +93,8 @@ class ClientService:
         client = Client(
             organization_id=payload.organization_id,
             company_name=payload.company_name,
+            legal_name=payload.legal_name,
+            tax_id=payload.tax_id,
             commercial_status=ClientStatus(payload.commercial_status),
             sector=payload.sector,
             size=payload.size,
@@ -119,7 +121,9 @@ class ClientService:
         if client.organization_id != self.current_user.organization_id:
             raise HTTPException(status_code=404, detail="Client not found")
         for field, value in payload.model_dump(exclude_unset=True).items():
-            if field == "commercial_status" and value is not None:
+            if field in ("company_name", "commercial_status") and value is None:
+                continue  # No admiten vacío.
+            if field == "commercial_status":
                 value = ClientStatus(value)
             setattr(client, field, value)
         self.db.add(client)

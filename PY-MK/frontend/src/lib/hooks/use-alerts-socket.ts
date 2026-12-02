@@ -1,19 +1,20 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 
-import { AlertItem } from "@/lib/api";
+import type { AlertItem } from "@/lib/api";
 import { getStoredToken, isTokenExpired } from "@/lib/auth";
+import { QK } from "@/lib/query-keys";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8024/api/v1";
-const RECONNECT_DELAY_MS = 4_000;
-const CONNECT_TIMEOUT_MS = 5_000;
+const INITIAL_RECONNECT_MS = 1_000;
+const MAX_RECONNECT_MS = 30_000;
+const INITIAL_SNAPSHOT_TIMEOUT_MS = 10_000;
 // El servidor no aceptó el token: reintentar con el mismo no sirve.
 const CLOSE_UNAUTHORIZED = 4401;
 
-function buildWsUrl(clientId?: number): string | null {
-  if (typeof window === "undefined") return null;
-
+function buildWsUrl(): string {
   let base: string;
   if (API_BASE.startsWith("http")) {
     base = API_BASE.replace(/^http/, "ws");
@@ -23,86 +24,109 @@ function buildWsUrl(clientId?: number): string | null {
   }
 
   // El token nunca va en la URL: queda en registros e historiales.
-  return `${base}/alerts/ws${clientId ? `?client_id=${clientId}` : ""}`;
+  return `${base}/alerts/ws`;
 }
 
-/**
- * 02-P-05: push de alertas críticas por WebSocket en vez de esperar el
- * polling de 60s. Si la conexión no abre a tiempo, se cae o el navegador
- * no la soporta, `connected` queda en false y quien llama debe seguir
- * confiando en su propio polling (refetchInterval) -- este hook nunca
- * bloquea ni rompe la UI, solo intenta sumar push cuando puede.
- */
-export function useAlertsSocket(enabled: boolean, clientId?: number) {
-  const [pushedAlerts, setPushedAlerts] = useState<AlertItem[] | null>(null);
-  const [connected, setConnected] = useState(false);
-  const socketRef = useRef<WebSocket | null>(null);
-  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const reconnectRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const closedByUsRef = useRef(false);
+export function useAlertsSocket() {
+  const queryClient = useQueryClient();
+  const [status, setStatus] = useState<"fallback" | "push" | "paused">("fallback");
 
   useEffect(() => {
-    if (!enabled) {
-      return;
+    if (typeof WebSocket === "undefined") return;
+
+    const queryKey = QK.alerts(undefined);
+    let socket: WebSocket | undefined;
+    let snapshotTimeout: ReturnType<typeof setTimeout> | undefined;
+    let reconnectTimeout: ReturnType<typeof setTimeout> | undefined;
+    let reconnectDelay = INITIAL_RECONNECT_MS;
+
+    function closeSocket() {
+      clearTimeout(snapshotTimeout);
+      if (!socket) return;
+      socket.onopen = socket.onmessage = socket.onclose = socket.onerror = null;
+      socket.close();
+      socket = undefined;
     }
 
-    closedByUsRef.current = false;
+    function reconnect() {
+      reconnectTimeout = setTimeout(connect, reconnectDelay);
+      reconnectDelay = Math.min(reconnectDelay * 2, MAX_RECONNECT_MS);
+    }
 
     function connect() {
-      const url = buildWsUrl(clientId);
       const token = getStoredToken();
-      if (!url || !token || isTokenExpired(token)) return;
+      if (!token || isTokenExpired(token)) return;
 
       let ws: WebSocket;
       try {
-        ws = new WebSocket(url);
+        ws = new WebSocket(buildWsUrl());
       } catch {
+        reconnect();
         return;
       }
-      socketRef.current = ws;
+      socket = ws;
 
-      timeoutRef.current = setTimeout(() => {
-        if (ws.readyState !== WebSocket.OPEN) ws.close();
-      }, CONNECT_TIMEOUT_MS);
+      // Abrir el socket no confirma que el servidor haya aceptado la sesión.
+      snapshotTimeout = setTimeout(disconnect, INITIAL_SNAPSHOT_TIMEOUT_MS);
 
       ws.onopen = () => {
-        if (timeoutRef.current) clearTimeout(timeoutRef.current);
         ws.send(JSON.stringify({ type: "auth", token }));
       };
 
       ws.onmessage = (event) => {
+        let message;
         try {
-          const parsed = JSON.parse(event.data);
-          if (parsed?.type === "alerts" && Array.isArray(parsed.data)) {
-            setConnected(true);
-            setPushedAlerts(parsed.data);
-          }
+          message = JSON.parse(event.data);
         } catch {
-          // Mensaje no reconocido -- se ignora, no rompe la conexión.
+          return;
         }
+        if (message?.type !== "alerts" || !Array.isArray(message.data)) return;
+
+        clearTimeout(snapshotTimeout);
+        reconnectDelay = INITIAL_RECONNECT_MS;
+        setStatus("push");
+        // Evita que una consulta de respaldo en vuelo sobrescriba la lista recibida.
+        void queryClient.cancelQueries({ queryKey, exact: true });
+        queryClient.setQueryData<AlertItem[]>(queryKey, message.data);
       };
 
-      ws.onclose = (event) => {
-        setConnected(false);
-        if (closedByUsRef.current || event.code === CLOSE_UNAUTHORIZED) return;
-        reconnectRef.current = setTimeout(connect, RECONNECT_DELAY_MS);
-      };
+      function disconnect(event?: CloseEvent) {
+        closeSocket();
+        setStatus("fallback");
+        if (event?.code !== CLOSE_UNAUTHORIZED) reconnect();
+      }
 
-      ws.onerror = () => {
-        ws.close();
-      };
+      ws.onclose = disconnect;
+      // El navegador emite `close` después de `error`.
     }
 
+    function stop() {
+      clearTimeout(reconnectTimeout);
+      closeSocket();
+    }
+
+    function onPageHide() {
+      stop();
+      setStatus("paused");
+    }
+
+    function onPageShow(event: PageTransitionEvent) {
+      if (!event.persisted) return;
+      reconnectDelay = INITIAL_RECONNECT_MS;
+      setStatus("fallback");
+      connect();
+    }
+
+    window.addEventListener("pagehide", onPageHide);
+    window.addEventListener("pageshow", onPageShow);
     connect();
 
     return () => {
-      closedByUsRef.current = true;
-      if (timeoutRef.current) clearTimeout(timeoutRef.current);
-      if (reconnectRef.current) clearTimeout(reconnectRef.current);
-      socketRef.current?.close();
-      socketRef.current = null;
+      window.removeEventListener("pagehide", onPageHide);
+      window.removeEventListener("pageshow", onPageShow);
+      stop();
     };
-  }, [enabled, clientId]);
+  }, [queryClient]);
 
-  return { pushedAlerts: enabled ? pushedAlerts : null, connected: enabled && connected };
+  return status;
 }

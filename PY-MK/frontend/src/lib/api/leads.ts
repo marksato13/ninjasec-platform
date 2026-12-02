@@ -11,6 +11,7 @@ export type LeadItem = {
   phone?: string | null;
   message?: string | null;
   converted_client_id?: number | null;
+  line_id?: number | null;
   created_at?: string | null;
 };
 

@@ -45,7 +45,7 @@ from app.db.models.project_tracking import ProjectDevice, ProjectUpdate
 from app.db.models.payment_milestone import PaymentMilestone
 from app.db.models.client_system import ClientSystem, ClientSystemEnvironment
 from app.db.models.client_system_deployment import ClientSystemDeployment
-from app.db.models.acceptance_case import AcceptanceCase
+from app.db.models.acceptance_case import AcceptanceCase, AcceptanceCaseRequirement
 from app.db.models.requirement_version import RequirementItem, RequirementVersion
 from app.db.models.project_type import ProjectType
 from app.db.models.report import Report
@@ -60,7 +60,18 @@ from app.db.models.security_review import (
     SecurityReview,
 )
 from app.db.models.business_line import BusinessLine, ClientLine, UserLine
+from app.db.models.project_link import ProjectLink
+from app.db.models.user_module_block import UserModuleBlock
+from app.db.models.acceso import LineModulePolicy, UserCapability
+from app.db.models.password_link import PasswordLink
 from app.db.models.growth import LevelChange, TaskReview
+from app.db.models.project_idea import ProjectIdea
+from app.db.models.project_plan import ProjectPlan, ProjectPlanStep
+from app.db.models.project_evidence import ProjectEvidence
+from app.db.models.project_repository import ProjectRepository
+from app.db.models.repository_access_request import RepositoryAccessRequest
+from app.db.models.project_phase import ProjectPhase
+from app.db.models.workflow_template import WorkflowTemplateStep, WorkflowTemplateVersion
 from app.db.models.solution import Solution, SolutionLead, SolutionProject
 from app.db.models.nav_visibility import NavVisibility
 from app.db.models.service import Service
@@ -71,9 +82,11 @@ from app.db.models.study_plan import (
     StudyModule,
     StudyPlan,
     StudyProgress,
+    StudyRepoAccessRequest,
 )
 from app.db.models.support_ticket import SupportTicket, SupportTicketEvent, TicketLink
 from app.db.models.work_order import Quote, QuoteItem, WorkEvent, WorkOrder, WorkRequest
+from app.db.models.work_order_project import WorkOrderProject
 from app.db.models.work_window import WorkWindow
 from app.db.models.user import User
 from app.db.models.user_certification import UserCertification
@@ -135,6 +148,10 @@ __all__ = [
     "ReviewRecommendation",
     "BusinessLine",
     "UserLine",
+    "UserModuleBlock",
+    "LineModulePolicy",
+    "UserCapability",
+    "PasswordLink",
     "NavVisibility",
     "ProjectDevice",
     "ProjectUpdate",
@@ -154,6 +171,7 @@ __all__ = [
     "StudyModule",
     "StudyPlan",
     "StudyProgress",
+    "StudyRepoAccessRequest",
     "SupportTicket",
     "SupportTicketEvent",
     "TicketLink",
@@ -165,6 +183,7 @@ __all__ = [
     "Quote",
     "QuoteItem",
     "WorkOrder",
+    "WorkOrderProject",
     "WorkEvent",
     "CveInventoryCache",
 ]

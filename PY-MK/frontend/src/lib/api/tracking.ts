@@ -10,8 +10,10 @@ export type EstadoFase = "done" | "current" | "todo";
 export type TipoAvance = "update" | "milestone" | "phase_change" | "task_done";
 
 export type FaseSeguimiento = {
-  key: FaseClave; label: string; description: string; state: EstadoFase;
+  key: string; label: string; description: string; state: EstadoFase;
   tasks_total: number; tasks_done: number;
+  percent?: number;
+  source?: "linea" | "manual" | "repo";
 };
 export type Ahora = { task_id: number; title: string; person: string; phase: string | null };
 export type Persona = { name: string; role: string | null; open_tasks: number; done_tasks: number; working_now: boolean };
@@ -24,6 +26,21 @@ export type Avance = {
 };
 export type Candidato = EquipoProyecto & { linked: boolean };
 
+export type PhaseInput = {
+  key: string; label: string; description?: string | null;
+  enabled?: boolean; weight?: number; percent?: number | null;
+};
+
+export type PhaseSettings = Required<PhaseInput> & {
+  default_label: string; default_description: string;
+  repo_percent: number | null; repo_synced_at: string | null;
+};
+
+export type PhaseSyncResult = {
+  phases: PhaseSettings[];
+  repositories: { name: string; status: "ok" | "sin_app" | "error"; milestones: number; manifest: boolean }[];
+};
+
 export type VistaSeguimiento = {
   id: number; name: string; description: string | null; line: "dev" | "infra";
   status: string; phase: FaseClave; paused: boolean; start_date: string | null; end_date: string | null;
@@ -34,6 +51,15 @@ export type VistaSeguimiento = {
 };
 
 export const getSeguimiento = (id: number) => request<VistaSeguimiento>(`/tracking/projects/${id}`);
+
+export const getPhaseSettings = (id: number, signal?: AbortSignal) =>
+  request<PhaseSettings[]>(`/tracking/projects/${id}/phases`, { signal });
+
+export const savePhaseSettings = (id: number, phases: PhaseInput[]) =>
+  request<PhaseSettings[]>(`/tracking/projects/${id}/phases`, { method: "PUT", body: JSON.stringify(phases) });
+
+export const syncPhaseSettings = (id: number) =>
+  request<PhaseSyncResult>(`/tracking/projects/${id}/phases/sync-github`, { method: "POST" });
 
 export const cambiarFase = (id: number, phase: FaseClave, note?: string | null) =>
   request<VistaSeguimiento>(`/tracking/projects/${id}/phase`, {

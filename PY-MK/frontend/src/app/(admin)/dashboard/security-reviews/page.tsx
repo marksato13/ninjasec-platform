@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useState } from "react";
 import { CalendarCheck, CheckCircle, Clock, Plus, ShieldAlert, ShieldCheck } from "lucide-react";
 import { EmptyState } from "@/components/ui/empty-state";
 
@@ -25,7 +26,7 @@ import { capsulaActiva } from "@/lib/capsulas";
 import { confirmDelete, notifyError, notifySuccess } from "@/lib/alerts";
 import { getStoredUser } from "@/lib/auth";
 import { getStatusBadgeClass } from "@/lib/role-utils";
-import { getReviewStatusLabel } from "@/lib/labels";
+import { getReviewStatusLabel, getSeverityLabel } from "@/lib/labels";
 import { Modal } from "@/components/ui/modal";
 import { QK } from "@/lib/query-keys";
 
@@ -33,6 +34,7 @@ import { QK } from "@/lib/query-keys";
 // telemetria. Apagada, sus rutas no existen en el backend: no se consultan ni se
 // muestra lo que depende de ellas.
 const TELEMETRIA = capsulaActiva("telemetria");
+const SEVERITIES = ["critical", "high", "medium", "low", "info"];
 
 const KPIS = [
   { valor: "scheduled", titulo: "Programadas", icono: Clock, color: "var(--warning)" },
@@ -42,6 +44,19 @@ const KPIS = [
 ];
 
 export default function SecurityReviewsPage() {
+  return (
+    <Suspense fallback={<div className="empty-state" role="status">Cargando revisiones…</div>}>
+      <SecurityReviewsContent />
+    </Suspense>
+  );
+}
+
+function SecurityReviewsContent() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const requestedSeverity = searchParams.get("severity");
+  const severity = SEVERITIES.find((value) => value === requestedSeverity) ?? "";
   const currentUser  = getStoredUser();
   const isSuperAdmin = currentUser?.role === "super_admin";
   const isAdmin      = currentUser?.role === "admin" || isSuperAdmin;
@@ -74,8 +89,27 @@ export default function SecurityReviewsPage() {
     queryKey: QK.reviews(reviewFilters),
     queryFn: () => getSecurityReviews(reviewFilters),
   });
-  const reviews = todas.filter((r) => !status || r.status === status);
+  const byStatus = todas.filter((r) => !status || r.status === status);
+  // La severidad la filtra el servidor en una sola consulta; aparte, para que las
+  // cifras por estado de arriba sigan contando todas las revisiones.
+  const severityFilters = { ...reviewFilters, severity };
+  const conSeveridad = useQuery<SecurityReviewItem[]>({
+    queryKey: QK.reviews(severityFilters),
+    queryFn: () => getSecurityReviews(severityFilters),
+    enabled: !!severity,
+  });
+  const idsConSeveridad = new Set((conSeveridad.data ?? []).map((r) => r.id));
+  const reviews = severity ? byStatus.filter((r) => idsConSeveridad.has(r.id)) : byStatus;
+  const detailError = severity ? conSeveridad.error : null;
   const sinDatos = loading || !!error;
+
+  function changeSeverity(value: string) {
+    const params = new URLSearchParams(searchParams.toString());
+    if (value) params.set("severity", value);
+    else params.delete("severity");
+    const query = params.toString();
+    router.replace(`${pathname}${query ? `?${query}` : ""}${window.location.hash}`, { scroll: false });
+  }
 
   function load() {
     queryClient.invalidateQueries({ queryKey: QK.reviews(reviewFilters) });
@@ -186,19 +220,23 @@ export default function SecurityReviewsPage() {
             <option value="in_progress">{getReviewStatusLabel("in_progress")}</option>
             <option value="closed">{getReviewStatusLabel("closed")}</option>
           </select>
+          <select name="severity" aria-label="Filtrar por severidad" value={severity} onChange={(e) => changeSeverity(e.target.value)}>
+            <option value="">Todas las severidades</option>
+            {SEVERITIES.map((value) => <option key={value} value={value}>{getSeverityLabel(value)}</option>)}
+          </select>
         </div>
       </article>
 
       {/* Reviews list */}
       <article className="panel">
-        {loading ? (
-          <div className="empty-state">Cargando revisiones…</div>
-        ) : error ? (
-          <p className="form-error" role="alert">No se pudieron cargar las revisiones: {error.message}</p>
+        {error || detailError ? (
+          <p className="form-error" role="alert">No se pudieron cargar las revisiones: {(error ?? detailError)?.message}</p>
+        ) : loading || (!!severity && conSeveridad.isPending) ? (
+          <div className="empty-state" role="status">Cargando revisiones…</div>
         ) : reviews.length === 0 ? (
           <EmptyState
             icon={ShieldCheck}
-            title={status || clientId ? "Ninguna revisión con estos filtros" : "Aún no hay revisiones"}
+            title={status || clientId || severity ? "Ninguna revisión con estos filtros" : "Aún no hay revisiones"}
             description="Una revisión evalúa una consola del cliente con checklist, hallazgos y recomendaciones."
             action={isAdmin && TELEMETRIA ? { label: "Nueva revisión", onClick: () => setCreateOpen(true) } : undefined}
           />

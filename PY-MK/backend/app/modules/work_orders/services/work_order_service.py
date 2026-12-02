@@ -26,8 +26,11 @@ from app.db.models.client_contact import ClientContact
 from app.db.models.client_profile import ClientProfile
 from app.db.models.client_site import ClientSite
 from app.db.models.enums import RoleCode, UserStatus
+from app.db.models.project import Project
+from app.db.models.project_member import ProjectMember
 from app.db.models.user import User
 from app.db.models.work_order import Quote, QuoteItem, WorkEvent, WorkOrder, WorkRequest
+from app.db.models.work_order_project import WorkOrderProject
 from app.modules.audit.services.audit_service import AuditService
 from app.modules.work_orders.schemas import work_order as sc
 from app.modules.work_orders.services.states import (
@@ -39,6 +42,7 @@ from app.modules.work_orders.services.states import (
     requires_note,
 )
 
+MAX_PROYECTOS = 50
 IGV = Decimal("0.18")
 _CENT = Decimal("0.01")
 _MAX = Decimal("9999999999.99")
@@ -155,6 +159,16 @@ class WorkOrderService:
         if obj is None:
             raise _no("Work order")
         return obj
+
+    def _proyectos(self):
+        """Los que esta persona puede ver."""
+        stmt = select(Project).where(Project.organization_id == self.user.organization_id)
+        if self.admin:
+            return stmt
+        if self.user.role == RoleCode.COLLABORATOR.value:
+            return stmt.where(Project.id.in_(
+                select(ProjectMember.project_id).where(ProjectMember.user_id == self.user.id)))
+        return stmt.where(Project.client_id.is_not(None), Project.client_id == self.client_id)
 
     # --------------------------------------------------------- solicitudes
 
@@ -327,8 +341,12 @@ class WorkOrderService:
 
     # ------------------------------------------------------------- órdenes
 
-    def list_orders(self, estado: str | None, tecnico: int | None) -> list[sc.WorkOrderOut]:
+    def list_orders(self, estado: str | None, tecnico: int | None, proyecto: int | None = None) -> list[sc.WorkOrderOut]:
         stmt = self._ordenes()
+        if proyecto is not None:
+            visible = self._proyectos().where(Project.id == proyecto).with_only_columns(Project.id)
+            stmt = stmt.where(WorkOrder.id.in_(
+                select(WorkOrderProject.work_order_id).where(WorkOrderProject.project_id.in_(visible))))
         if estado:
             stmt = stmt.where(WorkOrder.status == estado)
         if tecnico is not None and self.admin:
@@ -342,6 +360,43 @@ class WorkOrderService:
                     items=[sc.WorkOrderItemOut(**self._campos(i, sc.WorkOrderItemOut))
                            for i in self._items(o.quote_id)],
                     events=self._eventos(o))
+
+    def list_order_projects(self, order_id: int) -> list[sc.WorkOrderProjectOut]:
+        o = self._order(order_id)
+        filas = self.db.scalars(self._proyectos().where(Project.id.in_(
+            select(WorkOrderProject.project_id).where(WorkOrderProject.work_order_id == o.id)))
+            .order_by(Project.name, Project.id))
+        return [sc.WorkOrderProjectOut(id=x.id, name=x.name) for x in filas]
+
+    def change_order_projects(self, order_id: int, p: sc.WorkOrderProjectsIn) -> list[sc.WorkOrderProjectOut]:
+        o = self._order(order_id, bloquear=True)
+        # Con su fila bloqueada, ni se borran ni cambian de línea hasta guardar.
+        proyectos = {x.id: x for x in self.db.scalars(
+            self._proyectos().where(Project.id.in_({*p.add, *p.remove})).order_by(Project.id)
+            .with_for_update(read=True).execution_options(populate_existing=True))}
+        if not set(p.add) <= set(proyectos):
+            raise _no("Project")
+        if any(proyectos[x].client_id != o.client_id for x in p.add):
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "El proyecto no es del cliente de la orden.")
+        # Todos, también los que no ve: el máximo es de la orden.
+        actuales = {x.project_id: x for x in self.db.scalars(
+            select(WorkOrderProject).where(WorkOrderProject.work_order_id == o.id)
+            .execution_options(todas_las_lineas=True))}
+        nuevos = sorted(set(p.add) - set(actuales))
+        quitados = sorted(set(p.remove) & set(actuales) & set(proyectos))
+        if nuevos and len(actuales) + len(nuevos) - len(quitados) > MAX_PROYECTOS:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT,
+                                f"Una orden abarca hasta {MAX_PROYECTOS} proyectos.")
+        if nuevos or quitados:
+            for x in quitados:
+                self.db.delete(actuales[x])
+            for x in nuevos:
+                self.db.add(WorkOrderProject(organization_id=o.organization_id, work_order_id=o.id, project_id=x,
+                                             created_by=self.user.id))
+            self._auditoria.append(("work_order.projects_changed", "work_orders", str(o.id),
+                                    json.dumps({"added": nuevos, "removed": quitados})))
+            self._confirmar()
+        return self.list_order_projects(order_id)
 
     def assign(self, order_id: int, p: sc.WorkOrderAssignIn) -> sc.WorkOrderTeamDetailOut:
         o = self._order(order_id, bloquear=True)
@@ -417,13 +472,14 @@ class WorkOrderService:
     def _order_out(self, o: WorkOrder) -> sc.WorkOrderOut | sc.WorkOrderTeamOut:
         sitio = self.db.get(ClientSite, o.site_id) if o.site_id else None
         quote = self.db.get(Quote, o.quote_id)
+        solicitud = self.db.get(WorkRequest, quote.request_id)
         base = {
             **{k: getattr(o, k) for k in ("id", "number", "status", "client_id", "scheduled_for", "started_at",
                                           "completed_at", "accepted_at", "closed_at", "completion_note")},
             "client_name": self.db.get(Client, o.client_id).company_name,
             "site_name": sitio.name if sitio else None,
             "site_address": sitio.address if sitio else None,
-            "title": self.db.get(WorkRequest, quote.request_id).title,
+            "title": solicitud.title,
         }
         if self._es_cliente():
             return sc.WorkOrderOut(**base)
@@ -431,5 +487,5 @@ class WorkOrderService:
                                   .order_by(ClientContact.is_primary.desc(), ClientContact.id).limit(1))
         tecnico = self.db.get(User, o.assigned_to) if o.assigned_to else None
         return sc.WorkOrderTeamOut(
-            **base, assigned_to=o.assigned_to, assignee_name=tecnico.full_name if tecnico else None,
+            **base, line_id=solicitud.line_id, assigned_to=o.assigned_to, assignee_name=tecnico.full_name if tecnico else None,
             contact_name=contacto.name if contacto else None, contact_phone=contacto.phone if contacto else None)

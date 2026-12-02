@@ -8,6 +8,7 @@ import { useQuery } from "@tanstack/react-query";
 import {
   type DashboardUser,
   getJobApplications,
+  getMisLineas,
   getUsers,
   JobApplicationFilters,
 } from "@/lib/api";
@@ -63,6 +64,12 @@ function formatDate(value?: string | null) {
   });
 }
 
+const scoreFormatter = new Intl.NumberFormat("es-ES", {
+  minimumFractionDigits: 1,
+  maximumFractionDigits: 1,
+});
+const reviewCountFormatter = new Intl.NumberFormat("es-ES");
+
 const SIN_USUARIOS: DashboardUser[] = [];
 
 export default function DashboardApplicationsPage() {
@@ -77,6 +84,9 @@ export default function DashboardApplicationsPage() {
     () => users.filter((user) => user.role_code !== "client"),
     [users],
   );
+
+  const { data: lineas = [] } = useQuery({ queryKey: QK.misLineas(), queryFn: getMisLineas, enabled: isAdmin });
+  const nombreLinea = (id?: number | null) => (id ? lineas.find((l) => l.id === id)?.name ?? "Línea apagada" : "Sin línea");
 
   const query: JobApplicationFilters = {};
   if (appliedFilters.status) query.status = appliedFilters.status;
@@ -225,8 +235,20 @@ export default function DashboardApplicationsPage() {
                     <span>{item.source || "-"}</span>
                   </div>
                   <div>
+                    <span className="card-label">Línea</span>
+                    <span>{isAdmin ? nombreLinea(item.line_id) : "-"}</span>
+                  </div>
+                  <div>
                     <span className="card-label">Fecha</span>
                     <span>{formatDate(item.created_at)}</span>
+                  </div>
+                  <div>
+                    <span className="card-label">Puntaje</span>
+                    <span className="tabular-nums">
+                      {item.average_score == null
+                        ? "Sin evaluar"
+                        : `${scoreFormatter.format(item.average_score)} · ${reviewCountFormatter.format(item.review_count)} ${item.review_count === 1 ? "evaluación" : "evaluaciones"}`}
+                    </span>
                   </div>
                 </div>
                 <div className="card-actions">

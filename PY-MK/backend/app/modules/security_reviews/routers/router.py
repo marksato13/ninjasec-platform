@@ -56,6 +56,7 @@ def list_reviews(
     client_id: int | None = None,
     integration_id: int | None = None,
     status: str | None = None,
+    severity: FindingSeverity | None = None,
     current_user: CurrentUser = Depends(
         require_roles(
             RoleCode.SUPER_ADMIN.value,
@@ -88,6 +89,14 @@ def list_reviews(
         stmt = stmt.where(SecurityReview.integration_id == integration_id)
     if status:
         stmt = stmt.where(SecurityReview.status == status)
+    if severity:
+        # Revisiones con al menos un hallazgo de esa severidad. Va despues del recorte
+        # por organizacion y rol, asi que no amplia lo que cada uno puede ver.
+        stmt = stmt.where(
+            select(ReviewFinding.id)
+            .where(ReviewFinding.review_id == SecurityReview.id, ReviewFinding.severity == severity)
+            .exists()
+        )
     reviews = list(db.scalars(stmt).all())
     if reviews:
         review_ids = [r.id for r in reviews]

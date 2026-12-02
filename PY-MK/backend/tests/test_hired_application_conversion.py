@@ -10,8 +10,9 @@ from app.db.models.user import User
 from conftest import API
 
 
-def _application(email: str) -> JobApplication:
+def _application(email: str, organization_id: int) -> JobApplication:
     return JobApplication(
+        organization_id=organization_id,
         full_name="Ana Postulante",
         email=email,
         phone="+51 999 111 222",
@@ -27,7 +28,7 @@ def test_hired_creates_user_and_profile_from_application(
     http_client, db, admin_token, seed_data
 ):
     """La contratación crea ambas entidades sin pasos manuales."""
-    application = _application("  Ana.Postulante@Example.com ")
+    application = _application("  Ana.Postulante@Example.com ", seed_data["org"].id)
     db.add(application)
     db.commit()
 
@@ -64,7 +65,7 @@ def test_hired_with_existing_email_returns_conflict_without_side_effects(
     http_client, db, admin_token, seed_data
 ):
     """Un email ya registrado deja la postulación intacta y no duplica datos."""
-    application = _application(seed_data["collab"].email.upper())
+    application = _application(seed_data["collab"].email.upper(), seed_data["org"].id)
     db.add(application)
     db.commit()
     users_before = db.scalar(select(func.count()).select_from(User))

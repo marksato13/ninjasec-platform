@@ -70,16 +70,11 @@ def limitar(stmt: Select, user, columna) -> Select:
 
 def condicion_equipos(user):
     """Condición sobre `Device`, con Integration y ClientSite ya unidas por outer join."""
+    propios = Device.organization_id == user.organization_id
     if user.role in _ADMINS:
-        return or_(
-            Integration.organization_id == user.organization_id,
-            ClientSite.client_id.in_(clientes_visibles(user)),
-        )
+        return propios
     visibles = clientes_visibles(user)
-    return or_(
-        (Integration.organization_id == user.organization_id) & Integration.client_id.in_(visibles),
-        ClientSite.client_id.in_(visibles),
-    )
+    return propios & or_(Integration.client_id.in_(visibles), ClientSite.client_id.in_(visibles))
 
 
 def ve_equipo(db: Session, user, device_id: int) -> bool:

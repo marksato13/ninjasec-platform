@@ -16,6 +16,7 @@ import {
 import { QK } from "@/lib/query-keys";
 import { ENTORNO, ESTADO_SISTEMA, RESULTADO, fechaCorta, textoVence } from "@/components/ninja-dev/etiquetas";
 import { GraficoBarras } from "@/components/ui/grafico-barras";
+import { EntornoMarca } from "@/components/ninja-dev/entorno-marca";
 import s from "@/components/ninja-dev/ninja-dev.module.css";
 
 const ABIERTO = new Set(["open", "in_progress", "pending"]);
@@ -135,7 +136,7 @@ export default function PanelNinjaDevPage() {
             <Link key={d.id} href={`/dashboard/sistemas/${d.system_id}`} className={s.item}>
               <span>
                 <div className={s.nombre}>{d.system_name} · {d.version}</div>
-                <div className="muted-small">{ENTORNO[d.environment_kind].label} · {fechaCorta(d.deployed_at)}</div>
+                <div className="muted-small"><EntornoMarca despliegue={d} sistemas={sistemas} /> · {fechaCorta(d.deployed_at)}</div>
               </span>
               <span className={`badge ${RESULTADO[d.result].cls}`}>{RESULTADO[d.result].label}</span>
             </Link>
@@ -217,7 +218,7 @@ export default function PanelNinjaDevPage() {
               <div className="muted-small">{d.summary}</div>
             </span>
             <span className={s.etiquetas}>
-              <span className={`badge ${ENTORNO[d.environment_kind].cls}`}>{ENTORNO[d.environment_kind].label}</span>
+              <span className={`badge ${ENTORNO[d.environment_kind].cls}`}><EntornoMarca despliegue={d} sistemas={sistemas} /></span>
               <span className="muted-small">{fechaCorta(d.deployed_at)}</span>
             </span>
           </Link>

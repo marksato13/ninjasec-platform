@@ -5,7 +5,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AvisoModo } from "@/components/dashboard/chip-linea";
 import { getAreas, getProjects } from "@/lib/api";
 import { clientesEnModo, mapaDeAreas } from "@/lib/lineas";
-import { useModo } from "@/lib/modo";
+import { useLineas } from "@/lib/hooks/use-lineas";
 
 import {
   createSupportTicket,
@@ -96,14 +96,14 @@ export default function SupportTicketsPage() {
     queryFn: () => getSupportTickets(ticketFilters),
   });
 
-  // Modo Ninja Sec / Ninja Dev (plan 34). Los tickets no tienen proyecto: siguen la
-  // línea de los proyectos de su cliente; un cliente sin proyectos cuenta para las dos.
-  const modo = useModo();
+  // Modo Ninja Sec / Ninja Dev (plan 34). Manda la línea del ticket; sin ella, la de los
+  // proyectos de su cliente, y un cliente sin proyectos cuenta para las dos.
+  const { modo, nombre: nombreLinea, enModo } = useLineas();
   const { data: proyectosModo } = useQuery({ queryKey: ["modo", "proyectos"], queryFn: getProjects, enabled: modo !== "todo" });
   const { data: areasModo } = useQuery({ queryKey: QK.areas(), queryFn: getAreas, enabled: modo !== "todo" });
   const clienteEnModo = clientesEnModo(proyectosModo, mapaDeAreas(areasModo), modo);
   // El listado no filtra por tipo en la API: se filtra aquí.
-  const tickets = ticketsTodos.filter((t) => clienteEnModo(t.client_id) && (!kindFilter || (t.kind ?? "incidencia") === kindFilter));
+  const tickets = ticketsTodos.filter((t) => (t.line_id ? enModo(t.line_id) : clienteEnModo(t.client_id)) && (!kindFilter || (t.kind ?? "incidencia") === kindFilter));
 
   // Nombres de los sistemas para la etiqueta de cada fila, y los del cliente elegido al crear.
   const { data: todosLosSistemas } = useQuery({ queryKey: QK.clientSystems(), queryFn: () => getClientSystems() });
@@ -322,6 +322,7 @@ export default function SupportTicketsPage() {
                     </button>
                     <span style={{ display: "flex", flexWrap: "wrap", gap: 4, paddingLeft: 12 }}>
                       <BadgeTipo kind={ticket.kind} />
+                      {nombreLinea(ticket.line_id) ? <span className="tag">{nombreLinea(ticket.line_id)}</span> : null}
                       {nombreSistema(ticket.system_id) ? <span className="badge badge-draft">{nombreSistema(ticket.system_id)}</span> : null}
                       {ticket.kind === "cambio" ? <BadgeFase ticket={ticket} /> : <AvisoGarantia ticket={ticket} />}
                     </span>

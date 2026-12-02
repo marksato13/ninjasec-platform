@@ -1,9 +1,11 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.common.deps.auth import CurrentUser, get_current_user_optional, require_roles
 from app.common.deps.database import get_db
+from app.common.modulos_persona import apagados
 from app.common.rate_limit import rate_limit
 from app.db.models.client import Client
 from app.db.models.client_profile import ClientProfile
@@ -11,6 +13,7 @@ from app.db.models.project import Project
 from app.db.models.project_type import ProjectType
 from app.db.models.service import Service
 from app.db.models.service_request import ServiceRequest
+from app.db.models.workflow_template import WorkflowTemplateVersion
 from app.db.models.enums import ProjectStatus, RoleCode, ServiceRequestStatus
 from app.db.repositories.base import Repository
 from app.modules.audit.services.audit_service import AuditService
@@ -45,6 +48,8 @@ def list_services(
         stmt = stmt.where(Service.active.is_(True), Service.is_public.is_(True))
         if current_user is not None:
             stmt = stmt.where(Service.organization_id == current_user.organization_id)
+    if current_user is not None and "services" in apagados(db, current_user):
+        return [ServiceRead(id=s.id, title=s.title, slug="", is_public=s.is_public, active=s.active) for s in db.scalars(stmt)]
     return [ServiceRead.model_validate(item) for item in db.scalars(stmt).all()]
 
 
@@ -83,8 +88,15 @@ def delete_service(
         raise HTTPException(status_code=404, detail="Service not found")
     if service.organization_id != current_user.organization_id:
         raise HTTPException(status_code=404, detail="Service not found")
+    en_uso = "Ese servicio está en uso: desactívalo en lugar de borrarlo"
+    if db.scalar(select(WorkflowTemplateVersion.id).where(WorkflowTemplateVersion.service_id == service_id).limit(1)):
+        raise HTTPException(status_code=409, detail=en_uso)
     db.delete(service)
-    db.flush()
+    try:
+        db.flush()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=409, detail=en_uso) from None
     AuditService(db).record(
         current_user.organization_id,
         "service.deleted",
@@ -116,7 +128,8 @@ def list_service_requests(
         if client_id is None:
             return []
         stmt = stmt.where(ServiceRequest.client_id == client_id)
-    return [ServiceRequestRead.model_validate(item) for item in db.scalars(stmt).all()]
+        return [ServiceRequestRead.model_validate(item) for item in db.scalars(stmt).all()]
+    return [_para_equipo(item) for item in db.scalars(stmt).all()]
 
 
 # Auditoria 2026-11-25 (B3): formulario publico sin sesion.
@@ -168,7 +181,7 @@ def update_service_request(
         raise HTTPException(status_code=422, detail=f"Invalid status: {payload.status}")
     db.commit()
     db.refresh(req)
-    return ServiceRequestRead.model_validate(req)
+    return _para_equipo(req)
 
 
 @router.post(
@@ -236,7 +249,13 @@ def convert_service_request(
         str(req.id),
         current_user.id,
     )
-    return ServiceRequestRead.model_validate(req)
+    return _para_equipo(req)
+
+
+def _para_equipo(req: ServiceRequest) -> ServiceRequestRead:
+    vista = ServiceRequestRead.model_validate(req)
+    vista.line_id = req.service.line_id
+    return vista
 
 
 def _client_id_of(db: Session, current_user: CurrentUser) -> int | None:

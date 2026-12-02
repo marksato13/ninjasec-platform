@@ -61,11 +61,18 @@
 |---|-----------|-----------|---------|
 | ~~15-P-01~~ | ~~**Conversión `hired` → Colaborador**~~ | — | ✅ **Resuelto 2026-08-09**: al cambiar una postulación a `hired`, `update_job_application_status()` crea automáticamente el `User` con rol `collaborator` y su `CollaboratorProfile`; el perfil guarda `source_application_id` para trazabilidad con la postulación de origen. Si el email ya existe en `users`, responde 409 y no cambia el estado ni crea perfil. Evidencia: `modules/recruitment/routers/router.py`, `db/models/collaborator_profile.py`, migración de `source_application_id` y `tests/test_hired_application_conversion.py` |
 | ~~15-P-02~~ | ~~Upload real de CV~~ | — | ✅ **Resuelto 2026-08-08**: endpoint multipart en `/{id}/attachments/upload`, listado y descarga autenticada. Un PDF actualiza `cv_url`; las URLs externas existentes y la creación de adjuntos por URL continúan válidas. Evidencia: `tests/test_file_storage.py` |
-| 15-P-03 | Score agregado por postulación | 🟡 Media | Hay reviews individuales pero no promedio ni consolidado en el listado |
+| ~~15-P-03~~ | ~~Puntaje agregado por postulación~~ | — | ✅ El listado devuelve `review_count` y `average_score` en una sola consulta. El agregado excluye revisores de otra organización y la tarjeta muestra el resumen o «Sin evaluar». Evidencia en `modules/recruitment/routers/router.py`, `applications/page.tsx` y `tests/test_application_review_summary.py` (0, 1 y 3 evaluaciones y aislamiento). |
 | 15-P-04 | Notificación por correo al candidato | 🟢 Baja | Los cambios de estado no notifican a nadie |
 | ~~15-P-05~~ | ~~**Rate limiting en el endpoint público**~~ | — | ✅ **Resuelto 2026-08-06**: `app/common/rate_limit.py` — ventana deslizante en memoria, 5 postulaciones/hora por IP, respeta `X-Forwarded-For`. ⚠️ Es por proceso: con varios workers o réplicas hay que migrarlo a Redis o a Caddy. Tests en `tests/test_public_application_rate_limit.py` (4) |
-| 15-P-06 | Vista de detalle con timeline | 🟡 Media | El endpoint `/timeline` existe pero no hay UI que lo consuma |
+| ~~15-P-06~~ | ~~Vista de detalle con timeline~~ | ✅ **Implementado** | El listado enlaza a la ficha (`PY-MK/frontend/src/app/(admin)/dashboard/applications/page.tsx:255`). La ficha consulta `/timeline` y muestra los eventos en «Historial» (`PY-MK/frontend/src/app/(admin)/dashboard/applications/[applicationId]/page.tsx:37-44,117-126,706-723`; `PY-MK/frontend/src/lib/api/recruitment.ts:22`). Commits `75aaf60` y `0ce1618`; build en `.github/workflows/ci.yml:57-88`. |
 | ~~15-P-07~~ | ~~**Nadie se entera de una postulación nueva**~~ | — | ✅ **Resuelto 2026-11-20**: mismo criterio que `08-P-06`. `POST /job-applications/` avisa con nombre, email, puesto y resumen. No confundir con `15-P-04`, que es notificar **al candidato** y sigue abierto |
+
+### Verificación local de 15-P-03
+
+- ✅ Tipos y lint de los archivos modificados. Salida: `TypeScript OK` y `ESLint OK`.
+- ✅ Compilación de sintaxis del módulo y la prueba nueva. Salida: `Sintaxis Python OK`.
+- ✅ Ejecución directa de `list_job_applications` con SQLite en memoria, como administrador con y sin filtro de revisor y como colaborador. Salida: `SQLite OK: 0, 1 y 3 evaluaciones, aislamiento y una consulta por listado`.
+- ❌ `python -m pytest -q tests/test_application_review_summary.py tests/test_postulaciones_con_organizacion.py` se detuvo antes de recopilar pruebas. Al importar la ruta de repositorios de proyectos, FastAPI devolvió `AssertionError: Status code 204 must not have a response body`.
 
 ---
 

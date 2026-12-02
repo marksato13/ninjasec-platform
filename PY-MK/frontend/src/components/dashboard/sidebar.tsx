@@ -37,6 +37,7 @@ import {
   Users,
   X,
   LayoutGrid,
+  Lightbulb,
 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
@@ -90,6 +91,7 @@ const navGroups: NavGroup[] = [
     items: [
       { label: "Posibles clientes", href: "/dashboard/leads", icon: IC(Target), adminOnly: true },
       { label: "Soluciones", href: "/dashboard/soluciones", icon: IC(LayoutGrid), adminOnly: true },
+      { label: "Ideas de proyecto", href: "/dashboard/ideas", icon: IC(Lightbulb), adminOnly: true },
       { label: "Servicios", href: "/dashboard/services", icon: IC(Layers),    adminOnly: true },
       { label: "Clientes",  href: "/dashboard/clients",  icon: IC(Building2) },
       { label: "Solicitudes y cotizaciones", href: "/dashboard/work-requests", icon: IC(Inbox), adminOnly: true },

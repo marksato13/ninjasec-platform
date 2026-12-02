@@ -1,5 +1,7 @@
 "use client";
 
+import { ConMarca, ListaMarcas } from "@/components/ui/marca-icono";
+
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useMemo, useState } from "react";
@@ -298,6 +300,10 @@ export default function ApplicationDetailPage() {
         recommendation: reviewRecommendation,
         notes: reviewNotes || null,
       });
+      void queryClient.invalidateQueries({
+        queryKey: [QK.jobApplications()[0]],
+        predicate: ({ queryKey }) => typeof queryKey[1] === "object",
+      });
       await refrescar();
       setReviewNotes("");
       notifySuccess("Revisión registrada", "Quedó en el historial.");
@@ -434,7 +440,7 @@ export default function ApplicationDetailPage() {
             </div>
             <div>
               <span className="card-label">Skills</span>
-              <span>{application.skills_summary || "-"}</span>
+              <span><ListaMarcas texto={application.skills_summary || "-"} /></span>
             </div>
           </div>
           <div className="panel-actions panel-head-spaced">
@@ -445,7 +451,7 @@ export default function ApplicationDetailPage() {
             ) : null}
             {application.portfolio_url ? (
               <a className="button button-ghost" href={application.portfolio_url} target="_blank" rel="noreferrer">
-                Ver portafolio
+                <ConMarca nombre="Ver portafolio" url={application.portfolio_url} />
               </a>
             ) : null}
           </div>

@@ -38,6 +38,10 @@ export function DashboardGuard({ children }: { children: ReactNode }) {
     async function validate() {
       try {
         const me = await getMe();
+        if (me.must_change_password) {
+          router.replace("/clave");
+          return;
+        }
         if (me.role === "client") {
           router.replace("/portal");
           return;

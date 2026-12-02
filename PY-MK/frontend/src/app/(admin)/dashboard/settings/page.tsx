@@ -23,13 +23,15 @@ import {
   updateArea,
   updateProjectType,
 } from "@/lib/api";
+import { getProductsForManagement, getProductUsage, updateProduct } from "@/lib/api/projects";
 import { confirmDelete, notifyError, notifySuccess } from "@/lib/alerts";
 import { getStoredUser } from "@/lib/auth";
 import { getDocScopeLabel } from "@/lib/role-utils";
 import { QK } from "@/lib/query-keys";
 
-type Tab = "project-types" | "areas" | "doc-types";
 type CatalogTab = "project-types" | "areas";
+type ToggleTab = CatalogTab | "products";
+type Tab = ToggleTab | "doc-types";
 
 const docTypeSchema = z.object({
   name:  z.string().min(2, "Mínimo 2 caracteres").max(100),
@@ -43,10 +45,11 @@ const catalogSchema = z.object({
 type CatalogFormValues = z.infer<typeof catalogSchema>;
 
 // areas y tipos de proyecto comparten forma (id, name, slug, is_active) y
-// las mismas operaciones — se despachan por pestaña en vez de duplicar UI.
+// el cambio de estado también se comparte con productos.
 const CATALOG_API = {
-  "areas": { create: createArea, update: updateArea, usage: getAreaUsage },
-  "project-types": { create: createProjectType, update: updateProjectType, usage: getProjectTypeUsage },
+  "areas": { update: updateArea, usage: getAreaUsage },
+  "project-types": { update: updateProjectType, usage: getProjectTypeUsage },
+  products: { update: updateProduct, usage: getProductUsage },
 } as const;
 
 const FILA = "!grid-cols-[minmax(0,1fr)_100px_110px] max-[640px]:!grid-cols-[minmax(0,1fr)]";
@@ -55,6 +58,7 @@ const FILA_AREA = "!grid-cols-[minmax(0,1fr)_200px_100px_110px] max-[900px]:!gri
 const TAB_KEY: Record<Tab, readonly unknown[]> = {
   "project-types": QK.projectTypes(),
   areas: QK.areas(),
+  products: QK.productsManagement(),
   "doc-types": QK.docTypes(),
 };
 
@@ -67,6 +71,7 @@ export default function DashboardSettingsPage() {
   const [tab,        setTab]        = useState<Tab>("project-types");
   const [showCreate, setShowCreate] = useState(false);
   const [editingId,  setEditingId]  = useState<number | null>(null);
+  const [checkingProductUsage, setCheckingProductUsage] = useState(false);
   // Línea de negocio de un área nueva (plan 34). Vacía = de las dos líneas.
   const [nuevaLinea, setNuevaLinea] = useState<"" | "sec" | "dev">("");
 
@@ -94,6 +99,12 @@ export default function DashboardSettingsPage() {
     queryFn:  () => getAreas(),
   });
 
+  const { data: products = [], isLoading: productsLoading, error: productsError } = useQuery({
+    queryKey: QK.productsManagement(),
+    queryFn: getProductsForManagement,
+    enabled: isAdmin && tab === "products",
+  });
+
   const { data: docTypes = [], isLoading: dtLoading, error: dtError } = useQuery<DocTypeItem[]>({
     queryKey: QK.docTypes(),
     queryFn:  () => getDocTypes(),
@@ -114,7 +125,7 @@ export default function DashboardSettingsPage() {
     mutationFn: (v: CatalogFormValues) =>
       tab === "areas"
         ? createArea({ name: v.name, business_line: nuevaLinea || null })
-        : CATALOG_API[tab as CatalogTab].create({ name: v.name }),
+        : createProjectType({ name: v.name }),
     onSuccess: () => {
       notifySuccess(tab === "areas" ? "Área creada" : "Tipo de proyecto creado");
       catalogForm.reset();
@@ -148,16 +159,18 @@ export default function DashboardSettingsPage() {
   });
 
   const toggleActiveMutation = useMutation({
-    mutationFn: ({ catalogTab, id, isActive, confirmDeactivation }: { catalogTab: CatalogTab; id: number; isActive: boolean; confirmDeactivation?: boolean }) =>
+    mutationFn: ({ catalogTab, id, isActive, confirmDeactivation }: { catalogTab: ToggleTab; id: number; isActive: boolean; confirmDeactivation?: boolean }) =>
       CATALOG_API[catalogTab].update(id, { is_active: isActive, confirm_deactivation: confirmDeactivation ?? false }),
     onSuccess: (_data, variables) => {
       notifySuccess(variables.isActive ? "Registro activado" : "Registro desactivado");
-      queryClient.invalidateQueries({ queryKey: TAB_KEY[tab] });
+      return queryClient.invalidateQueries({
+        queryKey: variables.catalogTab === "products" ? QK.products() : TAB_KEY[variables.catalogTab],
+      });
     },
     onError: (err) => notifyError("Error", err instanceof Error ? err.message : undefined),
   });
 
-  async function handleDeactivate(catalogTab: CatalogTab, id: number, name: string) {
+  async function handleDeactivate(catalogTab: ToggleTab, id: number, name: string) {
     // Si no se sabe cuántos registros lo usan, no se puede afirmar que no está en uso.
     let inUseBy: number;
     try {
@@ -177,14 +190,28 @@ export default function DashboardSettingsPage() {
     toggleActiveMutation.mutate({ catalogTab, id, isActive: false, confirmDeactivation: inUseBy > 0 });
   }
 
+  async function handleProductToggle(id: number, name: string, isActive: boolean) {
+    if (!isActive) {
+      toggleActiveMutation.mutate({ catalogTab: "products", id, isActive: true });
+      return;
+    }
+    setCheckingProductUsage(true);
+    try {
+      await handleDeactivate("products", id, name);
+    } finally {
+      setCheckingProductUsage(false);
+    }
+  }
+
   const TAB_LABELS: Record<Tab, string> = {
     "project-types": "Tipos de proyecto",
     "areas":         "Áreas",
+    "products":      "Productos",
     "doc-types":     "Tipos de documento",
   };
 
-  const isLoading = { "project-types": ptLoading, areas: arLoading, "doc-types": dtLoading }[tab];
-  const error = { "project-types": ptError, areas: arError, "doc-types": dtError }[tab];
+  const isLoading = { "project-types": ptLoading, areas: arLoading, products: productsLoading, "doc-types": dtLoading }[tab];
+  const error = { "project-types": ptError, areas: arError, products: productsError, "doc-types": dtError }[tab];
 
   if (!isAdmin) {
     return (
@@ -224,7 +251,7 @@ export default function DashboardSettingsPage() {
             <p className="eyebrow">Catálogo</p>
             <h3>{TAB_LABELS[tab]}</h3>
           </div>
-          {isAdmin && (
+          {tab !== "products" && (
             <button
               className="button button-primary button-sm"
               type="button"
@@ -359,6 +386,32 @@ export default function DashboardSettingsPage() {
               </>
             )}
 
+            {tab === "products" && (
+              <>
+                <div className={`table-row table-head max-[640px]:!hidden ${FILA}`}>
+                  <span>Nombre</span><span>Estado</span><span>Acciones</span>
+                </div>
+                {products.map((item) => (
+                  <div className={`table-row items-center ${FILA}`} key={item.id}>
+                    <span className="[overflow-wrap:anywhere]">{item.name}</span>
+                    <span className={`badge justify-self-start ${item.is_active ? "badge-active" : "badge-archived"}`}>
+                      {item.is_active ? "Activo" : "Inactivo"}
+                    </span>
+                    <button
+                      className={`button button-sm justify-self-start focus-visible:ring-2 ${item.is_active ? "button-ghost" : "button-success"}`}
+                      type="button"
+                      aria-label={`${item.is_active ? "Desactivar" : "Activar"} ${item.name}`}
+                      disabled={checkingProductUsage || toggleActiveMutation.isPending}
+                      onClick={() => handleProductToggle(item.id, item.name, item.is_active)}
+                    >
+                      {item.is_active ? "Desactivar" : "Activar"}
+                    </button>
+                  </div>
+                ))}
+                {products.length === 0 && <div className="empty-state">Sin productos.</div>}
+              </>
+            )}
+
             {tab === "doc-types" && (
               <>
                 <div className={`table-row table-head max-[640px]:!hidden ${FILA}`}>
@@ -380,11 +433,21 @@ export default function DashboardSettingsPage() {
         )}
       </article>
 
+      <article className="panel">
+        <div className="panel-head !mb-0 !items-center">
+          <h3>Procedimientos</h3>
+          <Link className="button button-primary !min-h-11" href="/dashboard/settings/procedimientos">Ver procedimientos</Link>
+        </div>
+      </article>
+
       {isSuperAdmin && (
         <article className="panel">
-          <div className="panel-head">
+          <div className="panel-head flex-wrap gap-2">
             <div><p className="eyebrow">Accesos</p><h3>Líneas y accesos</h3></div>
-            <Link className="button button-primary button-sm" href="/dashboard/settings/lineas">Gestionar líneas</Link>
+            <div className="flex flex-wrap gap-2">
+              <Link className="button button-primary !min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" href="/dashboard/settings/lineas">Gestionar líneas</Link>
+              <Link className="button button-ghost !min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" href="/dashboard/settings/accesos">Gestionar accesos con niveles</Link>
+            </div>
           </div>
           <p style={{ color: "var(--muted)", margin: 0, fontSize: "0.88rem" }}>
             Crea líneas de negocio y decide en cuáles trabaja cada admin y colaborador.

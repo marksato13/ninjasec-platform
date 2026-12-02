@@ -1,0 +1,5802 @@
+[
+ {
+  "slug": "cisco",
+  "descripcion": "Cisco fabrica equipos y software para conectar y proteger redes. Sus routers y switches se usan para enrutar, segmentar y administrar tráfico en organizaciones.",
+  "lineas": [
+   "infra",
+   "sec"
+  ],
+  "oficial": "https://www.cisco.com/",
+  "documentacion": "https://www.cisco.com/c/en/us/support/index.html",
+  "aprender": [
+   {
+    "titulo": "Cisco Networking Academy: conceptos básicos de redes",
+    "url": "https://www.netacad.com/courses/networking-basics",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Cisco Packet Tracer",
+    "url": "https://www.netacad.com/cisco-packet-tracer"
+   }
+  ],
+  "certificaciones": [
+   {
+    "nombre": "CCNA",
+    "emisor": "Cisco",
+    "url": "https://www.cisco.com/site/us/en/learn/training-certifications/certifications/enterprise/ccna/index.html"
+   }
+  ],
+  "ia": [
+   {
+    "tipo": "skill",
+    "nombre": "cisco-device-health",
+    "fuente": "https://github.com/vahagn-madatyan/netsec-skills-suite",
+    "instalar": "npx skills add vahagn-madatyan/netsec-skills-suite --skill cisco-device-health"
+   }
+  ]
+ },
+ {
+  "slug": "fortinet",
+  "descripcion": "Fortinet desarrolla herramientas de seguridad de red. Sus firewalls FortiGate inspeccionan tráfico, aplican políticas de acceso y conectan sedes o usuarios mediante VPN.",
+  "lineas": [
+   "sec",
+   "infra"
+  ],
+  "oficial": "https://www.fortinet.com/products/next-generation-firewall",
+  "documentacion": "https://docs.fortinet.com/product/fortigate",
+  "aprender": [
+   {
+    "titulo": "Cursos gratuitos bajo demanda del Fortinet Training Institute",
+    "url": "https://training.fortinet.com/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "FortiGate-VM en un hipervisor",
+    "url": "https://docs.fortinet.com/product/fortigate-private-cloud"
+   }
+  ],
+  "certificaciones": [
+   {
+    "nombre": "NSE 5: Secure Networking",
+    "emisor": "Fortinet",
+    "url": "https://www.fortinet.com/training-certification"
+   }
+  ],
+  "ia": [
+   {
+    "tipo": "skill",
+    "nombre": "fortigate-firewall-audit",
+    "fuente": "https://github.com/vahagn-madatyan/netsec-skills-suite",
+    "instalar": "npx skills add vahagn-madatyan/netsec-skills-suite --skill fortigate-firewall-audit"
+   }
+  ]
+ },
+ {
+  "slug": "mikrotik",
+  "descripcion": "MikroTik fabrica equipos de red y desarrolla RouterOS, un sistema para configurar enrutamiento, VPN, filtrado, Wi-Fi y control de ancho de banda.",
+  "lineas": [
+   "infra",
+   "sec"
+  ],
+  "oficial": "https://mikrotik.com/",
+  "documentacion": "https://help.mikrotik.com/docs/",
+  "aprender": [
+   {
+    "titulo": "Manual oficial de RouterOS",
+    "url": "https://help.mikrotik.com/docs/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Cloud Hosted Router (CHR) en una máquina virtual",
+    "url": "https://mikrotik.com/download"
+   }
+  ],
+  "certificaciones": [
+   {
+    "nombre": "MikroTik Certified Network Associate (MTCNA)",
+    "emisor": "MikroTik",
+    "url": "https://mikrotik.com/training/about"
+   }
+  ],
+  "ia": []
+ },
+ {
+  "slug": "pfsense",
+  "descripcion": "pfSense es una plataforma de firewall y enrutamiento basada en FreeBSD. Se administra desde una interfaz web y permite segmentar redes, aplicar reglas de acceso y establecer VPN.",
+  "lineas": [
+   "infra",
+   "sec"
+  ],
+  "oficial": "https://www.pfsense.org/",
+  "documentacion": "https://docs.netgate.com/pfsense/en/latest/",
+  "aprender": [
+   {
+    "titulo": "Documentación de pfSense: instalación y configuración",
+    "url": "https://docs.netgate.com/pfsense/en/latest/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Descarga de pfSense CE para instalar en una máquina virtual",
+    "url": "https://www.pfsense.org/download/"
+   }
+  ],
+  "certificaciones": [],
+  "ia": []
+ },
+ {
+  "slug": "ubiquiti",
+  "descripcion": "UniFi es la plataforma de Ubiquiti para administrar puntos de acceso, switches y puertas de enlace desde una consola común. También integra dispositivos de videovigilancia y control de acceso.",
+  "lineas": [
+   "infra",
+   "sec"
+  ],
+  "oficial": "https://ui.com/",
+  "documentacion": "https://community.ui.com/",
+  "aprender": [
+   {
+    "titulo": "Comunidad oficial de Ubiquiti: guías y consultas sobre UniFi",
+    "url": "https://community.ui.com/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "UniFi Network autohospedado para explorar la consola",
+    "url": "https://ui.com/download"
+   }
+  ],
+  "certificaciones": [],
+  "ia": []
+ },
+ {
+  "slug": "juniper",
+  "descripcion": "Juniper ofrece soluciones de redes empresariales y de operadores. Junos OS es su sistema para administrar routers, switches y firewalls en distintas plataformas.",
+  "lineas": [
+   "infra",
+   "sec"
+  ],
+  "oficial": "https://networkingdocs.hpe.com/documentation/",
+  "documentacion": "https://networkingdocs.hpe.com/documentation/",
+  "aprender": [
+   {
+    "titulo": "Juniper Open Learning en el portal de HPE Networking",
+    "url": "https://learningportal.juniper.net/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Juniper vLabs: topologías virtuales",
+    "url": "https://jlabs.juniper.net/vlabs/"
+   }
+  ],
+  "certificaciones": [
+   {
+    "nombre": "Junos, Associate (JNCIA-Junos)",
+    "emisor": "Juniper Networks",
+    "url": "https://www.juniper.net/us/en/training/certification/tracks/junos/jncia-junos.html"
+   }
+  ],
+  "ia": []
+ },
+ {
+  "slug": "aruba",
+  "descripcion": "HPE Aruba Networking reúne soluciones de Wi-Fi empresarial, switching y control de acceso. Sus herramientas permiten administrar redes de campus y sucursales de forma centralizada.",
+  "lineas": [
+   "infra",
+   "sec"
+  ],
+  "oficial": "https://networkingsupport.hpe.com/",
+  "documentacion": "https://networkingdocs.hpe.com/documentation/",
+  "aprender": [
+   {
+    "titulo": "Biblioteca técnica de HPE Networking",
+    "url": "https://networkingdocs.hpe.com/documentation/",
+    "gratis": true
+   }
+  ],
+  "simular": [],
+  "certificaciones": [],
+  "ia": []
+ },
+ {
+  "slug": "huawei",
+  "descripcion": "Huawei ofrece routers, switches y sistemas Wi-Fi para empresas y operadores. Se usan para conectar sedes, gestionar tráfico y construir redes de campus y centros de datos.",
+  "lineas": [
+   "infra"
+  ],
+  "oficial": "https://e.huawei.com/en/",
+  "documentacion": "https://support.huawei.com/enterprise/en/",
+  "aprender": [
+   {
+    "titulo": "Huawei Talent: catálogo de formación",
+    "url": "https://e.huawei.com/en/talent/",
+    "gratis": true
+   }
+  ],
+  "simular": [],
+  "certificaciones": [
+   {
+    "nombre": "HCIA-Datacom",
+    "emisor": "Huawei",
+    "url": "https://e.huawei.com/en/talent/"
+   }
+  ],
+  "ia": []
+ },
+ {
+  "slug": "tp-link",
+  "descripcion": "TP-Link fabrica equipos de conectividad. Su plataforma Omada centraliza la administración de puntos de acceso Wi-Fi, switches y routers para redes de empresas y sucursales.",
+  "lineas": [
+   "infra"
+  ],
+  "oficial": "https://www.tp-link.com/",
+  "documentacion": "https://www.tp-link.com/us/support/",
+  "aprender": [
+   {
+    "titulo": "Centro de soporte y guías de configuración de TP-Link",
+    "url": "https://www.tp-link.com/us/support/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Omada Software Controller instalado en un equipo o VM",
+    "url": "https://www.tp-link.com/us/support/download/omada-software-controller/"
+   }
+  ],
+  "certificaciones": [],
+  "ia": []
+ },
+ {
+  "slug": "synology",
+  "descripcion": "Synology fabrica dispositivos de almacenamiento en red. DiskStation Manager (DSM) permite compartir archivos, gestionar copias de respaldo y mantener servicios de almacenamiento desde el navegador.",
+  "lineas": [
+   "infra"
+  ],
+  "oficial": "https://www.synology.com/",
+  "documentacion": "https://kb.synology.com/",
+  "aprender": [
+   {
+    "titulo": "Base de conocimiento de Synology",
+    "url": "https://kb.synology.com/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Demostración en línea de DSM",
+    "url": "https://www.synology.com/en-global/dsm/live_demo"
+   }
+  ],
+  "certificaciones": [],
+  "ia": []
+ },
+ {
+  "slug": "apc",
+  "descripcion": "APC, marca de Schneider Electric, ofrece sistemas de alimentación ininterrumpida y distribución eléctrica. Se usan para mantener equipos en funcionamiento ante cortes y gestionar la energía de la infraestructura.",
+  "lineas": [
+   "infra"
+  ],
+  "oficial": "https://www.apc.com/",
+  "documentacion": "https://www.apc.com/us/en/download/",
+  "aprender": [
+   {
+    "titulo": "Documentos y guías de APC",
+    "url": "https://www.apc.com/us/en/download/",
+    "gratis": true
+   }
+  ],
+  "simular": [],
+  "certificaciones": [],
+  "ia": []
+ },
+ {
+  "slug": "dell",
+  "descripcion": "Dell Technologies ofrece servidores, almacenamiento y soluciones de red para centros de datos. Sus plataformas PowerEdge se usan para ejecutar aplicaciones, máquinas virtuales y servicios empresariales.",
+  "lineas": [
+   "infra"
+  ],
+  "oficial": "https://www.dell.com/",
+  "documentacion": "https://www.dell.com/en-us/infohub",
+  "aprender": [
+   {
+    "titulo": "Dell Technologies Info Hub: guías y referencias técnicas",
+    "url": "https://www.dell.com/en-us/infohub",
+    "gratis": true
+   }
+  ],
+  "simular": [],
+  "certificaciones": [],
+  "ia": []
+ },
+ {
+  "slug": "openvpn",
+  "descripcion": "OpenVPN es un software de VPN de código abierto que crea túneles cifrados. Se usa para dar acceso remoto a redes privadas y conectar redes situadas en lugares distintos.",
+  "lineas": [
+   "infra",
+   "sec"
+  ],
+  "oficial": "https://openvpn.net/community/",
+  "documentacion": "https://openvpn.net/community-docs/",
+  "aprender": [
+   {
+    "titulo": "Documentación de OpenVPN Community",
+    "url": "https://openvpn.net/community-docs/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "OpenVPN Community entre dos máquinas virtuales propias",
+    "url": "https://openvpn.net/community-downloads/"
+   }
+  ],
+  "certificaciones": [],
+  "ia": []
+ },
+ {
+  "slug": "wireguard",
+  "descripcion": "WireGuard es un protocolo y software de VPN que crea túneles IP cifrados entre pares. Se usa para conectar dispositivos o redes privadas con una configuración reducida.",
+  "lineas": [
+   "infra",
+   "sec"
+  ],
+  "oficial": "https://www.wireguard.com/",
+  "documentacion": "https://www.wireguard.com/quickstart/",
+  "aprender": [
+   {
+    "titulo": "Guía rápida oficial de WireGuard",
+    "url": "https://www.wireguard.com/quickstart/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "WireGuard entre dos máquinas virtuales propias",
+    "url": "https://www.wireguard.com/install/"
+   }
+  ],
+  "certificaciones": [],
+  "ia": []
+ },
+ {
+  "slug": "nginx",
+  "descripcion": "NGINX es un servidor web que también funciona como proxy inverso y balanceador de carga. Se usa para servir archivos y distribuir peticiones a aplicaciones en otros servidores.",
+  "lineas": [
+   "infra",
+   "dev"
+  ],
+  "oficial": "https://nginx.org/",
+  "documentacion": "https://nginx.org/en/docs/",
+  "aprender": [
+   {
+    "titulo": "Guía de iniciación de NGINX",
+    "url": "https://nginx.org/en/docs/beginners_guide.html",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "NGINX en Docker con la imagen oficial",
+    "url": "https://hub.docker.com/_/nginx"
+   }
+  ],
+  "certificaciones": [],
+  "ia": []
+ },
+ {
+  "slug": "caddy",
+  "descripcion": "Caddy es un servidor web y proxy inverso de código abierto. Puede obtener y renovar certificados HTTPS automáticamente para dominios compatibles.",
+  "lineas": [
+   "infra",
+   "dev"
+  ],
+  "oficial": "https://caddyserver.com/",
+  "documentacion": "https://caddyserver.com/docs/",
+  "aprender": [
+   {
+    "titulo": "Documentación de Caddy y guías rápidas",
+    "url": "https://caddyserver.com/docs/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Caddy en Docker con la imagen oficial",
+    "url": "https://hub.docker.com/_/caddy"
+   }
+  ],
+  "certificaciones": [],
+  "ia": []
+ },
+ {
+  "slug": "cloudflare",
+  "descripcion": "Cloudflare ofrece servicios distribuidos de DNS, CDN y protección web. También permite ejecutar aplicaciones cerca de los usuarios con Workers y controlar el acceso a recursos privados.",
+  "lineas": [
+   "cloud",
+   "infra",
+   "sec",
+   "dev"
+  ],
+  "oficial": "https://www.cloudflare.com/",
+  "documentacion": "https://developers.cloudflare.com/",
+  "aprender": [
+   {
+    "titulo": "Fundamentos de Cloudflare: configuración y conceptos básicos",
+    "url": "https://developers.cloudflare.com/fundamentals/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Cloudflare Workers Playground",
+    "url": "https://workers.cloudflare.com/playground"
+   }
+  ],
+  "certificaciones": [],
+  "ia": [
+   {
+    "tipo": "skill",
+    "nombre": "workers-best-practices",
+    "fuente": "https://github.com/cloudflare/skills",
+    "instalar": "npx skills add cloudflare/skills --skill workers-best-practices"
+   },
+   {
+    "tipo": "skill",
+    "nombre": "wrangler",
+    "fuente": "https://github.com/cloudflare/skills",
+    "instalar": "npx skills add cloudflare/skills --skill wrangler"
+   }
+  ]
+ },
+ {
+  "slug": "vlan",
+  "descripcion": "Una VLAN es un segmento lógico de red local que separa tráfico sin exigir switches físicos distintos. IEEE 802.1Q define cómo identificar esas redes en enlaces compartidos.",
+  "lineas": [
+   "infra",
+   "sec"
+  ],
+  "oficial": "https://1.ieee802.org/tsn/802-1q/",
+  "documentacion": "https://1.ieee802.org/tsn/802-1q/",
+  "aprender": [
+   {
+    "titulo": "IEEE 802.1Q: información sobre puentes y VLAN",
+    "url": "https://1.ieee802.org/tsn/802-1q/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Segmentación y enlaces troncales en Cisco Packet Tracer",
+    "url": "https://www.netacad.com/cisco-packet-tracer"
+   }
+  ],
+  "certificaciones": [],
+  "ia": []
+ },
+ {
+  "slug": "dns",
+  "descripcion": "DNS es un sistema distribuido que resuelve nombres de dominio a direcciones IP y publica otros datos, como los servidores de correo de un dominio.",
+  "lineas": [
+   "infra",
+   "cloud"
+  ],
+  "oficial": "https://www.rfc-editor.org/rfc/rfc1034",
+  "documentacion": "https://www.rfc-editor.org/rfc/rfc1035",
+  "aprender": [
+   {
+    "titulo": "Conceptos del DNS en el RFC 1034",
+    "url": "https://www.rfc-editor.org/rfc/rfc1034",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Configurar un DNS de prueba en Cisco Packet Tracer",
+    "url": "https://www.netacad.com/cisco-packet-tracer"
+   }
+  ],
+  "certificaciones": [],
+  "ia": []
+ },
+ {
+  "slug": "dhcp",
+  "descripcion": "DHCP entrega automáticamente a los equipos una dirección IP y otros parámetros de red, como la puerta de enlace y los servidores DNS, durante un periodo de concesión.",
+  "lineas": [
+   "infra"
+  ],
+  "oficial": "https://www.rfc-editor.org/rfc/rfc2131",
+  "documentacion": "https://www.rfc-editor.org/rfc/rfc2131",
+  "aprender": [
+   {
+    "titulo": "DHCPv4 en el RFC 2131",
+    "url": "https://www.rfc-editor.org/rfc/rfc2131",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Asignación y renovación de direcciones en Cisco Packet Tracer",
+    "url": "https://www.netacad.com/cisco-packet-tracer"
+   }
+  ],
+  "certificaciones": [],
+  "ia": []
+ },
+ {
+  "slug": "ospf",
+  "descripcion": "OSPF es un protocolo de enrutamiento interno de estado de enlace. Los routers comparten información de topología y calculan rutas según su costo dentro de un dominio administrado.",
+  "lineas": [
+   "infra"
+  ],
+  "oficial": "https://www.rfc-editor.org/rfc/rfc2328",
+  "documentacion": "https://www.rfc-editor.org/rfc/rfc2328",
+  "aprender": [
+   {
+    "titulo": "Especificación de OSPFv2 (RFC 2328)",
+    "url": "https://www.rfc-editor.org/rfc/rfc2328",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Áreas y vecindades OSPF en Cisco Packet Tracer",
+    "url": "https://www.netacad.com/cisco-packet-tracer"
+   }
+  ],
+  "certificaciones": [],
+  "ia": []
+ },
+ {
+  "slug": "bgp",
+  "descripcion": "BGP es el protocolo con el que los sistemas autónomos de Internet intercambian rutas. Las redes usan sus atributos y políticas para decidir qué rutas anunciar y cuáles preferir.",
+  "lineas": [
+   "infra",
+   "cloud"
+  ],
+  "oficial": "https://www.rfc-editor.org/rfc/rfc4271",
+  "documentacion": "https://www.rfc-editor.org/rfc/rfc4271",
+  "aprender": [
+   {
+    "titulo": "Documentación de BGP en FRRouting",
+    "url": "https://docs.frrouting.org/en/latest/bgp.html",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Topologías BGP virtuales de Juniper vLabs",
+    "url": "https://jlabs.juniper.net/vlabs/"
+   }
+  ],
+  "certificaciones": [],
+  "ia": []
+ },
+ {
+  "slug": "ipsec",
+  "descripcion": "IPsec agrupa protocolos que autentican y protegen paquetes IP. Se usa, por ejemplo, para enlazar redes de distintas sedes mediante una VPN cifrada.",
+  "lineas": [
+   "infra",
+   "sec"
+  ],
+  "oficial": "https://www.rfc-editor.org/rfc/rfc4301",
+  "documentacion": "https://www.rfc-editor.org/rfc/rfc4301",
+  "aprender": [
+   {
+    "titulo": "Documentación de strongSwan sobre IPsec e IKE",
+    "url": "https://docs.strongswan.org/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Configurar un túnel IPsec con strongSwan entre máquinas virtuales propias",
+    "url": "https://docs.strongswan.org/docs/latest/howtos/introduction.html"
+   }
+  ],
+  "certificaciones": [],
+  "ia": []
+ },
+ {
+  "slug": "nftables",
+  "descripcion": "nftables es el sistema de Linux para filtrar y modificar paquetes mediante reglas. Permite implementar firewalls, traducción de direcciones y contadores de tráfico con la herramienta nft.",
+  "lineas": [
+   "infra",
+   "sec"
+  ],
+  "oficial": "https://netfilter.org/projects/nftables/",
+  "documentacion": "https://wiki.nftables.org/wiki-nftables/index.php/Main_Page",
+  "aprender": [
+   {
+    "titulo": "Wiki de nftables: reglas, tablas y cadenas",
+    "url": "https://wiki.nftables.org/wiki-nftables/index.php/Main_Page",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Probar reglas y contadores en una máquina virtual Linux propia",
+    "url": "https://wiki.nftables.org/wiki-nftables/index.php/Main_Page"
+   }
+  ],
+  "certificaciones": [],
+  "ia": []
+ },
+ {
+  "slug": "radius",
+  "descripcion": "RADIUS permite centralizar la autenticación y autorización de accesos a redes; su extensión de contabilidad registra el uso. Es habitual en VPN y Wi-Fi empresarial.",
+  "lineas": [
+   "infra",
+   "sec"
+  ],
+  "oficial": "https://www.rfc-editor.org/rfc/rfc2865",
+  "documentacion": "https://www.rfc-editor.org/rfc/rfc2865",
+  "aprender": [
+   {
+    "titulo": "Manuales y documentación de FreeRADIUS",
+    "url": "https://www.freeradius.org/documentation/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "FreeRADIUS en una VM con usuarios ficticios",
+    "url": "https://www.freeradius.org/"
+   }
+  ],
+  "certificaciones": [],
+  "ia": []
+ },
+ {
+  "slug": "ldap",
+  "descripcion": "LDAP es un protocolo para consultar y mantener directorios de información organizados en jerarquías. Las aplicaciones lo usan para buscar usuarios, grupos y otros datos de identidad.",
+  "lineas": [
+   "infra",
+   "sec",
+   "dev"
+  ],
+  "oficial": "https://www.rfc-editor.org/rfc/rfc4510",
+  "documentacion": "https://www.rfc-editor.org/rfc/rfc4511",
+  "aprender": [
+   {
+    "titulo": "Guías de administración de OpenLDAP",
+    "url": "https://www.openldap.org/doc/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Directorio OpenLDAP local con registros ficticios",
+    "url": "https://www.openldap.org/software/download/"
+   }
+  ],
+  "certificaciones": [],
+  "ia": []
+ },
+ {
+  "slug": "wazuh",
+  "descripcion": "Wazuh es una plataforma de seguridad que reúne eventos de equipos y servicios. Ayuda a detectar actividad anómala, revisar configuraciones y vigilar cambios en archivos.",
+  "lineas": [
+   "sec",
+   "infra"
+  ],
+  "oficial": "https://wazuh.com/",
+  "documentacion": "https://documentation.wazuh.com/current/",
+  "aprender": [
+   {
+    "titulo": "Inicio rápido oficial de Wazuh",
+    "url": "https://documentation.wazuh.com/current/quickstart.html",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Wazuh en Docker para practicar con registros de prueba",
+    "url": "https://documentation.wazuh.com/current/deployment-options/docker/index.html"
+   }
+  ],
+  "certificaciones": [],
+  "ia": []
+ },
+ {
+  "slug": "suricata",
+  "descripcion": "Suricata analiza tráfico de red y lo compara con reglas de detección. Puede generar alertas, producir registros de protocolos o bloquear tráfico si se despliega en línea.",
+  "lineas": [
+   "sec",
+   "infra"
+  ],
+  "oficial": "https://suricata.io/",
+  "documentacion": "https://docs.suricata.io/",
+  "aprender": [
+   {
+    "titulo": "Manual oficial de Suricata",
+    "url": "https://docs.suricata.io/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Revisar alertas de Suricata sobre capturas propias de laboratorio",
+    "url": "https://docs.suricata.io/"
+   }
+  ],
+  "certificaciones": [],
+  "ia": []
+ },
+ {
+  "slug": "snort",
+  "descripcion": "Snort es un motor de detección y prevención de intrusiones en red. Inspecciona paquetes y evalúa reglas para alertar sobre tráfico sospechoso o bloquearlo según el despliegue.",
+  "lineas": [
+   "sec",
+   "infra"
+  ],
+  "oficial": "https://www.snort.org/",
+  "documentacion": "https://docs.snort.org/",
+  "aprender": [
+   {
+    "titulo": "Guía oficial de reglas de Snort 3",
+    "url": "https://docs.snort.org/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Procesamiento local de capturas propias con Snort",
+    "url": "https://www.snort.org/downloads"
+   }
+  ],
+  "certificaciones": [],
+  "ia": []
+ },
+ {
+  "slug": "wireshark",
+  "descripcion": "Wireshark captura y decodifica paquetes de red para inspeccionarlos por protocolo. Se usa para diagnosticar fallas, comprobar qué datos circulan y entender el funcionamiento de una comunicación.",
+  "lineas": [
+   "infra",
+   "sec"
+  ],
+  "oficial": "https://www.wireshark.org/",
+  "documentacion": "https://www.wireshark.org/docs/",
+  "aprender": [
+   {
+    "titulo": "Guía de usuario de Wireshark",
+    "url": "https://www.wireshark.org/docs/wsug_html_chunked/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Capturas de ejemplo del proyecto Wireshark",
+    "url": "https://wiki.wireshark.org/SampleCaptures"
+   }
+  ],
+  "certificaciones": [],
+  "ia": []
+ },
+ {
+  "slug": "splunk",
+  "descripcion": "Splunk indexa registros y otros datos de máquinas para buscarlos, correlacionarlos y convertirlos en alertas o paneles. Se usa en diagnóstico operativo y monitoreo de seguridad.",
+  "lineas": [
+   "sec",
+   "infra"
+  ],
+  "oficial": "https://www.splunk.com/",
+  "documentacion": "https://help.splunk.com/",
+  "aprender": [
+   {
+    "titulo": "Cursos gratuitos de Splunk",
+    "url": "https://www.splunk.com/en_us/training/free-courses/overview.html",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Prueba de Splunk Enterprise con registros sintéticos",
+    "url": "https://www.splunk.com/en_us/download/splunk-enterprise.html"
+   }
+  ],
+  "certificaciones": [
+   {
+    "nombre": "Splunk Core Certified Power User",
+    "emisor": "Splunk",
+    "url": "https://www.splunk.com/en_us/training/certification.html"
+   }
+  ],
+  "ia": [
+   {
+    "tipo": "skill",
+    "nombre": "splunk-dashboard-converter",
+    "fuente": "https://github.com/splunk/splunk-agent-skills",
+    "instalar": "npx skills add splunk/splunk-agent-skills --skill splunk-dashboard-converter"
+   }
+  ]
+ },
+ {
+  "slug": "keycloak",
+  "descripcion": "Keycloak centraliza la identidad para aplicaciones. Ofrece inicio de sesión único, gestión de usuarios y federación de identidades mediante estándares como OpenID Connect y SAML.",
+  "lineas": [
+   "sec",
+   "dev",
+   "infra"
+  ],
+  "oficial": "https://www.keycloak.org/",
+  "documentacion": "https://www.keycloak.org/documentation",
+  "aprender": [
+   {
+    "titulo": "Documentación y guías oficiales de Keycloak",
+    "url": "https://www.keycloak.org/documentation",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Keycloak local en un contenedor con usuarios ficticios",
+    "url": "https://www.keycloak.org/getting-started/getting-started-docker"
+   }
+  ],
+  "certificaciones": [],
+  "ia": []
+ },
+ {
+  "slug": "vault",
+  "descripcion": "HashiCorp Vault centraliza la custodia de secretos y el acceso a operaciones criptográficas. También puede emitir credenciales temporales y registrar el acceso a ellas.",
+  "lineas": [
+   "sec",
+   "infra",
+   "cloud",
+   "automate"
+  ],
+  "oficial": "https://developer.hashicorp.com/vault",
+  "documentacion": "https://developer.hashicorp.com/vault/docs",
+  "aprender": [
+   {
+    "titulo": "Tutoriales oficiales de Vault",
+    "url": "https://developer.hashicorp.com/vault/tutorials",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Entorno de desarrollo de Vault para secretos ficticios",
+    "url": "https://developer.hashicorp.com/vault/docs/concepts/dev-server"
+   }
+  ],
+  "certificaciones": [
+   {
+    "nombre": "HashiCorp Certified: Vault Associate",
+    "emisor": "HashiCorp",
+    "url": "https://developer.hashicorp.com/certifications/vault-associate"
+   }
+  ],
+  "ia": []
+ },
+ {
+  "slug": "owasp",
+  "descripcion": "OWASP es una fundación que publica guías y estándares abiertos para mejorar la seguridad de las aplicaciones. Su Top 10 organiza riesgos frecuentes y ASVS define requisitos verificables.",
+  "lineas": [
+   "sec",
+   "dev",
+   "auditoria"
+  ],
+  "oficial": "https://owasp.org/",
+  "documentacion": "https://owasp.org/www-project-application-security-verification-standard/",
+  "aprender": [
+   {
+    "titulo": "OWASP Top 10: riesgos de seguridad de aplicaciones web",
+    "url": "https://owasp.org/www-project-top-ten/",
+    "gratis": true
+   }
+  ],
+  "simular": [],
+  "certificaciones": [],
+  "ia": []
+ },
+ {
+  "slug": "nmap",
+  "descripcion": "Nmap identifica dispositivos y servicios accesibles por red. En sistemas propios o autorizados ayuda a inventariar activos y a verificar que la exposición coincide con la prevista.",
+  "lineas": [
+   "sec",
+   "infra"
+  ],
+  "oficial": "https://nmap.org/",
+  "documentacion": "https://nmap.org/book/man.html",
+  "aprender": [
+   {
+    "titulo": "Guía de referencia oficial de Nmap",
+    "url": "https://nmap.org/book/man.html",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Verificar los servicios esperados entre máquinas virtuales propias",
+    "url": "https://nmap.org/book/man.html"
+   }
+  ],
+  "certificaciones": [],
+  "ia": []
+ },
+ {
+  "slug": "zabbix",
+  "descripcion": "Zabbix recopila métricas de servidores, equipos de red y aplicaciones. Permite mostrar su evolución, detectar umbrales y notificar fallas o degradaciones de servicio.",
+  "lineas": [
+   "infra",
+   "automate"
+  ],
+  "oficial": "https://www.zabbix.com/",
+  "documentacion": "https://www.zabbix.com/documentation/current/en/manual",
+  "aprender": [
+   {
+    "titulo": "Manual oficial de Zabbix",
+    "url": "https://www.zabbix.com/documentation/current/en/manual",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Zabbix en contenedores para monitorear equipos de prueba",
+    "url": "https://www.zabbix.com/documentation/current/en/manual/installation/containers"
+   }
+  ],
+  "certificaciones": [
+   {
+    "nombre": "Zabbix Certified Specialist",
+    "emisor": "Zabbix",
+    "url": "https://www.zabbix.com/training"
+   }
+  ],
+  "ia": []
+ },
+ {
+  "slug": "grafana",
+  "descripcion": "Grafana consulta datos de sistemas de monitoreo y los presenta en paneles. Permite correlacionar métricas, registros y trazas y definir alertas para investigar fallas.",
+  "lineas": [
+   "infra",
+   "dev",
+   "cloud"
+  ],
+  "oficial": "https://grafana.com/oss/grafana/",
+  "documentacion": "https://grafana.com/docs/grafana/latest/",
+  "aprender": [
+   {
+    "titulo": "Tutoriales oficiales de Grafana",
+    "url": "https://grafana.com/tutorials/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Grafana Play: tableros y datos de demostración",
+    "url": "https://play.grafana.org/"
+   }
+  ],
+  "certificaciones": [],
+  "ia": [
+   {
+    "tipo": "mcp",
+    "nombre": "mcp-grafana",
+    "fuente": "https://github.com/grafana/mcp-grafana",
+    "instalar": "uvx mcp-grafana"
+   },
+   {
+    "tipo": "skill",
+    "nombre": "grafana-oss",
+    "fuente": "https://github.com/grafana/skills",
+    "instalar": "npx skills add grafana/skills --skill grafana-oss"
+   }
+  ]
+ },
+ {
+  "slug": "prometheus",
+  "descripcion": "Prometheus recoge métricas como series temporales y permite consultarlas con PromQL. Evalúa reglas de alerta y puede enviarlas a Alertmanager para su distribución.",
+  "lineas": [
+   "infra",
+   "cloud",
+   "dev"
+  ],
+  "oficial": "https://prometheus.io/",
+  "documentacion": "https://prometheus.io/docs/",
+  "aprender": [
+   {
+    "titulo": "Primeros pasos oficiales con Prometheus",
+    "url": "https://prometheus.io/docs/prometheus/latest/getting_started/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Prometheus local con métricas de ejemplo",
+    "url": "https://prometheus.io/docs/prometheus/latest/getting_started/"
+   }
+  ],
+  "certificaciones": [
+   {
+    "nombre": "Prometheus Certified Associate (PCA)",
+    "emisor": "Linux Foundation y CNCF",
+    "url": "https://training.linuxfoundation.org/certification/prometheus-certified-associate/"
+   }
+  ],
+  "ia": [
+   {
+    "tipo": "skill",
+    "nombre": "promql",
+    "fuente": "https://github.com/grafana/skills",
+    "instalar": "npx skills add grafana/skills --skill promql"
+   }
+  ]
+ },
+ {
+  "slug": "nagios",
+  "descripcion": "Nagios Core comprueba la disponibilidad de equipos y servicios mediante complementos y envía notificaciones cuando cambia su estado. Se usa para supervisar infraestructura y aplicaciones.",
+  "lineas": [
+   "infra",
+   "automate"
+  ],
+  "oficial": "https://www.nagios.org/",
+  "documentacion": "https://assets.nagios.com/downloads/nagioscore/docs/nagioscore/4/en/",
+  "aprender": [
+   {
+    "titulo": "Manual de Nagios Core 4",
+    "url": "https://assets.nagios.com/downloads/nagioscore/docs/nagioscore/4/en/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Nagios Core en una máquina virtual Linux",
+    "url": "https://www.nagios.org/downloads/nagios-core/"
+   }
+  ],
+  "certificaciones": [],
+  "ia": []
+ },
+ {
+  "slug": "iso-27001",
+  "descripcion": "ISO/IEC 27001 establece requisitos para un sistema de gestión de seguridad de la información. Permite organizar la gestión de riesgos y demostrar conformidad mediante una auditoría de certificación.",
+  "lineas": [
+   "auditoria",
+   "sec"
+  ],
+  "oficial": "https://www.iso.org/standard/27001",
+  "documentacion": "https://www.iso.org/standard/27001",
+  "aprender": [
+   {
+    "titulo": "Resumen oficial de ISO/IEC 27001",
+    "url": "https://www.iso.org/standard/27001",
+    "gratis": true
+   }
+  ],
+  "simular": [],
+  "certificaciones": [
+   {
+    "nombre": "ISO/IEC 27001 Lead Auditor",
+    "emisor": "PECB",
+    "url": "https://pecb.com/en/education-and-certification-for-individuals/iso-iec-27001"
+   }
+  ],
+  "ia": []
+ },
+ {
+  "slug": "iso-27002",
+  "descripcion": "ISO/IEC 27002 describe controles de seguridad de la información y orienta sobre su aplicación. Complementa a ISO/IEC 27001, pero no es una norma de certificación de organizaciones por sí sola.",
+  "lineas": [
+   "auditoria",
+   "sec"
+  ],
+  "oficial": "https://www.iso.org/standard/75652.html",
+  "documentacion": "https://www.iso.org/standard/75652.html",
+  "aprender": [
+   {
+    "titulo": "Ficha y resumen oficial de ISO/IEC 27002:2022",
+    "url": "https://www.iso.org/standard/75652.html",
+    "gratis": true
+   }
+  ],
+  "simular": [],
+  "certificaciones": [
+   {
+    "nombre": "ISO/IEC 27001 Lead Auditor",
+    "emisor": "PECB",
+    "url": "https://pecb.com/en/education-and-certification-for-individuals/iso-iec-27001"
+   }
+  ],
+  "ia": []
+ },
+ {
+  "slug": "iso-19011",
+  "descripcion": "ISO 19011 orienta sobre cómo planificar, conducir y evaluar auditorías de sistemas de gestión. También explica cómo organizar programas de auditoría y evaluar la competencia de quienes auditan.",
+  "lineas": [
+   "auditoria"
+  ],
+  "oficial": "https://www.iso.org/standard/19011",
+  "documentacion": "https://www.iso.org/standard/19011",
+  "aprender": [
+   {
+    "titulo": "Ficha oficial de ISO 19011:2026 sobre auditorías de sistemas de gestión",
+    "url": "https://www.iso.org/standard/19011",
+    "gratis": true
+   }
+  ],
+  "simular": [],
+  "certificaciones": [],
+  "ia": []
+ },
+ {
+  "slug": "nist",
+  "descripcion": "El Cybersecurity Framework de NIST ayuda a entender, priorizar y comunicar los riesgos de ciberseguridad. Organiza los resultados deseados en seis funciones, desde gobernar hasta recuperar.",
+  "lineas": [
+   "auditoria",
+   "sec"
+  ],
+  "oficial": "https://www.nist.gov/cyberframework",
+  "documentacion": "https://www.nist.gov/cyberframework",
+  "aprender": [
+   {
+    "titulo": "NIST CSF: recursos y guías de inicio",
+    "url": "https://www.nist.gov/cyberframework",
+    "gratis": true
+   }
+  ],
+  "simular": [],
+  "certificaciones": [],
+  "ia": []
+ },
+ {
+  "slug": "cis-controls",
+  "descripcion": "Los CIS Controls son medidas priorizadas para reducir riesgos de ciberseguridad. Sus grupos de implementación ayudan a decidir por qué salvaguardas empezar según los recursos y la exposición.",
+  "lineas": [
+   "auditoria",
+   "sec"
+  ],
+  "oficial": "https://www.cisecurity.org/controls",
+  "documentacion": "https://www.cisecurity.org/controls",
+  "aprender": [
+   {
+    "titulo": "CIS Controls: salvaguardas y recursos oficiales",
+    "url": "https://www.cisecurity.org/controls",
+    "gratis": true
+   }
+  ],
+  "simular": [],
+  "certificaciones": [],
+  "ia": []
+ },
+ {
+  "slug": "itil",
+  "descripcion": "ITIL reúne prácticas para gestionar servicios de TI a lo largo de su ciclo de vida. Se usa para organizar la atención al usuario, los cambios, la operación y la mejora continua.",
+  "lineas": [
+   "auditoria",
+   "infra"
+  ],
+  "oficial": "https://www.peoplecert.org/browse-certifications/it-governance-and-service-management/ITIL-1",
+  "documentacion": "https://www.peoplecert.org/browse-certifications/it-governance-and-service-management/ITIL-1",
+  "aprender": [
+   {
+    "titulo": "Formación oficial de ITIL en PeopleCert",
+    "url": "https://www.peoplecert.org/browse-certifications/it-governance-and-service-management/ITIL-1",
+    "gratis": false
+   }
+  ],
+  "simular": [],
+  "certificaciones": [
+   {
+    "nombre": "ITIL Foundation (Version 5)",
+    "emisor": "PeopleCert",
+    "url": "https://www.peoplecert.org/browse-certifications/it-governance-and-service-management/ITIL-1"
+   }
+  ],
+  "ia": []
+ },
+ {
+  "slug": "cobit",
+  "descripcion": "COBIT es un marco de ISACA para gobernar y gestionar la información y la tecnología de una organización. Ayuda a vincular objetivos de negocio con responsabilidades, prácticas y mediciones de TI.",
+  "lineas": [
+   "auditoria"
+  ],
+  "oficial": "https://www.isaca.org/resources/cobit",
+  "documentacion": "https://www.isaca.org/resources/cobit",
+  "aprender": [
+   {
+    "titulo": "Recursos y visión general de COBIT en ISACA",
+    "url": "https://www.isaca.org/resources/cobit",
+    "gratis": true
+   }
+  ],
+  "simular": [],
+  "certificaciones": [
+   {
+    "nombre": "COBIT Foundation Certificate",
+    "emisor": "ISACA",
+    "url": "https://www.isaca.org/credentialing/cobit-foundation"
+   }
+  ],
+  "ia": []
+ },
+ {
+  "slug": "magerit",
+  "descripcion": "MAGERIT es una metodología española para analizar y gestionar riesgos de sistemas de información. Ayuda a valorar activos, amenazas, impactos y salvaguardas para elegir medidas de tratamiento.",
+  "lineas": [
+   "auditoria",
+   "sec"
+  ],
+  "oficial": "https://administracionelectronica.gob.es/pae_Home/pae_Documentacion/pae_Metodolog/pae_Magerit.html",
+  "documentacion": "https://administracionelectronica.gob.es/pae_Home/pae_Documentacion/pae_Metodolog/pae_Magerit.html",
+  "aprender": [
+   {
+    "titulo": "Publicaciones oficiales de MAGERIT",
+    "url": "https://administracionelectronica.gob.es/pae_Home/pae_Documentacion/pae_Metodolog/pae_Magerit.html",
+    "gratis": true
+   }
+  ],
+  "simular": [],
+  "certificaciones": [],
+  "ia": []
+ },
+ {
+  "slug": "togaf",
+  "descripcion": "TOGAF ofrece un método para desarrollar arquitectura empresarial; ArchiMate es un lenguaje para representarla. Se pueden usar juntos para relacionar procesos, aplicaciones e infraestructura.",
+  "lineas": [
+   "auditoria",
+   "infra",
+   "dev"
+  ],
+  "oficial": "https://www.opengroup.org/togaf",
+  "documentacion": "https://pubs.opengroup.org/togaf-standard/",
+  "aprender": [
+   {
+    "titulo": "Introducción a TOGAF en The Open Group",
+    "url": "https://www.opengroup.org/togaf",
+    "gratis": true
+   },
+   {
+    "titulo": "Introducción oficial al lenguaje ArchiMate",
+    "url": "https://www.opengroup.org/archimate-forum/archimate-overview",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Archi: modelado de casos ficticios en ArchiMate",
+    "url": "https://www.archimatetool.com/"
+   }
+  ],
+  "certificaciones": [
+   {
+    "nombre": "TOGAF Enterprise Architecture Foundation",
+    "emisor": "The Open Group",
+    "url": "https://www.opengroup.org/certifications/togaf-certification-portfolio"
+   }
+  ],
+  "ia": []
+ },
+ {
+  "slug": "svc-ciberseguridad",
+  "descripcion": "El servicio de ciberseguridad reduce el riesgo de incidentes mediante controles preventivos, monitoreo y preparación para la respuesta. Su alcance parte de los activos y riesgos de la organización.",
+  "lineas": [
+   "sec",
+   "auditoria"
+  ],
+  "oficial": "https://www.nist.gov/cyberframework",
+  "documentacion": "https://www.nist.gov/cyberframework",
+  "aprender": [
+   {
+    "titulo": "NIST CSF: guías de gestión de riesgos de ciberseguridad",
+    "url": "https://www.nist.gov/cyberframework",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Ejercicios de mesa de CISA para practicar la respuesta a incidentes",
+    "url": "https://www.cisa.gov/resources-tools/services/cisa-tabletop-exercise-packages"
+   }
+  ],
+  "certificaciones": [],
+  "ia": []
+ },
+ {
+  "slug": "svc-auditoria",
+  "descripcion": "Una auditoría basada en ISO/IEC 27002 compara evidencias de la organización con controles aplicables. Sirve para identificar brechas y priorizar mejoras en seguridad de la información.",
+  "lineas": [
+   "auditoria",
+   "sec"
+  ],
+  "oficial": "https://www.iso.org/standard/75652.html",
+  "documentacion": "https://www.iso.org/standard/19011",
+  "aprender": [
+   {
+    "titulo": "Resumen de ISO 19011 sobre auditorías de sistemas de gestión",
+    "url": "https://www.iso.org/standard/19011",
+    "gratis": true
+   }
+  ],
+  "simular": [],
+  "certificaciones": [
+   {
+    "nombre": "ISO/IEC 27001 Lead Auditor",
+    "emisor": "PECB",
+    "url": "https://pecb.com/en/education-and-certification-for-individuals/iso-iec-27001"
+   }
+  ],
+  "ia": []
+ },
+ {
+  "slug": "svc-redes",
+  "descripcion": "El servicio de redes e infraestructura diseña y mantiene la conectividad, los servidores y los servicios básicos. Busca que los sistemas funcionen con la capacidad y disponibilidad que requiere la organización.",
+  "lineas": [
+   "infra"
+  ],
+  "oficial": "https://www.ieee802.org/",
+  "documentacion": "https://www.ieee802.org/",
+  "aprender": [
+   {
+    "titulo": "Cisco Networking Academy: conceptos básicos de redes",
+    "url": "https://www.netacad.com/courses/networking-basics",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Cisco Packet Tracer para practicar topologías y conectividad",
+    "url": "https://www.netacad.com/cisco-packet-tracer"
+   }
+  ],
+  "certificaciones": [
+   {
+    "nombre": "CCNA",
+    "emisor": "Cisco",
+    "url": "https://www.cisco.com/site/us/en/learn/training-certifications/certifications/enterprise/ccna/index.html"
+   }
+  ],
+  "ia": []
+ },
+ {
+  "slug": "svc-firewall",
+  "descripcion": "Un servicio de firewall perimetral define y mantiene las reglas de tráfico entre una red y sus conexiones externas. Incluye revisar accesos, registrar eventos y comprobar los cambios de política.",
+  "lineas": [
+   "sec",
+   "infra"
+  ],
+  "oficial": "https://csrc.nist.gov/pubs/sp/800/41/r1/final",
+  "documentacion": "https://csrc.nist.gov/pubs/sp/800/41/r1/final",
+  "aprender": [
+   {
+    "titulo": "Manual de reglas y políticas de firewall de pfSense",
+    "url": "https://docs.netgate.com/pfsense/en/latest/firewall/index.html",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Firewall pfSense CE en una máquina virtual propia",
+    "url": "https://www.pfsense.org/download/"
+   }
+  ],
+  "certificaciones": [],
+  "ia": []
+ },
+ {
+  "slug": "svc-monitoreo",
+  "descripcion": "El servicio de monitoreo mide la disponibilidad, el rendimiento y el estado de sistemas. Usa paneles y alertas para detectar problemas temprano y facilitar el diagnóstico.",
+  "lineas": [
+   "infra",
+   "cloud",
+   "automate"
+  ],
+  "oficial": "https://opentelemetry.io/",
+  "documentacion": "https://opentelemetry.io/docs/",
+  "aprender": [
+   {
+    "titulo": "Google SRE: monitoreo de sistemas distribuidos",
+    "url": "https://sre.google/sre-book/monitoring-distributed-systems/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "OpenTelemetry Demo, aplicación de ejemplo instrumentada",
+    "url": "https://opentelemetry.io/docs/demo/"
+   }
+  ],
+  "certificaciones": [],
+  "ia": []
+ },
+ {
+  "slug": "svc-nube",
+  "descripcion": "El servicio de nube diseña, migra y opera sistemas sobre recursos informáticos aprovisionados bajo demanda. Abarca decisiones de disponibilidad, seguridad y costos.",
+  "lineas": [
+   "cloud",
+   "infra",
+   "sec"
+  ],
+  "oficial": "https://csrc.nist.gov/pubs/sp/800/145/final",
+  "documentacion": "https://csrc.nist.gov/pubs/sp/800/145/final",
+  "aprender": [
+   {
+    "titulo": "Introducción a los conceptos de nube en Microsoft Learn",
+    "url": "https://learn.microsoft.com/en-us/training/paths/microsoft-azure-fundamentals-describe-cloud-concepts/",
+    "gratis": true
+   }
+  ],
+  "simular": [],
+  "certificaciones": [
+   {
+    "nombre": "Microsoft Certified: Azure Fundamentals",
+    "emisor": "Microsoft",
+    "url": "https://learn.microsoft.com/en-us/credentials/certifications/azure-fundamentals/"
+   }
+  ],
+  "ia": []
+ },
+ {
+  "slug": "svc-desarrollo",
+  "descripcion": "El desarrollo a medida convierte necesidades específicas de una organización en software. Incluye definir requisitos, diseñar, implementar, probar y mantener la solución.",
+  "lineas": [
+   "dev"
+  ],
+  "oficial": "https://swebokwiki.org/Main_Page",
+  "documentacion": "https://swebokwiki.org/Main_Page",
+  "aprender": [
+   {
+    "titulo": "CS50x: fundamentos de ciencias de la computación",
+    "url": "https://cs50.harvard.edu/x/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Proyectos de práctica en el currículo de freeCodeCamp",
+    "url": "https://www.freecodecamp.org/learn/"
+   }
+  ],
+  "certificaciones": [],
+  "ia": []
+ },
+ {
+  "slug": "svc-apis",
+  "descripcion": "El servicio de APIs e integraciones conecta aplicaciones mediante interfaces con contratos definidos. Permite intercambiar datos y coordinar procesos sin depender de los detalles internos de cada aplicación.",
+  "lineas": [
+   "dev",
+   "automate"
+  ],
+  "oficial": "https://www.openapis.org/",
+  "documentacion": "https://spec.openapis.org/oas/latest.html",
+  "aprender": [
+   {
+    "titulo": "Especificación de OpenAPI: estructura y ejemplos",
+    "url": "https://spec.openapis.org/oas/latest.html",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Swagger Editor: validar un contrato OpenAPI de ejemplo",
+    "url": "https://editor.swagger.io/"
+   }
+  ],
+  "certificaciones": [],
+  "ia": []
+ },
+ {
+  "slug": "svc-automatizacion",
+  "descripcion": "El servicio de automatización convierte tareas repetitivas en flujos ejecutables y verificables. Se usa para reducir errores y repetir con consistencia despliegues, configuraciones o intercambios de datos.",
+  "lineas": [
+   "automate",
+   "infra",
+   "dev"
+  ],
+  "oficial": "https://www.redhat.com/en/technologies/management/ansible",
+  "documentacion": "https://docs.ansible.com/",
+  "aprender": [
+   {
+    "titulo": "Primeros pasos con Ansible: inventarios y playbooks",
+    "url": "https://docs.ansible.com/ansible/latest/getting_started/index.html",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Laboratorio local de automatización con Ansible y máquinas virtuales",
+    "url": "https://docs.ansible.com/ansible/latest/getting_started/index.html"
+   }
+  ],
+  "certificaciones": [],
+  "ia": []
+ },
+ {
+  "slug": "svc-vulnerabilidades",
+  "descripcion": "La gestión de vulnerabilidades identifica debilidades en activos propios, prioriza su tratamiento según el riesgo y verifica que se hayan corregido o mitigado.",
+  "lineas": [
+   "sec",
+   "auditoria"
+  ],
+  "oficial": "https://www.cisecurity.org/controls/continuous-vulnerability-management",
+  "documentacion": "https://www.cisecurity.org/controls/continuous-vulnerability-management",
+  "aprender": [
+   {
+    "titulo": "Catálogo de vulnerabilidades explotadas de CISA para priorización defensiva",
+    "url": "https://www.cisa.gov/known-exploited-vulnerabilities-catalog",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Práctica de inventario y priorización sobre una imagen propia con Trivy",
+    "url": "https://trivy.dev/latest/docs/"
+   }
+  ],
+  "certificaciones": [],
+  "ia": []
+ },
+ {
+  "slug": "svc-documentacion",
+  "descripcion": "La documentación técnica registra cómo funcionan y se mantienen los sistemas. Ayuda a transferir conocimiento, capacitar a operadores y resolver incidentes sin depender de la memoria de una sola persona.",
+  "lineas": [
+   "dev",
+   "infra",
+   "auditoria"
+  ],
+  "oficial": "https://diataxis.fr/",
+  "documentacion": "https://diataxis.fr/",
+  "aprender": [
+   {
+    "titulo": "Google Technical Writing Courses",
+    "url": "https://developers.google.com/tech-writing",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Ejercicios de escritura técnica de Google",
+    "url": "https://developers.google.com/tech-writing/one"
+   }
+  ],
+  "certificaciones": [],
+  "ia": []
+ },
+ {
+  "slug": "tailscale",
+  "descripcion": "Tailscale conecta dispositivos mediante una red privada cifrada basada en WireGuard. Coordina la identidad y las políticas de acceso para comunicar equipos en distintas ubicaciones.",
+  "lineas": [
+   "infra",
+   "sec",
+   "cloud"
+  ],
+  "oficial": "https://tailscale.com/",
+  "documentacion": "https://tailscale.com/kb/",
+  "aprender": [
+   {
+    "titulo": "Documentación de Tailscale: primeros pasos y control de acceso",
+    "url": "https://tailscale.com/kb/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Red privada de prueba con el plan Personal y dos máquinas virtuales propias",
+    "url": "https://tailscale.com/pricing"
+   }
+  ],
+  "certificaciones": [],
+  "ia": []
+ },
+ {
+  "slug": "letsencrypt",
+  "descripcion": "Let's Encrypt es una autoridad de certificación que proporciona certificados TLS gratuitos. Usa el protocolo ACME para que la emisión y la renovación puedan automatizarse.",
+  "lineas": [
+   "sec",
+   "infra",
+   "automate"
+  ],
+  "oficial": "https://letsencrypt.org/",
+  "documentacion": "https://letsencrypt.org/docs/",
+  "aprender": [
+   {
+    "titulo": "Primeros pasos con ACME y Let's Encrypt",
+    "url": "https://letsencrypt.org/getting-started/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Entorno de pruebas de Let's Encrypt",
+    "url": "https://letsencrypt.org/docs/staging-environment/"
+   }
+  ],
+  "certificaciones": [],
+  "ia": []
+ },
+ {
+  "slug": "trivy",
+  "descripcion": "Trivy analiza imágenes, repositorios y configuraciones para detectar dependencias vulnerables, secretos y configuraciones inseguras. Se usa en desarrollo y en canalizaciones de integración continua.",
+  "lineas": [
+   "sec",
+   "dev",
+   "cloud",
+   "automate"
+  ],
+  "oficial": "https://trivy.dev/",
+  "documentacion": "https://trivy.dev/latest/docs/",
+  "aprender": [
+   {
+    "titulo": "Documentación y tutoriales oficiales de Trivy",
+    "url": "https://trivy.dev/latest/docs/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Revisar la imagen de contenedor de un proyecto propio con Trivy",
+    "url": "https://trivy.dev/latest/docs/"
+   }
+  ],
+  "certificaciones": [],
+  "ia": []
+ },
+ {
+  "slug": "opentelemetry",
+  "descripcion": "OpenTelemetry proporciona API, SDK y un colector para generar y transportar métricas, trazas y registros. Permite instrumentar aplicaciones sin acoplarlas a un proveedor de observabilidad.",
+  "lineas": [
+   "dev",
+   "infra",
+   "cloud"
+  ],
+  "oficial": "https://opentelemetry.io/",
+  "documentacion": "https://opentelemetry.io/docs/",
+  "aprender": [
+   {
+    "titulo": "Documentación oficial de OpenTelemetry",
+    "url": "https://opentelemetry.io/docs/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "OpenTelemetry Demo con servicios instrumentados",
+    "url": "https://opentelemetry.io/docs/demo/"
+   }
+  ],
+  "certificaciones": [
+   {
+    "nombre": "OpenTelemetry Certified Associate (OTCA)",
+    "emisor": "Linux Foundation y CNCF",
+    "url": "https://training.linuxfoundation.org/certification/opentelemetry-certified-associate-otca/"
+   }
+  ],
+  "ia": [
+   {
+    "tipo": "skill",
+    "nombre": "opentelemetry",
+    "fuente": "https://github.com/grafana/skills",
+    "instalar": "npx skills add grafana/skills --skill opentelemetry"
+   }
+  ]
+ },
+ {
+  "slug": "sentry",
+  "descripcion": "Sentry reúne errores y datos de rendimiento de aplicaciones. Agrupa incidencias, las relaciona con versiones y muestra trazas para ayudar a los equipos a diagnosticar problemas.",
+  "lineas": [
+   "dev",
+   "cloud"
+  ],
+  "oficial": "https://sentry.io/",
+  "documentacion": "https://docs.sentry.io/",
+  "aprender": [
+   {
+    "titulo": "Guías de instrumentación de Sentry",
+    "url": "https://docs.sentry.io/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Proyecto de prueba de Sentry con errores propios y plan gratuito",
+    "url": "https://sentry.io/pricing/"
+   }
+  ],
+  "certificaciones": [],
+  "ia": [
+   {
+    "tipo": "mcp",
+    "nombre": "Sentry MCP",
+    "fuente": "https://github.com/getsentry/toolkit",
+    "instalar": "claude mcp add sentry -- sentry mcp"
+   },
+   {
+    "tipo": "skill",
+    "nombre": "sentry-sdk-setup",
+    "fuente": "https://github.com/getsentry/sentry-for-ai",
+    "instalar": "npx skills add getsentry/sentry-for-ai --skill sentry-sdk-setup"
+   }
+  ]
+ },
+ {
+  "slug": "semgrep",
+  "descripcion": "Semgrep analiza código fuente con reglas que reconocen patrones. Se usa para localizar errores y prácticas inseguras en código propio y para comprobar políticas durante la integración continua.",
+  "lineas": [
+   "sec",
+   "dev",
+   "automate"
+  ],
+  "oficial": "https://semgrep.dev/",
+  "documentacion": "https://semgrep.dev/docs/",
+  "aprender": [
+   {
+    "titulo": "Documentación de Semgrep y guía de inicio",
+    "url": "https://semgrep.dev/docs/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Semgrep Playground para probar reglas en fragmentos de ejemplo",
+    "url": "https://semgrep.dev/playground"
+   }
+  ],
+  "certificaciones": [],
+  "ia": []
+ },
+ {
+  "slug": "netbox",
+  "descripcion": "NetBox mantiene un inventario estructurado de infraestructura y direcciones IP. Sirve como fuente de referencia para documentar dispositivos, conexiones, redes y recursos virtuales y alimentar automatizaciones.",
+  "lineas": [
+   "infra",
+   "automate"
+  ],
+  "oficial": "https://netboxlabs.com/products/netbox/",
+  "documentacion": "https://netbox.readthedocs.io/en/stable/",
+  "aprender": [
+   {
+    "titulo": "Manual oficial de NetBox",
+    "url": "https://netbox.readthedocs.io/en/stable/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Demostración web de NetBox con datos de ejemplo",
+    "url": "https://demo.netbox.dev/"
+   }
+  ],
+  "certificaciones": [],
+  "ia": [
+   {
+    "tipo": "mcp",
+    "nombre": "netbox-mcp-server",
+    "fuente": "https://github.com/netboxlabs/netbox-mcp-server",
+    "instalar": "uvx netbox-mcp-server"
+   }
+  ]
+ },
+ {
+  "slug": "gitleaks",
+  "descripcion": "Gitleaks busca credenciales y otros secretos expuestos en archivos e historiales Git. Se usa en revisiones locales y en integración continua para detectar filtraciones accidentales.",
+  "lineas": [
+   "sec",
+   "dev",
+   "automate"
+  ],
+  "oficial": "https://gitleaks.io/",
+  "documentacion": "https://github.com/gitleaks/gitleaks",
+  "aprender": [
+   {
+    "titulo": "Guía oficial de Gitleaks",
+    "url": "https://github.com/gitleaks/gitleaks",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Gitleaks en un repositorio local con valores ficticios",
+    "url": "https://github.com/gitleaks/gitleaks"
+   }
+  ],
+  "certificaciones": [],
+  "ia": []
+ },
+ {
+  "slug": "openvas",
+  "descripcion": "OpenVAS es el escáner de vulnerabilidades de Greenbone Community Edition. Revisa sistemas propios o autorizados para detectar configuraciones débiles y software con fallas conocidas.",
+  "lineas": [
+   "sec",
+   "auditoria",
+   "infra"
+  ],
+  "oficial": "https://www.openvas.org/",
+  "documentacion": "https://greenbone.github.io/docs/latest/",
+  "aprender": [
+   {
+    "titulo": "Documentación oficial de Greenbone Community Edition",
+    "url": "https://greenbone.github.io/docs/latest/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Greenbone Community Containers para revisar una VM propia",
+    "url": "https://greenbone.github.io/docs/latest/"
+   }
+  ],
+  "certificaciones": [],
+  "ia": []
+ },
+ {
+  "slug": "jupyter",
+  "descripcion": "Jupyter permite combinar código ejecutable, texto y gráficos en cuadernos reproducibles para análisis, enseñanza y exploración de datos.",
+  "lineas": [
+   "dev"
+  ],
+  "oficial": "https://jupyter.org/",
+  "documentacion": "https://docs.jupyter.org/",
+  "aprender": [
+   {
+    "titulo": "Documentación de Project Jupyter",
+    "url": "https://docs.jupyter.org/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Probar Jupyter en el navegador",
+    "url": "https://jupyter.org/try"
+   }
+  ],
+  "certificaciones": [],
+  "ia": [
+   {
+    "tipo": "skill",
+    "nombre": "jupyter-notebook",
+    "fuente": "https://github.com/openai/skills",
+    "instalar": "npx skills add openai/skills --skill jupyter-notebook"
+   }
+  ]
+ },
+ {
+  "slug": "linux",
+  "descripcion": "Linux es el núcleo sobre el que se construyen sistemas GNU/Linux. Gestiona el hardware y los procesos de servidores, estaciones de trabajo y equipos integrados.",
+  "lineas": [
+   "infra",
+   "dev"
+  ],
+  "oficial": "https://www.kernel.org/",
+  "documentacion": "https://docs.kernel.org/",
+  "aprender": [
+   {
+    "titulo": "Introduction to Linux (LFS101)",
+    "url": "https://training.linuxfoundation.org/training/introduction-to-linux/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Ejecutar Ubuntu localmente con Multipass",
+    "url": "https://canonical.com/multipass"
+   }
+  ],
+  "certificaciones": [
+   {
+    "nombre": "Linux Foundation Certified System Administrator (LFCS)",
+    "emisor": "The Linux Foundation",
+    "url": "https://training.linuxfoundation.org/certification/linux-foundation-certified-sysadmin-lfcs/"
+   }
+  ],
+  "ia": []
+ },
+ {
+  "slug": "ubuntu",
+  "descripcion": "Ubuntu es una distribución GNU/Linux mantenida por Canonical que se usa en escritorios, servidores y plataformas de nube.",
+  "lineas": [
+   "infra",
+   "cloud"
+  ],
+  "oficial": "https://ubuntu.com/",
+  "documentacion": "https://documentation.ubuntu.com/",
+  "aprender": [
+   {
+    "titulo": "Tutoriales de Ubuntu",
+    "url": "https://ubuntu.com/tutorials",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Máquinas virtuales Ubuntu con Multipass",
+    "url": "https://canonical.com/multipass"
+   }
+  ],
+  "certificaciones": [],
+  "ia": []
+ },
+ {
+  "slug": "debian",
+  "descripcion": "Debian es una distribución GNU/Linux comunitaria que se usa en servidores y escritorios y sirve de base a otras distribuciones.",
+  "lineas": [
+   "infra"
+  ],
+  "oficial": "https://www.debian.org/",
+  "documentacion": "https://www.debian.org/doc/",
+  "aprender": [
+   {
+    "titulo": "Guía de referencia de Debian",
+    "url": "https://www.debian.org/doc/manuals/debian-reference/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Imagen de Debian para instalar en una VM",
+    "url": "https://www.debian.org/distrib/"
+   }
+  ],
+  "certificaciones": [],
+  "ia": [
+   {
+    "tipo": "skill",
+    "nombre": "debian-linux-triage",
+    "fuente": "https://github.com/github/awesome-copilot",
+    "instalar": "npx skills add github/awesome-copilot --skill debian-linux-triage"
+   }
+  ]
+ },
+ {
+  "slug": "redhat",
+  "descripcion": "Red Hat Enterprise Linux (RHEL) es una distribución comercial para operar aplicaciones y servidores con soporte, actualizaciones y herramientas de administración empresarial.",
+  "lineas": [
+   "infra",
+   "cloud"
+  ],
+  "oficial": "https://www.redhat.com/en/technologies/linux-platforms/enterprise-linux",
+  "documentacion": "https://docs.redhat.com/en/documentation/red_hat_enterprise_linux/",
+  "aprender": [
+   {
+    "titulo": "Laboratorios interactivos de Red Hat",
+    "url": "https://www.redhat.com/en/interactive-labs",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Evaluación de RHEL Server en una máquina virtual",
+    "url": "https://www.redhat.com/en/technologies/linux-platforms/enterprise-linux/server/trial"
+   }
+  ],
+  "certificaciones": [
+   {
+    "nombre": "Red Hat Certified System Administrator (RHCSA)",
+    "emisor": "Red Hat",
+    "url": "https://www.redhat.com/en/services/training/ex200-red-hat-certified-system-administrator-rhcsa-exam"
+   }
+  ],
+  "ia": []
+ },
+ {
+  "slug": "centos",
+  "descripcion": "CentOS Stream es una distribución GNU/Linux donde se integran y prueban cambios que se incorporarán a Red Hat Enterprise Linux.",
+  "lineas": [
+   "infra"
+  ],
+  "oficial": "https://www.centos.org/",
+  "documentacion": "https://redhat.gitlab.io/centos-stream/docs/enterprise-docs/",
+  "aprender": [
+   {
+    "titulo": "Introducción a CentOS Stream",
+    "url": "https://www.centos.org/centos-stream/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Instalar CentOS Stream en una VM desde su ISO",
+    "url": "https://www.centos.org/download/"
+   }
+  ],
+  "certificaciones": [],
+  "ia": [
+   {
+    "tipo": "skill",
+    "nombre": "centos-linux-triage",
+    "fuente": "https://github.com/github/awesome-copilot",
+    "instalar": "npx skills add github/awesome-copilot --skill centos-linux-triage"
+   }
+  ]
+ },
+ {
+  "slug": "kali-linux",
+  "descripcion": "Kali Linux es una distribución basada en Debian orientada a evaluaciones de seguridad e informática forense. Puede instalarse en una VM para aprender a administrar el entorno.",
+  "lineas": [
+   "sec",
+   "infra"
+  ],
+  "oficial": "https://www.kali.org/",
+  "documentacion": "https://www.kali.org/docs/",
+  "aprender": [
+   {
+    "titulo": "Instalación de Kali Linux",
+    "url": "https://www.kali.org/docs/installation/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Instalación en VirtualBox para practicar administración local",
+    "url": "https://www.kali.org/docs/virtualization/install-virtualbox-guest-vm/"
+   }
+  ],
+  "certificaciones": [],
+  "ia": []
+ },
+ {
+  "slug": "windows",
+  "descripcion": "Windows es la familia de sistemas operativos de Microsoft para PC. Su rama Windows Server proporciona servicios de identidad, archivos y virtualización.",
+  "lineas": [
+   "infra"
+  ],
+  "oficial": "https://www.microsoft.com/en-us/windows/",
+  "documentacion": "https://learn.microsoft.com/en-us/windows/",
+  "aprender": [
+   {
+    "titulo": "Primeros pasos con Windows Server en Microsoft Learn",
+    "url": "https://learn.microsoft.com/en-us/windows-server/get-started/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Centro de evaluación de Windows Server",
+    "url": "https://www.microsoft.com/en-us/evalcenter/"
+   }
+  ],
+  "certificaciones": [
+   {
+    "nombre": "Microsoft Certified: Windows Server Hybrid Administrator Associate",
+    "emisor": "Microsoft",
+    "url": "https://learn.microsoft.com/en-us/credentials/certifications/windows-server-hybrid-administrator/"
+   }
+  ],
+  "ia": []
+ },
+ {
+  "slug": "aws",
+  "descripcion": "Amazon Web Services ofrece infraestructura y servicios administrados en la nube para ejecutar aplicaciones, almacenar datos y operar redes sin gestionar un centro de datos propio.",
+  "lineas": [
+   "cloud",
+   "infra"
+  ],
+  "oficial": "https://aws.amazon.com/",
+  "documentacion": "https://docs.aws.amazon.com/",
+  "aprender": [
+   {
+    "titulo": "Introducción a AWS",
+    "url": "https://aws.amazon.com/getting-started/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "AWS Free Tier (sujeto a límites y condiciones)",
+    "url": "https://aws.amazon.com/free/"
+   }
+  ],
+  "certificaciones": [
+   {
+    "nombre": "AWS Certified Cloud Practitioner",
+    "emisor": "Amazon Web Services",
+    "url": "https://aws.amazon.com/certification/certified-cloud-practitioner/"
+   }
+  ],
+  "ia": []
+ },
+ {
+  "slug": "oracle-cloud",
+  "descripcion": "Oracle Cloud Infrastructure (OCI) reúne cómputo, redes, almacenamiento y servicios administrados para ejecutar aplicaciones y bases de datos en la nube.",
+  "lineas": [
+   "cloud",
+   "infra"
+  ],
+  "oficial": "https://www.oracle.com/uk/cloud/",
+  "documentacion": "https://docs.oracle.com/en-us/iaas/Content/home.htm",
+  "aprender": [
+   {
+    "titulo": "Introducción a OCI",
+    "url": "https://docs.oracle.com/en-us/iaas/Content/GSG/Concepts/baremetalintro.htm",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Oracle Cloud Free Tier",
+    "url": "https://www.oracle.com/cloud/free/"
+   }
+  ],
+  "certificaciones": [
+   {
+    "nombre": "Oracle Cloud Infrastructure Foundations Associate",
+    "emisor": "Oracle",
+    "url": "https://mylearn.oracle.com/ou/learning-path/become-an-oci-foundations-associate/147781"
+   }
+  ],
+  "ia": []
+ },
+ {
+  "slug": "minio",
+  "descripcion": "MinIO ofrece almacenamiento de objetos compatible con la API de Amazon S3. Se usa para guardar archivos, copias de seguridad y datos para aplicaciones y análisis.",
+  "lineas": [
+   "cloud",
+   "infra"
+  ],
+  "oficial": "https://www.min.io/",
+  "documentacion": "https://docs.min.io/",
+  "aprender": [
+   {
+    "titulo": "Introducción al servidor MinIO",
+    "url": "https://github.com/minio/minio",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "MinIO Community en un entorno local",
+    "url": "https://github.com/minio/minio"
+   }
+  ],
+  "certificaciones": [],
+  "ia": []
+ },
+ {
+  "slug": "proxmox",
+  "descripcion": "Proxmox VE administra máquinas virtuales KVM y contenedores LXC desde una interfaz web. También permite agrupar servidores y gestionar almacenamiento y redes virtuales.",
+  "lineas": [
+   "infra"
+  ],
+  "oficial": "https://www.proxmox.com/en/products/proxmox-virtual-environment/overview",
+  "documentacion": "https://pve.proxmox.com/pve-docs/",
+  "aprender": [
+   {
+    "titulo": "Guía de administración de Proxmox VE",
+    "url": "https://pve.proxmox.com/pve-docs/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "ISO de Proxmox VE para virtualización anidada",
+    "url": "https://www.proxmox.com/en/downloads"
+   }
+  ],
+  "certificaciones": [],
+  "ia": []
+ },
+ {
+  "slug": "vmware",
+  "descripcion": "VMware vSphere es una plataforma para ejecutar y administrar máquinas virtuales en servidores. ESXi ejecuta las VM y vCenter centraliza la gestión de los hosts.",
+  "lineas": [
+   "infra",
+   "cloud"
+  ],
+  "oficial": "https://www.vmware.com/products/cloud-infrastructure/vsphere",
+  "documentacion": "https://techdocs.broadcom.com/",
+  "aprender": [
+   {
+    "titulo": "VMware Hands-on Labs",
+    "url": "https://www.vmware.com/resources/hands-on-labs",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Laboratorios de VMware en el navegador",
+    "url": "https://www.vmware.com/resources/hands-on-labs"
+   }
+  ],
+  "certificaciones": [
+   {
+    "nombre": "VMware Certified Professional – VMware Cloud Foundation Administrator",
+    "emisor": "Broadcom",
+    "url": "https://www.broadcom.com/support/education/vmware/certification"
+   }
+  ],
+  "ia": []
+ },
+ {
+  "slug": "virtualbox",
+  "descripcion": "Oracle VirtualBox es un hipervisor de escritorio que permite instalar y ejecutar distintos sistemas operativos en máquinas virtuales sobre un mismo equipo.",
+  "lineas": [
+   "infra"
+  ],
+  "oficial": "https://www.virtualbox.org/",
+  "documentacion": "https://www.virtualbox.org/manual/",
+  "aprender": [
+   {
+    "titulo": "Manual de VirtualBox",
+    "url": "https://www.virtualbox.org/manual/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "VirtualBox local con una VM de prueba",
+    "url": "https://www.virtualbox.org/wiki/Downloads"
+   }
+  ],
+  "certificaciones": [],
+  "ia": []
+ },
+ {
+  "slug": "docker",
+  "descripcion": "Docker empaqueta aplicaciones y dependencias en imágenes y las ejecuta como contenedores. Ayuda a reproducir entornos de desarrollo, pruebas y despliegue.",
+  "lineas": [
+   "dev",
+   "infra",
+   "automate"
+  ],
+  "oficial": "https://www.docker.com/",
+  "documentacion": "https://docs.docker.com/",
+  "aprender": [
+   {
+    "titulo": "Primeros pasos con Docker",
+    "url": "https://docs.docker.com/get-started/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Taller local con Docker y una aplicación de ejemplo",
+    "url": "https://docs.docker.com/get-started/workshop/"
+   }
+  ],
+  "certificaciones": [],
+  "ia": []
+ },
+ {
+  "slug": "kubernetes",
+  "descripcion": "Kubernetes coordina contenedores en un clúster: distribuye cargas, mantiene las réplicas previstas y facilita el escalado y las actualizaciones.",
+  "lineas": [
+   "infra",
+   "cloud",
+   "automate"
+  ],
+  "oficial": "https://kubernetes.io/",
+  "documentacion": "https://kubernetes.io/docs/",
+  "aprender": [
+   {
+    "titulo": "Kubernetes Basics",
+    "url": "https://kubernetes.io/docs/tutorials/kubernetes-basics/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Clúster local con Minikube",
+    "url": "https://kubernetes.io/docs/tutorials/hello-minikube/"
+   }
+  ],
+  "certificaciones": [
+   {
+    "nombre": "Certified Kubernetes Administrator (CKA)",
+    "emisor": "The Linux Foundation / CNCF",
+    "url": "https://training.linuxfoundation.org/certification/certified-kubernetes-administrator-cka/"
+   }
+  ],
+  "ia": []
+ },
+ {
+  "slug": "eve-ng",
+  "descripcion": "EVE-NG ejecuta dispositivos y sistemas virtuales para armar topologías de red. Permite practicar configuración y diagnóstico sin usar routers ni switches físicos.",
+  "lineas": [
+   "infra"
+  ],
+  "oficial": "https://www.eve-ng.net/",
+  "documentacion": "https://www.eve-ng.net/index.php/documentation/",
+  "aprender": [
+   {
+    "titulo": "Guías oficiales de EVE-NG",
+    "url": "https://www.eve-ng.net/index.php/documentation/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "EVE-NG Community en máquina virtual",
+    "url": "https://www.eve-ng.net/index.php/download/"
+   }
+  ],
+  "certificaciones": [],
+  "ia": []
+ },
+ {
+  "slug": "gns3",
+  "descripcion": "GNS3 emula y conecta equipos virtuales para diseñar redes y practicar enrutamiento, conmutación y diagnóstico de conectividad.",
+  "lineas": [
+   "infra"
+  ],
+  "oficial": "https://www.gns3.com/",
+  "documentacion": "https://docs.gns3.com/",
+  "aprender": [
+   {
+    "titulo": "Guías oficiales de GNS3",
+    "url": "https://docs.gns3.com/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Primera topología de red con GNS3",
+    "url": "https://docs.gns3.com/docs/getting-started/your-first-gns3-topology"
+   }
+  ],
+  "certificaciones": [],
+  "ia": []
+ },
+ {
+  "slug": "glpi",
+  "descripcion": "GLPI gestiona inventarios de activos tecnológicos y solicitudes de soporte. Reúne equipos, software, contratos e incidencias en un mismo lugar.",
+  "lineas": [
+   "infra",
+   "auditoria"
+  ],
+  "oficial": "https://glpi-project.org/",
+  "documentacion": "https://help.glpi-project.org/",
+  "aprender": [
+   {
+    "titulo": "Centro de ayuda de GLPI",
+    "url": "https://help.glpi-project.org/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "GLPI con contenedores y un inventario ficticio",
+    "url": "https://github.com/glpi-project/docker-images"
+   }
+  ],
+  "certificaciones": [],
+  "ia": []
+ },
+ {
+  "slug": "git",
+  "descripcion": "Git registra versiones de archivos en repositorios distribuidos. Permite revisar cambios, desarrollar en ramas y combinar el trabajo de varias personas.",
+  "lineas": [
+   "dev"
+  ],
+  "oficial": "https://git-scm.com/",
+  "documentacion": "https://git-scm.com/docs",
+  "aprender": [
+   {
+    "titulo": "Libro Pro Git en español",
+    "url": "https://git-scm.com/book/es/v2",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Learn Git Branching: ejercicios interactivos",
+    "url": "https://learngitbranching.js.org/"
+   }
+  ],
+  "certificaciones": [],
+  "ia": [
+   {
+    "tipo": "skill",
+    "nombre": "git-commit",
+    "fuente": "https://github.com/github/awesome-copilot",
+    "instalar": "npx skills add github/awesome-copilot --skill git-commit"
+   }
+  ]
+ },
+ {
+  "slug": "github",
+  "descripcion": "GitHub aloja repositorios Git y facilita la colaboración con incidencias, revisiones de código y solicitudes de integración.",
+  "lineas": [
+   "dev",
+   "automate"
+  ],
+  "oficial": "https://github.com/",
+  "documentacion": "https://docs.github.com/",
+  "aprender": [
+   {
+    "titulo": "GitHub Skills: cursos interactivos",
+    "url": "https://skills.github.com/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Ejercicio Introduction to GitHub",
+    "url": "https://github.com/skills/introduction-to-github"
+   }
+  ],
+  "certificaciones": [
+   {
+    "nombre": "GitHub Foundations",
+    "emisor": "GitHub",
+    "url": "https://learn.microsoft.com/en-us/credentials/certifications/github-foundations/"
+   }
+  ],
+  "ia": [
+   {
+    "tipo": "skill",
+    "nombre": "github-issues",
+    "fuente": "https://github.com/github/awesome-copilot",
+    "instalar": "npx skills add github/awesome-copilot --skill github-issues"
+   }
+  ]
+ },
+ {
+  "slug": "ansible",
+  "descripcion": "Ansible automatiza configuración, despliegues y tareas de administración mediante playbooks declarativos. Normalmente no requiere instalar agentes en los equipos gestionados.",
+  "lineas": [
+   "automate",
+   "infra"
+  ],
+  "oficial": "https://www.ansible.com/",
+  "documentacion": "https://docs.ansible.com/",
+  "aprender": [
+   {
+    "titulo": "Primeros pasos con Ansible",
+    "url": "https://docs.ansible.com/projects/ansible/latest/getting_started/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Probar roles de Ansible con Molecule",
+    "url": "https://docs.ansible.com/projects/molecule/"
+   }
+  ],
+  "certificaciones": [
+   {
+    "nombre": "Red Hat Certified Advanced System Administrator in Ansible",
+    "emisor": "Red Hat",
+    "url": "https://www.redhat.com/en/services/training/ex294-red-hat-certified-engineer-rhce-exam-red-hat-enterprise-linux"
+   }
+  ],
+  "ia": []
+ },
+ {
+  "slug": "terraform",
+  "descripcion": "Terraform declara infraestructura como código y muestra un plan antes de aplicar cambios. Gestiona recursos de distintos proveedores y registra su estado.",
+  "lineas": [
+   "automate",
+   "infra",
+   "cloud"
+  ],
+  "oficial": "https://developer.hashicorp.com/terraform",
+  "documentacion": "https://developer.hashicorp.com/terraform/docs",
+  "aprender": [
+   {
+    "titulo": "Tutoriales de Terraform",
+    "url": "https://developer.hashicorp.com/terraform/tutorials",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Crear infraestructura local con Terraform y Docker",
+    "url": "https://developer.hashicorp.com/terraform/tutorials/docker-get-started"
+   }
+  ],
+  "certificaciones": [
+   {
+    "nombre": "HashiCorp Certified: Terraform Associate",
+    "emisor": "HashiCorp",
+    "url": "https://developer.hashicorp.com/certifications"
+   }
+  ],
+  "ia": [
+   {
+    "tipo": "skill",
+    "nombre": "terraform-style-guide",
+    "fuente": "https://github.com/hashicorp/agent-skills",
+    "instalar": "npx skills add hashicorp/agent-skills --skill terraform-style-guide"
+   },
+   {
+    "tipo": "skill",
+    "nombre": "terraform-test",
+    "fuente": "https://github.com/hashicorp/agent-skills",
+    "instalar": "npx skills add hashicorp/agent-skills --skill terraform-test"
+   }
+  ]
+ },
+ {
+  "slug": "postman",
+  "descripcion": "Postman permite enviar solicitudes a APIs, agruparlas en colecciones y compartir y automatizar pruebas de sus respuestas.",
+  "lineas": [
+   "dev",
+   "automate"
+  ],
+  "oficial": "https://www.postman.com/",
+  "documentacion": "https://learning.postman.com/docs/",
+  "aprender": [
+   {
+    "titulo": "Centro de aprendizaje de Postman",
+    "url": "https://learning.postman.com/docs/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Servidores simulados de Postman",
+    "url": "https://learning.postman.com/docs/design-apis/mock-apis/set-up-mock-servers/"
+   }
+  ],
+  "certificaciones": [],
+  "ia": [
+   {
+    "tipo": "skill",
+    "nombre": "postman",
+    "fuente": "https://github.com/postman-devrel/agent-skills",
+    "instalar": "npx skills add postman-devrel/agent-skills --skill postman"
+   }
+  ]
+ },
+ {
+  "slug": "drawio",
+  "descripcion": "draw.io es un editor de diagramas para representar procesos, redes, arquitecturas y modelos de datos mediante formas y conexiones.",
+  "lineas": [
+   "dev",
+   "infra"
+  ],
+  "oficial": "https://www.drawio.com/",
+  "documentacion": "https://www.drawio.com/docs/",
+  "aprender": [
+   {
+    "titulo": "Documentación y tutoriales de draw.io",
+    "url": "https://www.drawio.com/docs/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Editor en el navegador",
+    "url": "https://app.diagrams.net/"
+   }
+  ],
+  "certificaciones": [],
+  "ia": [
+   {
+    "tipo": "mcp",
+    "nombre": "draw.io MCP (servidor de apertura de diagramas)",
+    "fuente": "https://github.com/jgraph/drawio-mcp",
+    "instalar": "npx @drawio/mcp"
+   }
+  ]
+ },
+ {
+  "slug": "excel",
+  "descripcion": "Microsoft Excel organiza datos en hojas de cálculo y permite analizarlos con fórmulas, tablas dinámicas y gráficos.",
+  "lineas": [
+   "auditoria",
+   "automate"
+  ],
+  "oficial": "https://www.microsoft.com/en-us/microsoft-365/excel",
+  "documentacion": "https://support.microsoft.com/excel",
+  "aprender": [
+   {
+    "titulo": "Ayuda y aprendizaje de Excel",
+    "url": "https://support.microsoft.com/excel",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Excel para la web con un libro de prueba",
+    "url": "https://www.microsoft.com/en-us/microsoft-365/free-office-online-for-the-web"
+   }
+  ],
+  "certificaciones": [
+   {
+    "nombre": "Microsoft Office Specialist: Excel Associate (Microsoft 365 Apps)",
+    "emisor": "Microsoft",
+    "url": "https://learn.microsoft.com/en-us/credentials/certifications/mos-excel-associate-m365-apps/"
+   }
+  ],
+  "ia": []
+ },
+ {
+  "slug": "visio",
+  "descripcion": "Microsoft Visio permite dibujar diagramas de procesos, redes y organizaciones mediante plantillas y formas conectadas.",
+  "lineas": [
+   "infra",
+   "auditoria"
+  ],
+  "oficial": "https://www.microsoft.com/en-us/microsoft-365/visio/flowchart-software",
+  "documentacion": "https://support.microsoft.com/visio",
+  "aprender": [
+   {
+    "titulo": "Ayuda y aprendizaje de Visio",
+    "url": "https://support.microsoft.com/visio",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Crear un diagrama de prueba en Visio para la web (requiere un plan compatible)",
+    "url": "https://www.microsoft.com/en-us/microsoft-365/visio/flowchart-software"
+   }
+  ],
+  "certificaciones": [],
+  "ia": []
+ },
+ {
+  "slug": "android",
+  "descripcion": "Android es un sistema operativo basado en Linux para móviles y otros dispositivos. Su SDK permite desarrollar y probar aplicaciones para distintos formatos de pantalla.",
+  "lineas": [
+   "dev"
+  ],
+  "oficial": "https://www.android.com/",
+  "documentacion": "https://developer.android.com/",
+  "aprender": [
+   {
+    "titulo": "Android Basics with Compose",
+    "url": "https://developer.android.com/courses/android-basics-compose/course",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Android Emulator de Android Studio",
+    "url": "https://developer.android.com/studio/run/emulator"
+   }
+  ],
+  "certificaciones": [],
+  "ia": []
+ },
+ {
+  "slug": "ios",
+  "descripcion": "iOS es el sistema operativo del iPhone. Apple proporciona herramientas y bibliotecas para crear aplicaciones que se integran con el dispositivo y sus servicios.",
+  "lineas": [
+   "dev"
+  ],
+  "oficial": "https://www.apple.com/ios/",
+  "documentacion": "https://developer.apple.com/ios/",
+  "aprender": [
+   {
+    "titulo": "Tutoriales de SwiftUI",
+    "url": "https://developer.apple.com/tutorials/swiftui",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Simulador de iPhone en Xcode (macOS)",
+    "url": "https://developer.apple.com/documentation/xcode/running-your-app-in-simulator-or-on-a-device"
+   }
+  ],
+  "certificaciones": [],
+  "ia": []
+ },
+ {
+  "slug": "vercel",
+  "descripcion": "Vercel despliega aplicaciones web desde repositorios Git. Ofrece vistas previas por cambio, distribución de contenido y ejecución de funciones sin administrar servidores.",
+  "lineas": [
+   "cloud",
+   "dev"
+  ],
+  "oficial": "https://vercel.com/",
+  "documentacion": "https://vercel.com/docs",
+  "aprender": [
+   {
+    "titulo": "Primeros pasos con Vercel",
+    "url": "https://vercel.com/docs/getting-started-with-vercel",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Desplegar una plantilla de ejemplo en Vercel",
+    "url": "https://vercel.com/templates"
+   }
+  ],
+  "certificaciones": [],
+  "ia": [
+   {
+    "tipo": "skill",
+    "nombre": "vercel-react-best-practices",
+    "fuente": "https://github.com/vercel-labs/agent-skills",
+    "instalar": "npx skills add vercel-labs/agent-skills --skill vercel-react-best-practices"
+   }
+  ]
+ },
+ {
+  "slug": "netlify",
+  "descripcion": "Netlify publica proyectos web y automatiza el despliegue desde Git. Incluye vistas previas para revisar cambios y funciones para añadir lógica de servidor.",
+  "lineas": [
+   "cloud",
+   "dev"
+  ],
+  "oficial": "https://www.netlify.com/",
+  "documentacion": "https://docs.netlify.com/",
+  "aprender": [
+   {
+    "titulo": "Documentación de Netlify",
+    "url": "https://docs.netlify.com/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Netlify Drop para publicar un sitio de ejemplo",
+    "url": "https://app.netlify.com/drop"
+   }
+  ],
+  "certificaciones": [],
+  "ia": [
+   {
+    "tipo": "skill",
+    "nombre": "netlify-deploy",
+    "fuente": "https://github.com/netlify/context-and-tools",
+    "instalar": "npx skills add netlify/context-and-tools --skill netlify-deploy"
+   }
+  ]
+ },
+ {
+  "slug": "render",
+  "descripcion": "Render aloja aplicaciones, sitios estáticos, procesos en segundo plano y bases de datos. Construye y despliega servicios a partir de un repositorio o una imagen de contenedor.",
+  "lineas": [
+   "cloud",
+   "dev"
+  ],
+  "oficial": "https://render.com/",
+  "documentacion": "https://render.com/docs",
+  "aprender": [
+   {
+    "titulo": "Primer despliegue en Render",
+    "url": "https://render.com/docs/your-first-deploy",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Servicios gratuitos de Render para prácticas",
+    "url": "https://render.com/docs/free"
+   }
+  ],
+  "certificaciones": [],
+  "ia": []
+ },
+ {
+  "slug": "railway",
+  "descripcion": "Railway despliega aplicaciones y servicios como bases de datos desde repositorios o imágenes. Permite configurar variables y consultar los registros desde un solo proyecto.",
+  "lineas": [
+   "cloud",
+   "dev"
+  ],
+  "oficial": "https://railway.com/",
+  "documentacion": "https://docs.railway.com/",
+  "aprender": [
+   {
+    "titulo": "Guías de inicio de Railway",
+    "url": "https://docs.railway.com/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Plantillas de Railway para un proyecto de práctica",
+    "url": "https://railway.com/templates"
+   }
+  ],
+  "certificaciones": [],
+  "ia": []
+ },
+ {
+  "slug": "googlecloud",
+  "descripcion": "Google Cloud ofrece cómputo, almacenamiento, redes y servicios administrados para alojar aplicaciones, procesar datos y operar cargas de IA.",
+  "lineas": [
+   "cloud",
+   "infra"
+  ],
+  "oficial": "https://cloud.google.com/",
+  "documentacion": "https://cloud.google.com/docs",
+  "aprender": [
+   {
+    "titulo": "Introducción a Google Cloud",
+    "url": "https://cloud.google.com/docs/get-started",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Programa gratuito de Google Cloud (sujeto a límites)",
+    "url": "https://cloud.google.com/free"
+   }
+  ],
+  "certificaciones": [
+   {
+    "nombre": "Associate Cloud Engineer",
+    "emisor": "Google Cloud",
+    "url": "https://cloud.google.com/learn/certification/cloud-engineer"
+   }
+  ],
+  "ia": [
+   {
+    "tipo": "skill",
+    "nombre": "google-cloud-recipe-onboarding",
+    "fuente": "https://github.com/google/skills",
+    "instalar": "npx skills add google/skills --skill google-cloud-recipe-onboarding"
+   }
+  ]
+ },
+ {
+  "slug": "githubpages",
+  "descripcion": "GitHub Pages publica sitios estáticos desde un repositorio. Se usa para alojar documentación, portafolios y páginas de proyectos.",
+  "lineas": [
+   "cloud",
+   "dev"
+  ],
+  "oficial": "https://pages.github.com/",
+  "documentacion": "https://docs.github.com/en/pages",
+  "aprender": [
+   {
+    "titulo": "Guía de GitHub Pages",
+    "url": "https://docs.github.com/en/pages",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Ejercicio de publicación con GitHub Skills",
+    "url": "https://github.com/skills/github-pages"
+   }
+  ],
+  "certificaciones": [],
+  "ia": []
+ },
+ {
+  "slug": "githubactions",
+  "descripcion": "GitHub Actions ejecuta flujos automáticos cuando ocurre un evento en un repositorio. Se usa para compilar, ejecutar pruebas y publicar artefactos o aplicaciones.",
+  "lineas": [
+   "dev",
+   "automate"
+  ],
+  "oficial": "https://github.com/features/actions",
+  "documentacion": "https://docs.github.com/en/actions",
+  "aprender": [
+   {
+    "titulo": "Guías de GitHub Actions",
+    "url": "https://docs.github.com/en/actions",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Ejercicio Hello GitHub Actions",
+    "url": "https://github.com/skills/hello-github-actions"
+   }
+  ],
+  "certificaciones": [
+   {
+    "nombre": "GitHub Actions",
+    "emisor": "GitHub",
+    "url": "https://learn.microsoft.com/en-us/credentials/certifications/github-actions/"
+   }
+  ],
+  "ia": [
+   {
+    "tipo": "skill",
+    "nombre": "create-github-action-workflow-specification",
+    "fuente": "https://github.com/github/awesome-copilot",
+    "instalar": "npx skills add github/awesome-copilot --skill create-github-action-workflow-specification"
+   }
+  ]
+ },
+ {
+  "slug": "gitlab",
+  "descripcion": "GitLab reúne repositorios Git, revisiones, seguimiento de tareas y pipelines de integración y entrega continua en una plataforma.",
+  "lineas": [
+   "dev",
+   "automate"
+  ],
+  "oficial": "https://about.gitlab.com/",
+  "documentacion": "https://docs.gitlab.com/",
+  "aprender": [
+   {
+    "titulo": "Tutoriales de GitLab",
+    "url": "https://docs.gitlab.com/tutorials/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Primer pipeline con GitLab CI/CD",
+    "url": "https://docs.gitlab.com/ci/quick_start/"
+   }
+  ],
+  "certificaciones": [],
+  "ia": []
+ },
+ {
+  "slug": "bitbucket",
+  "descripcion": "Bitbucket aloja repositorios Git para trabajo en equipo y revisiones de código. Su versión Cloud automatiza compilación y despliegue con Pipelines.",
+  "lineas": [
+   "dev",
+   "automate"
+  ],
+  "oficial": "https://www.atlassian.com/software/bitbucket",
+  "documentacion": "https://support.atlassian.com/bitbucket-cloud/",
+  "aprender": [
+   {
+    "titulo": "Introducción a Bitbucket Cloud",
+    "url": "https://support.atlassian.com/bitbucket-cloud/docs/get-started-with-bitbucket-cloud/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Repositorio personal con el plan gratuito de Bitbucket",
+    "url": "https://www.atlassian.com/software/bitbucket/pricing"
+   }
+  ],
+  "certificaciones": [],
+  "ia": []
+ },
+ {
+  "slug": "azure-devops",
+  "descripcion": "Azure DevOps integra tableros de trabajo, repositorios, pipelines, pruebas y paquetes. Permite gestionar el ciclo de entrega de software desde la planificación hasta el despliegue.",
+  "lineas": [
+   "dev",
+   "automate",
+   "cloud"
+  ],
+  "oficial": "https://azure.microsoft.com/en-us/products/devops/",
+  "documentacion": "https://learn.microsoft.com/en-us/azure/devops/",
+  "aprender": [
+   {
+    "titulo": "Documentación y guías de Azure DevOps",
+    "url": "https://learn.microsoft.com/en-us/azure/devops/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Organización de práctica con Azure DevOps Services",
+    "url": "https://azure.microsoft.com/en-us/pricing/details/devops/azure-devops-services/"
+   }
+  ],
+  "certificaciones": [
+   {
+    "nombre": "Microsoft Certified: DevOps Engineer Expert",
+    "emisor": "Microsoft",
+    "url": "https://learn.microsoft.com/en-us/credentials/certifications/devops-engineer/"
+   }
+  ],
+  "ia": []
+ },
+ {
+  "slug": "jenkins",
+  "descripcion": "Jenkins automatiza compilaciones, pruebas y despliegues. Define etapas en pipelines y puede repartir el trabajo entre distintos nodos de ejecución.",
+  "lineas": [
+   "dev",
+   "automate",
+   "infra"
+  ],
+  "oficial": "https://www.jenkins.io/",
+  "documentacion": "https://www.jenkins.io/doc/",
+  "aprender": [
+   {
+    "titulo": "Tutoriales de Jenkins",
+    "url": "https://www.jenkins.io/doc/tutorials/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Jenkins en Docker para practicar pipelines",
+    "url": "https://www.jenkins.io/doc/book/installing/docker/"
+   }
+  ],
+  "certificaciones": [],
+  "ia": []
+ },
+ {
+  "slug": "npm",
+  "descripcion": "npm es un gestor de paquetes para JavaScript y un registro de módulos. Permite instalar dependencias, ejecutar scripts y publicar paquetes.",
+  "lineas": [
+   "dev",
+   "automate"
+  ],
+  "oficial": "https://github.com/npm/cli",
+  "documentacion": "https://docs.npmjs.com/",
+  "aprender": [
+   {
+    "titulo": "Documentación y guías de npm",
+    "url": "https://docs.npmjs.com/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Crear un paquete local de Node.js sin publicarlo",
+    "url": "https://docs.npmjs.com/creating-node-js-modules"
+   }
+  ],
+  "certificaciones": [],
+  "ia": []
+ },
+ {
+  "slug": "pnpm",
+  "descripcion": "pnpm instala dependencias de JavaScript y reutiliza archivos en un almacén compartido. Admite espacios de trabajo para manejar varios paquetes en un repositorio.",
+  "lineas": [
+   "dev",
+   "automate"
+  ],
+  "oficial": "https://pnpm.io/",
+  "documentacion": "https://pnpm.io/motivation",
+  "aprender": [
+   {
+    "titulo": "Instalación y primeros pasos con pnpm",
+    "url": "https://pnpm.io/installation",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Workspace de pnpm con varios paquetes locales",
+    "url": "https://pnpm.io/workspaces"
+   }
+  ],
+  "certificaciones": [],
+  "ia": []
+ },
+ {
+  "slug": "vite",
+  "descripcion": "Vite proporciona un servidor de desarrollo con recarga rápida y genera builds para producción. Se usa con JavaScript, TypeScript y diversos frameworks web.",
+  "lineas": [
+   "dev"
+  ],
+  "oficial": "https://vite.dev/",
+  "documentacion": "https://vite.dev/guide/",
+  "aprender": [
+   {
+    "titulo": "Guía de inicio de Vite",
+    "url": "https://vite.dev/guide/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Crear un proyecto local a partir de una plantilla de Vite",
+    "url": "https://vite.dev/guide/"
+   }
+  ],
+  "certificaciones": [],
+  "ia": []
+ },
+ {
+  "slug": "eslint",
+  "descripcion": "ESLint analiza JavaScript y, con extensiones, TypeScript para detectar problemas antes de ejecutar el código y aplicar reglas compartidas por el equipo.",
+  "lineas": [
+   "dev",
+   "automate"
+  ],
+  "oficial": "https://eslint.org/",
+  "documentacion": "https://eslint.org/docs/latest/",
+  "aprender": [
+   {
+    "titulo": "Guía de inicio de ESLint",
+    "url": "https://eslint.org/docs/latest/use/getting-started",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "ESLint Playground",
+    "url": "https://eslint.org/play/"
+   }
+  ],
+  "certificaciones": [],
+  "ia": []
+ },
+ {
+  "slug": "vitest",
+  "descripcion": "Vitest ejecuta pruebas de JavaScript y TypeScript con la configuración de Vite. Ayuda a comprobar funciones y componentes y a medir cobertura.",
+  "lineas": [
+   "dev",
+   "automate"
+  ],
+  "oficial": "https://vitest.dev/",
+  "documentacion": "https://vitest.dev/guide/",
+  "aprender": [
+   {
+    "titulo": "Guía de inicio de Vitest",
+    "url": "https://vitest.dev/guide/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Proyecto local para escribir las primeras pruebas",
+    "url": "https://vitest.dev/guide/"
+   }
+  ],
+  "certificaciones": [],
+  "ia": [
+   {
+    "tipo": "skill",
+    "nombre": "vitest",
+    "fuente": "https://github.com/antfu/skills",
+    "instalar": "npx skills add antfu/skills --skill vitest"
+   }
+  ]
+ },
+ {
+  "slug": "jest",
+  "descripcion": "Jest ejecuta pruebas automatizadas de JavaScript. Incluye aserciones, simulación de dependencias, snapshots y medición de cobertura.",
+  "lineas": [
+   "dev",
+   "automate"
+  ],
+  "oficial": "https://jestjs.io/",
+  "documentacion": "https://jestjs.io/docs/getting-started",
+  "aprender": [
+   {
+    "titulo": "Primeros pasos con Jest",
+    "url": "https://jestjs.io/docs/getting-started",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Probar una función de ejemplo con Jest localmente",
+    "url": "https://jestjs.io/docs/getting-started"
+   }
+  ],
+  "certificaciones": [],
+  "ia": [
+   {
+    "tipo": "skill",
+    "nombre": "javascript-typescript-jest",
+    "fuente": "https://github.com/github/awesome-copilot",
+    "instalar": "npx skills add github/awesome-copilot --skill javascript-typescript-jest"
+   }
+  ]
+ },
+ {
+  "slug": "pytest",
+  "descripcion": "pytest ejecuta pruebas en Python a partir de funciones y aserciones simples. Permite reutilizar datos y preparaciones mediante fixtures y ampliar funciones con complementos.",
+  "lineas": [
+   "dev",
+   "automate"
+  ],
+  "oficial": "https://www.pytest.org/",
+  "documentacion": "https://docs.pytest.org/",
+  "aprender": [
+   {
+    "titulo": "Escribir y ejecutar las primeras pruebas con pytest",
+    "url": "https://docs.pytest.org/en/stable/getting-started.html",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Ejercicios locales con los ejemplos de pytest",
+    "url": "https://docs.pytest.org/en/stable/example/index.html"
+   }
+  ],
+  "certificaciones": [],
+  "ia": [
+   {
+    "tipo": "skill",
+    "nombre": "pytest-coverage",
+    "fuente": "https://github.com/github/awesome-copilot",
+    "instalar": "npx skills add github/awesome-copilot --skill pytest-coverage"
+   }
+  ]
+ },
+ {
+  "slug": "cypress",
+  "descripcion": "Cypress prueba aplicaciones web en un navegador. Permite comprobar recorridos completos o componentes y depurar los pasos de cada prueba.",
+  "lineas": [
+   "dev",
+   "automate"
+  ],
+  "oficial": "https://www.cypress.io/",
+  "documentacion": "https://docs.cypress.io/",
+  "aprender": [
+   {
+    "titulo": "Cypress Learn",
+    "url": "https://learn.cypress.io/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Real World App: aplicación de práctica de Cypress",
+    "url": "https://github.com/cypress-io/cypress-realworld-app"
+   }
+  ],
+  "certificaciones": [],
+  "ia": [
+   {
+    "tipo": "skill",
+    "nombre": "cypress-author",
+    "fuente": "https://github.com/cypress-io/ai-toolkit",
+    "instalar": "npx skills add cypress-io/ai-toolkit --skill cypress-author"
+   }
+  ]
+ },
+ {
+  "slug": "openapiinitiative",
+  "descripcion": "OpenAPI Initiative mantiene la especificación OpenAPI, que describe de manera legible por personas y programas los endpoints, datos y respuestas de una API HTTP.",
+  "lineas": [
+   "dev"
+  ],
+  "oficial": "https://www.openapis.org/",
+  "documentacion": "https://spec.openapis.org/oas/latest.html",
+  "aprender": [
+   {
+    "titulo": "Guía de aprendizaje de OpenAPI",
+    "url": "https://learn.openapis.org/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Swagger Editor para escribir y validar un contrato OpenAPI",
+    "url": "https://editor.swagger.io/"
+   }
+  ],
+  "certificaciones": [],
+  "ia": []
+ },
+ {
+  "slug": "swagger",
+  "descripcion": "Swagger agrupa herramientas para diseñar y documentar APIs descritas con OpenAPI. Permite editar contratos, mostrarlos en una interfaz interactiva y generar código.",
+  "lineas": [
+   "dev",
+   "automate"
+  ],
+  "oficial": "https://swagger.io/",
+  "documentacion": "https://swagger.io/docs/",
+  "aprender": [
+   {
+    "titulo": "Documentación de las herramientas Swagger",
+    "url": "https://swagger.io/docs/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Swagger Editor en el navegador",
+    "url": "https://editor.swagger.io/"
+   }
+  ],
+  "certificaciones": [],
+  "ia": []
+ },
+ {
+  "slug": "n8n",
+  "descripcion": "n8n automatiza flujos conectando aplicaciones, APIs y bases de datos con nodos visuales. También permite añadir código para transformar datos o personalizar pasos.",
+  "lineas": [
+   "automate",
+   "dev"
+  ],
+  "oficial": "https://n8n.io/",
+  "documentacion": "https://docs.n8n.io/",
+  "aprender": [
+   {
+    "titulo": "Cursos oficiales de n8n",
+    "url": "https://docs.n8n.io/courses/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Instancia local de n8n en Docker",
+    "url": "https://docs.n8n.io/hosting/installation/docker/"
+   }
+  ],
+  "certificaciones": [],
+  "ia": [
+   {
+    "tipo": "skill",
+    "nombre": "n8n-workflow-lifecycle-official",
+    "fuente": "https://github.com/n8n-io/skills",
+    "instalar": "npx skills add n8n-io/skills --skill n8n-workflow-lifecycle-official"
+   }
+  ]
+ },
+ {
+  "slug": "wordpress",
+  "descripcion": "WordPress es un gestor de contenido de código abierto para publicar sitios y blogs. Su editor de bloques, temas y extensiones permiten adaptar la estructura y las funciones del sitio.",
+  "lineas": [
+   "dev"
+  ],
+  "oficial": "https://wordpress.org/",
+  "documentacion": "https://wordpress.org/documentation/",
+  "aprender": [
+   {
+    "titulo": "Learn WordPress",
+    "url": "https://learn.wordpress.org/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "WordPress Playground en el navegador",
+    "url": "https://playground.wordpress.net/"
+   }
+  ],
+  "certificaciones": [],
+  "ia": [
+   {
+    "tipo": "skill",
+    "nombre": "wp-playground",
+    "fuente": "https://github.com/wordpress/agent-skills",
+    "instalar": "npx skills add wordpress/agent-skills --skill wp-playground"
+   }
+  ]
+ },
+ {
+  "slug": "figma",
+  "descripcion": "Figma permite diseñar interfaces, reutilizar componentes y probar prototipos interactivos en un espacio colaborativo.",
+  "lineas": [
+   "dev"
+  ],
+  "oficial": "https://www.figma.com/",
+  "documentacion": "https://help.figma.com/",
+  "aprender": [
+   {
+    "titulo": "Centro de ayuda de Figma",
+    "url": "https://help.figma.com/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Archivo de práctica con el plan Starter de Figma",
+    "url": "https://www.figma.com/pricing/"
+   }
+  ],
+  "certificaciones": [],
+  "ia": [
+   {
+    "tipo": "skill",
+    "nombre": "figma-use",
+    "fuente": "https://github.com/figma/mcp-server-guide",
+    "instalar": "npx skills add figma/mcp-server-guide --skill figma-use"
+   }
+  ]
+ },
+ {
+  "slug": "miro",
+  "descripcion": "Miro es una pizarra colaborativa para organizar ideas, diagramar procesos y facilitar talleres a distancia.",
+  "lineas": [
+   "dev",
+   "auditoria"
+  ],
+  "oficial": "https://miro.com/",
+  "documentacion": "https://help.miro.com/",
+  "aprender": [
+   {
+    "titulo": "Centro de ayuda de Miro",
+    "url": "https://help.miro.com/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Tableros de ejemplo y plantillas de Miro",
+    "url": "https://miro.com/templates/"
+   }
+  ],
+  "certificaciones": [],
+  "ia": [
+   {
+    "tipo": "skill",
+    "nombre": "miro-diagram",
+    "fuente": "https://github.com/miroapp/miro-ai",
+    "instalar": "npx skills add miroapp/miro-ai --skill miro-diagram"
+   }
+  ]
+ },
+ {
+  "slug": "claude",
+  "descripcion": "Claude es la familia de modelos y asistentes de IA de Anthropic. Se usa para analizar documentos, redactar, programar y automatizar tareas con herramientas.",
+  "lineas": [
+   "automate",
+   "dev"
+  ],
+  "oficial": "https://claude.com/",
+  "documentacion": "https://support.claude.com/",
+  "aprender": [
+   {
+    "titulo": "Cursos de Claude en Anthropic Academy",
+    "url": "https://anthropic.skilljar.com/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Claude para escritorio: practicar con datos ficticios",
+    "url": "https://claude.com/download"
+   }
+  ],
+  "certificaciones": [],
+  "ia": [
+   {
+    "tipo": "skill",
+    "nombre": "skill-creator",
+    "fuente": "https://github.com/anthropics/skills",
+    "instalar": "npx skills add anthropics/skills --skill skill-creator"
+   }
+  ]
+ },
+ {
+  "slug": "anthropic",
+  "descripcion": "Anthropic desarrolla los modelos Claude y ofrece una plataforma API para integrarlos en aplicaciones de análisis, generación de contenido y automatización.",
+  "lineas": [
+   "automate",
+   "dev"
+  ],
+  "oficial": "https://www.anthropic.com/",
+  "documentacion": "https://platform.claude.com/docs/",
+  "aprender": [
+   {
+    "titulo": "Cursos de Anthropic Academy",
+    "url": "https://anthropic.skilljar.com/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Claude Console: probar prompts de la API (puede requerir créditos)",
+    "url": "https://platform.claude.com/"
+   }
+  ],
+  "certificaciones": [],
+  "ia": []
+ },
+ {
+  "slug": "githubcopilot",
+  "descripcion": "GitHub Copilot asiste con la escritura, explicación y revisión de código mediante sugerencias y chat dentro del editor y en GitHub.",
+  "lineas": [
+   "dev",
+   "automate"
+  ],
+  "oficial": "https://github.com/features/copilot",
+  "documentacion": "https://docs.github.com/en/copilot",
+  "aprender": [
+   {
+    "titulo": "Introducción a GitHub Copilot en Microsoft Learn",
+    "url": "https://learn.microsoft.com/en-us/training/modules/introduction-to-github-copilot/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Ejercicio Get Started with GitHub Copilot",
+    "url": "https://github.com/skills/getting-started-with-github-copilot"
+   }
+  ],
+  "certificaciones": [
+   {
+    "nombre": "GitHub Copilot",
+    "emisor": "GitHub",
+    "url": "https://learn.microsoft.com/en-us/credentials/certifications/github-copilot/"
+   }
+  ],
+  "ia": []
+ },
+ {
+  "slug": "framer",
+  "descripcion": "Framer es un editor visual para diseñar y publicar sitios web adaptables. Incluye componentes, animaciones y un gestor de contenidos.",
+  "lineas": [
+   "dev",
+   "cloud"
+  ],
+  "oficial": "https://www.framer.com/",
+  "documentacion": "https://www.framer.com/help/",
+  "aprender": [
+   {
+    "titulo": "Framer Academy",
+    "url": "https://www.framer.com/academy/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Plantillas de Framer para un sitio de prueba",
+    "url": "https://www.framer.com/marketplace/templates/"
+   }
+  ],
+  "certificaciones": [],
+  "ia": []
+ },
+ {
+  "slug": "notion",
+  "descripcion": "Notion combina documentos, wikis y bases de datos configurables para organizar conocimiento, tareas y proyectos en un espacio compartido.",
+  "lineas": [
+   "automate",
+   "auditoria"
+  ],
+  "oficial": "https://www.notion.com/",
+  "documentacion": "https://www.notion.com/help",
+  "aprender": [
+   {
+    "titulo": "Guías de Notion",
+    "url": "https://www.notion.com/help/guides",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Plantillas de Notion para un espacio de prueba",
+    "url": "https://www.notion.com/templates"
+   }
+  ],
+  "certificaciones": [],
+  "ia": []
+ },
+ {
+  "slug": "jira",
+  "descripcion": "Jira organiza tareas, incidencias y entregas mediante tableros y flujos configurables. Se usa en equipos que necesitan priorizar trabajo y seguir su progreso.",
+  "lineas": [
+   "dev",
+   "auditoria"
+  ],
+  "oficial": "https://www.atlassian.com/software/jira",
+  "documentacion": "https://support.atlassian.com/jira-software-cloud/",
+  "aprender": [
+   {
+    "titulo": "Tutoriales de Jira",
+    "url": "https://www.atlassian.com/software/jira/guides",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Proyecto de práctica con un plan gratuito de Jira",
+    "url": "https://www.atlassian.com/software/jira/pricing"
+   }
+  ],
+  "certificaciones": [],
+  "ia": []
+ },
+ {
+  "slug": "clickup",
+  "descripcion": "ClickUp reúne tareas, documentos, tableros y automatizaciones para planificar proyectos y coordinar el trabajo entre equipos.",
+  "lineas": [
+   "automate",
+   "auditoria"
+  ],
+  "oficial": "https://clickup.com/",
+  "documentacion": "https://help.clickup.com/",
+  "aprender": [
+   {
+    "titulo": "ClickUp University",
+    "url": "https://university.clickup.com/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Espacio de práctica con el plan Free Forever",
+    "url": "https://clickup.com/pricing"
+   }
+  ],
+  "certificaciones": [],
+  "ia": []
+ },
+ {
+  "slug": "metabase",
+  "descripcion": "Metabase consulta bases de datos y transforma los resultados en gráficos y tableros. Permite explorar datos con una interfaz visual o escribir consultas SQL.",
+  "lineas": [
+   "dev",
+   "auditoria"
+  ],
+  "oficial": "https://www.metabase.com/",
+  "documentacion": "https://www.metabase.com/docs/latest/",
+  "aprender": [
+   {
+    "titulo": "Guías de aprendizaje de Metabase",
+    "url": "https://www.metabase.com/learn/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Metabase local en Docker con su base de ejemplo",
+    "url": "https://www.metabase.com/docs/latest/installation-and-operation/running-metabase-on-docker"
+   }
+  ],
+  "certificaciones": [],
+  "ia": []
+ },
+ {
+  "slug": "rabbitmq",
+  "descripcion": "RabbitMQ recibe, enruta y entrega mensajes entre aplicaciones. Sus colas permiten desacoplar procesos y ejecutar tareas en segundo plano.",
+  "lineas": [
+   "dev",
+   "infra"
+  ],
+  "oficial": "https://www.rabbitmq.com/",
+  "documentacion": "https://www.rabbitmq.com/docs",
+  "aprender": [
+   {
+    "titulo": "Tutoriales de mensajería con RabbitMQ",
+    "url": "https://www.rabbitmq.com/tutorials",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Instancia local de RabbitMQ en Docker",
+    "url": "https://hub.docker.com/_/rabbitmq"
+   }
+  ],
+  "certificaciones": [],
+  "ia": []
+ },
+ {
+  "slug": "apachekafka",
+  "descripcion": "Apache Kafka almacena flujos de eventos en temas particionados que varios consumidores pueden leer de forma independiente. Se usa para integrar sistemas y procesar datos en tiempo real.",
+  "lineas": [
+   "dev",
+   "infra"
+  ],
+  "oficial": "https://kafka.apache.org/",
+  "documentacion": "https://kafka.apache.org/documentation/",
+  "aprender": [
+   {
+    "titulo": "Descripción y documentación de Apache Kafka",
+    "url": "https://kafka.apache.org/documentation/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Inicio rápido de Kafka con un entorno local",
+    "url": "https://kafka.apache.org/quickstart/"
+   }
+  ],
+  "certificaciones": [
+   {
+    "nombre": "Confluent Certified Developer for Apache Kafka",
+    "emisor": "Confluent",
+    "url": "https://www.confluent.io/certification/"
+   }
+  ],
+  "ia": []
+ },
+ {
+  "slug": "storybook",
+  "descripcion": "Storybook aísla componentes de interfaz para desarrollarlos y documentar sus estados sin abrir la aplicación completa. También ayuda a probar interacciones y apariencia.",
+  "lineas": [
+   "dev"
+  ],
+  "oficial": "https://storybook.js.org/",
+  "documentacion": "https://storybook.js.org/docs",
+  "aprender": [
+   {
+    "titulo": "Tutoriales de Storybook",
+    "url": "https://storybook.js.org/tutorials/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Crear un Storybook local con componentes de ejemplo",
+    "url": "https://storybook.js.org/docs/get-started/install"
+   }
+  ],
+  "certificaciones": [],
+  "ia": []
+ },
+ {
+  "slug": "k6",
+  "descripcion": "Grafana k6 ejecuta pruebas de carga definidas como código. Mide tiempos de respuesta y errores para evaluar el rendimiento bajo distintos niveles de tráfico.",
+  "lineas": [
+   "dev",
+   "automate",
+   "infra"
+  ],
+  "oficial": "https://github.com/grafana/k6",
+  "documentacion": "https://grafana.com/docs/k6/latest/",
+  "aprender": [
+   {
+    "titulo": "Primeros pasos con Grafana k6",
+    "url": "https://grafana.com/docs/k6/latest/get-started/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Primera prueba de rendimiento en un servicio propio local",
+    "url": "https://grafana.com/docs/k6/latest/get-started/running-k6/"
+   }
+  ],
+  "certificaciones": [],
+  "ia": []
+ },
+ {
+  "slug": "selenium",
+  "descripcion": "Selenium automatiza navegadores mediante WebDriver y herramientas complementarias. Se usa para verificar flujos web en distintos navegadores y sistemas operativos.",
+  "lineas": [
+   "dev",
+   "automate"
+  ],
+  "oficial": "https://www.selenium.dev/",
+  "documentacion": "https://www.selenium.dev/documentation/",
+  "aprender": [
+   {
+    "titulo": "Guía de Selenium WebDriver",
+    "url": "https://www.selenium.dev/documentation/webdriver/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Primera prueba con WebDriver y una página oficial de ejemplo",
+    "url": "https://www.selenium.dev/documentation/webdriver/getting_started/first_script/"
+   }
+  ],
+  "certificaciones": [],
+  "ia": []
+ },
+ {
+  "slug": "sketch",
+  "descripcion": "Sketch es un editor de diseño vectorial para macOS que permite crear interfaces, bibliotecas de componentes y prototipos interactivos.",
+  "lineas": [
+   "dev"
+  ],
+  "oficial": "https://www.sketch.com/",
+  "documentacion": "https://www.sketch.com/docs/",
+  "aprender": [
+   {
+    "titulo": "Documentación de Sketch",
+    "url": "https://www.sketch.com/docs/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Prueba de Sketch para macOS",
+    "url": "https://www.sketch.com/pricing/"
+   }
+  ],
+  "certificaciones": [],
+  "ia": []
+ },
+ {
+  "slug": "penpot",
+  "descripcion": "Penpot es una herramienta de diseño colaborativo de código abierto para crear interfaces, sistemas de diseño y prototipos en el navegador.",
+  "lineas": [
+   "dev"
+  ],
+  "oficial": "https://penpot.app/",
+  "documentacion": "https://help.penpot.app/",
+  "aprender": [
+   {
+    "titulo": "Guía de usuario de Penpot",
+    "url": "https://help.penpot.app/user-guide/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Bibliotecas y plantillas de práctica de Penpot",
+    "url": "https://penpot.app/libraries-templates"
+   }
+  ],
+  "certificaciones": [],
+  "ia": [
+   {
+    "tipo": "skill",
+    "nombre": "penpot-uiux-design",
+    "fuente": "https://github.com/github/awesome-copilot",
+    "instalar": "npx skills add github/awesome-copilot --skill penpot-uiux-design"
+   }
+  ]
+ },
+ {
+  "slug": "playwright",
+  "descripcion": "Playwright automatiza Chromium, Firefox y WebKit con una misma API. Sirve para probar flujos de extremo a extremo y reproducir fallos con trazas.",
+  "lineas": [
+   "dev",
+   "automate"
+  ],
+  "oficial": "https://playwright.dev/",
+  "documentacion": "https://playwright.dev/docs/intro",
+  "aprender": [
+   {
+    "titulo": "Guía de inicio de Playwright Test",
+    "url": "https://playwright.dev/docs/intro",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Aplicación TodoMVC para pruebas de ejemplo",
+    "url": "https://demo.playwright.dev/todomvc/"
+   }
+  ],
+  "certificaciones": [],
+  "ia": [
+   {
+    "tipo": "skill",
+    "nombre": "playwright-cli",
+    "fuente": "https://github.com/microsoft/playwright-cli",
+    "instalar": "npx skills add microsoft/playwright-cli --skill playwright-cli"
+   },
+   {
+    "tipo": "mcp",
+    "nombre": "Playwright MCP",
+    "fuente": "https://github.com/microsoft/playwright-mcp",
+    "instalar": "npx @playwright/mcp@latest"
+   }
+  ]
+ },
+ {
+  "slug": "dbt",
+  "descripcion": "dbt transforma datos ya cargados en un almacén mediante modelos versionados, principalmente en SQL. Permite probar y documentar las transformaciones y rastrear sus dependencias.",
+  "lineas": [
+   "dev",
+   "automate",
+   "cloud"
+  ],
+  "oficial": "https://www.getdbt.com/",
+  "documentacion": "https://docs.getdbt.com/",
+  "aprender": [
+   {
+    "titulo": "Guías rápidas de dbt",
+    "url": "https://docs.getdbt.com/guides",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Proyecto Jaffle Shop con datos sintéticos",
+    "url": "https://github.com/dbt-labs/jaffle-shop"
+   }
+  ],
+  "certificaciones": [
+   {
+    "nombre": "dbt Analytics Engineering Certification",
+    "emisor": "dbt Labs",
+    "url": "https://www.getdbt.com/certifications/analytics-engineer-certification-exam"
+   }
+  ],
+  "ia": [
+   {
+    "tipo": "skill",
+    "nombre": "using-dbt-for-analytics-engineering",
+    "fuente": "https://github.com/dbt-labs/dbt-agent-skills",
+    "instalar": "npx skills add dbt-labs/dbt-agent-skills --skill using-dbt-for-analytics-engineering"
+   }
+  ]
+ },
+ {
+  "slug": "systemd",
+  "descripcion": "systemd inicia y administra servicios en Linux. También coordina dependencias entre unidades, programa tareas con temporizadores y centraliza registros con journald.",
+  "lineas": [
+   "infra",
+   "automate"
+  ],
+  "oficial": "https://systemd.io/",
+  "documentacion": "https://www.freedesktop.org/software/systemd/man/latest/",
+  "aprender": [
+   {
+    "titulo": "Manual oficial: conceptos y gestión con systemd",
+    "url": "https://www.freedesktop.org/software/systemd/man/latest/systemd.html",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "VM Ubuntu con Multipass para practicar unidades y registros",
+    "url": "https://canonical.com/multipass"
+   }
+  ],
+  "certificaciones": [],
+  "ia": []
+ },
+ {
+  "slug": "python",
+  "descripcion": "Lenguaje de propósito general que se usa para automatizar tareas, desarrollar servicios web y trabajar con datos y modelos de aprendizaje automático.",
+  "lineas": [
+   "dev",
+   "automate"
+  ],
+  "oficial": "https://www.python.org/",
+  "documentacion": "https://docs.python.org/3/",
+  "aprender": [
+   {
+    "titulo": "Tutorial oficial de Python",
+    "url": "https://docs.python.org/3/tutorial/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Consola interactiva oficial en el navegador",
+    "url": "https://www.python.org/shell/"
+   }
+  ],
+  "certificaciones": [
+   {
+    "nombre": "PCEP – Certified Entry-Level Python Programmer",
+    "emisor": "Python Institute",
+    "url": "https://pythoninstitute.org/pcep"
+   }
+  ],
+  "ia": [
+   {
+    "tipo": "skill",
+    "nombre": "python-testing-patterns",
+    "fuente": "https://github.com/wshobson/agents",
+    "instalar": "npx skills add wshobson/agents --skill python-testing-patterns"
+   }
+  ]
+ },
+ {
+  "slug": "java",
+  "descripcion": "Lenguaje de tipado estático que suele ejecutarse sobre la máquina virtual de Java. Se usa para servicios de backend, aplicaciones empresariales y herramientas multiplataforma.",
+  "lineas": [
+   "dev"
+  ],
+  "oficial": "https://dev.java/",
+  "documentacion": "https://docs.oracle.com/en/java/",
+  "aprender": [
+   {
+    "titulo": "Dev.java: rutas de aprendizaje",
+    "url": "https://dev.java/learn/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Práctica interactiva en JShell",
+    "url": "https://docs.oracle.com/en/java/javase/25/jshell/"
+   }
+  ],
+  "certificaciones": [
+   {
+    "nombre": "Oracle Certified Professional: Java SE 21 Developer",
+    "emisor": "Oracle",
+    "url": "https://mylearn.oracle.com/ou/exam/java-se-21-developer-professional-1z0-830/105037/139080/220555"
+   }
+  ],
+  "ia": [
+   {
+    "tipo": "skill",
+    "nombre": "java-junit",
+    "fuente": "https://github.com/github/awesome-copilot",
+    "instalar": "npx skills add github/awesome-copilot --skill java-junit"
+   }
+  ]
+ },
+ {
+  "slug": "typescript",
+  "descripcion": "Extiende JavaScript con tipos estáticos y se compila a JavaScript. Ayuda a detectar errores antes de ejecutar el código y a mantener aplicaciones grandes.",
+  "lineas": [
+   "dev"
+  ],
+  "oficial": "https://www.typescriptlang.org/",
+  "documentacion": "https://www.typescriptlang.org/docs/",
+  "aprender": [
+   {
+    "titulo": "TypeScript Handbook: primeros pasos",
+    "url": "https://www.typescriptlang.org/docs/handbook/intro.html",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "TypeScript Playground",
+    "url": "https://www.typescriptlang.org/play"
+   }
+  ],
+  "certificaciones": [],
+  "ia": [
+   {
+    "tipo": "skill",
+    "nombre": "typescript-advanced-types",
+    "fuente": "https://github.com/wshobson/agents",
+    "instalar": "npx skills add wshobson/agents --skill typescript-advanced-types"
+   }
+  ]
+ },
+ {
+  "slug": "javascript",
+  "descripcion": "Lenguaje de programación de la web. Añade interactividad en el navegador y también sirve para escribir servidores y herramientas fuera de él.",
+  "lineas": [
+   "dev",
+   "automate"
+  ],
+  "oficial": "https://ecma-international.org/publications-and-standards/standards/ecma-262/",
+  "documentacion": "https://tc39.es/ecma262/",
+  "aprender": [
+   {
+    "titulo": "Guía de JavaScript de MDN",
+    "url": "https://developer.mozilla.org/es/docs/Web/JavaScript/Guide",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Editor web de MDN",
+    "url": "https://developer.mozilla.org/en-US/play"
+   }
+  ],
+  "certificaciones": [],
+  "ia": [
+   {
+    "tipo": "skill",
+    "nombre": "modern-javascript-patterns",
+    "fuente": "https://github.com/wshobson/agents",
+    "instalar": "npx skills add wshobson/agents --skill modern-javascript-patterns"
+   }
+  ]
+ },
+ {
+  "slug": "php",
+  "descripcion": "Lenguaje que se usa principalmente del lado del servidor para generar páginas dinámicas, crear API y desarrollar sistemas de gestión de contenidos.",
+  "lineas": [
+   "dev"
+  ],
+  "oficial": "https://www.php.net/",
+  "documentacion": "https://www.php.net/manual/es/",
+  "aprender": [
+   {
+    "titulo": "Tutorial introductorio de PHP",
+    "url": "https://www.php.net/manual/es/tutorial.php",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "3v4l: ejecutar código en distintas versiones de PHP",
+    "url": "https://3v4l.org/"
+   }
+  ],
+  "certificaciones": [
+   {
+    "nombre": "Zend Certified PHP Engineer",
+    "emisor": "Zend by Perforce",
+    "url": "https://www.zend.com/training/php-certification"
+   }
+  ],
+  "ia": [
+   {
+    "tipo": "skill",
+    "nombre": "sentry-php-sdk",
+    "fuente": "https://github.com/getsentry/sentry-for-ai",
+    "instalar": "npx skills add getsentry/sentry-for-ai --skill sentry-php-sdk"
+   }
+  ]
+ },
+ {
+  "slug": "r",
+  "descripcion": "Lenguaje y entorno para estadística. Se usa para explorar datos, ajustar modelos y crear gráficos y análisis reproducibles.",
+  "lineas": [
+   "dev"
+  ],
+  "oficial": "https://www.r-project.org/",
+  "documentacion": "https://cran.r-project.org/manuals.html",
+  "aprender": [
+   {
+    "titulo": "An Introduction to R (manual oficial)",
+    "url": "https://cran.r-project.org/doc/manuals/r-release/R-intro.html",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Consola de R en el navegador con webR",
+    "url": "https://webr.r-wasm.org/latest/"
+   }
+  ],
+  "certificaciones": [],
+  "ia": [
+   {
+    "tipo": "skill",
+    "nombre": "r-languageserver",
+    "fuente": "https://github.com/jsperger/llm-r-skills",
+    "instalar": "npx skills add jsperger/llm-r-skills --skill r-languageserver"
+   }
+  ]
+ },
+ {
+  "slug": "bash",
+  "descripcion": "Intérprete de comandos de GNU y lenguaje de scripting. Permite combinar programas y automatizar tareas en sistemas tipo Unix.",
+  "lineas": [
+   "infra",
+   "automate",
+   "dev"
+  ],
+  "oficial": "https://www.gnu.org/software/bash/",
+  "documentacion": "https://www.gnu.org/software/bash/manual/",
+  "aprender": [
+   {
+    "titulo": "Manual de Bash: conceptos básicos del intérprete",
+    "url": "https://www.gnu.org/software/bash/manual/html_node/Basic-Shell-Features.html",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Ejercicios de Bash en Exercism",
+    "url": "https://exercism.org/tracks/bash"
+   }
+  ],
+  "certificaciones": [],
+  "ia": [
+   {
+    "tipo": "skill",
+    "nombre": "bash-defensive-patterns",
+    "fuente": "https://github.com/wshobson/agents",
+    "instalar": "npx skills add wshobson/agents --skill bash-defensive-patterns"
+   }
+  ]
+ },
+ {
+  "slug": "powershell",
+  "descripcion": "Intérprete de comandos y lenguaje de Microsoft que pasa objetos entre comandos. Se usa para automatizar la administración de sistemas y servicios en la nube.",
+  "lineas": [
+   "infra",
+   "automate",
+   "cloud"
+  ],
+  "oficial": "https://github.com/PowerShell/PowerShell",
+  "documentacion": "https://learn.microsoft.com/es-es/powershell/",
+  "aprender": [
+   {
+    "titulo": "Microsoft Learn: Introducción a PowerShell",
+    "url": "https://learn.microsoft.com/es-es/training/modules/introduction-to-powershell/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "PowerShell en Azure Cloud Shell",
+    "url": "https://learn.microsoft.com/en-us/azure/cloud-shell/quickstart"
+   }
+  ],
+  "certificaciones": [],
+  "ia": [
+   {
+    "tipo": "skill",
+    "nombre": "powershell-windows",
+    "fuente": "https://github.com/vudovn/ag-kit",
+    "instalar": "npx skills add vudovn/ag-kit --skill powershell-windows"
+   }
+  ]
+ },
+ {
+  "slug": "sql",
+  "descripcion": "Lenguaje declarativo para consultar y modificar datos en bases relacionales, definir tablas y gestionar permisos. Cada motor implementa su propio dialecto.",
+  "lineas": [
+   "dev",
+   "infra"
+  ],
+  "oficial": "https://www.iso.org/standard/76583.html",
+  "documentacion": "https://www.iso.org/standard/76584.html",
+  "aprender": [
+   {
+    "titulo": "Tutorial de SQL del proyecto PostgreSQL",
+    "url": "https://www.postgresql.org/docs/current/tutorial-sql.html",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "SQLBolt: ejercicios en el navegador",
+    "url": "https://sqlbolt.com/"
+   }
+  ],
+  "certificaciones": [
+   {
+    "nombre": "Oracle Database SQL Certified Associate",
+    "emisor": "Oracle",
+    "url": "https://mylearn.oracle.com/ou/exam/oracle-database-sql-1z0-071/105037/110647/170369"
+   }
+  ],
+  "ia": [
+   {
+    "tipo": "skill",
+    "nombre": "sql-optimization",
+    "fuente": "https://github.com/github/awesome-copilot",
+    "instalar": "npx skills add github/awesome-copilot --skill sql-optimization"
+   }
+  ]
+ },
+ {
+  "slug": "spring",
+  "descripcion": "Spring Boot simplifica la creación de aplicaciones sobre Spring con autoconfiguración y dependencias iniciales. Se usa para API, servicios y aplicaciones Java o Kotlin.",
+  "lineas": [
+   "dev"
+  ],
+  "oficial": "https://spring.io/projects/spring-boot",
+  "documentacion": "https://docs.spring.io/spring-boot/",
+  "aprender": [
+   {
+    "titulo": "Spring: crear una aplicación con Spring Boot",
+    "url": "https://spring.io/guides/gs/spring-boot",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Spring Initializr: generar un proyecto para ejecutar en local",
+    "url": "https://start.spring.io/"
+   }
+  ],
+  "certificaciones": [
+   {
+    "nombre": "Spring Certified Professional 2024",
+    "emisor": "Broadcom",
+    "url": "https://www.broadcom.com/support/education/vmware/certification/spring-certified-pro"
+   }
+  ],
+  "ia": [
+   {
+    "tipo": "skill",
+    "nombre": "java-springboot",
+    "fuente": "https://github.com/github/awesome-copilot",
+    "instalar": "npx skills add github/awesome-copilot --skill java-springboot"
+   }
+  ]
+ },
+ {
+  "slug": "angular",
+  "descripcion": "Framework de TypeScript para aplicaciones web. Ofrece componentes, enrutamiento, formularios e inyección de dependencias para estructurar la interfaz.",
+  "lineas": [
+   "dev"
+  ],
+  "oficial": "https://angular.dev/",
+  "documentacion": "https://angular.dev/overview",
+  "aprender": [
+   {
+    "titulo": "Tutorial oficial de Angular",
+    "url": "https://angular.dev/tutorials/learn-angular",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Angular Playground",
+    "url": "https://angular.dev/playground"
+   }
+  ],
+  "certificaciones": [],
+  "ia": [
+   {
+    "tipo": "skill",
+    "nombre": "angular-developer",
+    "fuente": "https://github.com/angular/angular",
+    "instalar": "npx skills add angular/angular --skill angular-developer"
+   }
+  ]
+ },
+ {
+  "slug": "flutter",
+  "descripcion": "Kit de desarrollo que usa Dart y widgets para crear interfaces. Permite compartir código entre aplicaciones móviles, web y de escritorio.",
+  "lineas": [
+   "dev"
+  ],
+  "oficial": "https://flutter.dev/",
+  "documentacion": "https://docs.flutter.dev/",
+  "aprender": [
+   {
+    "titulo": "Ruta oficial para aprender Flutter",
+    "url": "https://docs.flutter.dev/learn",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "DartPad: ejecutar ejemplos de Flutter en el navegador",
+    "url": "https://dartpad.dev/"
+   }
+  ],
+  "certificaciones": [],
+  "ia": [
+   {
+    "tipo": "skill",
+    "nombre": "flutter-add-widget-test",
+    "fuente": "https://github.com/flutter/agent-plugins",
+    "instalar": "npx skills add flutter/agent-plugins --skill flutter-add-widget-test"
+   }
+  ]
+ },
+ {
+  "slug": "nodejs",
+  "descripcion": "Entorno que ejecuta JavaScript fuera del navegador. Su modelo de entrada y salida no bloqueante se usa en servidores, API y herramientas de línea de comandos.",
+  "lineas": [
+   "dev",
+   "automate"
+  ],
+  "oficial": "https://nodejs.org/",
+  "documentacion": "https://nodejs.org/api/",
+  "aprender": [
+   {
+    "titulo": "Introducción oficial a Node.js",
+    "url": "https://nodejs.org/en/learn/getting-started/introduction-to-nodejs",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Consola interactiva REPL de Node.js",
+    "url": "https://nodejs.org/en/learn/command-line/how-to-use-the-nodejs-repl"
+   }
+  ],
+  "certificaciones": [],
+  "ia": [
+   {
+    "tipo": "skill",
+    "nombre": "node",
+    "fuente": "https://github.com/mcollina/skills",
+    "instalar": "npx skills add mcollina/skills --skill node"
+   }
+  ]
+ },
+ {
+  "slug": "react",
+  "descripcion": "Biblioteca de JavaScript para construir interfaces con componentes reutilizables. Actualiza la vista cuando cambian los datos o el estado de la aplicación.",
+  "lineas": [
+   "dev"
+  ],
+  "oficial": "https://react.dev/",
+  "documentacion": "https://react.dev/reference/react",
+  "aprender": [
+   {
+    "titulo": "React: inicio rápido",
+    "url": "https://react.dev/learn",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Tutorial interactivo: tres en raya",
+    "url": "https://react.dev/learn/tutorial-tic-tac-toe"
+   }
+  ],
+  "certificaciones": [],
+  "ia": [
+   {
+    "tipo": "skill",
+    "nombre": "vercel-react-best-practices",
+    "fuente": "https://github.com/vercel-labs/agent-skills",
+    "instalar": "npx skills add vercel-labs/agent-skills --skill vercel-react-best-practices"
+   }
+  ]
+ },
+ {
+  "slug": "nextjs",
+  "descripcion": "Framework basado en React que integra enrutamiento y renderizado estático o en servidor. Se usa para sitios web y aplicaciones que combinan interfaz y lógica de servidor.",
+  "lineas": [
+   "dev"
+  ],
+  "oficial": "https://nextjs.org/",
+  "documentacion": "https://nextjs.org/docs",
+  "aprender": [
+   {
+    "titulo": "Curso oficial Next.js Learn",
+    "url": "https://nextjs.org/learn",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Ejemplos oficiales para ejecutar en local",
+    "url": "https://github.com/vercel/next.js/tree/canary/examples"
+   }
+  ],
+  "certificaciones": [],
+  "ia": [
+   {
+    "tipo": "skill",
+    "nombre": "next-dev-loop",
+    "fuente": "https://github.com/vercel/next.js",
+    "instalar": "npx skills add vercel/next.js --skill next-dev-loop"
+   }
+  ]
+ },
+ {
+  "slug": "fastapi",
+  "descripcion": "Framework de Python para crear API HTTP. Usa anotaciones de tipos para validar datos y generar automáticamente la documentación OpenAPI.",
+  "lineas": [
+   "dev"
+  ],
+  "oficial": "https://fastapi.tiangolo.com/",
+  "documentacion": "https://fastapi.tiangolo.com/reference/",
+  "aprender": [
+   {
+    "titulo": "Tutorial oficial de FastAPI",
+    "url": "https://fastapi.tiangolo.com/tutorial/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "API local con interfaz interactiva Swagger UI",
+    "url": "https://fastapi.tiangolo.com/tutorial/first-steps/"
+   }
+  ],
+  "certificaciones": [],
+  "ia": [
+   {
+    "tipo": "skill",
+    "nombre": "fastapi",
+    "fuente": "https://github.com/fastapi/fastapi",
+    "instalar": "npx skills add fastapi/fastapi --skill fastapi"
+   }
+  ]
+ },
+ {
+  "slug": "django",
+  "descripcion": "Framework web de Python que incluye acceso a datos mediante un ORM, plantillas, autenticación y un panel administrativo. Se usa para construir sitios y aplicaciones respaldadas por bases de datos.",
+  "lineas": [
+   "dev"
+  ],
+  "oficial": "https://www.djangoproject.com/",
+  "documentacion": "https://docs.djangoproject.com/",
+  "aprender": [
+   {
+    "titulo": "Django: primeros pasos",
+    "url": "https://www.djangoproject.com/start/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Aplicación de encuestas con servidor local",
+    "url": "https://docs.djangoproject.com/en/stable/intro/tutorial01/"
+   }
+  ],
+  "certificaciones": [],
+  "ia": [
+   {
+    "tipo": "skill",
+    "nombre": "django-perf-review",
+    "fuente": "https://github.com/getsentry/skills",
+    "instalar": "npx skills add getsentry/skills --skill django-perf-review"
+   }
+  ]
+ },
+ {
+  "slug": "sqlalchemy",
+  "descripcion": "Biblioteca de Python para trabajar con bases relacionales. Permite componer consultas SQL o mapear tablas a objetos de Python mediante su ORM.",
+  "lineas": [
+   "dev"
+  ],
+  "oficial": "https://www.sqlalchemy.org/",
+  "documentacion": "https://docs.sqlalchemy.org/",
+  "aprender": [
+   {
+    "titulo": "Tutorial unificado de SQLAlchemy",
+    "url": "https://docs.sqlalchemy.org/en/20/tutorial/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Práctica con una base SQLite en memoria",
+    "url": "https://docs.sqlalchemy.org/en/20/tutorial/engine.html"
+   }
+  ],
+  "certificaciones": [],
+  "ia": [
+   {
+    "tipo": "skill",
+    "nombre": "sqlalchemy-azure-sql",
+    "fuente": "https://github.com/microsoft/microsoft-sql",
+    "instalar": "npx skills add microsoft/microsoft-sql --skill sqlalchemy-azure-sql"
+   }
+  ]
+ },
+ {
+  "slug": "alembic",
+  "descripcion": "Herramienta de migraciones para bases de datos usadas con SQLAlchemy. Registra cambios de esquema en revisiones que se pueden aplicar y revertir.",
+  "lineas": [
+   "dev",
+   "automate"
+  ],
+  "oficial": "https://alembic.sqlalchemy.org/",
+  "documentacion": "https://alembic.sqlalchemy.org/en/latest/",
+  "aprender": [
+   {
+    "titulo": "Tutorial oficial de Alembic",
+    "url": "https://alembic.sqlalchemy.org/en/latest/tutorial.html",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Ensayar cambios en SQLite con migraciones por lotes",
+    "url": "https://alembic.sqlalchemy.org/en/latest/batch.html"
+   }
+  ],
+  "certificaciones": [],
+  "ia": [
+   {
+    "tipo": "skill",
+    "nombre": "alembic-migrations",
+    "fuente": "https://github.com/yonatangross/orchestkit",
+    "instalar": "npx skills add yonatangross/orchestkit --skill alembic-migrations"
+   }
+  ]
+ },
+ {
+  "slug": "scikit-learn",
+  "descripcion": "Biblioteca de Python para aprendizaje automático clásico. Incluye modelos de clasificación, regresión y agrupamiento, además de herramientas para preparar datos y evaluar resultados.",
+  "lineas": [
+   "dev",
+   "automate"
+  ],
+  "oficial": "https://scikit-learn.org/",
+  "documentacion": "https://scikit-learn.org/stable/user_guide.html",
+  "aprender": [
+   {
+    "titulo": "Introducción oficial a scikit-learn",
+    "url": "https://scikit-learn.org/stable/getting_started.html",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Galería oficial con cuadernos Jupyter descargables",
+    "url": "https://scikit-learn.org/stable/auto_examples/index.html"
+   }
+  ],
+  "certificaciones": [],
+  "ia": [
+   {
+    "tipo": "skill",
+    "nombre": "scikit-learn",
+    "fuente": "https://github.com/k-dense-ai/scientific-agent-skills",
+    "instalar": "npx skills add k-dense-ai/scientific-agent-skills --skill scikit-learn"
+   }
+  ]
+ },
+ {
+  "slug": "postgresql",
+  "descripcion": "Motor de base de datos relacional de código abierto. Se usa para aplicaciones transaccionales y análisis, y puede ampliarse con nuevos tipos de datos y extensiones.",
+  "lineas": [
+   "dev",
+   "infra"
+  ],
+  "oficial": "https://www.postgresql.org/",
+  "documentacion": "https://www.postgresql.org/docs/",
+  "aprender": [
+   {
+    "titulo": "Tutorial oficial de PostgreSQL",
+    "url": "https://www.postgresql.org/docs/current/tutorial.html",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Imagen oficial de PostgreSQL para Docker",
+    "url": "https://hub.docker.com/_/postgres"
+   }
+  ],
+  "certificaciones": [],
+  "ia": [
+   {
+    "tipo": "skill",
+    "nombre": "postgresql-best-practices",
+    "fuente": "https://github.com/microsoft/postgres-skills",
+    "instalar": "npx skills add microsoft/postgres-skills --skill postgresql-best-practices"
+   }
+  ]
+ },
+ {
+  "slug": "mysql",
+  "descripcion": "Sistema de gestión de bases de datos relacionales mantenido por Oracle. Se usa para guardar y consultar datos estructurados de aplicaciones web y empresariales.",
+  "lineas": [
+   "dev",
+   "infra"
+  ],
+  "oficial": "https://www.mysql.com/",
+  "documentacion": "https://dev.mysql.com/doc/",
+  "aprender": [
+   {
+    "titulo": "Tutorial del manual de MySQL",
+    "url": "https://dev.mysql.com/doc/refman/8.4/en/tutorial.html",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Imagen oficial de MySQL para Docker",
+    "url": "https://hub.docker.com/_/mysql"
+   }
+  ],
+  "certificaciones": [
+   {
+    "nombre": "MySQL Database Administration Professional",
+    "emisor": "Oracle",
+    "url": "https://mylearn.oracle.com/ou/exam/mysql-database-administration-professional-1z0-918/51871/164064/275183"
+   }
+  ],
+  "ia": [
+   {
+    "tipo": "skill",
+    "nombre": "mysql",
+    "fuente": "https://github.com/planetscale/database-skills",
+    "instalar": "npx skills add planetscale/database-skills --skill mysql"
+   }
+  ]
+ },
+ {
+  "slug": "mongodb",
+  "descripcion": "Base de datos que organiza la información en colecciones de documentos BSON. Se usa cuando la estructura puede variar entre registros o conviene guardar datos relacionados juntos.",
+  "lineas": [
+   "dev",
+   "infra",
+   "cloud"
+  ],
+  "oficial": "https://www.mongodb.com/",
+  "documentacion": "https://www.mongodb.com/docs/",
+  "aprender": [
+   {
+    "titulo": "MongoDB University",
+    "url": "https://learn.mongodb.com/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Clúster gratuito en MongoDB Atlas",
+    "url": "https://www.mongodb.com/docs/atlas/tutorial/deploy-free-tier-cluster/"
+   }
+  ],
+  "certificaciones": [
+   {
+    "nombre": "MongoDB Associate Developer",
+    "emisor": "MongoDB",
+    "url": "https://learn.mongodb.com/pages/mongodb-certification"
+   }
+  ],
+  "ia": [
+   {
+    "tipo": "skill",
+    "nombre": "mongodb-query-optimizer",
+    "fuente": "https://github.com/mongodb/agent-skills",
+    "instalar": "npx skills add mongodb/agent-skills --skill mongodb-query-optimizer"
+   },
+   {
+    "tipo": "mcp",
+    "nombre": "MongoDB MCP Server",
+    "fuente": "https://github.com/mongodb-js/mongodb-mcp-server",
+    "instalar": "npx -y mongodb-mcp-server@latest --readOnly"
+   }
+  ]
+ },
+ {
+  "slug": "redis",
+  "descripcion": "Almacén de datos en memoria con estructuras como listas, conjuntos y flujos de eventos. Se usa para cachés, sesiones, colas y operaciones de baja latencia.",
+  "lineas": [
+   "dev",
+   "infra"
+  ],
+  "oficial": "https://redis.io/",
+  "documentacion": "https://redis.io/docs/latest/",
+  "aprender": [
+   {
+    "titulo": "Redis University",
+    "url": "https://university.redis.io/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Imagen oficial de Redis para Docker",
+    "url": "https://hub.docker.com/_/redis"
+   }
+  ],
+  "certificaciones": [],
+  "ia": [
+   {
+    "tipo": "skill",
+    "nombre": "redis-core",
+    "fuente": "https://github.com/redis/agent-skills",
+    "instalar": "npx skills add redis/agent-skills --skill redis-core"
+   }
+  ]
+ },
+ {
+  "slug": "firebase",
+  "descripcion": "Plataforma de Google para aplicaciones web y móviles. Incluye bases de datos, autenticación, alojamiento y funciones administradas para construir un backend sin operar servidores.",
+  "lineas": [
+   "dev",
+   "cloud"
+  ],
+  "oficial": "https://firebase.google.com/",
+  "documentacion": "https://firebase.google.com/docs",
+  "aprender": [
+   {
+    "titulo": "Firebase: conecta una aplicación web",
+    "url": "https://firebase.google.com/docs/web/setup",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Firebase Local Emulator Suite",
+    "url": "https://firebase.google.com/docs/emulator-suite"
+   }
+  ],
+  "certificaciones": [],
+  "ia": [
+   {
+    "tipo": "skill",
+    "nombre": "firebase-basics",
+    "fuente": "https://github.com/firebase/agent-skills",
+    "instalar": "npx skills add firebase/agent-skills --skill firebase-basics"
+   }
+  ]
+ },
+ {
+  "slug": "elasticsearch",
+  "descripcion": "Motor distribuido que indexa documentos para buscar texto y agregar datos. Se usa en buscadores de aplicaciones y para explorar registros y métricas.",
+  "lineas": [
+   "dev",
+   "infra",
+   "cloud"
+  ],
+  "oficial": "https://www.elastic.co/elasticsearch",
+  "documentacion": "https://www.elastic.co/docs",
+  "aprender": [
+   {
+    "titulo": "Elastic: primeros pasos con Elasticsearch",
+    "url": "https://www.elastic.co/docs/solutions/search/get-started",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Elasticsearch y Kibana en un entorno local de prueba",
+    "url": "https://www.elastic.co/docs/deploy-manage/deploy/self-managed/local-development-installation-quickstart"
+   }
+  ],
+  "certificaciones": [
+   {
+    "nombre": "Elastic Certified Engineer",
+    "emisor": "Elastic",
+    "url": "https://www.elastic.co/training/elastic-certified-engineer"
+   }
+  ],
+  "ia": [
+   {
+    "tipo": "skill",
+    "nombre": "elasticsearch-index-design",
+    "fuente": "https://github.com/elastic/agent-skills",
+    "instalar": "npx skills add elastic/agent-skills --skill elasticsearch-index-design"
+   }
+  ]
+ },
+ {
+  "slug": "c",
+  "descripcion": "Lenguaje compilado que permite controlar directamente la memoria. Se usa en sistemas operativos, firmware, bibliotecas de bajo nivel y software embebido.",
+  "lineas": [
+   "dev",
+   "infra"
+  ],
+  "oficial": "https://www.open-std.org/jtc1/sc22/wg14/",
+  "documentacion": "https://www.open-std.org/jtc1/sc22/wg14/www/docs/",
+  "aprender": [
+   {
+    "titulo": "Manual de referencia de GNU C",
+    "url": "https://www.gnu.org/software/gnu-c-manual/gnu-c-manual.html",
+    "gratis": true
+   },
+   {
+    "titulo": "Harvard CS50x: introducción a C",
+    "url": "https://cs50.harvard.edu/x/weeks/1/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Ejercicios de C en Exercism",
+    "url": "https://exercism.org/tracks/c"
+   }
+  ],
+  "certificaciones": [],
+  "ia": [
+   {
+    "tipo": "skill",
+    "nombre": "c-systems-programming",
+    "fuente": "https://github.com/thebushidocollective/han",
+    "instalar": "npx skills add thebushidocollective/han --skill c-systems-programming"
+   }
+  ]
+ },
+ {
+  "slug": "cplusplus",
+  "descripcion": "Lenguaje compilado que combina control de bajo nivel con abstracciones como clases y plantillas. Se usa en motores de juegos, sistemas embebidos y aplicaciones de alto rendimiento.",
+  "lineas": [
+   "dev"
+  ],
+  "oficial": "https://isocpp.org/",
+  "documentacion": "https://isocpp.org/std/the-standard",
+  "aprender": [
+   {
+    "titulo": "Microsoft Learn: introducción a C++",
+    "url": "https://learn.microsoft.com/es-es/cpp/cpp/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Compiler Explorer: compilar y comparar código en el navegador",
+    "url": "https://godbolt.org/"
+   }
+  ],
+  "certificaciones": [],
+  "ia": [
+   {
+    "tipo": "skill",
+    "nombre": "modern-cpp",
+    "fuente": "https://github.com/trailofbits/skills",
+    "instalar": "npx skills add trailofbits/skills --skill modern-cpp"
+   }
+  ]
+ },
+ {
+  "slug": "go",
+  "descripcion": "Lenguaje compilado con concurrencia integrada mediante goroutines y canales. Se usa para servicios de red, herramientas de línea de comandos y software de infraestructura.",
+  "lineas": [
+   "dev",
+   "infra",
+   "cloud"
+  ],
+  "oficial": "https://go.dev/",
+  "documentacion": "https://go.dev/doc/",
+  "aprender": [
+   {
+    "titulo": "A Tour of Go",
+    "url": "https://go.dev/tour/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Go Playground",
+    "url": "https://go.dev/play/"
+   }
+  ],
+  "certificaciones": [],
+  "ia": [
+   {
+    "tipo": "skill",
+    "nombre": "golang-testing",
+    "fuente": "https://github.com/samber/cc-skills-golang",
+    "instalar": "npx skills add samber/cc-skills-golang --skill golang-testing"
+   }
+  ]
+ },
+ {
+  "slug": "rust",
+  "descripcion": "Lenguaje compilado que verifica en tiempo de compilación muchas reglas de seguridad de memoria. Se usa en software de sistemas, servicios de alto rendimiento y herramientas.",
+  "lineas": [
+   "dev",
+   "infra"
+  ],
+  "oficial": "https://www.rust-lang.org/",
+  "documentacion": "https://doc.rust-lang.org/",
+  "aprender": [
+   {
+    "titulo": "The Rust Programming Language: libro oficial",
+    "url": "https://doc.rust-lang.org/book/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Rust Playground",
+    "url": "https://play.rust-lang.org/"
+   }
+  ],
+  "certificaciones": [],
+  "ia": [
+   {
+    "tipo": "skill",
+    "nombre": "rust-best-practices",
+    "fuente": "https://github.com/apollographql/skills",
+    "instalar": "npx skills add apollographql/skills --skill rust-best-practices"
+   }
+  ]
+ },
+ {
+  "slug": "ruby",
+  "descripcion": "Lenguaje dinámico y orientado a objetos. Se usa para scripts, automatización y aplicaciones web, a menudo con Ruby on Rails.",
+  "lineas": [
+   "dev",
+   "automate"
+  ],
+  "oficial": "https://www.ruby-lang.org/",
+  "documentacion": "https://docs.ruby-lang.org/",
+  "aprender": [
+   {
+    "titulo": "Ruby en veinte minutos",
+    "url": "https://www.ruby-lang.org/es/documentation/quickstart/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Try Ruby: consola y ejercicios en línea",
+    "url": "https://try.ruby-lang.org/"
+   }
+  ],
+  "certificaciones": [
+   {
+    "nombre": "Ruby Association Certified Ruby Programmer Silver",
+    "emisor": "Ruby Association",
+    "url": "https://www.ruby.or.jp/en/certification/examination/"
+   }
+  ],
+  "ia": [
+   {
+    "tipo": "skill",
+    "nombre": "ruby",
+    "fuente": "https://github.com/mindrally/skills",
+    "instalar": "npx skills add mindrally/skills --skill ruby"
+   }
+  ]
+ },
+ {
+  "slug": "kotlin",
+  "descripcion": "Lenguaje de tipado estático interoperable con Java. Se usa para Android, servicios en la JVM y proyectos que comparten código entre distintas plataformas.",
+  "lineas": [
+   "dev"
+  ],
+  "oficial": "https://kotlinlang.org/",
+  "documentacion": "https://kotlinlang.org/docs/home.html",
+  "aprender": [
+   {
+    "titulo": "Kotlin Tour",
+    "url": "https://kotlinlang.org/docs/kotlin-tour-welcome.html",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Kotlin Playground",
+    "url": "https://play.kotlinlang.org/"
+   }
+  ],
+  "certificaciones": [],
+  "ia": [
+   {
+    "tipo": "skill",
+    "nombre": "kotlin-tooling-java-to-kotlin",
+    "fuente": "https://github.com/kotlin/kotlin-agent-skills",
+    "instalar": "npx skills add kotlin/kotlin-agent-skills --skill kotlin-tooling-java-to-kotlin"
+   }
+  ]
+ },
+ {
+  "slug": "swift",
+  "descripcion": "Lenguaje compilado de código abierto que se usa para desarrollar aplicaciones de Apple, herramientas de línea de comandos y servicios de backend.",
+  "lineas": [
+   "dev"
+  ],
+  "oficial": "https://www.swift.org/",
+  "documentacion": "https://www.swift.org/documentation/",
+  "aprender": [
+   {
+    "titulo": "The Swift Programming Language: recorrido introductorio",
+    "url": "https://docs.swift.org/swift-book/documentation/the-swift-programming-language/guidedtour/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "SwiftFiddle: ejecutar Swift en el navegador",
+    "url": "https://swiftfiddle.com/"
+   }
+  ],
+  "certificaciones": [],
+  "ia": [
+   {
+    "tipo": "skill",
+    "nombre": "swift-concurrency",
+    "fuente": "https://github.com/avdlee/swift-concurrency-agent-skill",
+    "instalar": "npx skills add avdlee/swift-concurrency-agent-skill --skill swift-concurrency"
+   }
+  ]
+ },
+ {
+  "slug": "dart",
+  "descripcion": "Lenguaje de Google con tipado estático y control de valores nulos. Es la base de Flutter y puede compilarse para plataformas nativas y web.",
+  "lineas": [
+   "dev"
+  ],
+  "oficial": "https://dart.dev/",
+  "documentacion": "https://dart.dev/guides",
+  "aprender": [
+   {
+    "titulo": "Tutorial oficial de Dart",
+    "url": "https://dart.dev/tutorials",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "DartPad: editor y ejecución en el navegador",
+    "url": "https://dartpad.dev/"
+   }
+  ],
+  "certificaciones": [],
+  "ia": [
+   {
+    "tipo": "skill",
+    "nombre": "dart-use-ffigen",
+    "fuente": "https://github.com/dart-lang/skills",
+    "instalar": "npx skills add dart-lang/skills --skill dart-use-ffigen"
+   }
+  ]
+ },
+ {
+  "slug": "html5",
+  "descripcion": "Lenguaje de marcado que define la estructura y el significado del contenido web. Permite representar encabezados, enlaces, formularios y contenido multimedia.",
+  "lineas": [
+   "dev"
+  ],
+  "oficial": "https://html.spec.whatwg.org/",
+  "documentacion": "https://html.spec.whatwg.org/",
+  "aprender": [
+   {
+    "titulo": "MDN: estructurar contenido con HTML",
+    "url": "https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/Structuring_content",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Editor web de MDN",
+    "url": "https://developer.mozilla.org/en-US/play"
+   }
+  ],
+  "certificaciones": [],
+  "ia": [
+   {
+    "tipo": "skill",
+    "nombre": "html5-semantic-elements",
+    "fuente": "https://github.com/thedaviddias/front-end-checklist",
+    "instalar": "npx skills add thedaviddias/front-end-checklist --skill html5-semantic-elements"
+   }
+  ]
+ },
+ {
+  "slug": "css",
+  "descripcion": "Lenguaje de hojas de estilo que define la presentación de documentos web. Controla colores, tipografía, diseño adaptable y animaciones.",
+  "lineas": [
+   "dev"
+  ],
+  "oficial": "https://www.w3.org/Style/CSS/",
+  "documentacion": "https://www.w3.org/Style/CSS/current-work",
+  "aprender": [
+   {
+    "titulo": "Google web.dev: Aprende CSS",
+    "url": "https://web.dev/learn/css?hl=es",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Flexbox Froggy: práctica de diseño con Flexbox",
+    "url": "https://flexboxfroggy.com/"
+   }
+  ],
+  "certificaciones": [],
+  "ia": [
+   {
+    "tipo": "skill",
+    "nombre": "good-css",
+    "fuente": "https://github.com/vojtaholik/good-css",
+    "instalar": "npx skills add vojtaholik/good-css --skill good-css"
+   }
+  ]
+ },
+ {
+  "slug": "astro",
+  "descripcion": "Framework web orientado a sitios de contenido. Genera HTML en servidor o durante la compilación y permite añadir interactividad solo donde hace falta.",
+  "lineas": [
+   "dev"
+  ],
+  "oficial": "https://astro.build/",
+  "documentacion": "https://docs.astro.build/",
+  "aprender": [
+   {
+    "titulo": "Tutorial de Astro: construir un blog",
+    "url": "https://docs.astro.build/en/tutorial/0-introduction/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Astro en StackBlitz",
+    "url": "https://astro.new/"
+   }
+  ],
+  "certificaciones": [],
+  "ia": [
+   {
+    "tipo": "skill",
+    "nombre": "astro-framework",
+    "fuente": "https://github.com/delineas/astro-framework-agents",
+    "instalar": "npx skills add delineas/astro-framework-agents --skill astro-framework"
+   }
+  ]
+ },
+ {
+  "slug": "vuedotjs",
+  "descripcion": "Framework de JavaScript para interfaces reactivas y basadas en componentes. Se puede usar tanto para añadir interactividad a una página como para construir una aplicación completa.",
+  "lineas": [
+   "dev"
+  ],
+  "oficial": "https://vuejs.org/",
+  "documentacion": "https://vuejs.org/guide/",
+  "aprender": [
+   {
+    "titulo": "Tutorial interactivo oficial de Vue",
+    "url": "https://vuejs.org/tutorial/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Vue SFC Playground",
+    "url": "https://play.vuejs.org/"
+   }
+  ],
+  "certificaciones": [],
+  "ia": [
+   {
+    "tipo": "skill",
+    "nombre": "vue-best-practices",
+    "fuente": "https://github.com/vuejs-ai/skills",
+    "instalar": "npx skills add vuejs-ai/skills --skill vue-best-practices"
+   }
+  ]
+ },
+ {
+  "slug": "nuxt",
+  "descripcion": "Framework web basado en Vue que integra rutas por archivos, renderizado en servidor y generación estática. También permite incorporar API en el mismo proyecto.",
+  "lineas": [
+   "dev"
+  ],
+  "oficial": "https://nuxt.com/",
+  "documentacion": "https://nuxt.com/docs/4.x",
+  "aprender": [
+   {
+    "titulo": "Guía oficial de introducción a Nuxt",
+    "url": "https://nuxt.com/docs/4.x/getting-started/introduction",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Plantillas interactivas de Nuxt",
+    "url": "https://nuxt.new/"
+   }
+  ],
+  "certificaciones": [],
+  "ia": [
+   {
+    "tipo": "skill",
+    "nombre": "nuxtjs-vue-typescript",
+    "fuente": "https://github.com/mindrally/skills",
+    "instalar": "npx skills add mindrally/skills --skill nuxtjs-vue-typescript"
+   }
+  ]
+ },
+ {
+  "slug": "svelte",
+  "descripcion": "Framework de interfaces web que compila componentes a JavaScript. Con SvelteKit también se usa para crear aplicaciones con rutas y renderizado en servidor.",
+  "lineas": [
+   "dev"
+  ],
+  "oficial": "https://svelte.dev/",
+  "documentacion": "https://svelte.dev/docs/svelte/overview",
+  "aprender": [
+   {
+    "titulo": "Tutorial oficial de Svelte",
+    "url": "https://svelte.dev/tutorial/svelte/welcome-to-svelte",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Svelte Playground",
+    "url": "https://svelte.dev/playground"
+   }
+  ],
+  "certificaciones": [],
+  "ia": [
+   {
+    "tipo": "skill",
+    "nombre": "svelte5-best-practices",
+    "fuente": "https://github.com/ejirocodes/agent-skills",
+    "instalar": "npx skills add ejirocodes/agent-skills --skill svelte5-best-practices"
+   }
+  ]
+ },
+ {
+  "slug": "nestjs",
+  "descripcion": "Framework de backend para Node.js orientado a TypeScript. Organiza las aplicaciones con módulos e inyección de dependencias y se usa para API y servicios.",
+  "lineas": [
+   "dev"
+  ],
+  "oficial": "https://nestjs.com/",
+  "documentacion": "https://docs.nestjs.com/",
+  "aprender": [
+   {
+    "titulo": "NestJS: primeros pasos",
+    "url": "https://docs.nestjs.com/first-steps",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Proyecto inicial de NestJS para ejecutar en local",
+    "url": "https://github.com/nestjs/typescript-starter"
+   }
+  ],
+  "certificaciones": [],
+  "ia": [
+   {
+    "tipo": "skill",
+    "nombre": "nestjs-feature",
+    "fuente": "https://github.com/nestjs/agent-skills",
+    "instalar": "npx skills add nestjs/agent-skills --skill nestjs-feature"
+   }
+  ]
+ },
+ {
+  "slug": "express",
+  "descripcion": "Framework ligero de Node.js para servidores HTTP. Facilita definir rutas y encadenar middleware al construir sitios y API.",
+  "lineas": [
+   "dev"
+  ],
+  "oficial": "https://expressjs.com/",
+  "documentacion": "https://expressjs.com/en/5x/api.html",
+  "aprender": [
+   {
+    "titulo": "Guía oficial de enrutamiento de Express",
+    "url": "https://expressjs.com/en/guide/routing.html",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Servidor de ejemplo para ejecutar en local",
+    "url": "https://expressjs.com/en/starter/hello-world.html"
+   }
+  ],
+  "certificaciones": [],
+  "ia": [
+   {
+    "tipo": "skill",
+    "nombre": "nodejs-express-server",
+    "fuente": "https://github.com/aj-geddes/useful-ai-prompts",
+    "instalar": "npx skills add aj-geddes/useful-ai-prompts --skill nodejs-express-server"
+   }
+  ]
+ },
+ {
+  "slug": "laravel",
+  "descripcion": "Framework web de PHP que reúne rutas, plantillas, un ORM y colas de trabajo. Se usa para desarrollar aplicaciones web y API.",
+  "lineas": [
+   "dev"
+  ],
+  "oficial": "https://laravel.com/",
+  "documentacion": "https://laravel.com/docs",
+  "aprender": [
+   {
+    "titulo": "Guía oficial: crear el primer proyecto Laravel",
+    "url": "https://laravel.com/docs/installation",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Laravel Sail: entorno local basado en Docker",
+    "url": "https://laravel.com/docs/sail"
+   }
+  ],
+  "certificaciones": [],
+  "ia": [
+   {
+    "tipo": "skill",
+    "nombre": "laravel-best-practices",
+    "fuente": "https://github.com/laravel/boost",
+    "instalar": "npx skills add laravel/boost --skill laravel-best-practices"
+   }
+  ]
+ },
+ {
+  "slug": "dotnet",
+  "descripcion": "Plataforma de Microsoft que combina un entorno de ejecución, bibliotecas y herramientas para lenguajes como C#. Se usa en aplicaciones web, de escritorio, móviles y servicios.",
+  "lineas": [
+   "dev",
+   "cloud"
+  ],
+  "oficial": "https://dotnet.microsoft.com/",
+  "documentacion": "https://learn.microsoft.com/es-es/dotnet/",
+  "aprender": [
+   {
+    "titulo": "Microsoft Learn: formación en .NET",
+    "url": "https://learn.microsoft.com/es-es/training/dotnet/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": ".NET Fiddle: ejecutar código .NET en el navegador",
+    "url": "https://dotnetfiddle.net/"
+   }
+  ],
+  "certificaciones": [],
+  "ia": [
+   {
+    "tipo": "skill",
+    "nombre": "dotnet-webapi",
+    "fuente": "https://github.com/dotnet/skills",
+    "instalar": "npx skills add dotnet/skills --skill dotnet-webapi"
+   }
+  ]
+ },
+ {
+  "slug": "tailwindcss",
+  "descripcion": "Framework CSS basado en clases utilitarias que se combinan directamente en el marcado. Permite definir diseños, estados interactivos y estilos adaptables.",
+  "lineas": [
+   "dev"
+  ],
+  "oficial": "https://tailwindcss.com/",
+  "documentacion": "https://tailwindcss.com/docs/",
+  "aprender": [
+   {
+    "titulo": "Tailwind CSS: cómo usar clases utilitarias",
+    "url": "https://tailwindcss.com/docs/styling-with-utility-classes",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Tailwind Play",
+    "url": "https://play.tailwindcss.com/"
+   }
+  ],
+  "certificaciones": [],
+  "ia": [
+   {
+    "tipo": "skill",
+    "nombre": "tailwind-design-system",
+    "fuente": "https://github.com/wshobson/agents",
+    "instalar": "npx skills add wshobson/agents --skill tailwind-design-system"
+   }
+  ]
+ },
+ {
+  "slug": "reactquery",
+  "descripcion": "Adaptación de TanStack Query para React. Gestiona consultas, caché, actualizaciones y reintentos al sincronizar la interfaz con datos de un servidor.",
+  "lineas": [
+   "dev"
+  ],
+  "oficial": "https://tanstack.com/query/latest",
+  "documentacion": "https://tanstack.com/query/latest/docs/framework/react/overview",
+  "aprender": [
+   {
+    "titulo": "TanStack Query para React: inicio rápido",
+    "url": "https://tanstack.com/query/latest/docs/framework/react/quick-start",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Ejemplo interactivo de React Query en StackBlitz",
+    "url": "https://tanstack.com/query/latest/docs/framework/react/examples/simple"
+   }
+  ],
+  "certificaciones": [],
+  "ia": [
+   {
+    "tipo": "skill",
+    "nombre": "tanstack-query",
+    "fuente": "https://github.com/tanstack-skills/tanstack-skills",
+    "instalar": "npx skills add tanstack-skills/tanstack-skills --skill tanstack-query"
+   }
+  ]
+ },
+ {
+  "slug": "pydantic",
+  "descripcion": "Biblioteca de Python que usa anotaciones de tipos para validar y convertir datos. Se emplea para definir modelos de entrada, configuraciones y estructuras de API.",
+  "lineas": [
+   "dev"
+  ],
+  "oficial": "https://github.com/pydantic/pydantic",
+  "documentacion": "https://docs.pydantic.dev/latest/",
+  "aprender": [
+   {
+    "titulo": "Pydantic: modelos y validación",
+    "url": "https://docs.pydantic.dev/latest/concepts/models/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Probar modelos de validación con ejemplos en Python local",
+    "url": "https://docs.pydantic.dev/latest/concepts/models/"
+   }
+  ],
+  "certificaciones": [],
+  "ia": [
+   {
+    "tipo": "skill",
+    "nombre": "pydantic",
+    "fuente": "https://github.com/pydantic/skills",
+    "instalar": "npx skills add pydantic/skills --skill pydantic"
+   }
+  ]
+ },
+ {
+  "slug": "zod",
+  "descripcion": "Biblioteca de validación para JavaScript y TypeScript. Define esquemas para comprobar datos en tiempo de ejecución e inferir sus tipos en TypeScript.",
+  "lineas": [
+   "dev"
+  ],
+  "oficial": "https://zod.dev/",
+  "documentacion": "https://zod.dev/api",
+  "aprender": [
+   {
+    "titulo": "Introducción oficial a Zod",
+    "url": "https://zod.dev/basics",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Ejecutar y adaptar los casos de prueba de Zod en local",
+    "url": "https://github.com/colinhacks/zod/tree/main/packages/zod/src/v4/classic/tests"
+   }
+  ],
+  "certificaciones": [],
+  "ia": [
+   {
+    "tipo": "skill",
+    "nombre": "zod-validation-utilities",
+    "fuente": "https://github.com/giuseppe-trisciuoglio/developer-kit",
+    "instalar": "npx skills add giuseppe-trisciuoglio/developer-kit --skill zod-validation-utilities"
+   }
+  ]
+ },
+ {
+  "slug": "prisma",
+  "descripcion": "ORM para Node.js y TypeScript que genera un cliente tipado a partir de un esquema. Facilita consultar datos y gestionar cambios en bases relacionales.",
+  "lineas": [
+   "dev",
+   "automate"
+  ],
+  "oficial": "https://www.prisma.io/orm",
+  "documentacion": "https://www.prisma.io/docs/orm",
+  "aprender": [
+   {
+    "titulo": "Inicio rápido de Prisma ORM con Prisma Postgres",
+    "url": "https://www.prisma.io/docs/getting-started/prisma-orm",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Ejemplos oficiales de Prisma para ejecutar en local",
+    "url": "https://github.com/prisma/prisma-examples"
+   }
+  ],
+  "certificaciones": [],
+  "ia": [
+   {
+    "tipo": "skill",
+    "nombre": "prisma-client-api",
+    "fuente": "https://github.com/prisma/skills",
+    "instalar": "npx skills add prisma/skills --skill prisma-client-api"
+   }
+  ]
+ },
+ {
+  "slug": "celery",
+  "descripcion": "Cola distribuida de tareas para Python. Usa un intermediario de mensajes para delegar trabajo a procesos en segundo plano y permite programar ejecuciones periódicas.",
+  "lineas": [
+   "dev",
+   "automate"
+  ],
+  "oficial": "https://docs.celeryq.dev/",
+  "documentacion": "https://docs.celeryq.dev/en/stable/",
+  "aprender": [
+   {
+    "titulo": "Primeros pasos con Celery",
+    "url": "https://docs.celeryq.dev/en/stable/getting-started/first-steps-with-celery.html",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Worker local con Redis como intermediario",
+    "url": "https://docs.celeryq.dev/en/stable/getting-started/backends-and-brokers/redis.html"
+   }
+  ],
+  "certificaciones": [],
+  "ia": [
+   {
+    "tipo": "skill",
+    "nombre": "django-celery",
+    "fuente": "https://github.com/affaan-m/ecc",
+    "instalar": "npx skills add affaan-m/ecc --skill django-celery"
+   }
+  ]
+ },
+ {
+  "slug": "sqlite",
+  "descripcion": "Motor de base de datos relacional que se integra en la aplicación y guarda la base en un archivo, sin un servidor separado. Se usa en dispositivos, herramientas y pruebas locales.",
+  "lineas": [
+   "dev"
+  ],
+  "oficial": "https://sqlite.org/",
+  "documentacion": "https://sqlite.org/docs.html",
+  "aprender": [
+   {
+    "titulo": "Inicio rápido de SQLite",
+    "url": "https://sqlite.org/quickstart.html",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Consola SQLite oficial en el navegador",
+    "url": "https://sqlite.org/fiddle/"
+   }
+  ],
+  "certificaciones": [],
+  "ia": [
+   {
+    "tipo": "skill",
+    "nombre": "sqlite-best-practices",
+    "fuente": "https://github.com/erayack/sqlite-best-practices",
+    "instalar": "npx skills add erayack/sqlite-best-practices --skill sqlite-best-practices"
+   }
+  ]
+ },
+ {
+  "slug": "mariadb",
+  "descripcion": "Motor de base de datos relacional de código abierto que nació de MySQL. Se usa para aplicaciones transaccionales y admite distintos motores de almacenamiento.",
+  "lineas": [
+   "dev",
+   "infra"
+  ],
+  "oficial": "https://mariadb.org/",
+  "documentacion": "https://mariadb.com/docs/",
+  "aprender": [
+   {
+    "titulo": "MariaDB: guía básica de SQL",
+    "url": "https://mariadb.com/kb/en/basic-sql-statements/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Imagen oficial de MariaDB para Docker",
+    "url": "https://hub.docker.com/_/mariadb"
+   }
+  ],
+  "certificaciones": [],
+  "ia": [
+   {
+    "tipo": "skill",
+    "nombre": "mariadb-query-optimization",
+    "fuente": "https://github.com/mariadb/skills",
+    "instalar": "npx skills add mariadb/skills --skill mariadb-query-optimization"
+   }
+  ]
+ },
+ {
+  "slug": "supabase",
+  "descripcion": "Plataforma de backend basada en PostgreSQL que ofrece autenticación, almacenamiento de archivos, API y actualizaciones en tiempo real. Se usa para crear aplicaciones con servicios gestionados.",
+  "lineas": [
+   "dev",
+   "cloud"
+  ],
+  "oficial": "https://supabase.com/",
+  "documentacion": "https://supabase.com/docs",
+  "aprender": [
+   {
+    "titulo": "Supabase: primeros pasos",
+    "url": "https://supabase.com/docs/guides/getting-started",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Supabase local con CLI y Docker",
+    "url": "https://supabase.com/docs/guides/local-development"
+   }
+  ],
+  "certificaciones": [],
+  "ia": [
+   {
+    "tipo": "skill",
+    "nombre": "supabase",
+    "fuente": "https://github.com/supabase/agent-skills",
+    "instalar": "npx skills add supabase/agent-skills --skill supabase"
+   }
+  ]
+ },
+ {
+  "slug": "opensearch",
+  "descripcion": "Motor distribuido de búsqueda y análisis de código abierto. Indexa documentos y se usa con OpenSearch Dashboards para explorar datos como registros y métricas.",
+  "lineas": [
+   "dev",
+   "infra",
+   "cloud"
+  ],
+  "oficial": "https://opensearch.org/",
+  "documentacion": "https://docs.opensearch.org/latest/",
+  "aprender": [
+   {
+    "titulo": "Introducción a OpenSearch",
+    "url": "https://docs.opensearch.org/latest/getting-started/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "OpenSearch y Dashboards en Docker",
+    "url": "https://docs.opensearch.org/latest/install-and-configure/install-opensearch/docker/"
+   }
+  ],
+  "certificaciones": [],
+  "ia": [
+   {
+    "tipo": "skill",
+    "nombre": "opensearch-skills",
+    "fuente": "https://github.com/opensearch-project/opensearch-agent-skills",
+    "instalar": "npx skills add opensearch-project/opensearch-agent-skills --skill opensearch-skills"
+   },
+   {
+    "tipo": "mcp",
+    "nombre": "OpenSearch MCP Server",
+    "fuente": "https://github.com/opensearch-project/opensearch-mcp-server-py",
+    "instalar": "pip install opensearch-mcp-server-py"
+   }
+  ]
+ },
+ {
+  "slug": "gunicorn",
+  "descripcion": "Servidor HTTP para aplicaciones Python que sigue la interfaz WSGI. Usa varios procesos trabajadores para atender peticiones, normalmente detrás de un proxy inverso.",
+  "lineas": [
+   "dev",
+   "infra"
+  ],
+  "oficial": "https://gunicorn.org/",
+  "documentacion": "https://gunicorn.org/reference/settings/",
+  "aprender": [
+   {
+    "titulo": "Guía oficial de ejecución de Gunicorn",
+    "url": "https://gunicorn.org/run/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Aplicaciones WSGI de ejemplo para practicar en local",
+    "url": "https://github.com/benoitc/gunicorn/tree/master/examples"
+   }
+  ],
+  "certificaciones": [],
+  "ia": []
+ },
+ {
+  "slug": "threedotjs",
+  "descripcion": "Biblioteca de JavaScript que simplifica el renderizado 3D en el navegador. Se usa para visualizaciones, escenas interactivas y juegos web.",
+  "lineas": [
+   "dev"
+  ],
+  "oficial": "https://threejs.org/",
+  "documentacion": "https://threejs.org/docs/",
+  "aprender": [
+   {
+    "titulo": "Three.js: crear una primera escena",
+    "url": "https://threejs.org/manual/#en/fundamentals",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Editor 3D oficial de Three.js",
+    "url": "https://threejs.org/editor/"
+   },
+   {
+    "titulo": "Galería de ejemplos interactivos",
+    "url": "https://threejs.org/examples/"
+   }
+  ],
+  "certificaciones": [],
+  "ia": [
+   {
+    "tipo": "skill",
+    "nombre": "threejs-fundamentals",
+    "fuente": "https://github.com/cloudai-x/threejs-skills",
+    "instalar": "npx skills add cloudai-x/threejs-skills --skill threejs-fundamentals"
+   }
+  ]
+ },
+ {
+  "slug": "gsap",
+  "descripcion": "Biblioteca de JavaScript para animar elementos web y propiedades de objetos. Permite coordinar secuencias con líneas de tiempo y vincular animaciones al desplazamiento.",
+  "lineas": [
+   "dev"
+  ],
+  "oficial": "https://gsap.com/",
+  "documentacion": "https://gsap.com/docs/v3/",
+  "aprender": [
+   {
+    "titulo": "Guía oficial: primeros pasos con GSAP",
+    "url": "https://gsap.com/resources/get-started/",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "Galería oficial de demostraciones de GSAP",
+    "url": "https://demos.gsap.com/"
+   }
+  ],
+  "certificaciones": [],
+  "ia": [
+   {
+    "tipo": "skill",
+    "nombre": "gsap-core",
+    "fuente": "https://github.com/greensock/gsap-skills",
+    "instalar": "npx skills add greensock/gsap-skills --skill gsap-core"
+   }
+  ]
+ },
+ {
+  "slug": "pgvector",
+  "descripcion": "Extensión de PostgreSQL para guardar vectores y buscar por similitud. Se usa en recuperación semántica y recomendaciones sin mover los datos a otro motor.",
+  "lineas": [
+   "dev",
+   "automate",
+   "infra"
+  ],
+  "oficial": "https://github.com/pgvector/pgvector",
+  "documentacion": "https://github.com/pgvector/pgvector",
+  "aprender": [
+   {
+    "titulo": "Guía oficial: uso e índices vectoriales",
+    "url": "https://github.com/pgvector/pgvector#usage",
+    "gratis": true
+   }
+  ],
+  "simular": [
+   {
+    "titulo": "PostgreSQL con pgvector en Docker",
+    "url": "https://hub.docker.com/r/pgvector/pgvector"
+   }
+  ],
+  "certificaciones": [],
+  "ia": [
+   {
+    "tipo": "skill",
+    "nombre": "pgvector-search",
+    "fuente": "https://github.com/yonatangross/orchestkit",
+    "instalar": "npx skills add yonatangross/orchestkit --skill pgvector-search"
+   }
+  ]
+ }
+]

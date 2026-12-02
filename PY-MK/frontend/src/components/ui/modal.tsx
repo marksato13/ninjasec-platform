@@ -5,7 +5,12 @@ import type { KeyboardEvent, ReactNode } from "react";
 
 type ModalProps = {
   isOpen: boolean;
-  title?: string;
+  title?: ReactNode;
+  focusTitle?: boolean;
+  // Dónde devolver el foco al cerrar si el origen ya no lo admite. Debe ser estable
+  // (useCallback): una función nueva en cada render repetiría el efecto de foco.
+  getReturnFocus?: () => HTMLElement | null;
+  backdropClassName?: string;
   onClose: () => void;
   children: ReactNode;
   footer?: ReactNode;
@@ -23,8 +28,9 @@ export function Modal({ isOpen, ...props }: ModalProps) {
  * se abren sobre un modal. El teclado se atiende dentro del modal y no en el
  * documento, para que Escape en una confirmación no cierre también lo de debajo.
  */
-function ModalAbierto({ title, onClose, children, footer }: Omit<ModalProps, "isOpen">) {
+function ModalAbierto({ title, focusTitle, getReturnFocus, backdropClassName, onClose, children, footer }: Omit<ModalProps, "isOpen">) {
   const tituloId = useId();
+  const titulo = useRef<HTMLHeadingElement>(null);
   const dialogo = useRef<HTMLDivElement>(null);
   const pulsadoEnFondo = useRef(false);
   // Se guarda al montar, antes de que un campo con autoFocus se lleve el foco.
@@ -32,13 +38,17 @@ function ModalAbierto({ title, onClose, children, footer }: Omit<ModalProps, "is
 
   useEffect(() => {
     const nodo = dialogo.current;
-    if (nodo && !nodo.contains(document.activeElement)) nodo.focus({ preventScroll: true });
+    if (nodo && !nodo.contains(document.activeElement)) {
+      ((focusTitle && titulo.current) || nodo).focus({ preventScroll: true });
+    }
     return () => {
       const activo = document.activeElement;
       const focoPerdido = !activo || activo === document.body || nodo?.contains(activo);
-      if (focoPerdido && origen instanceof HTMLElement && origen.isConnected) origen.focus({ preventScroll: true });
+      const preferido = getReturnFocus?.();
+      const destino = preferido?.isConnected ? preferido : origen;
+      if (focoPerdido && destino instanceof HTMLElement && destino.isConnected) destino.focus({ preventScroll: true });
     };
-  }, [origen]);
+  }, [focusTitle, origen, getReturnFocus]);
 
   // Al guardar, el botón se deshabilita y el foco cae en el body: ahí no llega el
   // onKeyDown del modal. Con una confirmación abierta el foco está en ella, no en el body.
@@ -72,7 +82,7 @@ function ModalAbierto({ title, onClose, children, footer }: Omit<ModalProps, "is
 
   return (
     <div
-      className="modal-backdrop"
+      className={backdropClassName ? `modal-backdrop ${backdropClassName}` : "modal-backdrop"}
       role="presentation"
       onKeyDown={alPulsarTecla}
       // Arrastrar desde un campo hasta el fondo, al seleccionar texto, no cierra.
@@ -94,7 +104,7 @@ function ModalAbierto({ title, onClose, children, footer }: Omit<ModalProps, "is
       >
         <div className="modal-header">
           <div>
-            {title ? <h3 id={tituloId}>{title}</h3> : null}
+            {title ? <h3 id={tituloId} ref={titulo} tabIndex={focusTitle ? -1 : undefined}>{title}</h3> : null}
           </div>
           <button className="button button-ghost button-icon" type="button" onClick={onClose} aria-label="Cerrar">
             <svg viewBox="0 0 24 24" className="icon" aria-hidden="true">
