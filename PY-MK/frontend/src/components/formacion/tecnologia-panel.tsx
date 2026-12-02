@@ -104,7 +104,7 @@ function AiResources({ entries }: { entries?: FichaTecnologia["ia"] }) {
 }
 
 function RelatedPlans({ brand, sheet }: { brand: Marca; sheet?: FichaTecnologia }) {
-  const plans = useQuery({ queryKey: QK.studyPlans(), queryFn: getPlanes });
+  const plans = useQuery({ queryKey: QK.studyPlans(), queryFn: () => getPlanes() });
   const terms = [brand.nombre, ...(brand.aliases ?? []), ...(sheet?.certificaciones.map((cert) => cert.emisor) ?? [])]
     .map(normalizarMarca)
     .filter(Boolean);

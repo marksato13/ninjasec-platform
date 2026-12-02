@@ -89,6 +89,9 @@ export const QK = {
 
   // Formacion
   studyPlans:      ()                          => ["study", "plans"]           as const,
+  studyPlansByLine: (line: string)             => ["study", "plans", line]     as const,
+  studyPlan:       (id: number | undefined)    => ["study", "plan", id]        as const,
+  studyRepositoryAccess: ()                    => ["study", "repository-access"] as const,
   studyMe:         ()                          => ["study", "me"]              as const,
   studyMine:       (id: number)                => ["study", "me", id]          as const,
   studyTeam:       ()                          => ["study", "team"]            as const,
