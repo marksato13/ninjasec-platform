@@ -127,6 +127,7 @@ export const QK = {
   areas:           ()                          => ["areas"]                      as const,
   projectTypes:    ()                          => ["project-types"]              as const,
   products:        ()                          => ["products"]                   as const,
+  productsManagement: ()                       => ["products", "manage"]         as const,
   architectureModels: ()                       => ["architecture-models"]         as const,
 
   // Risks
@@ -185,6 +186,7 @@ export const QK = {
   deploymentsAll: () => ["deployments"] as const,
   studyAll: () => ["study"] as const,
   myTasks: () => ["portal-my-tasks"] as const,
+  portalProjectTasks: (id: number) => ["portal-project-tasks", id, getStoredUser()?.id ?? null] as const,
   lastExports: () => ["last-exports"] as const,
   userCertificationsAll: () => ["user-certifications", "all"] as const,
 } as const;

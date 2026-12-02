@@ -47,7 +47,7 @@
 
 | # | Pendiente | Prioridad | Detalle |
 |---|-----------|-----------|---------|
-| 18-P-01 | **WebSocket en lugar de polling** | 🟡 Media | Hoy 60 s de latencia y una consulta completa por cliente conectado. Heredado de `02-P-05` |
+| ~~18-P-01~~ | ~~**WebSocket en lugar de polling**~~ | — | ✅ **Resuelto 2026-12-02**: `alerts-widget.tsx` consulta cada 60 s solo como respaldo. `use-alerts-socket.ts` actualiza la caché de React Query desde la primera lista válida y reintenta con espera creciente de 1 a 30 s. Al salir de la página o desmontar la campana, cierra el socket y cancela sus temporizadores. Ver evidencia abajo. |
 | ~~18-P-02~~ | ~~**Umbrales configurables por organización**~~ | — | ✅ **Resuelto 2026-08-09**: el motor lee `organization_alert_thresholds` mediante `get_alert_thresholds()`. Si no hay fila para la organización, usa defaults `overdue_days = 7` y `no_review_days = 30`. Validado con `tests/test_alert_thresholds.py`: defaults, update por admin, 403 para colaborador, validación positiva, aplicación sin reinicio y aislamiento multi-tenant |
 | 18-P-03 | Alerta de certificación por vencer | 🟡 Media | `user_certifications.expires_at` existe y nadie lo vigila (conecta con `17-P-05`) |
 | ~~18-P-04~~ | ~~**Alerta de dispositivo crítico caído**~~ | — | ✅ **Resuelto 2026-08-09**: nuevo helper derivado `_critical_device_offline_alerts()` (mismo patrón sin tabla `alerts` que el resto del motor) — dispositivos con `criticality == "critical"` y `status == "offline"` aparecen en `GET /alerts/active` con `severity: "critical"` en la siguiente lectura, sin esperar `/alerts/refresh`. No se toca `_INACTIVE_DEVICE` ni el mecanismo de refresh en batch. Validado con `tests/test_critical_device_alerts.py`: dispositivo crítico offline dispara la alerta, no crítico offline no la dispara, crítico pero online tampoco |
@@ -62,6 +62,15 @@
 La decisión de **no persistir alertas** es acertada y hay que preservarla: elimina las alertas zombi y la necesidad de un flujo de "cerrar alerta". El costo es que no existe histórico — no se puede responder "¿cuántas alertas críticas tuvimos en julio?".
 
 Si se necesita esa métrica, la vía correcta es una tabla `alert_snapshots` que guarde el conteo diario por tipo y severidad, **sin** convertir las alertas en entidades gestionables.
+
+---
+
+## ✅ Campana de alertas por WebSocket — 2026-12-02
+
+- **TypeScript:** `node node_modules/typescript/bin/tsc --noEmit -p .` → salida vacía, código 0.
+- **ESLint:** `node node_modules/eslint/bin/eslint.js src/components/dashboard/alerts-widget.tsx src/lib/hooks/use-alerts-socket.ts --max-warnings=0` → salida vacía, código 0.
+- **Simulación local en Node:** WebSocket y temporizadores simulados con un `QueryClient` real. Comprobó la configuración del respaldo antes del primer mensaje y después de una caída, que una respuesta HTTP en vuelo no sobrescribe el dato recibido, la reconexión de 1 a 30 s y la limpieza al salir o desmontar.
+- **Integración con servidor real:** no se ejecutó; la verificación de comportamiento usó la simulación local.
 
 ---
 

@@ -7,10 +7,10 @@
 
 | ID | Requisito | Estado | Evidencia esperada |
 |---|---|---|---|
-| `33-P-01` | Inventario y CI base | ✅ ~~Configurado y verificado~~ Cerrado | `.github/workflows/ci.yml`; PR verde `32688994382` ejecuta backend y frontend |
-| `33-P-02` | Calidad y determinismo | ✅ ~~Configurado y verificado~~ Cerrado | Python 3.12, Node 20, `requirements.txt` fijado y `npm ci`; PR verde `32688994382` |
-| `33-P-03` | Gate de secretos | ✅ ~~Configurado y verificado~~ Cerrado | Gitleaks bloqueante y proceso de falsos positivos en `ESTRATEGIA/01-CI-Y-CONTROLES-DE-PR.md`; PR verde `32688994382` |
-| `33-P-04` | SAST y supply chain | ✅ ~~Configurado y verificado~~ Cerrado | Semgrep CE y Trivy bloqueantes para HIGH/CRITICAL; PR verde `32688994382` |
+| ~~33-P-01~~ | ~~Inventario y CI base~~ | ✅ **Cerrado** | `.github/workflows/ci.yml:3-7,39-88` ejecuta `pytest` y el build de frontend en PR. Commit `f00c35f`; PR verde documentada `32688994382`. |
+| ~~33-P-02~~ | ~~Calidad y determinismo~~ | ✅ **Cerrado** | Python 3.12 y **Node 24 LTS** (antes Node 20, cambio `df5b9ba`); dependencias directas fijadas en `PY-MK/backend/requirements.txt:1-21` (`dfcd79a`), `npm ci` con `package-lock.json`, lint, tests y build en `.github/workflows/ci.yml:39-88`. PR verde histórica `32688994382`. |
+| ~~33-P-03~~ | ~~Gate de secretos~~ | ✅ **Cerrado** | Gitleaks bloqueante en `.github/workflows/security.yml:12-24`, llamado desde `.github/workflows/ci.yml:253-255`. Política de falsos positivos y revisión de exclusiones en `DOCUMENTOS/ESTRATEGIA/01-CI-Y-CONTROLES-DE-PR.md:46,83-85,124`. Commit `f00c35f`; PR verde documentada `32688994382`. |
+| ~~33-P-04~~ | ~~SAST y supply chain~~ | ✅ **Cerrado** | Semgrep CE falla ante hallazgos de las reglas locales y Trivy bloquea `HIGH,CRITICAL` (`.github/workflows/security.yml:26-59`). Commit `f00c35f`; PR verde documentada `32688994382`. |
 | `33-P-05` | Gestion de dependencias | 🟡 Configurado | `.github/dependabot.yml`; falta primer PR revisable |
 | `33-P-06` | Version y staging | 🟡 Staging privado validado parcialmente | SHA `714a2b265d7a9e95f45dbc40f5f67177637a32fb`; Caddy, frontend, backend y PostgreSQL sanos; falta validar rollback sin reconstruir otra rama |
 | `33-P-07` | Produccion protegida | Pendiente | Entorno GitHub, aprobacion, deploy runner y health check |
