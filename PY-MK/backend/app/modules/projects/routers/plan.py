@@ -34,10 +34,10 @@ from app.db.models.project_doc import ProjectDoc
 from app.db.models.project_member import ProjectMember
 from app.db.models.project_plan import ProjectPlan, ProjectPlanStep
 from app.db.models.project_tracking import ProjectUpdate
-from app.db.models.service import Service
 from app.db.models.user import User
 from app.db.models.workflow_template import WorkflowTemplateStep, WorkflowTemplateVersion
 from app.modules.audit.services.audit_service import AuditService
+from app.modules.projects import etapas
 from app.modules.docs.plantillas import TIPOS_COMERCIALES
 
 router = APIRouter(prefix="/projects", tags=["project-plan"])
@@ -282,10 +282,9 @@ def _ajustar_fase(db: Session, user: CurrentUser, p: Project, plan: ProjectPlan)
     avanza = fases.indice(fase) > fases.indice(p.phase)
     p.phase = fase
     if avanza:
-        categoria = db.scalar(select(Service.category).where(Service.id == p.service_id)) if p.service_id else None
         db.add(ProjectUpdate(
             organization_id=p.organization_id, project_id=p.id, author_user_id=user.id, kind="phase_change", phase=fase,
-            title=f"Pasamos a: {fases.ROTULOS[fases.linea_de(categoria)][fase][0]}", visible_to_client=True))
+            title=f"Pasamos a: {etapas.rotulo(db, p, fase)}", visible_to_client=True))
 
 
 def _borrador(db: Session, p: Project, edit_version: int | None = None) -> ProjectPlan:
