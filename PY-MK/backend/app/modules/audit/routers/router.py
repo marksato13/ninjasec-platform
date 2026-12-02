@@ -1,8 +1,9 @@
 import io
+from datetime import date, datetime, time, timedelta
 from typing import Literal
 
 import openpyxl
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import StreamingResponse
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
@@ -37,6 +38,9 @@ def _filtered_query(
     action: str | None = None,
     entity_type: str | None = None,
     entity_id: str | None = None,
+    user_id: int | None = None,
+    date_from: date | None = None,
+    date_to: date | None = None,
 ):
     stmt = (
         select(AuditLog, User.full_name)
@@ -50,7 +54,22 @@ def _filtered_query(
         stmt = stmt.where(AuditLog.entity_type == entity_type)
     if entity_id:
         stmt = stmt.where(AuditLog.entity_id == entity_id)
+    # El autor se filtra dentro de la organizacion ya fijada arriba: pedir el id de
+    # alguien de otra organizacion devuelve una lista vacia, no sus registros.
+    if user_id is not None:
+        stmt = stmt.where(AuditLog.user_id == user_id)
+    # Rango de dias completos y ambos inclusive: hasta el 05/12 incluye todo el 05/12.
+    if date_from is not None:
+        stmt = stmt.where(AuditLog.created_at >= datetime.combine(date_from, time.min))
+    if date_to is not None:
+        stmt = stmt.where(AuditLog.created_at < datetime.combine(date_to + timedelta(days=1), time.min))
     return stmt
+
+
+def _rango_valido(date_from: date | None, date_to: date | None) -> None:
+    if date_from is not None and date_to is not None and date_from > date_to:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY,
+                            "La fecha «desde» no puede ser posterior a «hasta».")
 
 
 def _export_rows(db: Session, organization_id: int, **filters) -> list[tuple[str, str, str, str]]:
@@ -142,14 +161,19 @@ def export_audit_logs(
     action: str | None = None,
     entity_type: str | None = None,
     entity_id: str | None = None,
+    user_id: int | None = None,
+    date_from: date | None = None,
+    date_to: date | None = None,
     current_user: CurrentUser = Depends(
         require_roles(RoleCode.SUPER_ADMIN.value, RoleCode.ADMIN.value)
     ),
     db: Session = Depends(get_db),
 ) -> StreamingResponse:
+    _rango_valido(date_from, date_to)
     rows = _export_rows(
         db, current_user.organization_id,
         action=action, entity_type=entity_type, entity_id=entity_id,
+        user_id=user_id, date_from=date_from, date_to=date_to,
     )
     timestamp = utcnow().strftime("%Y%m%d_%H%M%S")
     if format == "pdf":
@@ -175,12 +199,17 @@ def list_audit_logs(
     action: str | None = None,
     entity_type: str | None = None,
     entity_id: str | None = None,
+    user_id: int | None = None,
+    date_from: date | None = None,
+    date_to: date | None = None,
     current_user: CurrentUser = Depends(
         require_roles(RoleCode.SUPER_ADMIN.value, RoleCode.ADMIN.value)
     ),
     db: Session = Depends(get_db),
 ) -> list[AuditLogRead]:
+    _rango_valido(date_from, date_to)
     stmt = _filtered_query(
         current_user.organization_id, action=action, entity_type=entity_type, entity_id=entity_id,
+        user_id=user_id, date_from=date_from, date_to=date_to,
     ).limit(min(limit or LIST_DEFAULT, LIST_MAX)).offset(offset)
     return [AuditLogRead.model_validate(log) for log, _ in db.execute(stmt).all()]
