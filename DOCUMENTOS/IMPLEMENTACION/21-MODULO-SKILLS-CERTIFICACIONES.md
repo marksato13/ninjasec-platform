@@ -63,6 +63,19 @@
 
 ---
 
+## Fichas de tecnologías en Formación
+
+| # | Requisito | Estado | Evidencia |
+|---|-----------|--------|-----------|
+| ~~21-P-09~~ | Filtro por línea en la URL y ficha por tecnología | ✅ Implementado | `PY-MK/frontend/src/components/formacion/tecnologias.tsx`, `tecnologia-panel.tsx` y `src/lib/tecnologias-info.ts` |
+
+- ✅ Pasó `npx tsc --noEmit -p .` en `PY-MK/frontend`. Código 0, sin salida.
+- ✅ Pasó `npx eslint src/components/formacion/tecnologias.tsx src/components/formacion/tecnologia-panel.tsx src/components/formacion/rutas-estudio.tsx src/components/ui/modal.tsx src/lib/tecnologias-info.ts --max-warnings=0`. Código 0, sin salida.
+- ✅ Pasó la comprobación de carga con datos sintéticos. Salida: `Fichas: JSON vacío, filtros de URL y campos opcionales verificados.`
+- ⏭️ No se ejecutó el recorrido en navegador. La verificación local cubrió tipado, lint y carga de datos.
+
+---
+
 ## ✅ Riesgo cerrado — 2026-08-06
 
 **`21-P-02` tenía consecuencia externa.** Si el directorio mostraba "CCNA — verificado" con una certificación caducada en 2024, se presentaba información falsa a un cliente.
