@@ -5,11 +5,12 @@ import { marcaPorNombre, normalizarMarca } from "@/lib/marcas";
 
 import { type FormEvent, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ExternalLink, FolderGit2, Pencil, Plus, Trash2 } from "lucide-react";
+import { Check, ExternalLink, FolderGit2, KeyRound, Pencil, Plus, Trash2, X } from "lucide-react";
 
 import {
-  createProjectRepository, deleteProjectRepository, getProjectRepositories, getRepositoryStructures,
-  updateProjectRepository, type RepositorioProyecto, type RepositoryStructure,
+  answerRepositoryAccess, createProjectRepository, deleteProjectRepository, getProjectRepositories,
+  getRepositoryAccessRequests, getRepositoryStructures, requestRepositoryAccess, updateProjectRepository,
+  type PedidoAcceso, type RepositorioProyecto, type RepositoryStructure,
 } from "@/lib/api";
 import { confirmAction, notifyError, notifySuccess } from "@/lib/alerts";
 import { getStoredUser, isAdminRole } from "@/lib/auth";
@@ -24,7 +25,10 @@ const roleLabels: Record<string, string> = {
   qa: "QA", cliente: "Cliente", redes: "Redes", seguridad: "Seguridad",
 };
 
-type RepositoryDialog = { mode: "view" | "edit"; repository: RepositorioProyecto } | { mode: "create" };
+type RepositoryDialog = { mode: "view" | "edit" | "access"; repository: RepositorioProyecto } | { mode: "create" };
+const accessLabels: Record<PedidoAcceso["status"], string> = {
+  pendiente: "Acceso pedido", concedido: "Acceso concedido", rechazado: "Acceso rechazado",
+};
 type StructureCatalog = { data?: RepositoryStructure[]; isLoading: boolean; isError: boolean };
 
 /** Dónde se trabaja el proyecto. El sistema, con sus entornos, se registra al entregarlo. */
@@ -42,6 +46,22 @@ export function RepositoriosProyecto({ projectId }: { projectId: number }) {
     enabled: (admin && (dialog?.mode === "create" || dialog?.mode === "edit"))
       || !!repositories.data?.some((repository) => repository.template_code),
   });
+
+  const access = useQuery({
+    queryKey: QK.repositoryAccess(projectId),
+    queryFn: () => getRepositoryAccessRequests(projectId),
+    enabled: !!repositories.data?.length,
+  });
+  const answer = useMutation({
+    mutationFn: ({ id, status }: { id: number; status: "concedido" | "rechazado" }) => answerRepositoryAccess(projectId, id, status),
+    onSuccess: (pedido) => {
+      notifySuccess(pedido.status === "concedido" ? "Acceso marcado como concedido" : "Pedido rechazado");
+      return client.invalidateQueries({ queryKey: QK.repositoryAccess(projectId) });
+    },
+    onError: (error) => notifyError("No se pudo responder", error.message),
+  });
+  const myId = getStoredUser()?.id;
+  const pending = admin ? (access.data ?? []).filter((pedido) => pedido.status === "pendiente") : [];
 
   const unlink = useMutation({
     mutationFn: (id: number) => deleteProjectRepository(projectId, id),
@@ -73,6 +93,7 @@ export function RepositoriosProyecto({ projectId }: { projectId: number }) {
           <ul className="m-0 grid list-none gap-3 p-0">
             {repositories.data.map((repository) => {
               const structure = catalog.data?.find((item) => item.code === repository.template_code);
+              const mine = access.data?.find((pedido) => pedido.repository_id === repository.id && pedido.requested_by === myId);
               return (
                 <li key={repository.id} className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--line)] p-3">
                   <div className="flex min-w-0 grow basis-48 items-start gap-2 [overflow-wrap:anywhere]">
@@ -84,15 +105,21 @@ export function RepositoriosProyecto({ projectId }: { projectId: number }) {
                       </a>
                       <span className="muted-small block [overflow-wrap:anywhere]">{repository.url.replace("https://", "")}</span>
                       <div className="muted-small mt-1">{structure ? <NombreEstructura nombre={structure.name} stack={structure.stack} /> : repository.template_code ?? "Sin estructura asignada"}</div>
+                      {mine && <span className="tag mt-1">{accessLabels[mine.status]}</span>}
                     </div>
                   </div>
                   <div className="panel-actions">
                     <button className="button button-secondary !min-h-11" type="button" aria-label={`Ver estructura de ${repository.name}`} onClick={() => setDialog({ mode: "view", repository })}>
                       Ver estructura
                     </button>
+                    {mine?.status !== "pendiente" && (
+                      <button className="button button-ghost !min-h-11" type="button" aria-label={`Pedir acceso a ${repository.name}`} onClick={() => setDialog({ mode: "access", repository })}>
+                        <KeyRound size={16} aria-hidden="true" /> Pedir acceso
+                      </button>
+                    )}
                     {admin && (
                       <>
-                        <button className={iconButton} type="button" title="Editar nombre y estructura" aria-label={`Editar nombre y estructura de ${repository.name}`} onClick={() => setDialog({ mode: "edit", repository })}>
+                        <button className={iconButton} type="button" title="Editar nombre, enlace y estructura" aria-label={`Editar nombre, enlace y estructura de ${repository.name}`} onClick={() => setDialog({ mode: "edit", repository })}>
                           <Pencil size={16} aria-hidden="true" />
                         </button>
                         <button className={iconButton} type="button" title="Quitar enlace" aria-label={`Quitar enlace de ${repository.name}`} disabled={unlink.isPending} onClick={() => confirmUnlink(repository)}>
@@ -106,10 +133,40 @@ export function RepositoriosProyecto({ projectId }: { projectId: number }) {
             })}
           </ul>
         ) : <EmptyState icon={FolderGit2} title="Sin repositorios" />}
+      {pending.length > 0 && (
+        <section className="mt-4 grid gap-2" aria-label="Pedidos de acceso pendientes">
+          <h4 className="font-semibold">Pedidos de acceso</h4>
+          <p className="muted-small">Invita a la persona en GitHub y luego márcalo como concedido.</p>
+          <ul className="m-0 grid list-none gap-2 p-0">
+            {pending.map((pedido) => {
+              const repository = repositories.data?.find((item) => item.id === pedido.repository_id);
+              return (
+                <li key={pedido.id} className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--line)] p-3 [overflow-wrap:anywhere]">
+                  <div className="min-w-0 grow basis-48">
+                    <strong>{pedido.requester_name ?? "Por completar"}</strong> pide {repository?.name ?? "un repositorio"}
+                    <span className="muted-small block">GitHub: <code>{pedido.github_user}</code>{pedido.note ? ` · ${pedido.note}` : ""}</span>
+                  </div>
+                  <div className="panel-actions">
+                    <button className="button button-secondary !min-h-11" type="button" disabled={answer.isPending} onClick={() => answer.mutate({ id: pedido.id, status: "concedido" })}>
+                      <Check size={16} aria-hidden="true" /> Concedido
+                    </button>
+                    <button className="button button-ghost !min-h-11" type="button" disabled={answer.isPending} onClick={() => answer.mutate({ id: pedido.id, status: "rechazado" })}>
+                      <X size={16} aria-hidden="true" /> Rechazar
+                    </button>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
       {dialog?.mode === "view" && (
         <StructureDetails repository={dialog.repository} catalog={catalog} onClose={() => setDialog(null)} />
       )}
-      {admin && dialog && dialog.mode !== "view" && (
+      {dialog?.mode === "access" && (
+        <AccessRequest projectId={projectId} repository={dialog.repository} onClose={() => setDialog(null)} />
+      )}
+      {admin && (dialog?.mode === "create" || dialog?.mode === "edit") && (
         <RepositoryEditor projectId={projectId} repository={dialog.mode === "edit" ? dialog.repository : undefined} catalog={catalog} onClose={() => setDialog(null)} />
       )}
     </article>
@@ -124,14 +181,14 @@ function RepositoryEditor({ projectId, repository, catalog, onClose }: {
 }) {
   const client = useQueryClient();
   const [name, setName] = useState(repository?.name ?? "");
-  const [url, setUrl] = useState("");
+  const [url, setUrl] = useState(repository?.url ?? "");
   const [structureCode, setStructureCode] = useState(repository?.template_code ?? "");
   const currentCode = repository?.template_code;
   const save = useMutation({
     mutationFn: () => {
       const data = { name: name.trim(), template_code: structureCode || null };
       return repository
-        ? updateProjectRepository(projectId, repository.id, data)
+        ? updateProjectRepository(projectId, repository.id, { ...data, url: url.trim() })
         : createProjectRepository(projectId, { ...data, url: url.trim() });
     },
     onSuccess: () => {
@@ -152,7 +209,7 @@ function RepositoryEditor({ projectId, repository, catalog, onClose }: {
           <label>Nombre
             <input className="min-h-11" value={name} required minLength={2} maxLength={80} onChange={(event) => setName(event.target.value)} />
           </label>
-          {!repository && (
+          {(
             <label>Dirección
               <input className="min-h-11" type="url" value={url} required maxLength={500} pattern="https://.+" placeholder="https://github.com/…" onChange={(event) => setUrl(event.target.value)} />
             </label>
@@ -246,5 +303,51 @@ function NombreEstructura({ nombre, stack }: { nombre: string; stack: string[] }
       ))}
       <span className="min-w-0 [overflow-wrap:anywhere]">{nombre}</span>
     </span>
+  );
+}
+
+function AccessRequest({ projectId, repository, onClose }: {
+  projectId: number;
+  repository: RepositorioProyecto;
+  onClose: () => void;
+}) {
+  const client = useQueryClient();
+  const [githubUser, setGithubUser] = useState("");
+  const [note, setNote] = useState("");
+  const send = useMutation({
+    mutationFn: () => requestRepositoryAccess(projectId, repository.id, { github_user: githubUser.trim(), note: note.trim() || undefined }),
+    onSuccess: () => {
+      notifySuccess("Pedido enviado", "Un admin te invitará en GitHub.");
+      onClose();
+      return client.invalidateQueries({ queryKey: QK.repositoryAccess(projectId) });
+    },
+  });
+  const close = () => { if (!send.isPending) onClose(); };
+
+  return (
+    <Modal isOpen title={`Pedir acceso a ${repository.name}`} onClose={close}>
+      <form className="entity-form" onSubmit={(event: FormEvent<HTMLFormElement>) => {
+        event.preventDefault();
+        if (!send.isPending) send.mutate();
+      }}>
+        <p className="muted-small">Si el repositorio no te abre, pide acceso. Un admin te invita en GitHub y te avisa aquí.</p>
+        <fieldset className="grid min-w-0 grid-cols-1 gap-3" disabled={send.isPending}>
+          <label>Tu usuario de GitHub
+            <input className="min-h-11" value={githubUser} required maxLength={40} autoComplete="username" placeholder="tu-usuario"
+              onChange={(event) => setGithubUser(event.target.value)} />
+          </label>
+          <label>Para qué lo necesitas (opcional)
+            <textarea className="min-h-20" value={note} maxLength={300} onChange={(event) => setNote(event.target.value)} />
+          </label>
+        </fieldset>
+        {send.isError && <p className="form-error" role="alert">{send.error.message}</p>}
+        <div className="panel-actions">
+          <button className="button button-primary !min-h-11" type="submit" disabled={send.isPending || !githubUser.trim()}>
+            {send.isPending ? "Enviando…" : "Pedir acceso"}
+          </button>
+          <button className="button button-ghost !min-h-11" type="button" disabled={send.isPending} onClick={close}>Cancelar</button>
+        </div>
+      </form>
+    </Modal>
   );
 }
