@@ -1,9 +1,9 @@
 "use client";
 
 import type { CSSProperties } from "react";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Trash2, Users } from "lucide-react";
+import { Trash2, Users, X } from "lucide-react";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ConMarca } from "@/components/ui/marca-icono";
 
@@ -97,6 +97,8 @@ export default function DashboardCollaboratorsPage() {
   const [filterAvail,    setFilterAvail]    = useState("");
   const [filterSeniority, setFilterSeniority] = useState("");
   const [filterArea, setFilterArea] = useState("");
+  const [filterSkills, setFilterSkills] = useState<string[]>([]);
+  const skillSelect = useRef<HTMLSelectElement>(null);
   const [viewMode, setViewMode] = useState<"cards" | "table">("cards");
 
   // Modals
@@ -158,19 +160,43 @@ export default function DashboardCollaboratorsPage() {
     [profiles],
   );
 
+  const skillOptions = useMemo(
+    () => [...new Set(profiles.flatMap((p) => p.approved_skills ?? []))].sort((a, b) => a.localeCompare(b, "es")),
+    [profiles],
+  );
+  const remainingSkills = skillOptions.filter((skill) => !filterSkills.includes(skill));
+
   const filtered = useMemo(() =>
     profiles.filter((p) => {
       if (filterAvail    && (p.availability_status ?? "").toLowerCase() !== filterAvail) return false;
       if (filterSeniority && p.seniority !== filterSeniority) return false;
       if (filterArea && p.area !== filterArea) return false;
-      return true;
+      return filterSkills.every((skill) => p.approved_skills?.includes(skill));
     }),
-  [profiles, filterAvail, filterSeniority, filterArea]);
+  [profiles, filterAvail, filterSeniority, filterArea, filterSkills]);
 
   const bulk = useBulkSelection(filtered.map((p) => p.id));
 
   // KPIs
   const availableCount = profiles.filter((p) => (p.availability_status ?? "").toLowerCase() === "available").length;
+
+  function clearFilters() {
+    setFilterAvail("");
+    setFilterSeniority("");
+    setFilterArea("");
+    setFilterSkills([]);
+    skillSelect.current?.focus();
+  }
+
+  // El nombre y las skills aprobadas se completan en el listado.
+  function updateCachedProfile(updated: CollaboratorProfile) {
+    queryClient.setQueryData<typeof data>(CLAVE, (prev) => prev && {
+      ...prev,
+      profiles: prev.profiles.map((profile) => profile.id === updated.id
+        ? { ...updated, full_name: profile.full_name, approved_skills: profile.approved_skills }
+        : profile),
+    });
+  }
 
   async function handleDelete(profileId: number) {
     const ok = await confirmDelete({ title: "¿Eliminar colaborador?", text: "Se eliminará el perfil permanentemente." });
@@ -229,9 +255,7 @@ export default function DashboardCollaboratorsPage() {
         photo_url:           editForm.photo_url           || null,
         skills_json:         skillsArray.length ? JSON.stringify(skillsArray) : null,
       });
-      queryClient.setQueryData<typeof data>(CLAVE, (prev) =>
-        prev ? { ...prev, profiles: prev.profiles.map((p) => p.id === editProfile.id ? updated : p) } : prev
-      );
+      updateCachedProfile(updated);
       notifySuccess("Perfil actualizado");
       setEditProfile(null);
     } catch (err) {
@@ -246,9 +270,7 @@ export default function DashboardCollaboratorsPage() {
       const updated = await uploadCollaboratorPhoto(editProfile.id, file);
       setEditProfile(updated);
       setEditForm((f) => ({ ...f, photo_url: updated.photo_url ?? "" }));
-      queryClient.setQueryData<typeof data>(CLAVE, (prev) =>
-        prev ? { ...prev, profiles: prev.profiles.map((p) => p.id === updated.id ? updated : p) } : prev
-      );
+      updateCachedProfile(updated);
       notifySuccess("Foto subida");
     } catch (err) {
       notifyError("No se pudo subir la foto", err instanceof Error ? err.message : undefined);
@@ -260,7 +282,7 @@ export default function DashboardCollaboratorsPage() {
   // ── Render helpers ───────────────────────────────────────────────────────
   function CollabAvatar({ profile, size = 40 }: { profile: CollaboratorProfile; size?: number }) {
     const user   = usersById[profile.user_id];
-    const name   = user?.full_name || user?.email || String(profile.user_id);
+    const name   = user?.full_name || profile.full_name || user?.email || String(profile.user_id);
     const color  = availColor(profile.availability_status);
     return (
       <div style={{ position: "relative", flexShrink: 0 }}>
@@ -316,7 +338,7 @@ export default function DashboardCollaboratorsPage() {
 
       {/* Filters */}
       <article className="panel filters-panel">
-        <div className="filters-grid">
+        <div className="filters-grid [&_select]:min-h-[44px] [&_select]:min-w-0 [&_select]:touch-manipulation [&_select:focus-visible]:outline [&_select:focus-visible]:outline-2 [&_select:focus-visible]:outline-[var(--primary)]">
           <select aria-label="Todas las disponibilidades" value={filterAvail} onChange={(e) => setFilterAvail(e.target.value)}>
             <option value="">Todas las disponibilidades</option>
             <option value="available">● Disponible</option>
@@ -332,13 +354,50 @@ export default function DashboardCollaboratorsPage() {
             <option value="">Todas las áreas</option>
             {areaOptions.map((a) => <option key={a} value={a}>{a}</option>)}
           </select>
-          {(filterAvail || filterSeniority || filterArea) && (
-            <button className="button button-ghost" type="button" onClick={() => { setFilterAvail(""); setFilterSeniority(""); setFilterArea(""); }}>
+          <div className="col-span-full min-w-0">
+            <label className="mb-1 block text-sm font-semibold" htmlFor="collaborator-skill-filter">Skill</label>
+            <select
+              id="collaborator-skill-filter"
+              name="skill"
+              className="sm:max-w-xs"
+              ref={skillSelect}
+              value=""
+              onChange={(e) => {
+                const skill = e.target.value;
+                if (skill) setFilterSkills((current) => [...current, skill]);
+              }}
+            >
+              <option value="" disabled>{remainingSkills.length > 0 ? "Añadir skill…" : "Sin más skills disponibles"}</option>
+              {remainingSkills.map((skill) => <option key={skill} value={skill}>{skill}</option>)}
+            </select>
+            {filterSkills.length > 0 && (
+              <ul className="mt-2 flex list-none flex-wrap gap-2 p-0">
+                {filterSkills.map((skill) => (
+                  <li key={skill} className="min-w-0 max-w-full">
+                    <button
+                      className="button button-secondary !min-h-[44px] min-w-[44px] max-w-full !rounded-full !whitespace-normal touch-manipulation"
+                      type="button"
+                      aria-label={`Quitar skill ${skill}`}
+                      onClick={() => {
+                        setFilterSkills((current) => current.filter((selected) => selected !== skill));
+                        skillSelect.current?.focus();
+                      }}
+                    >
+                      <span className="min-w-0 [overflow-wrap:anywhere]" translate="no">{skill}</span>
+                      <X size={16} className="shrink-0" aria-hidden="true" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+          {(filterAvail || filterSeniority || filterArea || filterSkills.length > 0) && (
+            <button className="button button-ghost !min-h-[44px] min-w-[44px] touch-manipulation" type="button" onClick={clearFilters}>
               Limpiar filtros
             </button>
           )}
         </div>
-        <span className="muted-small">
+        <span className="muted-small" aria-live="polite">
           {filtered.length} de {profiles.length} colaboradores
         </span>
       </article>
@@ -352,7 +411,7 @@ export default function DashboardCollaboratorsPage() {
         <div className="card-grid">
           {filtered.map((profile) => {
             const user      = usersById[profile.user_id];
-            const name      = user?.full_name || `Usuario #${profile.user_id}`;
+            const name      = user?.full_name || profile.full_name || `Usuario #${profile.user_id}`;
             const skills    = parseSkills(profile.skills_json);
             const expanded  = expandedSkills[profile.id] ?? false;
             const visSkills = expanded ? skills : skills.slice(0, 4);
@@ -492,7 +551,7 @@ export default function DashboardCollaboratorsPage() {
             </div>
             {filtered.map((profile) => {
               const user   = usersById[profile.user_id];
-              const name   = user?.full_name || `Usuario #${profile.user_id}`;
+              const name   = user?.full_name || profile.full_name || `Usuario #${profile.user_id}`;
               const skills = parseSkills(profile.skills_json);
               const color  = availColor(profile.availability_status);
               return (
@@ -533,6 +592,7 @@ export default function DashboardCollaboratorsPage() {
             queryClient.setQueryData<typeof data>(CLAVE, (prev) =>
               prev ? { ...prev, profiles: [...prev.profiles, profile] } : prev
             );
+            void queryClient.invalidateQueries({ queryKey: CLAVE, exact: true });
             setCreateOpen(false);
           }}
         />
