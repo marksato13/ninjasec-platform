@@ -853,3 +853,230 @@
   from { opacity: 0; transform: scale(0.96); }
   to { opacity: 1; transform: scale(1); }
 }
+
+/* --- Avance de formación -------------------------------------------------- */
+
+.progressSummary {
+  display: grid;
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.progressSummary > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
+.progressSummary progress {
+  width: 100%;
+  height: 12px;
+  accent-color: var(--primary);
+}
+
+.progressList,
+.teamProgressCards {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.progressList {
+  display: grid;
+  gap: 12px;
+}
+
+.progressModule {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.progressModule > p,
+.progressModule h4,
+.progressModule .progressNotes {
+  margin: 0;
+}
+
+.progressModule .detailLink {
+  justify-self: start;
+  min-height: 44px;
+  min-width: 44px;
+}
+
+.progressNotes {
+  white-space: pre-wrap;
+}
+
+.progressEditor {
+  min-width: 0;
+}
+
+.progressEditor > summary {
+  width: fit-content;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 10px 4px;
+  align-content: center;
+  cursor: pointer;
+  color: var(--primary);
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: var(--primary-soft);
+}
+
+.progressEditor > summary:hover {
+  text-decoration: underline;
+}
+
+.progressEditor > summary:focus-visible,
+.progressModule h4:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.progressEditor[open] > summary {
+  margin-bottom: 8px;
+}
+
+.studyModal :global(.modal-body) {
+  overscroll-behavior: contain;
+}
+
+.progressFields {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.progressFields > fieldset {
+  min-width: 0;
+}
+
+.progressFields legend {
+  margin-bottom: 6px;
+  font-weight: 600;
+}
+
+.progressSegments {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.progressSegments label {
+  display: grid;
+  position: relative;
+  min-width: 0;
+}
+
+.progressSegments input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: var(--primary-soft);
+}
+
+.progressSegments span {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  text-align: center;
+  font-size: 0.875rem;
+  pointer-events: none;
+}
+
+.progressSegments input:checked + span {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  color: var(--text);
+  font-weight: 700;
+}
+
+.progressSegments input:disabled + span {
+  opacity: 0.65;
+}
+
+.progressSegments input:disabled {
+  cursor: default;
+}
+
+.progressSegments input:focus-visible + span,
+.studyRoutes .studyField :is(select, textarea):focus-visible,
+.studyModal .detailLink:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .progressSegments input:not(:disabled):hover + span {
+    border-color: var(--primary);
+  }
+}
+
+.studyRoutes :global(.button)[aria-disabled="true"],
+.studyModal :global(.button)[aria-disabled="true"] {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.teamProgressTable {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.teamProgressTable :is(th, td) {
+  border-bottom: 1px solid var(--line);
+  padding: 8px;
+  text-align: start;
+}
+
+.teamProgressTable :is(th, td):last-child {
+  width: 120px;
+}
+
+.teamProgressTable :global(.button) {
+  max-width: 100%;
+}
+
+.teamProgressCards {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  .teamProgressTable { display: none; }
+
+  .teamProgressCards {
+    display: grid;
+    gap: 12px;
+  }
+
+  .teamProgressCards > li {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 180px;
+  }
+
+  .teamProgressCards :is(h4, p, dl, dd) {
+    margin: 0;
+  }
+
+  .teamProgressCards dl {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 12px;
+    font-variant-numeric: tabular-nums;
+  }
+}

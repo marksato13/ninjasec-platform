@@ -76,6 +76,21 @@
 
 ---
 
+## Avance de rutas de formación
+
+| # | Requisito | Estado | Evidencia |
+|---|-----------|--------|-----------|
+| 21-P-10 | Consultar y editar el avance propio, revisar el avance del equipo y validar módulos | 🟡 Interfaz implementada. Pendiente comprobar la revocación con el backend. | `study-progress.tsx` se integra en Formación → Rutas y en Mi perfil del portal. La vista de equipo se monta solo para administradores. |
+
+- ✅ `node node_modules/typescript/bin/tsc --noEmit -p .`. Código 0, sin salida.
+- ✅ `node node_modules/eslint/bin/eslint.js src/components/formacion src/lib/api/study.ts src/lib/query-keys.ts --max-warnings=0`. Código 0, sin salida.
+- ✅ Comprobación del esquema con datos sintéticos. Salida: `Límites de horas, evidencia, notas y estados verificados.`
+- ❌ La carga local en Playwright devolvió `500 Internal Server Error`. Next.js informó `ENOENT` para `.next/dev/required-server-files.json` después de que el arranque normal fallara con `spawn EPERM`.
+- ⏭️ El recorrido con datos sintéticos a 390 px quedó sin ejecutar. La herramienta de Playwright para preparar los datos exigió una aprobación indisponible.
+- El PATCH de avance de esta rama conserva `validated` al editar horas o evidencia. La UI presenta la confirmación y recarga el estado que devuelve la API.
+
+---
+
 ## ✅ Riesgo cerrado — 2026-08-06
 
 **`21-P-02` tenía consecuencia externa.** Si el directorio mostraba "CCNA — verificado" con una certificación caducada en 2024, se presentaba información falsa a un cliente.

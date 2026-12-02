@@ -21,6 +21,7 @@ import s from "./formacion.module.css";
 import {
   AUDIENCE_LABELS, AssignPlanDialog, EditModuleLinkDialog, EditPlanDialog, RepositoryRequestDialog, ResolveRepositoryDialog,
 } from "./ruta-dialogos";
+import { MyStudyProgress, TeamStudyProgress } from "./study-progress";
 import { plataformaDe } from "./utils";
 
 const LINE_FILTERS = [["", "Todas"], ...Object.entries(TECHNOLOGY_LINES)];
@@ -342,6 +343,7 @@ export function RutasEstudio({ userId }: { userId: number | undefined }) {
 
   return (
     <div className={`page-stack ${s.studyRoutes}`}>
+      {enrollments.data?.length ? <MyStudyProgress enrollments={enrollments.data} /> : null}
       <section className={`panel ${s.studyDetail}`} aria-labelledby="rutas-formacion">
         <h3 id="rutas-formacion">Rutas de formación</h3>
         <FilterChips label="Línea" options={LINE_FILTERS} value={line ?? ""} onChange={(value) => replaceFilters({ linea: value })} />
@@ -393,6 +395,7 @@ export function RutasEstudio({ userId }: { userId: number | undefined }) {
           ))}
         </div>
       ) : null}
+      {admin ? <TeamStudyProgress userId={userId} /> : null}
       {admin ? <RepositoryRequests requests={access} /> : null}
     </div>
   );
