@@ -44,6 +44,8 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.common import accesos
+from app.common.accesos import require_capacidad
 from app.common.deps.auth import CurrentUser, require_roles
 from app.common.deps.database import get_db
 from app.common.filtro_lineas import solo_personas
@@ -64,12 +66,16 @@ router = APIRouter(prefix="/study", tags=["study"])
 _STAFF = require_roles(
     RoleCode.SUPER_ADMIN.value, RoleCode.ADMIN.value, RoleCode.COLLABORATOR.value
 )
-_ADMIN = require_roles(RoleCode.SUPER_ADMIN.value, RoleCode.ADMIN.value)
+# Instructor de rutas (37-P): los admins por defecto; a un colaborador se le puede dar.
+_INSTRUCTOR = require_capacidad("training.instructor")
 # Quien puede estudiar: el equipo y, con rutas asignadas, los clientes.
 _ESTUDIA = require_roles(
     RoleCode.SUPER_ADMIN.value, RoleCode.ADMIN.value, RoleCode.COLLABORATOR.value, RoleCode.CLIENT.value
 )
-_ADMINS = {RoleCode.SUPER_ADMIN.value, RoleCode.ADMIN.value}
+
+
+def _instructor(db: Session, user: CurrentUser) -> bool:
+    return accesos.de_persona(db, user).puede("training.instructor")
 Linea = Literal["dev", "sec", "infra", "cloud", "automate", "auditoria"]
 _GITHUB_USER = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$")
 
@@ -364,7 +370,7 @@ def listar_planes(line: Linea | None = None, user: CurrentUser = Depends(_ESTUDI
 @router.get("/plans/{plan_id}", response_model=PlanDetalle)
 def ver_plan(plan_id: int, user: CurrentUser = Depends(_ESTUDIA), db: Session = Depends(get_db)):
     p = _plan_de_org(db, user, plan_id)
-    ve = user.role in _ADMINS or _inscrito(db, user.id, p.id, user.organization_id)
+    ve = _instructor(db, user) or _inscrito(db, user.id, p.id, user.organization_id)
     return PlanDetalle(
         **_plan_out(db, p).model_dump(),
         modules=[_modulo_out(m, ve) for m in _modulos(db, p.id)],
@@ -487,7 +493,7 @@ def marcar_avance(enrollment_id: int, module_id: int, payload: AvanceIn,
 
 
 @router.get("/team", response_model=list[EquipoFila])
-def avance_del_equipo(user: CurrentUser = Depends(_ADMIN), db: Session = Depends(get_db)):
+def avance_del_equipo(user: CurrentUser = Depends(_INSTRUCTOR), db: Session = Depends(get_db)):
     filas = db.scalars(select(StudyEnrollment).where(
         StudyEnrollment.organization_id == user.organization_id).order_by(StudyEnrollment.id)).all()
     salida = []
@@ -505,7 +511,7 @@ def avance_del_equipo(user: CurrentUser = Depends(_ADMIN), db: Session = Depends
 
 
 @router.get("/team/{enrollment_id}", response_model=InscripcionDetalle)
-def detalle_del_equipo(enrollment_id: int, user: CurrentUser = Depends(_ADMIN),
+def detalle_del_equipo(enrollment_id: int, user: CurrentUser = Depends(_INSTRUCTOR),
                        db: Session = Depends(get_db)):
     """El detalle de la inscripcion de cualquier persona de la organizacion, para validar."""
     insc = db.scalar(select(StudyEnrollment).where(
@@ -531,7 +537,7 @@ def detalle_del_equipo(enrollment_id: int, user: CurrentUser = Depends(_ADMIN),
 
 
 @router.post("/progress/{progress_id}/validate", response_model=dict)
-def validar(progress_id: int, user: CurrentUser = Depends(_ADMIN), db: Session = Depends(get_db)):
+def validar(progress_id: int, user: CurrentUser = Depends(_INSTRUCTOR), db: Session = Depends(get_db)):
     fila = db.get(StudyProgress, progress_id)
     insc = db.get(StudyEnrollment, fila.enrollment_id) if fila else None
     # Otra organizacion: 404, no 403.
@@ -558,7 +564,7 @@ def validar(progress_id: int, user: CurrentUser = Depends(_ADMIN), db: Session =
 
 
 @router.patch("/plans/{plan_id}", response_model=PlanDetalle)
-def editar_plan(plan_id: int, payload: PlanEditar, user: CurrentUser = Depends(_ADMIN),
+def editar_plan(plan_id: int, payload: PlanEditar, user: CurrentUser = Depends(_INSTRUCTOR),
                 db: Session = Depends(get_db)):
     p = _plan_de_org(db, user, plan_id)
     cambios = {}
@@ -576,7 +582,7 @@ def editar_plan(plan_id: int, payload: PlanEditar, user: CurrentUser = Depends(_
 
 
 @router.patch("/modules/{module_id}", response_model=ModuloOut)
-def editar_modulo(module_id: int, payload: ModuloEditar, user: CurrentUser = Depends(_ADMIN),
+def editar_modulo(module_id: int, payload: ModuloEditar, user: CurrentUser = Depends(_INSTRUCTOR),
                   db: Session = Depends(get_db)):
     m = db.get(StudyModule, module_id)
     plan = db.get(StudyPlan, m.plan_id) if m else None
@@ -591,7 +597,7 @@ def editar_modulo(module_id: int, payload: ModuloEditar, user: CurrentUser = Dep
 
 
 @router.post("/plans/{plan_id}/assign", response_model=InscripcionOut, status_code=status.HTTP_201_CREATED)
-def asignar(plan_id: int, payload: AsignarIn, user: CurrentUser = Depends(_ADMIN), db: Session = Depends(get_db)):
+def asignar(plan_id: int, payload: AsignarIn, user: CurrentUser = Depends(_INSTRUCTOR), db: Session = Depends(get_db)):
     plan = _plan_de_org(db, user, plan_id)
     # Un admin limitado a ciertas líneas solo asigna a las personas que ve.
     persona = db.scalar(solo_personas(db, select(User).where(
@@ -657,13 +663,13 @@ def pedir_acceso(plan_id: int, payload: PedidoIn, user: CurrentUser = Depends(_E
 @router.get("/repository-access", response_model=list[PedidoOut])
 def ver_pedidos(user: CurrentUser = Depends(_ESTUDIA), db: Session = Depends(get_db)):
     q = select(StudyRepoAccessRequest).where(StudyRepoAccessRequest.organization_id == user.organization_id)
-    if user.role not in _ADMINS:
+    if not _instructor(db, user):
         q = q.where(StudyRepoAccessRequest.user_id == user.id)
     return [_pedido_out(db, x) for x in db.scalars(q.order_by(StudyRepoAccessRequest.id.desc()).limit(200)).all()]
 
 
 @router.put("/repository-access/{request_id}", response_model=PedidoOut)
-def responder_pedido(request_id: int, payload: PedidoRespuesta, user: CurrentUser = Depends(_ADMIN),
+def responder_pedido(request_id: int, payload: PedidoRespuesta, user: CurrentUser = Depends(_INSTRUCTOR),
                      db: Session = Depends(get_db)):
     x = db.scalar(select(StudyRepoAccessRequest).where(
         StudyRepoAccessRequest.id == request_id,

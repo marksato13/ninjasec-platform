@@ -1,0 +1,197 @@
+"""Accesos por nivel, por línea y permisos finos (37-P): el servidor los hace cumplir."""
+
+from __future__ import annotations
+
+from uuid import uuid4
+
+import pytest
+
+from app.common import accesos
+from app.db.models.audit_log import AuditLog
+from app.db.models.business_line import BusinessLine, UserLine
+from app.db.models.enums import RoleCode
+from tests.conftest import API
+from tests.test_modulos_por_persona import _escenario
+
+pytestmark = pytest.mark.usefixtures("seed_data")
+SA, AD, CO, CL = RoleCode.SUPER_ADMIN, RoleCode.ADMIN, RoleCode.COLLABORATOR, RoleCode.CLIENT
+
+
+@pytest.fixture
+def e(db):
+    return _escenario(db)
+
+
+def _niveles(c, e, rol, h=None, **cambio):
+    return c.put(f"{API}/module-access/{e.u[rol]}/levels", json=cambio, headers=h or e.h[SA])
+
+
+def _linea(db, e, *roles):
+    x = BusinessLine(organization_id=e.org, code=f"l{uuid4().hex[:6]}", name=f"Línea {uuid4().hex[:4]}")
+    db.add(x)
+    db.flush()
+    db.add_all([UserLine(user_id=e.u[r], line_id=x.id) for r in roles])
+    db.commit()
+    return x.id
+
+
+def _escribe(c, e, rol):
+    """Un alta vacía: con permiso de escritura falla la validación (422); sin él, 403."""
+    return c.post(f"{API}/clients/", json={}, headers=e.h[rol]).status_code
+
+
+# ----------------------------------------------------------------- cálculo puro
+
+
+def test_orden_rol_familia_linea_persona():
+    d = accesos.Datos({1: None, 2: None}, {1: {"clients": "read"}, 2: {"clients": "none"}})
+    admin = "admin"
+    # Una línea limita; con dos, gana la más generosa; sin políticas, el rol.
+    assert accesos.calcular(admin, {2}, {}, d)["clients"] == accesos.Nivel("none", "line")
+    assert accesos.calcular(admin, {1, 2}, {}, d)["clients"] == accesos.Nivel("read", "line")
+    assert accesos.calcular(admin, set(), {}, d)["clients"] == accesos.Nivel("write", "role")
+    # El ajuste personal gana a la línea, pero no pasa del techo del rol.
+    assert accesos.calcular(admin, {2}, {"clients": "write"}, d)["clients"] == accesos.Nivel("write", "user", "write")
+    assert accesos.calcular("collaborator", set(), {"leads": "write"}, d)["leads"].level == "none"
+    # Al super_admin y al cliente no se les calcula nada.
+    assert set(n.level for n in accesos.calcular("super_admin", set(), {"clients": "none"}, d).values()) == {"write"}
+    assert set(n.level for n in accesos.calcular("client", set(), {}, d).values()) == {"none"}
+
+
+def test_otra_familia_sigue_mandando():
+    d = accesos.Datos({1: "dev", 2: "sec"})
+    n = accesos.calcular("admin", {1}, {"risks": "write"}, d)["risks"]
+    assert (n.level, n.source) == ("none", "family")
+
+
+# --------------------------------------------------------------------- niveles
+
+
+def test_solo_lectura_deja_leer_y_no_escribir(http_client, e):
+    assert _escribe(http_client, e, AD) == 422
+    r = _niveles(http_client, e, AD, modules={"clients": "read"})
+    assert r.status_code == 200, r.text
+    assert r.json()["modules"]["clients"] == {"level": "read", "source": "user", "override": "read"}
+    assert http_client.get(f"{API}/clients/{e.c}", headers=e.h[AD]).status_code == 200
+    assert _escribe(http_client, e, AD) == 403
+    # `null` devuelve a lo de su rol.
+    assert _niveles(http_client, e, AD, modules={"clients": None}).json()["modules"]["clients"]["source"] == "role"
+    assert _escribe(http_client, e, AD) == 422
+
+
+def test_sin_acceso_cierra_tambien_la_lectura(http_client, e):
+    _niveles(http_client, e, AD, modules={"clients": "none"})
+    assert http_client.get(f"{API}/clients/{e.c}", headers=e.h[AD]).status_code == 403
+
+
+def test_politica_de_linea_y_ajuste_personal(http_client, db, e):
+    l1, l2 = _linea(db, e, AD), _linea(db, e)
+    r = http_client.put(f"{API}/module-access/lines/{l1}", json={"policies": {"clients": "read"}}, headers=e.h[SA])
+    assert r.status_code == 200, r.text
+    assert r.json()["policies"] == {"clients": "read"}
+    assert _escribe(http_client, e, AD) == 403
+    # Con una segunda línea que no limita, gana la más generosa.
+    db.add(UserLine(user_id=e.u[AD], line_id=l2))
+    db.commit()
+    assert _escribe(http_client, e, AD) == 422
+    # Un ajuste personal gana a la línea.
+    db.query(UserLine).filter_by(user_id=e.u[AD], line_id=l2).delete()
+    db.commit()
+    assert _escribe(http_client, e, AD) == 403
+    _niveles(http_client, e, AD, modules={"clients": "write"})
+    assert _escribe(http_client, e, AD) == 422
+    # Quitar la política.
+    r = http_client.put(f"{API}/module-access/lines/{l1}", json={"policies": {"clients": None}}, headers=e.h[SA])
+    assert r.json()["policies"] == {}
+
+
+def test_no_se_da_mas_de_lo_que_permite_el_rol(http_client, e):
+    r = _niveles(http_client, e, CO, modules={"leads": "read"})
+    assert r.status_code == 422
+    assert _niveles(http_client, e, CO, modules={"leads": "none"}).status_code == 200
+    assert _niveles(http_client, e, CO, modules={"nada": "read"}).status_code == 422
+    assert _niveles(http_client, e, SA, modules={"clients": "read"}).status_code == 422
+    assert _niveles(http_client, e, CL, modules={"clients": "read"}).status_code == 422
+
+
+# ------------------------------------------------------------- permisos finos
+
+
+def test_instructor_de_rutas(http_client, e):
+    equipo = f"{API}/study/team"
+    assert http_client.get(equipo, headers=e.h[CO]).status_code == 403
+    assert http_client.get(equipo, headers=e.h[AD]).status_code == 200
+    assert http_client.get(equipo, headers=e.h[SA]).status_code == 200
+    r = _niveles(http_client, e, CO, capabilities={"training.instructor": True})
+    assert r.json()["capabilities"]["training.instructor"] == {"granted": True, "source": "user", "override": True}
+    assert http_client.get(equipo, headers=e.h[CO]).status_code == 200
+    # Sin acceso al módulo, el permiso no vale.
+    _niveles(http_client, e, CO, modules={"training": "none"})
+    assert http_client.get(equipo, headers=e.h[CO]).status_code == 403
+    # A un admin se le puede quitar.
+    _niveles(http_client, e, AD, capabilities={"training.instructor": False})
+    assert http_client.get(equipo, headers=e.h[AD]).status_code == 403
+    assert _niveles(http_client, e, AD, capabilities={"no.existe": True}).status_code == 422
+
+
+def test_el_cliente_nunca_es_instructor(http_client, e):
+    assert _niveles(http_client, e, CL, capabilities={"training.instructor": True}).status_code == 422
+    assert http_client.get(f"{API}/study/team", headers=e.h[CL]).status_code == 403
+
+
+# ------------------------------------------------------------------ /me y matriz
+
+
+def test_mi_acceso(http_client, e):
+    _niveles(http_client, e, CO, modules={"clients": "read"}, capabilities={"training.instructor": True})
+    r = http_client.get(f"{API}/module-access/me", headers=e.h[CO])
+    assert r.status_code == 200, r.text
+    yo = r.json()
+    assert yo["role"] == "collaborator" and yo["modules"]["clients"] == "read"
+    assert yo["menus"]["/dashboard/clients"] == "read"
+    assert yo["capabilities"] == ["training.instructor"]
+    sa = http_client.get(f"{API}/module-access/me", headers=e.h[SA]).json()
+    assert set(sa["modules"].values()) == {"write"} and "training.instructor" in sa["capabilities"]
+    assert http_client.get(f"{API}/module-access/me", headers=e.h[CL]).status_code == 403
+
+
+def test_matriz_solo_super_admin_y_de_su_organizacion(http_client, db, e):
+    otra = _escenario(db)
+    _linea(db, e, AD)
+    r = http_client.get(f"{API}/module-access/matrix", headers=e.h[SA])
+    assert r.status_code == 200, r.text
+    m = r.json()
+    assert m["levels"] == ["none", "read", "write"]
+    assert {u["user_id"] for u in m["users"]} == {e.u[AD], e.u[CO]}
+    assert {x["code"] for x in m["capabilities"]} == {"training.instructor"}
+    assert all(x["group"] for x in m["modules"]) and len(m["lines"]) == 1
+    assert http_client.get(f"{API}/module-access/matrix", headers=e.h[AD]).status_code == 403
+    # Lo de otra organización no existe para él.
+    assert _niveles(http_client, e, AD, h=otra.h[SA], modules={"clients": "read"}).status_code == 404
+    linea = _linea(db, e)
+    r = http_client.put(f"{API}/module-access/lines/{linea}", json={"policies": {"clients": "read"}}, headers=otra.h[SA])
+    assert r.status_code == 404
+
+
+def test_cada_cambio_queda_en_auditoria(http_client, db, e):
+    _niveles(http_client, e, CO, modules={"clients": "read"}, capabilities={"training.instructor": True})
+    log = db.query(AuditLog).filter_by(organization_id=e.org, action="user.access_updated").one()
+    assert log.entity_id == str(e.u[CO]) and log.user_id == e.u[SA]
+    assert '"clients"' in log.metadata_json and '"training.instructor"' in log.metadata_json
+    # Repetir lo mismo no deja otra entrada.
+    _niveles(http_client, e, CO, modules={"clients": "read"})
+    assert db.query(AuditLog).filter_by(organization_id=e.org, action="user.access_updated").count() == 1
+    linea = _linea(db, e)
+    http_client.put(f"{API}/module-access/lines/{linea}", json={"policies": {"leads": "none"}}, headers=e.h[SA])
+    assert db.query(AuditLog).filter_by(organization_id=e.org, action="line.access_updated").count() == 1
+
+
+def test_la_ruta_antigua_no_pisa_los_niveles(http_client, e):
+    _niveles(http_client, e, AD, modules={"clients": "read"})
+    r = http_client.put(f"{API}/module-access/{e.u[AD]}", json={"blocked": ["leads"]}, headers=e.h[SA])
+    assert r.status_code == 200 and r.json()["blocked"] == ["leads"]
+    m = http_client.get(f"{API}/module-access/matrix", headers=e.h[SA]).json()
+    fila = next(u for u in m["users"] if u["user_id"] == e.u[AD])
+    assert fila["modules"]["clients"]["level"] == "read" and fila["modules"]["leads"]["level"] == "none"
+    viejo = http_client.get(f"{API}/module-access", headers=e.h[SA]).json()
+    assert next(u for u in viejo["users"] if u["user_id"] == e.u[AD])["blocked"] == ["leads"]
