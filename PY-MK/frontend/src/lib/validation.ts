@@ -206,3 +206,13 @@ export const studyRepositoryAccessSchema = z.object({
   ),
   note: z.string().max(300, "La nota admite hasta 300 caracteres."),
 });
+
+export const studyProgressSchema = z.object({
+  status: z.enum(["pending", "in_progress", "completed"]),
+  hours: z.string().refine(
+    (value) => value === "" || (/^\d+$/.test(value) && Number(value) <= 1000),
+    "Escribe un número entero entre 0 y 1000.",
+  ),
+  evidence: z.string().refine((value) => Array.from(value).length <= 500, "Usa como máximo 500 caracteres."),
+  notes: z.string().refine((value) => Array.from(value).length <= 2000, "Usa como máximo 2000 caracteres."),
+});

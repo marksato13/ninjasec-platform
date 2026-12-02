@@ -95,6 +95,7 @@ export const QK = {
   studyMe:         ()                          => ["study", "me"]              as const,
   studyMine:       (id: number)                => ["study", "me", id]          as const,
   studyTeam:       ()                          => ["study", "team"]            as const,
+  studyTeamDetail: (id: number)                => ["study", "team", id]        as const,
 
   // Seguimiento de proyectos
   tracking:        (id: number)                => ["tracking", id]               as const,
