@@ -40,7 +40,13 @@ function Escribir($m) {
 }
 
 if (-not (Test-Path $VarFile)) { throw "Falta $VarFile (copia terraform.tfvars.example y rellenalo)." }
-if (-not (Get-Command $Bin -ErrorAction SilentlyContinue)) { throw "$Bin no esta en el PATH." }
+if (-not (Get-Command $Bin -ErrorAction SilentlyContinue)) {
+  # winget instala tofu en su carpeta de paquetes y a veces no crea el acceso en el PATH.
+  $hallado = Get-ChildItem (Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Packages') -Filter "$Bin.exe" -Recurse -ErrorAction SilentlyContinue |
+    Select-Object -First 1 -ExpandProperty FullName
+  if (-not $hallado) { throw "$Bin no esta en el PATH ni en los paquetes de winget." }
+  $Bin = $hallado
+}
 
 New-Item -ItemType Directory -Force -Path $StateDir | Out-Null
 Escribir "inicio: $Bin init"
