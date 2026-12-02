@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import DateTime, Enum, ForeignKey, String
+from sqlalchemy import DateTime, Enum, ForeignKey, Index, String, event, inspect, select
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.time_utils import utcnow
@@ -10,8 +10,10 @@ from app.db.models.enums import JobApplicationStatus
 
 class JobApplication(Base):
     __tablename__ = "job_applications"
+    __table_args__ = (Index("ix_job_applications_org", "organization_id"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
+    organization_id: Mapped[int] = mapped_column(ForeignKey("organizations.id"), nullable=False)
     full_name: Mapped[str] = mapped_column(String(150), nullable=False)
     email: Mapped[str] = mapped_column(String(180), nullable=False)
     phone: Mapped[str | None] = mapped_column(String(50), nullable=True)
@@ -36,3 +38,16 @@ class JobApplication(Base):
     hired_collaborator_profile = relationship(
         "CollaboratorProfile", back_populates="source_application", uselist=False
     )
+
+
+@event.listens_for(JobApplication, "before_insert")
+@event.listens_for(JobApplication, "before_update")
+def _misma_organizacion(_mapper, conexion, fila) -> None:
+    """La línea es de la misma organización que la postulación."""
+    attrs = inspect(fila).attrs
+    if fila.line_id is None or not any(attrs[c].history.has_changes() for c in ("line_id", "organization_id")):
+        return
+    lineas = Base.metadata.tables["business_lines"]
+    org = conexion.scalar(select(lineas.c.organization_id).where(lineas.c.id == fila.line_id))
+    if org is not None and org != fila.organization_id:
+        raise ValueError("La postulación y su línea deben ser de la misma organización")

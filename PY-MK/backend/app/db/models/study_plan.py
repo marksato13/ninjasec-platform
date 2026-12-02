@@ -6,8 +6,8 @@ Por qué existe, y por qué no se cuelga de lo que ya había:
   no guardaba es **el camino**: qué hay que estudiar, en qué orden y por
   dónde vas.
 - `UserSkill` guarda qué sabe alguien, no qué está aprendiendo.
-- `recruitment` **no tiene `organization_id`**, así que colgar de ahí un plan
-  de estudio heredaría esa fuga. Estas tablas llevan el suyo propio.
+- `recruitment` no tenía `organization_id` cuando se diseñó (lo lleva desde
+  #109). Estas tablas llevan el suyo propio.
 
 Decisión de diseño, tomada el 2026-11-23: **el plan se define por área y se
 asigna a una persona.** Sirve para una sola persona estudiando hoy y escala a
