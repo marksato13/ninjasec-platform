@@ -2,20 +2,25 @@
 
 import {
   Activity, CheckCircle2, Circle, ExternalLink, Eye, EyeOff, Flag, Github,
-  MessageSquare, Network, Radio, Server, ShieldCheck, Users,
+  MessageSquare, Network, Pencil, Radio, Server, ShieldCheck, Users,
 } from "lucide-react";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useId, useState, type FormEvent } from "react";
+import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useForm } from "react-hook-form";
+import type { z } from "zod";
 
 import { Modal } from "@/components/ui/modal";
 import { notifyError, notifySuccess } from "@/lib/alerts";
 import { getProjectPlan } from "@/lib/api/project-plan";
 import {
-  cambiarFase, fijarEquipos, getSeguimiento, publicarAvance,
-  type Avance, type EstadoFase, type FaseClave, type VistaSeguimiento,
+  cambiarFase, fijarEquipos, getPhaseSettings, getSeguimiento, publicarAvance, savePhaseSettings, syncPhaseSettings,
+  type Avance, type EstadoFase, type FaseClave, type PhaseInput, type PhaseSettings, type VistaSeguimiento,
 } from "@/lib/api/tracking";
+import { getStoredUser, isAdminRole } from "@/lib/auth";
 import { QK } from "@/lib/query-keys";
 import { ApiError } from "@/lib/session-expired";
+import { phaseSettingsSchema } from "@/lib/validation";
 
 const POLL_MS = 15_000;
 
@@ -95,6 +100,15 @@ const STYLES = `
 .tracking-check { display: flex; align-items: center; gap: 8px; min-height: 44px; width: fit-content; }
 .tracking-check input { flex: none; }
 .tracking-form-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.tracking-phase-fields { min-width: 0; margin: 0; padding: 12px; border: 1px solid var(--line); border-radius: 8px; }
+.tracking-phase-fields legend { padding-inline: 4px; font-weight: 700; }
+.tracking-phase-fields .toggle-switch { min-height: 44px; width: fit-content; }
+.tracking-phase-fields .toggle-switch input:focus-visible ~ .toggle-track { outline: 2px solid var(--focus); outline-offset: 3px; }
+.tracking-phase-numbers { display: grid; gap: 12px; align-items: start; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); }
+.tracking-phase-numbers input { font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) {
+  .tracking-phase-fields :is(.toggle-track, .toggle-thumb) { transition: none; }
+}
 .tracking-timeline li { position: relative; padding: 0 0 20px 36px; display: grid; gap: 4px; }
 .tracking-timeline li:last-child { padding-bottom: 0; }
 .tracking-timeline li:not(:last-child)::before {
@@ -224,11 +238,121 @@ function PhasePath({ phases }: { phases: VistaSeguimiento["phases"] }) {
   );
 }
 
-function TeamActions({ view, onChange }: { view: VistaSeguimiento; onChange: (view: VistaSeguimiento) => void }) {
+function PhaseSettingsForm({ view, phases, now, saving, onSave, onClose }: {
+  view: VistaSeguimiento; phases: PhaseSettings[]; now: number; saving: boolean;
+  onSave: (phases: PhaseInput[]) => Promise<PhaseSettings[]>; onClose: () => void;
+}) {
+  const cache = useQueryClient();
+  const formId = useId();
+  const { register, handleSubmit, setError, clearErrors, formState: { errors, isSubmitting, isDirty } } = useForm<z.infer<typeof phaseSettingsSchema>>({
+    resolver: zodResolver(phaseSettingsSchema),
+    mode: "onTouched",
+    defaultValues: {
+      phases: phases.map(({ key, label, description, enabled, weight, percent }) => ({
+        key, label, description: description ?? "", enabled, weight: String(weight), percent: percent?.toString() ?? "",
+      })),
+    },
+  });
+
+  useEffect(() => {
+    if (!isDirty) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [isDirty]);
+
+  const submit = handleSubmit(async ({ phases: values }) => {
+    clearErrors();
+    try {
+      await onSave(values.map(({ description, weight, percent, ...phase }) => ({
+        ...phase, description: description.trim() || null, weight: Number(weight), percent: percent === "" ? null : Number(percent),
+      })));
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "No se pudieron guardar las etapas.";
+      if (error instanceof ApiError && error.status === 409) {
+        const queryKey = QK.tracking(view.id);
+        await cache.invalidateQueries({ queryKey });
+        const current = cache.getQueryData<VistaSeguimiento>(queryKey)?.phase ?? view.phase;
+        const index = values.findIndex((phase) => phase.key === current && !phase.enabled);
+        if (index !== -1) {
+          setError(`phases.${index}.enabled`, { type: "server", message });
+          return;
+        }
+      }
+      setError("root", { type: "server", message });
+    }
+  });
+
+  return (
+    <form className="tracking-form" autoComplete="off" noValidate onSubmit={submit}>
+      {phases.map((phase, index) => {
+        const id = `${formId}-${index}`;
+        const issue = errors.phases?.[index];
+        return (
+          <fieldset className="tracking-form tracking-phase-fields" key={phase.key} disabled={isSubmitting}>
+            <legend>{phase.default_label}</legend>
+            <div className="tracking-field">
+              <label htmlFor={`${id}-label`}>Nombre</label>
+              <span className="muted-small" id={`${id}-default`}>Por defecto: {phase.default_label}</span>
+              <input id={`${id}-label`} className="input" required minLength={2} maxLength={60} {...register(`phases.${index}.label`)}
+                aria-invalid={Boolean(issue?.label)} aria-describedby={`${id}-default${issue?.label ? ` ${id}-label-error` : ""}`} />
+              {issue?.label && <span className="form-error" id={`${id}-label-error`}>{issue.label.message}</span>}
+            </div>
+            <div className="tracking-field">
+              <label htmlFor={`${id}-description`}>Descripción (opcional)</label>
+              <textarea id={`${id}-description`} className="input" rows={2} maxLength={200} {...register(`phases.${index}.description`)}
+                aria-invalid={Boolean(issue?.description)} aria-describedby={issue?.description ? `${id}-description-error` : undefined} />
+              {issue?.description && <span className="form-error" id={`${id}-description-error`}>{issue.description.message}</span>}
+            </div>
+            <div>
+              <label className="toggle-switch">
+                <input type="checkbox" role="switch" {...register(`phases.${index}.enabled`, {
+                  onChange: () => clearErrors(`phases.${index}.enabled`),
+                })} aria-invalid={Boolean(issue?.enabled)} aria-describedby={issue?.enabled ? `${id}-enabled-error` : undefined} />
+                <span className="toggle-track" aria-hidden="true"><span className="toggle-thumb" /></span>
+                Aplica a este proyecto
+              </label>
+              {issue?.enabled && <p className="form-error" role="alert" id={`${id}-enabled-error`}>{issue.enabled.message}</p>}
+            </div>
+            <div className="tracking-phase-numbers">
+              <div className="tracking-field">
+                <label htmlFor={`${id}-weight`}>Peso (0–10)</label>
+                <input id={`${id}-weight`} className="input" inputMode="numeric" required {...register(`phases.${index}.weight`)}
+                  aria-invalid={Boolean(issue?.weight)} aria-describedby={issue?.weight ? `${id}-weight-error` : undefined} />
+                {issue?.weight && <span className="form-error" id={`${id}-weight-error`}>{issue.weight.message}</span>}
+              </div>
+              <div className="tracking-field">
+                <label htmlFor={`${id}-percent`}>Porcentaje manual (0–100 %)</label>
+                <span className="muted-small" id={`${id}-automatic`}>Vacío: Automático</span>
+                <input id={`${id}-percent`} className="input" inputMode="numeric" placeholder="Automático" {...register(`phases.${index}.percent`)}
+                  aria-invalid={Boolean(issue?.percent)} aria-describedby={`${id}-automatic${issue?.percent ? ` ${id}-percent-error` : ""}`} />
+                {issue?.percent && <span className="form-error" id={`${id}-percent-error`}>{issue.percent.message}</span>}
+              </div>
+            </div>
+            {phase.repo_percent !== null && <p className="muted-small">
+              GitHub: {phase.repo_percent}&nbsp;%{phase.repo_synced_at ? (
+                <> (sincronizado <time dateTime={phase.repo_synced_at}>{activityTime(phase.repo_synced_at, now)}</time>)</>
+              ) : null}
+            </p>}
+          </fieldset>
+        );
+      })}
+      {errors.root?.message && <p className="form-error" role="alert">{errors.root.message}</p>}
+      <div className="tracking-form-actions">
+        <button className="button button-ghost" type="button" disabled={isSubmitting} onClick={onClose}>Cerrar</button>
+        <button className="button button-primary" type="submit" disabled={saving || isSubmitting}>
+          {isSubmitting ? "Guardando…" : "Guardar etapas"}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function TeamActions({ view, now, onChange }: { view: VistaSeguimiento; now: number; onChange: (view: VistaSeguimiento) => void }) {
   const cache = useQueryClient();
   const planKey = QK.projectPlan(view.id);
   const plan = useQuery({ queryKey: planKey, queryFn: ({ signal }) => getProjectPlan(view.id, signal) });
-  const [modal, setModal] = useState<"phase" | "update" | null>(null);
+  const [modal, setModal] = useState<"phase" | "edit-phases" | "update" | null>(null);
   const [phase, setPhase] = useState<string>(view.phase);
   const [note, setNote] = useState("");
   const [title, setTitle] = useState("");
@@ -237,6 +361,16 @@ function TeamActions({ view, onChange }: { view: VistaSeguimiento; onChange: (vi
   const [milestone, setMilestone] = useState(false);
   const [visible, setVisible] = useState(true);
   const [deviceDraft, setDeviceDraft] = useState<number[] | null>(null);
+  const canEditPhases = isAdminRole(getStoredUser()?.role ?? "");
+  const editingPhases = canEditPhases && modal === "edit-phases";
+  const phaseSettingsKey = QK.trackingPhases(view.id);
+  const phaseSettings = useQuery({
+    queryKey: phaseSettingsKey,
+    queryFn: ({ signal }) => getPhaseSettings(view.id, signal),
+    enabled: editingPhases,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  });
 
   const candidates = view.candidate_devices;
   const devices = (candidates ?? []).filter((device) =>
@@ -297,7 +431,41 @@ function TeamActions({ view, onChange }: { view: VistaSeguimiento; onChange: (vi
     onError: fail("No se pudieron guardar los equipos"),
   });
 
-  const isSaving = changePhase.isPending || postUpdate.isPending || saveDevices.isPending;
+  async function refreshPhases(phases: PhaseSettings[]) {
+    await cache.cancelQueries({ queryKey: phaseSettingsKey });
+    cache.setQueryData(phaseSettingsKey, phases);
+    await cache.invalidateQueries({ queryKey: QK.tracking(view.id) });
+  }
+
+  const savePhases = useMutation({
+    mutationFn: (phases: PhaseInput[]) => savePhaseSettings(view.id, phases),
+    onSuccess: async (phases) => {
+      await refreshPhases(phases);
+      closeModal();
+      notifySuccess("Etapas guardadas");
+    },
+  });
+
+  const syncPhases = useMutation({
+    mutationFn: () => syncPhaseSettings(view.id),
+    onSuccess: async ({ phases, repositories }) => {
+      await refreshPhases(phases);
+      const results = repositories.map(({ name, status, milestones }) => {
+        const detail = status === "ok" ? `${milestones} hitos leídos`
+          : status === "sin_app" ? "instala la GitHub App en este repositorio" : "no se pudo leer";
+        return `${name}: ${detail}`;
+      });
+      notifySuccess("Resultado de la sincronización con GitHub", results.join(" · ") || "No se encontraron repositorios.");
+    },
+    onError: (error) => {
+      if (error instanceof ApiError && error.status === 503) {
+        return notifyError("La GitHub App no está configurada en el servidor");
+      }
+      return fail("No se pudo sincronizar con GitHub")(error);
+    },
+  });
+
+  const isSaving = changePhase.isPending || postUpdate.isPending || saveDevices.isPending || savePhases.isPending || syncPhases.isPending;
 
   function submitPhase(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -327,6 +495,17 @@ function TeamActions({ view, onChange }: { view: VistaSeguimiento; onChange: (vi
             <Flag size={16} aria-hidden="true" /> Cambiar etapa
           </button>
         )}
+        {canEditPhases && <>
+          <button className="button button-ghost" type="button" aria-haspopup="dialog" aria-disabled={isSaving}
+            onClick={() => { if (!isSaving) setModal("edit-phases"); }}>
+            <Pencil size={16} aria-hidden="true" /> Editar etapas
+          </button>
+          <button className="button button-ghost" type="button" disabled={isSaving || editingPhases}
+            onClick={() => syncPhases.mutate()}>
+            <Github size={16} aria-hidden="true" />
+            <span aria-live="polite">{syncPhases.isPending ? "Sincronizando con GitHub…" : "Sincronizar con GitHub"}</span>
+          </button>
+        </>}
       </div>
       {planApproved && <p className="muted-small">Para cambiar de etapa, cierra o reabre pasos en la pestaña Plan.</p>}
       {candidates !== null && (
@@ -353,6 +532,18 @@ function TeamActions({ view, onChange }: { view: VistaSeguimiento; onChange: (vi
           )}
         </section>
       )}
+
+      <Modal isOpen={editingPhases} onClose={() => { if (!savePhases.isPending) closeModal(); }} title="Editar etapas">
+        {phaseSettings.isFetching ? <p role="status">Cargando etapas…</p> : phaseSettings.data?.length && !phaseSettings.isError ? (
+          <PhaseSettingsForm view={view} phases={phaseSettings.data} now={now} saving={isSaving}
+            onSave={savePhases.mutateAsync} onClose={closeModal} />
+        ) : (
+          <div className="tracking-form">
+            <p className="form-error" role="alert">No se pudieron cargar las etapas.</p>
+            <button className="button button-ghost" type="button" onClick={() => void phaseSettings.refetch()}>Reintentar</button>
+          </div>
+        )}
+      </Modal>
 
       <Modal isOpen={modal === "phase"} onClose={closeModal} title="Cambiar etapa">
         <form className="tracking-form" onSubmit={submitPhase}>
@@ -581,7 +772,7 @@ export function SeguimientoVista({ proyectoId, modo }: { proyectoId: number; mod
 
         {(showActions || hasDevices) && (
           <div className="tracking-work">
-            {showActions && <TeamActions key={view.id} view={view} onChange={(updated) => cache.setQueryData(trackingKey, updated)} />}
+            {showActions && <TeamActions key={view.id} view={view} now={now} onChange={(updated) => cache.setQueryData(trackingKey, updated)} />}
             {hasDevices && (
               <section className="tracking-section">
                 <h3>Equipos del proyecto</h3>

@@ -1,6 +1,20 @@
 import { z } from "zod";
 import { EVIDENCE_STEPS, PLAN_FORMALITIES, WORKFLOW_PHASES } from "@/lib/labels";
 
+const phaseWeight = z.string().regex(/^(?:[0-9]|10)$/, "Escribe un peso entero de 0 a 10.");
+const phasePercent = z.string().regex(/^(?:[0-9]{1,2}|100)?$/, "Escribe un porcentaje entero de 0 a 100 o déjalo vacío.");
+
+export const phaseSettingsSchema = z.object({
+  phases: z.array(z.object({
+    key: z.string(),
+    label: z.string().trim().min(2, "Escribe al menos 2 caracteres.").max(60, "Usa como máximo 60 caracteres."),
+    description: z.string().max(200, "Usa como máximo 200 caracteres."),
+    enabled: z.boolean(),
+    weight: phaseWeight,
+    percent: phasePercent,
+  })),
+});
+
 export const loginSchema = z.object({
   email: z.string().email("Email inválido").min(5).max(180),
   password: z.string().min(6, "Mínimo 6 caracteres").max(128),
