@@ -14,6 +14,7 @@ import {
   type PlanDetalle, type PlanResumen, type RepositoryAccess, type RepositoryAccessDecision, type StudyModuleDetail,
 } from "@/lib/api/study";
 import { getStoredUser, isAdminRole } from "@/lib/auth";
+import { useMiAcceso } from "@/lib/hooks/use-mi-acceso";
 import { QK } from "@/lib/query-keys";
 import { isTechnologyLine, TECHNOLOGY_LINES } from "@/lib/tecnologias-info";
 
@@ -135,9 +136,9 @@ function RouteCard({ plan, href, enrolled, obtained, repositoryVisible, selected
 
 type RouteDialog = { kind: "edit" | "assign" | "request" } | { kind: "module"; module: StudyModuleDetail };
 
-function RouteDetail({ plan, admin, userId, enrolled, access, enroll, enrollmentPending }: {
+function RouteDetail({ plan, canInstruct, userId, enrolled, access, enroll, enrollmentPending }: {
   plan: PlanDetalle;
-  admin: boolean;
+  canInstruct: boolean;
   userId: number | undefined;
   enrolled: boolean;
   access: ReturnType<typeof useRepositoryRequests>;
@@ -169,7 +170,7 @@ function RouteDetail({ plan, admin, userId, enrolled, access, enroll, enrollment
           </button>
         ) : null}
         {!enrolled && plan.audience === "cliente" ? <span className="muted-small">La asigna un admin</span> : null}
-        {admin ? (
+        {canInstruct ? (
           <>
             <button className="button button-secondary" type="button" onClick={() => setDialog({ kind: "edit" })}>Editar ruta</button>
             <button className="button button-secondary" type="button" onClick={() => setDialog({ kind: "assign" })}>Asignar</button>
@@ -187,7 +188,7 @@ function RouteDetail({ plan, admin, userId, enrolled, access, enroll, enrollment
                 {module.objective ? <p className="muted-small">{module.objective}</p> : null}
                 <div className={s.actions}>
                   {module.resource_url ? <ExternalResource url={module.resource_url} label="Ver material" /> : null}
-                  {admin ? (
+                  {canInstruct ? (
                     <button className="button button-secondary" type="button" aria-describedby={`modulo-${module.id}`}
                       onClick={() => setDialog({ kind: "module", module })}>Editar enlace</button>
                   ) : null}
@@ -216,9 +217,9 @@ function RouteDetail({ plan, admin, userId, enrolled, access, enroll, enrollment
         </section>
       ) : null}
 
-      {dialog?.kind === "edit" ? <EditPlanDialog plan={plan} close={close} /> : null}
-      {dialog?.kind === "assign" ? <AssignPlanDialog plan={plan} close={close} /> : null}
-      {dialog?.kind === "module" ? <EditModuleLinkDialog module={dialog.module} close={close} /> : null}
+      {canInstruct && dialog?.kind === "edit" ? <EditPlanDialog plan={plan} close={close} /> : null}
+      {canInstruct && dialog?.kind === "assign" ? <AssignPlanDialog plan={plan} close={close} /> : null}
+      {canInstruct && dialog?.kind === "module" ? <EditModuleLinkDialog module={dialog.module} close={close} /> : null}
       {dialog?.kind === "request" ? <RepositoryRequestDialog plan={plan} close={close} /> : null}
     </div>
   );
@@ -275,7 +276,9 @@ function RepositoryRequests({ requests }: { requests: ReturnType<typeof useRepos
 
 export function RutasEstudio({ userId }: { userId: number | undefined }) {
   const role = getStoredUser()?.role;
-  const admin = role ? isAdminRole(role) : false;
+  const admin = isAdminRole(role ?? "");
+  const { tienePermiso } = useMiAcceso();
+  const canInstruct = admin || tienePermiso("training.instructor");
   const params = useSearchParams();
   const pathname = usePathname();
   const selectedSlug = params.get("ruta");
@@ -310,7 +313,7 @@ export function RutasEstudio({ userId }: { userId: number | undefined }) {
   });
   const enrolledIds = new Set(enrollments.data?.map((item) => item.plan_id));
   const enrolled = selected ? enrolledIds.has(selected.id) : false;
-  const access = useRepositoryRequests(admin || Boolean(selected?.has_repository));
+  const access = useRepositoryRequests(canInstruct || Boolean(selected?.has_repository));
   const obtainedNames = new Set((certifications.data ?? [])
     .filter((item) => item.user_id === userId && item.effective_status === "approved").map((item) => normal(item.name)));
 
@@ -369,7 +372,7 @@ export function RutasEstudio({ userId }: { userId: number | undefined }) {
           {selected && detail.isPending ? <p role="status">Cargando detalle…</p> : null}
           {detail.isError ? <ListError message="No se pudo cargar el detalle de la ruta." retry={() => void detail.refetch()} /> : null}
           {detail.data ? (
-            <RouteDetail plan={detail.data} admin={admin} userId={userId} enrolled={enrolled} access={access}
+            <RouteDetail plan={detail.data} canInstruct={canInstruct} userId={userId} enrolled={enrolled} access={access}
               enroll={selected && canEnroll ? () => enrollment.mutate(selected.id) : undefined} enrollmentPending={enrollment.isPending} />
           ) : null}
         </section>
@@ -391,12 +394,12 @@ export function RutasEstudio({ userId }: { userId: number | undefined }) {
           {visible.map((plan) => (
             <RouteCard key={plan.id} plan={plan} href={routeHref(plan.slug)} enrolled={enrolledIds.has(plan.id)}
               obtained={Boolean(plan.target_certification && obtainedNames.has(normal(plan.target_certification)))}
-              repositoryVisible={admin || enrolledIds.has(plan.id)} selected={selectedSlug === plan.slug} />
+              repositoryVisible={canInstruct || enrolledIds.has(plan.id)} selected={selectedSlug === plan.slug} />
           ))}
         </div>
       ) : null}
-      {admin ? <TeamStudyProgress userId={userId} /> : null}
-      {admin ? <RepositoryRequests requests={access} /> : null}
+      {canInstruct ? <TeamStudyProgress userId={userId} /> : null}
+      {canInstruct ? <RepositoryRequests requests={access} /> : null}
     </div>
   );
 }
