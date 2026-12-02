@@ -127,6 +127,7 @@ export const QK = {
   areas:           ()                          => ["areas"]                      as const,
   projectTypes:    ()                          => ["project-types"]              as const,
   products:        ()                          => ["products"]                   as const,
+  productsManagement: ()                       => ["products", "manage"]         as const,
   architectureModels: ()                       => ["architecture-models"]         as const,
 
   // Risks

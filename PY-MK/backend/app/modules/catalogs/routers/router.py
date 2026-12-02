@@ -20,6 +20,7 @@ from app.modules.catalogs.schemas import (
     AreaRead,
     AreaUpdate,
     ProductRead,
+    ProductUpdate,
     ProjectTypeCreate,
     ProjectTypeRead,
     ProjectTypeUpdate,
@@ -151,8 +152,13 @@ def _get_editable(db: Session, model, item_id: int, organization_id: int):
     return item
 
 
-def _contar_uso(db: Session, model, item_id: int) -> int:
+def _contar_uso(db: Session, model, item_id: int, organization_id: int) -> int:
     """Cuantos registros dependen de este catalogo (20-P-07)."""
+    if model is Product:
+        return db.query(Project).filter(
+            Project.product_id == item_id,
+            Project.organization_id == organization_id,
+        ).count()
     if model is Area:
         return (
             db.query(Project).filter(Project.area_id == item_id).count()
@@ -207,7 +213,7 @@ def _actualizar(db, model, schema_read, item_id, payload, current_user, entidad:
 
     en_uso = 0
     if data.get("is_active") is False and item.is_active:
-        en_uso = _contar_uso(db, model, item.id)
+        en_uso = _contar_uso(db, model, item.id, current_user.organization_id)
         if en_uso and not confirm_deactivation:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
@@ -222,9 +228,6 @@ def _actualizar(db, model, schema_read, item_id, payload, current_user, entidad:
         item.business_line = data["business_line"]
 
     db.add(item)
-    db.commit()
-    db.refresh(item)
-
     AuditService(db).record(
         current_user.organization_id,
         f"{entidad}.updated",
@@ -236,6 +239,7 @@ def _actualizar(db, model, schema_read, item_id, payload, current_user, entidad:
             ensure_ascii=True,
         ),
     )
+    db.refresh(item)
     return schema_read.model_validate(item)
 
 
@@ -266,7 +270,7 @@ def area_usage(
 ) -> dict[str, int]:
     """Cuantos registros quedarian huerfanos al desactivar (20-P-07)."""
     _get_editable(db, Area, area_id, current_user.organization_id)
-    return {"in_use_by": _contar_uso(db, Area, area_id)}
+    return {"in_use_by": _contar_uso(db, Area, area_id, current_user.organization_id)}
 
 
 @router.post(
@@ -299,4 +303,39 @@ def project_type_usage(
     db: Session = Depends(get_db),
 ) -> dict[str, int]:
     _get_editable(db, ProjectType, type_id, current_user.organization_id)
-    return {"in_use_by": _contar_uso(db, ProjectType, type_id)}
+    return {"in_use_by": _contar_uso(db, ProjectType, type_id, current_user.organization_id)}
+
+
+@router.get("/products/manage", response_model=list[ProductRead])
+def list_products_for_management(
+    current_user: CurrentUser = Depends(_ADMIN),
+    db: Session = Depends(get_db),
+) -> list[ProductRead]:
+    stmt = (
+        select(Product)
+        .where(Product.organization_id == current_user.organization_id)
+        .order_by(Product.name, Product.id)
+    )
+    return [ProductRead.model_validate(item) for item in db.scalars(stmt).all()]
+
+
+@router.put("/products/{product_id}", response_model=ProductRead)
+def update_product(
+    product_id: int,
+    payload: ProductUpdate,
+    current_user: CurrentUser = Depends(_ADMIN),
+    db: Session = Depends(get_db),
+) -> ProductRead:
+    return _actualizar(
+        db, Product, ProductRead, product_id, payload, current_user, "products"
+    )
+
+
+@router.get("/products/{product_id}/usage")
+def product_usage(
+    product_id: int,
+    current_user: CurrentUser = Depends(_ADMIN),
+    db: Session = Depends(get_db),
+) -> dict[str, int]:
+    _get_editable(db, Product, product_id, current_user.organization_id)
+    return {"in_use_by": _contar_uso(db, Product, product_id, current_user.organization_id)}

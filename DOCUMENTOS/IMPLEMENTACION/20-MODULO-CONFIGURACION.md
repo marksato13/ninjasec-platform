@@ -52,8 +52,8 @@
 |---|-----------|-----------|---------|
 | ~~20-P-01~~ | ~~**CRUD de áreas desde la UI**~~ | — | ✅ **Resuelto 2026-08-09**: la pantalla `/dashboard/settings`, pestaña **Áreas**, permite crear, editar y desactivar áreas usando `POST /areas`, `PUT /areas/{id}` y `GET /areas/{id}/usage`. Antes de desactivar un área usada muestra el conteo de dependencias y envía `confirm_deactivation: true` solo tras confirmación del administrador |
 | ~~20-P-02~~ | ~~**CRUD de tipos de proyecto desde la UI**~~ | — | ✅ **Resuelto 2026-08-09**: la pantalla `/dashboard/settings`, pestaña **Tipos de proyecto**, permite crear, editar y desactivar tipos usando `POST /project-types`, `PUT /project-types/{id}` y `GET /project-types/{id}/usage`. Mantiene los catálogos globales como visibles/no editables |
-| 20-P-03 | CRUD de productos | 🟡 Media | El endpoint `GET` existe; no hay pestaña ni escritura |
-| 20-P-04 | Toggle `is_active` de productos desde la UI | 🟡 Media | Áreas y tipos de proyecto ya tienen desactivación con aviso de uso; falta cubrir productos |
+| 20-P-03 | CRUD de productos | 🟡 Media | Pendientes el alta y la edición de datos de productos desde Configuración |
+| ~~20-P-04~~ | ~~Cambiar `is_active` de productos desde la UI~~ | — | ✅ **Implementado 2026-12-02** en Configuración → Productos. El listado administrativo incluye inactivos, el modal muestra cuántos proyectos usan el producto y el servidor exige confirmación si hay uso. El cambio registra auditoría y conserva las referencias. Ver evidencia en [Activación de productos](#activación-de-productos--2026-12-02) |
 | ~~20-P-05~~ | ~~**Pestaña de umbrales operativos**~~ | — | ✅ **Resuelto 2026-08-09**: configuración persistida por organización para umbrales de alertas. Backend en commit `a1ac5e8`: tabla `organization_alert_thresholds`, modelo `OrganizationAlertThreshold`, servicio `get_alert_thresholds()` y `GET/PUT /alerts/thresholds`. El comportamiento mantiene valores por defecto `overdue_days = 7` y `no_review_days = 30` cuando la organización no tiene registro propio |
 | ~~20-P-06~~ | ~~Endpoints `POST`/`PUT` para areas y project-types~~ | — | ✅ **Resuelto 2026-08-06**: `catalogs/routers/router.py`. Slug derivado del nombre, unicidad validada con 409, catálogos globales protegidos. Tests en `tests/test_catalogs_write.py` (12) |
 | ~~20-P-07~~ | ~~Aviso de uso antes de desactivar~~ | — | ✅ **Reforzado 2026-08-08**: `GET /areas/{id}/usage` y `/project-types/{id}/usage` devuelven el uso. El `PUT` rechaza con `409` y `detail.in_use_by` la desactivación de un catálogo usado salvo que reciba `confirm_deactivation: true`; la baja sigue siendo lógica y conserva las referencias históricas. Tests en `tests/test_catalogs_write.py` |
@@ -97,8 +97,28 @@ Era el módulo **menos completo** de los construidos: funcionaba como *visor*, n
 
 **Orden de trabajo restante:**
 1. `20-P-03` — CRUD de productos
-2. `20-P-04` — toggle de `is_active` de productos
+2. ~~`20-P-04` — cambiar `is_active` de productos~~ (implementado)
 3. `20-P-10` / `20-P-11` — decidir si `Area`/`ProjectType` son globales o por tenant, y si `client` debe leer catálogos
+
+---
+
+## Activación de productos — 2026-12-02
+
+- `GET /products/manage`, `GET /products/{id}/usage` y `PUT /products/{id}` requieren `admin` o `super_admin` y se limitan a la organización de la sesión. Uso y escritura devuelven 404 para productos ajenos.
+- `GET /products` alimenta los selectores con productos activos. La pestaña Productos usa el listado de gestión para mostrar el estado de cada producto y permitir la reactivación.
+- La actualización y el evento `products.updated` se guardan en la misma transacción. El evento incluye el estado final y el número de proyectos de la organización que usaban el producto al desactivarlo.
+- `PY-MK/backend/tests/test_products_activation.py` cubre confirmación, referencias históricas, auditoría, reactivación, 404 entre organizaciones y 403 para colaboradores.
+
+| Verificación local | Estado | Salida |
+|---|---|---|
+| `tsc --noEmit` | ✅ Pasó | Código 0, sin salida |
+| `eslint --max-warnings 0` sobre los tres archivos TS/TSX modificados | ✅ Pasó | Código 0, sin salida |
+| `pytest -q tests/test_products_activation.py tests/test_catalogs_write.py tests/test_catalog_role_access.py tests/test_catalogs_tenant_isolation.py` | ❌ Falló | `ImportError while loading conftest` al importar `modules/projects/routers/repositories.py:165`. `AssertionError: Status code 204 must not have a response body`. Código 4, sin recolección de casos |
+| `python -m compileall -q app/modules/catalogs tests/test_products_activation.py` | ✅ Pasó | Código 0, sin salida |
+| `gitleaks protect --staged --no-banner --redact` | ⏭️ No se ejecutó | `git add` no pudo crear `index.lock` (`Permission denied`) |
+| `gitleaks stdin --no-banner --redact` sobre el diff y el archivo nuevo | ✅ Pasó | `INF no leaks found` |
+| Build y auditoría npm | ⏭️ No se ejecutaron | La verificación frontend local se acotó a TypeScript y ESLint con las dependencias enlazadas |
+| Semgrep y Trivy | ⏭️ No se ejecutaron | Ejecutables fuera de PATH |
 
 ---
 
