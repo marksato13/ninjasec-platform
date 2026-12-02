@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useMemo, useState } from "react";
-import { Pencil, Users } from "lucide-react";
+import { Medal, Pencil, UserRound, Users } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import {
@@ -173,6 +173,10 @@ export default function ProjectDetailPage() {
   const members = localMembers ?? membersData;
   const requirements = localRequirements ?? requirementsData;
   const recommendations = localRecommendations ?? recommendationsData;
+  const highestRecommendationScore = recommendations.reduce(
+    (highest, rec) => Math.max(highest, rec.score),
+    -Infinity,
+  );
 
   const setProject = setLocalProject;
   const setMembers = (updater: ProjectMemberItem[] | ((prev: ProjectMemberItem[]) => ProjectMemberItem[])) => {
@@ -585,12 +589,17 @@ export default function ProjectDetailPage() {
               {recommendations.map((rec) => {
                 const reason = parseReason(rec.reason_json);
                 const matchCount = reason?.matches?.length ?? 0;
+                const isHighestScore = rec.score === highestRecommendationScore;
+                const RecommendationIcon = isHighestScore ? Medal : UserRound;
                 return (
                   <article className="card" key={rec.id}>
                     <div className="card-header">
                       <div className="card-title">
                         <strong>{rec.user_name || rec.user_email || `#${rec.user_id}`}</strong>
-                        <span className="card-subtitle">Puntuación {rec.score.toFixed(2)}</span>
+                        <span className="card-subtitle inline-flex items-center gap-1">
+                          <RecommendationIcon size={16} aria-hidden="true" className="flex-none" />
+                          {isHighestScore ? "Mayor puntuación" : "Puntuación"} {rec.score.toFixed(2)}
+                        </span>
                       </div>
                       <span className="badge badge-approved">{!rec.status || rec.status === "suggested" ? "Sugerido" : rec.status}</span>
                     </div>
