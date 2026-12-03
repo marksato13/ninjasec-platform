@@ -83,3 +83,17 @@
 | ~~12-P-07~~ | ~~Plantillas y creación guiada~~ | ✅ **Implementado** (issue #86, 2026-08-10): `lib/project-templates.ts` — catálogo simple versionado en código (4 plantillas: Auditoría ISO 27001, Implementación SIEM/Wazuh, Revisión de seguridad perimetral, Diagnóstico de red inicial), no hay editor de plantillas desde la UI en esta fase. `project-form.tsx` gana un selector de plantilla (o "en blanco") que precarga nombre/descripción; el resto del formulario (cliente, tipo, servicio) lo sigue eligiendo el usuario porque esos catálogos son por organización. Al crear el proyecto, el checklist de la plantilla se materializa como `ProjectTask` reales (endpoint `POST /project-tasks/` ya existente, sin cambios de backend) asignadas al usuario que crea el proyecto — reasignables después desde el detalle del proyecto como cualquier tarea. De paso, se tradujeron las etiquetas de `statusOptions` de este formulario (estaban hardcodeadas en inglés: "Planning"/"Active"/"Paused"/"Completed"). **Nota:** existe un bug real y separado en el select de estado del listado (`projects/page.tsx`), que ofrece `on_hold`/`cancelled` — valores que no existen en `ProjectStatus` — documentado en el issue #91, no tocado en este cambio. |
 | ~~12-P-08~~ | ~~Editar todos los campos del proyecto desde el panel~~ | ✅ **Implementado** (2026-12-01): nombre, tipo, área, servicio, producto, presupuesto, fechas, estado y descripción; vaciar un campo opcional lo borra; `project.updated` en auditoría. El cliente se asigna aparte y no se cambia. La línea se cambia en Configuración → Líneas y accesos |
 | ~~12-P-09~~ | ~~Relación explícita entre proyectos~~ | ✅ **Implementado** (2026-12-01): tabla `project_links` (migración `20261210_01`), `/projects/{id}/links`, seis tipos que se leen en los dos sentidos, solo admins y dentro de sus líneas. Pruebas: `tests/test_editar_y_relacionar_proyectos.py` |
+| 12-P-10 | Estado de requisitos en el Centro de mando ([#317](https://github.com/marksato13/ninjasec-platform/issues/317)) | Resumen interno implementado en la rama. Pendiente acordar quién aprueba por parte del cliente y qué evidencia permite avanzar de etapa. |
+
+### Evidencia de 12-P-10
+
+El resumen usa el GET de requisitos del proyecto y su clave de caché existente. Distingue la versión más reciente de una aprobación histórica y abre la pestaña Requisitos. La previsualización y el portal del cliente excluyen el resumen. Las etapas conservan sus reglas de avance.
+
+| Comprobación | Estado | Evidencia |
+|---|---|---|
+| `git diff --check` | ✅ Pasó | Sin salida, código 0. |
+| `tsc --noEmit -p .` | ✅ Pasó | Sin salida, código 0. |
+| ESLint en los tres archivos TSX | ✅ Pasó | Sin salida del linter, código 0. |
+| `NEXT_PUBLIC_API_URL=/api/v1 npm run build` | ✅ Pasó | `Compiled successfully in 17.9s` y `Generating static pages using 13 workers (65/65) in 2.2s`. |
+| Playwright con datos ficticios | ✅ Pasó | `PASÓ: Estado de requisitos … Última versión v2 … ESPERANDO RESPUESTA … Aprobación anterior · v1`; `PASÓ: vista previa oculta Estado de requisitos (0 tarjetas)`; `PASÓ: /dashboard/projects/317?tab=requirements … Requisitos aria-pressed=true`; `PASÓ: Aún no hay versiones de requisitos.`; `PASÓ: HTTP 503 simulado → No pudimos cargar el estado de requisitos. … 0 peticiones de mutación`. |
+| Suite de backend local | ⏭️ No se ejecutó | El cambio solo afecta el frontend y su documentación. La suite queda a cargo del CI del PR. |
