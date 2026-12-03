@@ -44,6 +44,9 @@
 | 16 | `/portal/resources` con filtros y modal de vista previa | ✅ | `(portal)/portal/resources/page.tsx` |
 | 17 | Solo documentos `enabled` en el portal | ✅ | `resources/page.tsx` → `docs.filter(d => d.enabled)` |
 | 18 | Fechas en formato `es-PE` | ✅ | ambas páginas → `toLocaleDateString("es-PE")` |
+| 19 | Adjuntar DOCX y ver su texto desde Documentos del proyecto, con descarga original | ✅ | `components/docs/control-documento.tsx`, `lib/docx-preview.ts`, `lib/api/docs-api.ts` |
+
+**Evidencia DOCX:** Playwright, Chromium a 390 px, con respuestas HTTP simuladas y un DOCX ficticio con una relación externa. Resultado: `uploads: 1`, `authenticatedGets: 3`, `externalRequests: 0`, `originalBytesEqual: true`, `invalidExtensionRejected: true`, `brokenPreviewFallback: true`, `legacyPreserved: true`, `noHorizontalOverflow: true`. El control mostró `0` botones sin `can_publish_docs`, `1` con permiso y `0` en solo lectura o para documentos archivados, deshabilitados o aprobados. Next.js: `Generating static pages using 13 workers (65/65)`; ESLint: salida 0. No se levantó un backend real para esta prueba de frontend.
 
 ---
 
