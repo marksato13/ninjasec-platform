@@ -49,6 +49,16 @@ class Hito:
     cerrados: int
 
 
+@dataclass(frozen=True)
+class Issue:
+    numero: int
+    titulo: str
+    cerrado: bool
+    responsables: tuple[str, ...]
+    hito: str | None
+    rama: str | None = None
+
+
 def repo_de(url: str) -> tuple[str, str] | None:
     m = _URL.match((url or "").strip())
     return (m[1], m[2]) if m else None
@@ -107,6 +117,61 @@ def leer_repo(owner: str, repo: str) -> tuple[dict | None, list[Hito]]:
             if len(lote) < 100:
                 break
     return (manifiesto if isinstance(manifiesto, dict) else None), hitos
+
+
+def leer_issues(owner: str, repo: str, *, github_user: str | None = None) -> list[Issue]:
+    """Lee issues abiertos y cerrados con el mismo acceso de solo lectura de la app."""
+    with httpx.Client(timeout=15) as c:
+        h = _cabeceras(_token(c, owner, repo))
+        ramas = {}
+        if github_user is not None:
+            if not re.fullmatch(r"[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,38})", github_user):
+                return []
+            acceso = c.get(f"{API}/repos/{owner}/{repo}/collaborators/{github_user}", headers=h)
+            if acceso.status_code == 404:
+                return []
+            acceso.raise_for_status()
+            if acceso.status_code != 204:
+                return []
+            archivo = c.get(f"{API}/repos/{owner}/{repo}/contents/ninjatech.json", headers=h)
+            if archivo.status_code == 404:
+                return []
+            archivo.raise_for_status()
+            datos = archivo.json()
+            if not isinstance(datos, dict) or datos.get("encoding") != "base64" or datos.get("size", 0) > _MANIFIESTO_MAX:
+                return []
+            manifiesto = json.loads(base64.b64decode(datos["content"]))
+            config = manifiesto.get("tareas") if isinstance(manifiesto, dict) else None
+            if not isinstance(config, dict) or config.get("habilitadas") is not True:
+                return []
+            declaradas = config.get("ramas")
+            if isinstance(declaradas, dict):
+                ramas = declaradas
+        issues: list[Issue] = []
+        for pagina in range(1, 11):
+            r = c.get(f"{API}/repos/{owner}/{repo}/issues", headers=h,
+                      params={"state": "all", "per_page": 100, "page": pagina})
+            r.raise_for_status()
+            lote = r.json()
+            for item in lote:
+                # GitHub devuelve los pull requests en este mismo endpoint.
+                if "pull_request" in item:
+                    continue
+                hito = item.get("milestone")
+                responsables = tuple(x["login"] for x in item.get("assignees", []))
+                if github_user is not None and github_user.lower() not in {x.lower() for x in responsables}:
+                    continue
+                rama = ramas.get(str(item["number"]))
+                issues.append(Issue(
+                    numero=item["number"], titulo=item["title"], cerrado=item["state"] == "closed",
+                    responsables=responsables,
+                    hito=hito["title"] if hito else None,
+                    rama=rama[:200] if isinstance(rama, str) and rama.strip() else None,
+                ))
+            if "next" not in r.links:
+                return issues
+        # No devuelvas un inventario truncado como si fuera completo.
+        raise ValueError("La lectura de issues excede el límite de diez páginas")
 
 
 def _norm(s: str) -> str:

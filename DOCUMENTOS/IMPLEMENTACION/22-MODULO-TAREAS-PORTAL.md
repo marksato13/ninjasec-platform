@@ -52,6 +52,31 @@ Verificación local de 22-P-07, desde `PY-MK/frontend`:
 
 ---
 
+## 22-P-08 · Issues propios de GitHub en «Mis tareas»
+
+La lista de GitHub es independiente de las tareas internas y de los porcentajes
+de avance por hitos. En un repositorio vinculado, el manifiesto activa la vista:
+
+```json
+{
+  "tareas": {
+    "habilitadas": true,
+    "ramas": { "44": "feature/44-sincronizacion-tareas" }
+  }
+}
+```
+
+El mapa de ramas es opcional y declara el vínculo por número de issue. La rama
+no se crea automáticamente. El servidor solo devuelve issues asignados a la
+cuenta GitHub del usuario con un pedido de acceso concedido en ese repositorio
+y con acceso confirmado por GitHub en la consulta actual. Se exige pertenencia
+al proyecto para colaboradores. El portal cliente queda fuera. Los cambios de
+estado de las tareas internas conservan su flujo; los issues se editan en GitHub.
+
+Verificación backend en el worktree: `25 passed, 1 warning in 6.00s`
+(`tests/test_sincronizar_github.py` y `tests/test_project_tasks.py`). La advertencia
+corresponde al nombre de una constante HTTP deprecada en la sincronización de hitos.
+
 ## Propuesta para `22-P-01`
 
 Si se decide implementar tareas reales, el diseño mínimo viable:

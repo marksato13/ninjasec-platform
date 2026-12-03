@@ -1,3 +1,4 @@
+import httpx
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
 from sqlalchemy import select
@@ -9,10 +10,14 @@ from app.db.models.client_profile import ClientProfile
 from app.db.models.enums import ProjectTaskStatus, RoleCode
 from app.db.models.growth import TaskReview
 from app.db.models.project import Project
+from app.db.models.project_member import ProjectMember
+from app.db.models.project_repository import ProjectRepository
 from app.db.models.project_task import ProjectTask
 from app.db.models.project_tracking import ProjectUpdate
+from app.db.models.repository_access_request import RepositoryAccessRequest
 from app.db.models.user import User
 from app.db.repositories.base import Repository
+from app.modules.projects import github_sync
 from app.modules.projects.schemas import (
     ProjectTaskCreate,
     ProjectTaskRead,
@@ -20,6 +25,77 @@ from app.modules.projects.schemas import (
 )
 
 router = APIRouter(prefix="/project-tasks", tags=["project-tasks"])
+
+
+class GitHubAssignment(BaseModel):
+    repository_id: int
+    project_id: int
+    project_name: str
+    number: int
+    title: str
+    status: str
+    url: str
+    milestone: str | None
+    branch: str | None
+
+
+class GitHubAssignments(BaseModel):
+    issues: list[GitHubAssignment]
+    unavailable_repositories: int
+
+
+@router.get("/github", response_model=GitHubAssignments)
+def list_github_assignments(
+    user: CurrentUser = Depends(require_roles("super_admin", "admin", "collaborator")),
+    db: Session = Depends(get_db),
+) -> GitHubAssignments:
+    access = RepositoryAccessRequest
+    repo = ProjectRepository
+    stmt = (
+        select(access, repo, Project.name)
+        .join(repo, access.repository_id == repo.id)
+        .join(Project, repo.project_id == Project.id)
+        .where(
+            access.requested_by == user.id, access.status == "concedido",
+            access.organization_id == user.organization_id, access.project_id == Project.id,
+            repo.organization_id == user.organization_id, Project.organization_id == user.organization_id,
+        )
+        .order_by(access.resolved_at.desc(), access.id.desc())
+    )
+    if user.role == RoleCode.COLLABORATOR.value:
+        stmt = stmt.where(select(ProjectMember.id).where(
+            ProjectMember.project_id == Project.id, ProjectMember.user_id == user.id,
+        ).exists())
+
+    issues: list[GitHubAssignment] = []
+    unavailable = 0
+    seen: set[int] = set()
+    # Cierra la transacción de lectura antes de consultar GitHub.
+    rows = [(r.id, r.project_id, name, r.url, a.github_user) for a, r, name in db.execute(stmt)]
+    db.rollback()
+    for repo_id, project_id, name, url, github_user in rows:
+        if repo_id in seen:
+            continue
+        seen.add(repo_id)
+        target = github_sync.repo_de(url)
+        if target is None:
+            continue
+        owner, name_on_github = target
+        try:
+            remote_issues = github_sync.leer_issues(owner, name_on_github, github_user=github_user)
+        except (github_sync.SinConfigurar, github_sync.NoInstalada, httpx.HTTPError, KeyError, TypeError, ValueError):
+            unavailable += 1
+            continue
+        issues.extend(
+            GitHubAssignment(
+                repository_id=repo_id, project_id=project_id, project_name=name, number=item.numero,
+                title=item.titulo, status="done" if item.cerrado else "pending",
+                url=f"https://github.com/{owner}/{name_on_github}/issues/{item.numero}",
+                milestone=item.hito, branch=item.rama,
+            )
+            for item in remote_issues
+        )
+    return GitHubAssignments(issues=issues, unavailable_repositories=unavailable)
 
 
 def registrar_tarea_hecha(db: Session, task: ProjectTask, nuevo: ProjectTaskStatus, actor: CurrentUser) -> None:
