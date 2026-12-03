@@ -40,6 +40,15 @@
 | ~~22-P-03~~ | ~~Vista Kanban~~ | — | ✅ En `/portal/projects/[projectId]`, `project-tasks.tsx` ofrece Lista / Tablero de solo lectura con `GET /project-tasks/?project_id=…`. El tablero imita las columnas con contador del backoffice y `project-tasks.module.css` las apila en espacios estrechos. Verificación desde `PY-MK/frontend`: `tsc --noEmit` y ESLint sobre `src/app/(portal)/portal/projects` y `src/lib/query-keys.ts` con `--max-warnings=0`, ambos con salida vacía y código 0. |
 | ~~22-P-04~~ | ~~Indicador de progreso~~ | ✅ **Implementado** | `GET /tracking/projects/{id}` devuelve `progress_percent` (`PY-MK/backend/app/modules/tracking/router.py:265-269`). **Decisión (Mark, 2026-12-02):** si el proyecto tiene etapas propias, el avance pondera cada etapa por su peso; si no, cuenta tareas hechas sobre el total. Se mantiene la ponderación de `7b8c73c` (#271) porque una etapa larga con pocas tareas no debe contar igual que una corta |
 | 22-P-06 | `finding_id` / `ticket_id` en la tarea | 🟡 Media | Cierra el círculo hallazgo→remediación→evidencia descrito en la propuesta original; quedó fuera del alcance de `22-P-01` a propósito |
+| ~~22-P-07~~ | Crear tareas propias y asignar a colaboradores desde «Mis tareas» | ✅ Implementado | El administrador elige el proyecto y el responsable del equipo en «Nueva tarea». La vista inicial cuenta solo las asignadas al usuario y permite consultar todas como administrador. Usa el POST existente de `project-tasks`. |
+
+Verificación local de 22-P-07, desde `PY-MK/frontend`:
+
+| Puerta | Resultado |
+|---|---|
+| `node node_modules/typescript/bin/tsc --noEmit -p .` | Pasó, código 0, salida vacía. |
+| `node node_modules/eslint/bin/eslint.js "src/app/(admin)/dashboard/mis-tareas/" --max-warnings=0` | Pasó, código 0, salida vacía. |
+| Prueba funcional en un navegador | No se ejecutó localmente. Este worktree carece de un stack de pruebas activo. |
 
 ---
 
