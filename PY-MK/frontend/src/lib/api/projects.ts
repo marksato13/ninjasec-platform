@@ -48,6 +48,19 @@ export async function createProjectRequirement(payload: { project_id: number; sk
 export async function getProjectRecommendations(projectId: number, refresh = false): Promise<ProjectRecommendationItem[]> { return request<ProjectRecommendationItem[]>(`/project-recommendations?project_id=${projectId}${refresh ? "&refresh=true" : ""}`); }
 
 export async function getProjectTasks(projectId?: number): Promise<ProjectTaskItem[]> { return request<ProjectTaskItem[]>(`/project-tasks/${projectId ? `?project_id=${projectId}` : ""}`); }
+export type GitHubTask = {
+  repository_id: number;
+  project_id: number;
+  project_name: string;
+  number: number;
+  title: string;
+  status: "pending" | "done";
+  url: string;
+  milestone: string | null;
+  branch: string | null;
+};
+export const getMyGitHubTasks = () =>
+  request<{ issues: GitHubTask[]; unavailable_repositories: number }>("/project-tasks/github");
 export async function createProjectTask(payload: { project_id: number; assigned_user_id: number; title: string; description?: string | null; status?: string }): Promise<ProjectTaskItem> { return request<ProjectTaskItem>("/project-tasks/", { method: "POST", body: JSON.stringify(payload) }); }
 export async function updateProjectTask(id: number, payload: { title?: string | null; description?: string | null; status?: string | null; assigned_user_id?: number | null }): Promise<ProjectTaskItem> { return request<ProjectTaskItem>(`/project-tasks/${id}`, { method: "PUT", body: JSON.stringify(payload) }); }
 export async function deleteProjectTask(id: number): Promise<{ message: string }> { return request<{ message: string }>(`/project-tasks/${id}`, { method: "DELETE" }); }

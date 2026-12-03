@@ -6,10 +6,15 @@ configurada no se toque nada y que solo un admin lo dispare.
 
 from __future__ import annotations
 
+import base64
+import json
+
+import httpx
 import pytest
 
 from app.db.models.project_phase import ProjectPhase
 from app.db.models.project_repository import ProjectRepository
+from app.db.models.repository_access_request import RepositoryAccessRequest
 from app.modules.projects import github_sync
 from app.modules.projects.github_sync import Hito, conteos, repo_de
 from tests.test_seguimiento import API, _auth, mundo, org, ver  # noqa: F401  (fixtures)
@@ -19,6 +24,7 @@ from tests.test_seguimiento import API, _auth, mundo, org, ver  # noqa: F401  (f
 def limpio(db):
     yield
     db.query(ProjectPhase).delete()
+    db.query(RepositoryAccessRequest).delete()
     db.query(ProjectRepository).delete()
     db.commit()
 
@@ -55,6 +61,90 @@ def test_el_manifiesto_dice_que_hito_es_de_que_etapa():
 def test_sin_manifiesto_se_busca_por_nombre_o_clave():
     c = conteos(None, [Hito("DIAGNOSTICO", 0, 2), Hito("Otra cosa", 1, 1), Hito("Vacío", 0, 0)], {})
     assert c == {"diagnostico": (2, 2)}
+
+
+def test_leer_issues_pagina_y_excluye_pull_requests(monkeypatch):
+    paginas = []
+
+    def responder(request):
+        assert request.url.path == "/repos/acme/app/issues"
+        assert request.url.params["state"] == "all"
+        pagina = request.url.params["page"]
+        paginas.append(pagina)
+        if pagina == "1":
+            return httpx.Response(200, json=[{"number": 10, "pull_request": {}}], headers={
+                "Link": '<https://api.github.com/repos/acme/app/issues?page=2>; rel="next"',
+            })
+        return httpx.Response(200, json=[{
+            "number": 11, "title": "Preparar requisitos", "state": "closed",
+            "assignees": [{"login": "dev-a"}, {"login": "dev-b"}],
+            "milestone": {"title": "Descubrimiento"},
+        }])
+
+    cliente = httpx.Client(transport=httpx.MockTransport(responder))
+    monkeypatch.setattr(github_sync.httpx, "Client", lambda **_: cliente)
+    monkeypatch.setattr(github_sync, "_token", lambda *_: "prueba")
+    assert github_sync.leer_issues("acme", "app") == [
+        github_sync.Issue(11, "Preparar requisitos", True, ("dev-a", "dev-b"), "Descubrimiento"),
+    ]
+    assert paginas == ["1", "2"]
+
+
+def test_mis_issues_exige_acceso_concedido_y_pertenencia(db, http_client, mundo, org, monkeypatch):
+    _repo(db, org, mundo["p_infra"])
+    _repo(db, org, mundo["p_dev"], "https://github.com/acme/privado")
+    for repo in db.query(ProjectRepository).filter(
+        ProjectRepository.project_id.in_([mundo["p_infra"], mundo["p_dev"]])
+    ):
+        db.add(RepositoryAccessRequest(
+            organization_id=org.id, project_id=repo.project_id, repository_id=repo.id,
+            requested_by=mundo["miembro"].id, github_user="dev-a", status="concedido",
+        ))
+    db.commit()
+    llamadas = []
+
+    def leer(owner, repo, *, github_user):
+        llamadas.append((owner, repo, github_user))
+        return [github_sync.Issue(11, "Requisitos", False, ("dev-a",), "Diseño", "feature/11")]
+
+    monkeypatch.setattr(github_sync, "leer_issues", leer)
+    url = f"{API}/project-tasks/github"
+    r = http_client.get(url, headers=_auth(mundo["t_miembro"]))
+    assert r.status_code == 200, r.text
+    assert [(i["number"], i["branch"]) for i in r.json()["issues"]] == [(11, "feature/11")]
+    assert http_client.get(url, headers=_auth(mundo["t_ajeno"])).json()["issues"] == []
+    assert http_client.get(url, headers=_auth(mundo["t_a"])).status_code == 403
+    assert llamadas == [("acme", "app", "dev-a")]
+
+
+@pytest.mark.parametrize("vigente, habilitado", [(False, True), (True, False), (True, True)])
+def test_github_exige_acceso_vigente_y_repositorio_habilitado(monkeypatch, vigente, habilitado):
+    rutas = []
+    contenido = base64.b64encode(json.dumps({
+        "tareas": {"habilitadas": habilitado, "ramas": {"11": "feature/11"}},
+    }).encode()).decode()
+
+    def responder(request):
+        path = request.url.path
+        rutas.append(path.rsplit("/", 1)[-1])
+        if path.endswith("/collaborators/dev-a"):
+            return httpx.Response(204 if vigente else 404)
+        if path.endswith("/contents/ninjatech.json"):
+            return httpx.Response(200, json={"content": contenido, "encoding": "base64"})
+        return httpx.Response(200, json=[
+            {"number": 11, "title": "Propio", "state": "open", "assignees": [{"login": "Dev-A"}]},
+            {"number": 12, "title": "Ajeno", "state": "open", "assignees": [{"login": "dev-b"}]},
+        ])
+
+    cliente = httpx.Client(transport=httpx.MockTransport(responder))
+    monkeypatch.setattr(github_sync.httpx, "Client", lambda **_: cliente)
+    monkeypatch.setattr(github_sync, "_token", lambda *_: "prueba")
+    issues = github_sync.leer_issues("acme", "app", github_user="dev-a")
+    if vigente and habilitado:
+        assert [(issue.numero, issue.rama) for issue in issues] == [(11, "feature/11")]
+    else:
+        assert not issues
+        assert "issues" not in rutas
 
 
 def test_sincronizar_llena_el_porcentaje_desde_github(db, http_client, mundo, org, monkeypatch):

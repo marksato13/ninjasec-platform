@@ -78,3 +78,13 @@ La vista se llama "Tareas" pero opera a nivel de **proyecto**, no de tarea. Para
 - Vínculo opcional con tickets de soporte y con hallazgos de revisiones
 
 Queda registrado como ampliación futura del módulo **12 — Proyectos**, no como módulo independiente.
+
+## Integración de issues en el panel interno (22-P-08)
+
+- Las tareas internas mantienen su responsable y su flujo de estados.
+- Los repositorios vinculados habilitan la consulta de issues en el manifiesto.
+- El panel interno muestra al usuario solo sus issues de GitHub. La cuenta debe
+  corresponder a un acceso concedido y vigente. Para colaboradores se exige
+  pertenencia al proyecto, y el portal cliente no recibe issues privados.
+- Se lee el estado de GitHub y se muestra el hito y, cuando está declarada, la
+  rama. La primera versión no escribe en el repositorio.
