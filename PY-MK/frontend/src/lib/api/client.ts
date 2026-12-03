@@ -3,7 +3,7 @@ import { ApiError, notifySessionExpired, SessionExpiredError } from "@/lib/sessi
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8024/api/v1";
 
-export async function request<T>(path: string, options?: RequestInit): Promise<T> {
+async function requestResponse(path: string, options?: RequestInit): Promise<Response> {
   const token = getStoredToken();
   if (token && isTokenExpired(token)) {
     notifySessionExpired();
@@ -38,9 +38,19 @@ export async function request<T>(path: string, options?: RequestInit): Promise<T
     throw new ApiError(message, response.status);
   }
 
+  return response;
+}
+
+export async function request<T>(path: string, options?: RequestInit): Promise<T> {
+  const response = await requestResponse(path, options);
   // 204: la operación se hizo y no hay cuerpo que leer.
   if (response.status === 204) return undefined as T;
   return response.json() as Promise<T>;
+}
+
+export async function requestBlob(path: string): Promise<Blob> {
+  const response = await requestResponse(path, { redirect: "error" });
+  return response.blob();
 }
 
 export async function requestPublic<T>(path: string, options?: RequestInit): Promise<T> {
