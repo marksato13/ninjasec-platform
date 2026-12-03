@@ -5,6 +5,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { getMe, getProjectTasks, updateMyTaskStatus } from "@/lib/api";
+import { getMyGitHubTasks } from "@/lib/api/projects";
 import { CreateTaskDialog } from "./create-task-dialog";
 import { notifyError } from "@/lib/alerts";
 import { QK } from "@/lib/query-keys";
@@ -35,6 +36,15 @@ export default function MisTareasPage() {
     queryKey: QK.myTasks(),
     queryFn:  () => getProjectTasks(),
   });
+
+  const github = useQuery({
+    queryKey: QK.myGitHubTasks(me.data?.id),
+    queryFn: getMyGitHubTasks,
+    enabled: Boolean(me.data?.id) && me.data?.role !== "client",
+    staleTime: 60_000,
+    retry: false,
+  });
+  const githubIssues = github.data?.issues.filter((issue) => !statusFilter || issue.status === statusFilter) ?? [];
 
   const tasks = admin && showTeam ? assignments : assignments.filter((task) => task.assigned_user_id === me.data?.id);
   const filtered = tasks.filter((t) =>
@@ -144,6 +154,42 @@ export default function MisTareasPage() {
               </div>
             ))}
           </div>
+        )}
+      </article>
+      <article className="panel">
+        <div className="panel-head">
+          <div>
+            <p className="eyebrow">GitHub</p>
+            <h3>Mis issues asignados</h3>
+          </div>
+          <button type="button" className="button" disabled={!me.data || github.isFetching}
+            onClick={() => void github.refetch()}>
+            Actualizar issues
+          </button>
+        </div>
+        <div aria-live="polite">
+          {github.isFetching && <p>Cargando issues de GitHub…</p>}
+          {github.isError || Boolean(github.data?.unavailable_repositories)
+            ? <p className="form-error">No se pudo consultar GitHub en todos los repositorios.</p>
+            : null}
+          {!github.isFetching && !github.isError && githubIssues.length === 0 &&
+            <p className="empty-state">No hay issues asignados para mostrar con este filtro.</p>}
+        </div>
+        {!github.isError && githubIssues.length > 0 && (
+          <ul className="space-y-3">
+            {githubIssues.map((issue) => (
+              <li className="min-w-0 break-words" key={`${issue.repository_id}-${issue.number}`}>
+                <a className="underline" href={issue.url} target="_blank" rel="noopener noreferrer">
+                  #{issue.number} {issue.title}
+                </a>
+                <p className="muted-small">
+                  {issue.project_name} · {STATUS_LABEL[issue.status]}
+                  {issue.milestone ? ` · Hito: ${issue.milestone}` : ""}
+                  {issue.branch ? ` · Rama: ${issue.branch}` : ""}
+                </p>
+              </li>
+            ))}
+          </ul>
         )}
       </article>
       {creating && admin && me.data && <CreateTaskDialog userId={me.data.id} onClose={() => setCreating(false)} />}
