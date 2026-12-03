@@ -2,9 +2,57 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
+import { useQuery } from "@tanstack/react-query";
 
 import { HitosDePago } from "@/components/tracking/hitos-de-pago";
 import { SeguimientoVista } from "@/components/tracking/seguimiento-vista";
+import { getRequisitos, type EstadoVersion } from "@/lib/api/requisitos";
+import { QK } from "@/lib/query-keys";
+
+const ESTADO: Record<EstadoVersion, { label: string; badge: string }> = {
+  borrador: { label: "Borrador", badge: "badge-draft" },
+  enviado: { label: "Esperando respuesta", badge: "badge-pending" },
+  aprobado: { label: "Aprobada", badge: "badge-approved" },
+  observado: { label: "Observada", badge: "badge-rejected" },
+};
+
+function EstadoRequisitos({ projectId }: { projectId: number }) {
+  const { data, isPending, isError } = useQuery({
+    queryKey: QK.levantamiento(projectId),
+    queryFn: () => getRequisitos(projectId),
+  });
+  const latest = data?.versions[0];
+  const status = latest ? ESTADO[latest.status] : null;
+  const previousApproval = data?.approved_number;
+
+  return (
+    <section className="panel tracking-section" aria-labelledby="estado-requisitos">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <h3 id="estado-requisitos">Estado de requisitos</h3>
+        <Link className="button button-ghost" href={`/dashboard/projects/${projectId}?tab=requirements`}>
+          Ver requisitos
+        </Link>
+      </div>
+      {isPending ? (
+        <p className="muted-small" role="status">Cargando estado de requisitos…</p>
+      ) : isError ? (
+        <p className="muted-small" role="alert">No pudimos cargar el estado de requisitos.</p>
+      ) : latest && status ? (
+        <>
+          <p className="tracking-inline">
+            <strong>Última versión v{latest.number}</strong>
+            <span className={`badge ${status.badge}`}>{status.label}</span>
+          </p>
+          {previousApproval != null && previousApproval < latest.number && (
+            <p className="muted-small">Aprobación anterior · v{previousApproval}</p>
+          )}
+        </>
+      ) : (
+        <p className="muted-small">Aún no hay versiones de requisitos.</p>
+      )}
+    </section>
+  );
+}
 
 /** Lo que ve el especialista: lo mismo que el cliente, más el centro de mando para alimentarlo. */
 export default function CentroDelProyectoPage() {
@@ -23,7 +71,7 @@ export default function CentroDelProyectoPage() {
           <Link className="button button-ghost" href="/dashboard/projects">Volver a proyectos</Link>
         </nav>
       </header>
-      <SeguimientoVista proyectoId={id} modo="equipo" />
+      <SeguimientoVista proyectoId={id} modo="equipo" teamSummary={<EstadoRequisitos projectId={id} />} />
       <HitosDePago projectId={id} />
     </section>
   );

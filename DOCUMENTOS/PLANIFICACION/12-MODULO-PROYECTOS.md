@@ -89,3 +89,10 @@ Pipeline de proyectos activos y en planificación. Gestiona los proyectos de imp
 - Endpoint: `GET /api/v1/projects`
 - Crear: `POST /api/v1/projects`
 - Actualizar: `PATCH /api/v1/projects/{id}`
+
+## 12-P-10 · Estado de requisitos en el Centro de mando
+
+- El equipo puede consultar el estado de la versión más reciente de requisitos y abrir la pestaña Requisitos desde el Centro de mando.
+- Si hay una aprobación de una versión anterior, se muestra como histórica. Una versión posterior conserva su propio estado.
+- La vista de cliente y su previsualización excluyen el resumen interno. Se respetan los permisos vigentes de consulta del proyecto.
+- La vinculación de la aprobación del cliente a un paso obligatorio requiere acordar quién puede aprobar y qué canal deja evidencia válida. El avance técnico de GitHub conserva su propósito de seguimiento.

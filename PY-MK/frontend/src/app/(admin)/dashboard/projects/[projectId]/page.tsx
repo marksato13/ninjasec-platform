@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useParams } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useParams, useSearchParams } from "next/navigation";
+import { Suspense, useMemo, useState } from "react";
 import { Medal, Pencil, UserRound, Users } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -85,11 +85,21 @@ function fecha(valor?: string | null) {
 }
 
 export default function ProjectDetailPage() {
+  return (
+    <Suspense fallback={<div className="state-panel" role="status">Cargando proyecto…</div>}>
+      <ProjectDetail />
+    </Suspense>
+  );
+}
+
+function ProjectDetail() {
   const params = useParams();
   const projectId = Number(params?.projectId);
+  const requestedTab = useSearchParams().get("tab") === "requirements" ? "requirements" : "info";
   const queryClient = useQueryClient();
   const { nivelDeRuta } = useMiAcceso();
-  const [activeTab, setActiveTab] = useState<TabKey>("info");
+  const [tabSelection, setTabSelection] = useState<{ requestedTab: TabKey; tab: TabKey } | null>(null);
+  const activeTab = tabSelection?.requestedTab === requestedTab ? tabSelection.tab : requestedTab;
   const [editMode, setEditMode] = useState(false);
   const [equipoAbierto, setEquipoAbierto] = useState(false);
 
@@ -359,7 +369,7 @@ export default function ProjectDetailPage() {
             className={`tab min-h-11 ${activeTab === tab.key ? "tab-active" : ""}`}
             type="button"
             aria-pressed={activeTab === tab.key}
-            onClick={() => setActiveTab(tab.key)}
+            onClick={() => setTabSelection({ requestedTab, tab: tab.key })}
           >
             {tab.label}
           </button>
