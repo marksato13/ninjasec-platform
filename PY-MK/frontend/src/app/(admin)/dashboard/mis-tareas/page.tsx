@@ -64,7 +64,7 @@ export default function MisTareasPage() {
         </div>
         {admin && <button className="button button-primary" onClick={() => setCreating(true)}>Nueva tarea</button>}
         <span style={{ fontSize: "0.8rem", color: "var(--muted)" }}>
-          {tasks.length} tarea{tasks.length !== 1 ? "s" : ""}
+          {tasks.length} {tasks.length === 1 ? "tarea interna" : "tareas internas"}
         </span>
       </div>
 
@@ -74,7 +74,7 @@ export default function MisTareasPage() {
           { label: "Pendientes", value: pendingCount },
           { label: "En curso",   value: inProgressCount },
           { label: "Hechas",     value: doneCount },
-          { label: "Total",      value: tasks.length },
+          { label: "Total interno", value: tasks.length },
         ].map((kpi) => (
           <article className="metric-card panel" key={kpi.label}>
             <p className="eyebrow">{kpi.label}</p>
@@ -88,7 +88,7 @@ export default function MisTareasPage() {
         {admin && (
           <select aria-label="Alcance de las tareas" value={showTeam ? "team" : "mine"} onChange={(e) => setShowTeam(e.target.value === "team")}>
             <option value="mine">Asignadas a mí</option>
-            <option value="team">Todas las asignaciones</option>
+            <option value="team">Todas las tareas internas</option>
           </select>
         )}
         <select aria-label="Filtrar por estado" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
@@ -172,7 +172,7 @@ export default function MisTareasPage() {
           {github.isError || Boolean(github.data?.unavailable_repositories)
             ? <p className="form-error">No se pudo consultar GitHub en todos los repositorios.</p>
             : null}
-          {!github.isFetching && !github.isError && githubIssues.length === 0 &&
+          {github.isSuccess && !github.isFetching && github.data.unavailable_repositories === 0 && githubIssues.length === 0 &&
             <p className="empty-state">No hay issues asignados para mostrar con este filtro.</p>}
         </div>
         {!github.isError && githubIssues.length > 0 && (
