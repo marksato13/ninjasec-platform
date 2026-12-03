@@ -14,7 +14,7 @@ export type AuditFilters = AuditDateAuthorFilters & {
   entity_id?: string;
 };
 
-export async function getAuditLogs(limit?: number, filters?: AuditDateAuthorFilters): Promise<AuditItem[]> {
+export async function getAuditLogs(limit?: number, filters?: AuditFilters & { offset?: number }): Promise<AuditItem[]> {
   return request<AuditItem[]>(`/audit-logs/${buildQuery({ limit, ...filters })}`);
 }
 
