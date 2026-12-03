@@ -4,7 +4,7 @@ import {
   Activity, CheckCircle2, Circle, ExternalLink, Eye, EyeOff, Flag, Github,
   MessageSquare, Network, Pencil, Radio, Server, ShieldCheck, Users,
 } from "lucide-react";
-import { useEffect, useId, useState, type FormEvent } from "react";
+import { useEffect, useId, useState, type FormEvent, type ReactNode } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
@@ -648,7 +648,15 @@ function UpdateTimeline({ updates, now }: { updates: Avance[]; now: number }) {
   );
 }
 
-export function SeguimientoVista({ proyectoId, modo }: { proyectoId: number; modo: "cliente" | "equipo" }) {
+export function SeguimientoVista({
+  proyectoId,
+  modo,
+  teamSummary,
+}: {
+  proyectoId: number;
+  modo: "cliente" | "equipo";
+  teamSummary?: ReactNode;
+}) {
   const cache = useQueryClient();
   const [now, setNow] = useState(() => Date.now());
   const [preview, setPreview] = useState(false);
@@ -719,6 +727,8 @@ export function SeguimientoVista({ proyectoId, modo }: { proyectoId: number; mod
       </section>
 
       <PhasePath phases={view.phases} />
+
+      {showActions && teamSummary}
 
       <div className={`tracking-columns${showActions || hasDevices ? " tracking-columns--split" : ""}`}>
         <div className="tracking-work">
