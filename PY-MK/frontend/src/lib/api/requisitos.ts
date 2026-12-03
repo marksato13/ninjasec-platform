@@ -41,8 +41,23 @@ export type VistaRequisitos = {
   can_send: boolean;
   can_decide: boolean;
   approved_number: number | null;
+  approval?: {
+    phase: string;
+    representative_assigned: boolean;
+    status: "unassigned" | "pending" | "approved";
+  } | null;
   /** De la más nueva a la más antigua. */
   versions: VersionRequisitos[];
+};
+
+export type RequirementApprovalSelection = {
+  phase: string | null;
+  representative_id: number | null;
+};
+
+export type RequirementApprovalConfig = RequirementApprovalSelection & {
+  candidates: { id: number; name: string }[];
+  phases: { key: string; label: string }[];
 };
 
 export type RequisitoInput = {
@@ -58,6 +73,13 @@ const enviar = (ruta: string, method: string, cuerpo?: unknown) =>
   request<VistaRequisitos>(`${BASE}${ruta}`, { method, ...(cuerpo === undefined ? {} : { body: JSON.stringify(cuerpo) }) });
 
 export const getRequisitos = (projectId: number) => request<VistaRequisitos>(`${BASE}/projects/${projectId}`);
+export const getRequirementApproval = (projectId: number, signal?: AbortSignal) =>
+  request<RequirementApprovalConfig>(`${BASE}/projects/${projectId}/approval`, { signal });
+export const saveRequirementApproval = (projectId: number, selection: RequirementApprovalSelection) =>
+  request<RequirementApprovalConfig>(`${BASE}/projects/${projectId}/approval`, {
+    method: "PUT",
+    body: JSON.stringify(selection),
+  });
 export const abrirVersionRequisitos = (projectId: number) => enviar(`/projects/${projectId}/versions`, "POST", {});
 export const editarResumenRequisitos = (versionId: number, summary: string | null) => enviar(`/versions/${versionId}`, "PUT", { summary });
 export const quitarBorradorRequisitos = (versionId: number) => enviar(`/versions/${versionId}`, "DELETE");
