@@ -44,6 +44,11 @@ class Project(Base):
     start_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     end_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     budget_label: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    requirement_approval_phase: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    requirement_approver_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", name="fk_projects_requirement_approver", ondelete="SET NULL"), nullable=True,
+    )
+    requirement_approver_since: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime, default=utcnow, onupdate=utcnow

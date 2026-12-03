@@ -30,22 +30,26 @@ from datetime import datetime
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.common.deps.auth import CurrentUser, get_current_user
 from app.common.deps.database import get_db
+from app.core import fases
 from app.core.time_utils import utcnow
 from app.db.models.acceptance_case import AcceptanceCase, AcceptanceCaseRequirement
 from app.db.models.enums import RoleCode
 from app.db.models.project import Project
 from app.db.models.project_evidence import ProjectEvidence
 from app.db.models.requirement_version import RequirementItem, RequirementVersion
+from app.db.models.user import User
 from app.modules.acceptance.router import _proyecto
 from app.modules.audit.services.audit_service import AuditService
 from app.modules.client_systems.router import _sin_secretos
+from app.modules.projects import etapas
+from app.modules.requirements import approval
 
 router = APIRouter(prefix="/requirements", tags=["requirements"])
 
@@ -142,12 +146,41 @@ class RequisitosVersionEquipoOut(RequisitosVersionClienteOut):
     items: list[RequisitoEquipoOut]
 
 
+class ApprovalOut(BaseModel):
+    phase: str
+    representative_assigned: bool
+    status: approval.ApprovalStatus
+
+
+class ApprovalConfigIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    phase: str | None
+    representative_id: int | None
+
+
+class CandidateOut(BaseModel):
+    id: int
+    name: str
+
+
+class PhaseOptionOut(BaseModel):
+    key: str
+    label: str
+
+
+class ApprovalConfigOut(ApprovalConfigIn):
+    candidates: list[CandidateOut]
+    phases: list[PhaseOptionOut]
+
+
 class RequisitosClienteOut(BaseModel):
     project_id: int
     can_write: bool
     can_send: bool
     can_decide: bool
     approved_number: int | None
+    approval: ApprovalOut | None = None
     versions: list[RequisitosVersionClienteOut]
 
 
@@ -170,6 +203,21 @@ def _solo_equipo(user: CurrentUser) -> None:
 
 def _version(db: Session, user: CurrentUser, version_id: int) -> tuple[RequirementVersion, Project]:
     """La versión, con su fila bloqueada, si este usuario la puede ver."""
+    project_id = db.scalar(
+        select(RequirementVersion.project_id).where(
+            RequirementVersion.id == version_id, RequirementVersion.organization_id == user.organization_id,
+        )
+    )
+    if project_id is None:
+        raise _NADA
+    try:
+        p = _proyecto(db, user, project_id)
+    except HTTPException as exc:
+        if exc.status_code == status.HTTP_404_NOT_FOUND:
+            raise _NADA from None
+        raise
+    approval.lock_project(db, p)
+    p = _proyecto(db, user, project_id)
     v = db.scalar(
         select(RequirementVersion)
         .where(RequirementVersion.id == version_id, RequirementVersion.organization_id == user.organization_id)
@@ -178,15 +226,15 @@ def _version(db: Session, user: CurrentUser, version_id: int) -> tuple[Requireme
     )
     if v is None:
         raise _NADA
-    try:
-        p = _proyecto(db, user, v.project_id)
-    except HTTPException as exc:
-        if exc.status_code == status.HTTP_404_NOT_FOUND:
-            raise _NADA from None
-        raise
     if v.status == "borrador" and not _equipo(user):
         raise _NADA
     return v, p
+
+
+def _cliente_decide(user: CurrentUser, p: Project) -> bool:
+    return user.role == _CLIENTE and (
+        p.requirement_approval_phase is None or user.id == p.requirement_approver_id
+    )
 
 
 def _borrador(v: RequirementVersion) -> None:
@@ -232,12 +280,16 @@ def _vista(db: Session, user: CurrentUser, p: Project) -> RequisitosClienteOut |
         datos = {c: getattr(v, c) for c in modelo_v.model_fields if c != "items"}
         datos["items"] = [modelo_i.model_validate(i, from_attributes=True) for i in por_version[v.id]]
         filas.append(modelo_v(**datos))
+    phase = p.requirement_approval_phase
+    estado = approval.approval_status(db, p, visible_only=not equipo) if phase is not None else None
     return (RequisitosEquipoOut if equipo else RequisitosClienteOut)(
         project_id=p.id,
         can_write=equipo,
         can_send=user.role in _ADMINS,
-        can_decide=user.role == _CLIENTE,
+        can_decide=_cliente_decide(user, p),
         approved_number=max(aprobadas, default=None),
+        approval=ApprovalOut(phase=phase, representative_assigned=estado != "unassigned", status=estado)
+        if phase is not None and estado is not None else None,
         versions=filas,
     )
 
@@ -272,11 +324,73 @@ def ver_requisitos(project_id: int, user: CurrentUser = Depends(get_current_user
     return _vista(db, user, _proyecto(db, user, project_id))
 
 
+def _approval_config(db: Session, p: Project) -> ApprovalConfigOut:
+    candidates = []
+    if p.client_id is not None:
+        candidates = [
+            CandidateOut(id=user_id, name=name)
+            for user_id, name in db.execute(approval.eligible_representatives(p).order_by(User.full_name, User.id))
+        ]
+    own_phases = etapas.filas(db, p.id)
+    defaults = fases.ROTULOS[etapas.linea(db, p)]
+    phases = [
+        PhaseOptionOut(key=key, label=own_phases[key].label if key in own_phases else defaults[key][0])
+        for key in fases.CLAVES
+        if key not in own_phases or own_phases[key].enabled
+    ][:-1]
+    return ApprovalConfigOut(
+        phase=p.requirement_approval_phase, representative_id=p.requirement_approver_id,
+        candidates=candidates, phases=phases,
+    )
+
+
+@router.get("/projects/{project_id}/approval", response_model=ApprovalConfigOut)
+def ver_aprobacion(project_id: int, user: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)):
+    p = _proyecto(db, user, project_id)
+    if user.role not in _ADMINS:
+        raise _PROHIBIDO
+    return _approval_config(db, p)
+
+
+@router.put("/projects/{project_id}/approval", response_model=ApprovalConfigOut)
+def configurar_aprobacion(project_id: int, payload: ApprovalConfigIn,
+                         user: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)):
+    p = _proyecto(db, user, project_id)
+    if user.role not in _ADMINS:
+        raise _PROHIBIDO
+    approval.lock_project(db, p)
+    configuracion = _approval_config(db, p)
+    if payload.phase is not None:
+        if payload.phase not in {option.key for option in configuracion.phases}:
+            raise HTTPException(422, "Elige una etapa activa con una etapa posterior.")
+        if p.client_id is None:
+            raise HTTPException(409, "Asigna un cliente antes de configurar la aprobación.")
+    if payload.representative_id is not None:
+        if payload.phase is None:
+            raise HTTPException(422, "Elige primero la etapa que requiere aprobación.")
+        if payload.representative_id not in {candidate.id for candidate in configuracion.candidates}:
+            raise HTTPException(404, "No se encontró esa cuenta activa del cliente.")
+    before = (p.requirement_approval_phase, p.requirement_approver_id)
+    after = (payload.phase, payload.representative_id)
+    if before == after:
+        return configuracion
+    p.requirement_approval_phase, p.requirement_approver_id = after
+    if before[1] != after[1]:
+        p.requirement_approver_since = utcnow() if after[1] is not None else None
+    result = _approval_config(db, p)
+    AuditService(db).record(
+        p.organization_id, "requirement_approval.configured", "projects", str(p.id), user.id,
+        metadata_json=json.dumps({"before": before, "after": after}),
+    )
+    return result
+
+
 @router.post("/projects/{project_id}/versions", response_model=RequisitosEquipoOut, status_code=status.HTTP_201_CREATED)
 def abrir_version(project_id: int, payload: RequisitosResumenIn, user: CurrentUser = Depends(get_current_user),
                   db: Session = Depends(get_db)):
     p = _proyecto(db, user, project_id)
     _solo_equipo(user)
+    approval.lock_project(db, p)
     ultima = db.scalar(
         select(RequirementVersion).where(RequirementVersion.project_id == p.id)
         .order_by(RequirementVersion.number.desc()).limit(1)
@@ -351,8 +465,12 @@ def enviar(version_id: int, user: CurrentUser = Depends(get_current_user), db: S
 def decidir(version_id: int, payload: RequisitosDecisionIn, user: CurrentUser = Depends(get_current_user),
             db: Session = Depends(get_db)):
     v, p = _version(db, user, version_id)
-    if user.role != _CLIENTE:
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "Solo el cliente aprueba u observa los requisitos.")
+    if not _cliente_decide(user, p):
+        message = (
+            "Solo el representante designado aprueba u observa los requisitos."
+            if p.requirement_approval_phase is not None else "Solo el cliente aprueba u observa los requisitos."
+        )
+        raise HTTPException(status.HTTP_403_FORBIDDEN, message)
     if v.status != "enviado":
         raise HTTPException(status.HTTP_409_CONFLICT, "Esta versión ya tiene respuesta.")
     if payload.decision == "observado" and len(payload.note or "") < 5:

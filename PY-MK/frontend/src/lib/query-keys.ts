@@ -116,6 +116,7 @@ export const QK = {
   acceptance:      (projectId: number)         => ["acceptance", projectId]      as const,
   acceptanceCoverage: (projectId: number)      => ["acceptance-coverage", projectId] as const,
   levantamiento:   (projectId: number)         => ["levantamiento", projectId]   as const,
+  requirementApproval: (projectId: number)    => ["requirement-approval", projectId] as const,
 
   // Docs
   docTypes:        ()                          => ["doc-types"]                  as const,
