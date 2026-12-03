@@ -52,8 +52,9 @@ export default function DashboardAuditPage() {
   );
 }
 
-/** Lo que cabe en una página del servidor. */
-const MAX_EVENTOS = 1000;
+const PAGE_SIZE = 50;
+/** Conserva la fuente de opciones del listado anterior, independiente de la página. */
+const OPTIONS_LIMIT = 1000;
 const FILTER_KEYS = ["action", "entity_type", "entity_id", "date_from", "date_to", "user_id"] as const;
 const FILTER_FIELD = "grid min-w-0 content-start gap-1 text-sm [&>input]:min-w-0 [&>input]:text-base [&>select]:min-w-0 [&>select]:text-base";
 
@@ -65,6 +66,14 @@ function updateFilterParams(changes: Partial<Record<(typeof FILTER_KEYS)[number]
     if (value) url.searchParams.set(key, value);
     else url.searchParams.delete(key);
   }
+  url.searchParams.delete("page");
+  window.history.replaceState(null, "", url);
+}
+
+function updatePage(page: number) {
+  const url = new URL(window.location.href);
+  if (page > 1) url.searchParams.set("page", String(page));
+  else url.searchParams.delete("page");
   window.history.replaceState(null, "", url);
 }
 
@@ -76,6 +85,10 @@ function isCalendarDate(value: string) {
 
 function AuditPageInner() {
   const searchParams = useSearchParams();
+  const requestedPage = Number(searchParams.get("page") ?? 1);
+  const page = Number.isSafeInteger(requestedPage) && requestedPage > 0
+    && Number.isSafeInteger(requestedPage * PAGE_SIZE) ? requestedPage : 1;
+  const offset = (page - 1) * PAGE_SIZE;
   const filterAction = searchParams.get("action") ?? "";
   const filterEntity = searchParams.get("entity_type") ?? "";
   const filterEntityId = searchParams.get("entity_id") ?? "";
@@ -96,9 +109,22 @@ function AuditPageInner() {
   };
   const [exporting, setExporting] = useState<"pdf" | "xlsx" | null>(null);
 
-  const { data: items = [], error: itemsError, isLoading } = useQuery<AuditItem[]>({
-    queryKey: [...QK.auditLogs(MAX_EVENTOS), dateAuthorFilters],
-    queryFn: () => getAuditLogs(MAX_EVENTOS, dateAuthorFilters),
+  const filters = {
+    action: filterAction || undefined,
+    entity_type: filterEntity || undefined,
+    entity_id: filterEntityId || undefined,
+    ...dateAuthorFilters,
+  };
+  const { data: items = [], error: itemsError, isLoading, isFetching } = useQuery<AuditItem[]>({
+    queryKey: [...QK.auditLogs(PAGE_SIZE + 1), { ...filters, offset }],
+    queryFn: () => getAuditLogs(PAGE_SIZE + 1, { ...filters, offset }),
+    placeholderData: () => undefined,
+    enabled: !filtersInvalid,
+  });
+  const { data: optionItems = [] } = useQuery<AuditItem[]>({
+    queryKey: [...QK.auditLogs(OPTIONS_LIMIT), dateAuthorFilters],
+    queryFn: () => getAuditLogs(OPTIONS_LIMIT, dateAuthorFilters),
+    placeholderData: () => undefined,
     enabled: !filtersInvalid,
   });
 
@@ -114,15 +140,11 @@ function AuditPageInner() {
     return users.find((u) => u.id === userId)?.full_name || `Usuario #${userId}`;
   }
 
-  const actionTypes = useMemo(() => [...new Set([filterAction, ...items.map((i) => i.action)].filter(Boolean))].sort(), [items, filterAction]);
-  const entityTypes = useMemo(() => [...new Set([filterEntity, ...items.map((i) => i.entity_type)].filter(Boolean))].sort(), [items, filterEntity]);
+  const actionTypes = [...new Set([filterAction, ...optionItems.map((i) => i.action)].filter(Boolean))].sort();
+  const entityTypes = [...new Set([filterEntity, ...optionItems.map((i) => i.entity_type)].filter(Boolean))].sort();
 
-  const filtered = useMemo(() => items
-    .filter((i) => !filterAction || i.action === filterAction)
-    .filter((i) => !filterEntity || i.entity_type === filterEntity)
-    .filter((i) => !filterEntityId || String(i.entity_id ?? "") === filterEntityId)
-    .sort((a, b) => (b.created_at ?? "").localeCompare(a.created_at ?? "")),
-  [items, filterAction, filterEntity, filterEntityId]);
+  const filtered = useMemo(() => items.slice(0, PAGE_SIZE), [items]);
+  const hasNextPage = items.length > PAGE_SIZE;
 
   const frecuentes = useMemo(() => {
     const conteo = new Map<string, number>();
@@ -134,12 +156,7 @@ function AuditPageInner() {
     if (filtersInvalid || exporting) return;
     setExporting(format);
     try {
-      await exportAuditLogs(format, {
-        action: filterAction || undefined,
-        entity_type: filterEntity || undefined,
-        entity_id: filterEntityId || undefined,
-        ...dateAuthorFilters,
-      });
+      await exportAuditLogs(format, filters);
     } catch (err) {
       notifyError("No se pudo exportar", err instanceof Error ? err.message : undefined);
     } finally {
@@ -152,17 +169,13 @@ function AuditPageInner() {
       <div className="section-heading">
         <div><p className="eyebrow">Admin</p><h2>Auditoría</h2></div>
         <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", flexWrap: "wrap" }}>
-          {!filtersInvalid && <span style={{ color: "var(--muted)", fontSize: "0.9rem" }}>{filtered.length} evento{filtered.length !== 1 ? "s" : ""}</span>}
+          {!filtersInvalid && !isLoading && !error && <span style={{ color: "var(--muted)", fontSize: "0.9rem" }}>{filtered.length} evento{filtered.length !== 1 ? "s" : ""} en la página actual</span>}
           <button className="button button-ghost" type="button" disabled={filtersInvalid || exporting !== null} onClick={() => handleExport("pdf")}>{exporting === "pdf" ? "Generando…" : "Exportar PDF"}</button>
           <button className="button button-ghost" type="button" disabled={filtersInvalid || exporting !== null} onClick={() => handleExport("xlsx")}>{exporting === "xlsx" ? "Generando…" : "Exportar XLSX"}</button>
         </div>
       </div>
 
       {!filtersInvalid && error && <p className="form-error">{error instanceof Error ? error.message : "No se pudo cargar auditoría"}</p>}
-
-      {!filtersInvalid && items.length >= MAX_EVENTOS ? (
-        <p className="muted-small" style={{ margin: 0 }}>Listado limitado a los {MAX_EVENTOS} eventos más recientes del periodo y autor seleccionados.</p>
-      ) : null}
 
       <search className="panel filters-panel" aria-label="Filtros de auditoría">
         <div className="filters-grid !grid-cols-1 sm:!grid-cols-3 [&_input:focus-visible]:outline [&_select:focus-visible]:outline">
@@ -225,10 +238,10 @@ function AuditPageInner() {
       </search>
 
       {!filtersInvalid && filtered.length > 0 && (
-        <GraficoBarras forma="filas" titulo="Acciones más frecuentes" descripcion="De los eventos cargados, con los filtros de arriba" unidad="Eventos" datos={frecuentes} />
+        <GraficoBarras forma="filas" titulo="Acciones más frecuentes" descripcion="De la página actual, con los filtros de arriba" unidad="Eventos" datos={frecuentes} />
       )}
 
-      <article className="panel">
+      <article className="panel" aria-busy={isFetching}>
         {filtersInvalid ? (
           <div className="empty-state">Corrige los filtros para ver o exportar los eventos.</div>
         ) : isLoading ? (
@@ -236,7 +249,7 @@ function AuditPageInner() {
         ) : error ? (
           <div className="empty-state">Sin datos: la consulta falló.</div>
         ) : filtered.length === 0 ? (
-          <div className="empty-state">{hasFilters ? "Sin eventos para los filtros seleccionados." : "No hay eventos registrados."}</div>
+          <div className="empty-state">{page > 1 ? "No hay eventos en esta página. Vuelve a la página anterior." : hasFilters ? "Sin eventos para los filtros seleccionados." : "No hay eventos registrados."}</div>
         ) : (
           <div className="table-like">
             <div className="table-row table-head !grid-cols-[140px_200px_minmax(0,1fr)_70px_160px] max-[900px]:!hidden">
@@ -267,6 +280,19 @@ function AuditPageInner() {
           </div>
         )}
       </article>
+      <nav aria-label="Páginas de auditoría" className="flex flex-wrap items-center gap-3">
+        <button type="button" className="button button-ghost focus-visible:outline focus-visible:outline-offset-2"
+          disabled={filtersInvalid || isFetching || page === 1} onClick={() => updatePage(page - 1)}>
+          Anterior
+        </button>
+        <span className="muted-small tabular-nums" aria-live="polite" aria-atomic="true">
+          Página {page}{!filtersInvalid && !isLoading && !error ? ` · ${filtered.length} eventos en la página actual` : ""}
+        </span>
+        <button type="button" className="button button-ghost focus-visible:outline focus-visible:outline-offset-2"
+          disabled={filtersInvalid || isFetching || Boolean(error) || !hasNextPage} onClick={() => updatePage(page + 1)}>
+          Siguiente
+        </button>
+      </nav>
     </section>
   );
 }
