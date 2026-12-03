@@ -36,6 +36,7 @@ import {
 } from "@/lib/api";
 import { notifyError, notifySuccess } from "@/lib/alerts";
 import { getStoredUser, isAdminRole } from "@/lib/auth";
+import { useMiAcceso } from "@/lib/hooks/use-mi-acceso";
 import { getStatusBadgeClass } from "@/lib/role-utils";
 import { getDocStatusLabel, getProjectStatusLabel } from "@/lib/labels";
 import { Modal } from "@/components/ui/modal";
@@ -87,6 +88,7 @@ export default function ProjectDetailPage() {
   const params = useParams();
   const projectId = Number(params?.projectId);
   const queryClient = useQueryClient();
+  const { nivelDeRuta } = useMiAcceso();
   const [activeTab, setActiveTab] = useState<TabKey>("info");
   const [editMode, setEditMode] = useState(false);
   const [equipoAbierto, setEquipoAbierto] = useState(false);
@@ -310,6 +312,9 @@ export default function ProjectDetailPage() {
   const user = getStoredUser();
   const isAdmin = isAdminRole(user?.role ?? "");
   const canSeeTeamTabs = isAdmin || user?.role === "collaborator";
+  const projectAccess = nivelDeRuta(`/dashboard/projects/${projectId}`);
+  const canUploadDocs = projectAccess !== "read" && projectAccess !== "none" && (isAdmin ||
+    (user?.role === "collaborator" && members.some((member) => member.user_id === user.id && member.can_publish_docs)));
 
   return (
     <section className="page-stack">
@@ -514,8 +519,14 @@ export default function ProjectDetailPage() {
                       Ver en GitHub
                     </a>
                   ) : null}
-                  <ControlDocumento doc={doc}
-                    onCambio={() => queryClient.invalidateQueries({ queryKey: QK.projectDocs({ project_id: projectId }) })} />
+                  <ControlDocumento doc={doc} canUpload={canUploadDocs} onCambio={(updated) => {
+                    const queryKey = QK.projectDocs({ project_id: projectId });
+                    if (updated) {
+                      queryClient.setQueryData<ProjectDocItem[]>(queryKey, (previous) =>
+                        previous?.map((item) => item.id === updated.id ? updated : item));
+                    }
+                    void queryClient.invalidateQueries({ queryKey });
+                  }} />
                 </article>
               ))}
             </div>
