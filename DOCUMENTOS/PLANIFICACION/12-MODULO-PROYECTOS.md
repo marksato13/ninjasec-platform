@@ -95,4 +95,6 @@ Pipeline de proyectos activos y en planificación. Gestiona los proyectos de imp
 - El equipo puede consultar el estado de la versión más reciente de requisitos y abrir la pestaña Requisitos desde el Centro de mando.
 - Si hay una aprobación de una versión anterior, se muestra como histórica. Una versión posterior conserva su propio estado.
 - La vista de cliente y su previsualización excluyen el resumen interno. Se respetan los permisos vigentes de consulta del proyecto.
-- La vinculación de la aprobación del cliente a un paso obligatorio requiere acordar quién puede aprobar y qué canal deja evidencia válida. El avance técnico de GitHub conserva su propósito de seguimiento.
+- Un administrador puede indicar la etapa hasta la que se puede avanzar y seleccionar una cuenta activa del cliente del proyecto como representante. La aprobación se emite en el portal sobre la versión enviada, con actor, fecha y auditoría.
+- Mientras falte una aprobación de la versión vigente, el Plan y el seguimiento manual impiden avanzar más allá de la etapa configurada. Una versión nueva o un cambio de representante vuelve a exigir aprobación, sin revertir fases ya ejecutadas. Los cierres de GitHub actualizan el avance técnico.
+- Los proyectos existentes conservan su comportamiento hasta que se configure una etapa. Confirma la designación con el cliente antes de aplicarla al proyecto piloto.

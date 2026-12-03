@@ -74,6 +74,8 @@ function StepCard({ step, admin, canAdvance, busy, onAssign, onClose, onChange }
 }) {
   const closed = isClosed(step);
   const status = statuses[step.status];
+  const blockedReason = step.blocked_reason
+    ?? (step.approval_blocked ? "Falta la aprobación de los requisitos en el portal del cliente." : null);
 
   async function withReason(title: string, confirmText: string, nextStatus: PlanStepStatus) {
     const reason = await askReason({ title, confirmText, minLength: 3, maxLength: 500 });
@@ -94,7 +96,7 @@ function StepCard({ step, admin, canAdvance, busy, onAssign, onClose, onChange }
       {step.evidence && <p className="m-0 text-sm"><strong>Evidencia esperada:</strong> {step.evidence}</p>}
       {step.evidence_title && <p className="m-0 text-sm"><strong>Documento de evidencia:</strong> {step.evidence_title}</p>}
       {step.note && <p className="m-0 text-sm"><strong>Nota:</strong> {step.note}</p>}
-      {step.blocked_reason && <p className="m-0 text-sm"><strong>Bloqueo:</strong> {step.blocked_reason}</p>}
+      {blockedReason && <p className="m-0 text-sm"><strong>Bloqueo:</strong> {blockedReason}</p>}
       {step.exception_reason && <p className="m-0 text-sm"><strong>Motivo de omisión:</strong> {step.exception_reason}</p>}
       {(canAdvance || admin) && (
         <div className="flex flex-wrap gap-2 pt-1">
@@ -118,8 +120,8 @@ function StepCard({ step, admin, canAdvance, busy, onAssign, onClose, onChange }
           ) : (
             <>
               <button type="button" className="button button-ghost min-h-11" disabled={busy} onClick={onAssign}>Asignar</button>
-              <button type="button" className="button button-ghost min-h-11"
-                disabled={busy} onClick={() => void withReason("¿Por qué se omite el paso?", "Omitir", "skipped")}>Omitir</button>
+              {!step.approval_blocked && <button type="button" className="button button-ghost min-h-11"
+                disabled={busy} onClick={() => void withReason("¿Por qué se omite el paso?", "Omitir", "skipped")}>Omitir</button>}
             </>
           ))}
         </div>
@@ -236,7 +238,7 @@ export function PlanProyecto({ projectId, serviceId, userId, admin }: {
                 <ol className="m-0 grid min-w-0 list-none gap-2 p-0">
                   {steps.map((step) => (
                     <StepCard key={step.id} step={step} admin={canManage} busy={busy}
-                      canAdvance={!isClosed(step) && (canManage || step.owner_user_id === userId)}
+                      canAdvance={!isClosed(step) && !step.approval_blocked && (canManage || step.owner_user_id === userId)}
                       onAssign={() => setDialog({ kind: "assign", stepId: step.id })}
                       onClose={() => setDialog({ kind: "close", stepId: step.id })}
                       onChange={(change) => void run(() => changePlanStepStatus(projectId, step.id, change), "Paso actualizado")} />
@@ -276,7 +278,7 @@ export function PlanProyecto({ projectId, serviceId, userId, admin }: {
             if (await run(() => assignPlanStep(projectId, editableTarget.id, assignment), "Asignación actualizada")) close();
           }} />
       )}
-      {approved && editableTarget && dialog?.kind === "close" && (canManage || editableTarget.owner_user_id === userId) && (
+      {approved && editableTarget && !editableTarget.approval_blocked && dialog?.kind === "close" && (canManage || editableTarget.owner_user_id === userId) && (
         <CerrarPasoPlan key={editableTarget.id} projectId={projectId} step={editableTarget} busy={busy} onClose={close}
           needsDocument={approved.formality_level !== "basica" && editableTarget.required}
           onComplete={async (change) => {

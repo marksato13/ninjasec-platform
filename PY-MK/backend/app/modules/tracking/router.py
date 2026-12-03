@@ -51,6 +51,7 @@ from app.db.models.project_phase import ProjectPhase
 from app.db.models.project_repository import ProjectRepository
 from app.modules.projects import etapas, github_sync
 from app.modules.projects.routers.plan import plan_aprobado
+from app.modules.requirements import approval
 
 router = APIRouter(prefix="/tracking", tags=["tracking"])
 
@@ -359,6 +360,7 @@ def cambiar_fase(project_id: int, payload: FaseIn, user: CurrentUser = Depends(g
     if payload.phase != p.phase:
         if plan_aprobado(db, p.id):
             raise HTTPException(status.HTTP_409_CONFLICT, "La fase la lleva el plan: cierra o reabre sus pasos")
+        approval.ensure_phase_advance(db, p, payload.phase)
         anterior, p.phase = p.phase, payload.phase
         rotulo = etapas.rotulo(db, p, payload.phase)
         db.add(ProjectUpdate(
@@ -404,6 +406,7 @@ def ver_etapas(project_id: int, user: CurrentUser = Depends(get_current_user), d
 def editar_etapas(project_id: int, payload: list[EtapaIn], user: CurrentUser = Depends(get_current_user),
                   db: Session = Depends(get_db)):
     p = _admin_del_proyecto(db, user, project_id)
+    approval.lock_project(db, p)
     claves = [e.key for e in payload]
     if not payload or len(set(claves)) != len(claves) or any(not fases.es_valida(c) for c in claves):
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -417,6 +420,9 @@ def editar_etapas(project_id: int, payload: list[EtapaIn], user: CurrentUser = D
     if p.phase not in activas:
         raise HTTPException(status.HTTP_409_CONFLICT,
                             "El proyecto está en esa etapa: muévelo a otra antes de quitarla")
+    gate = p.requirement_approval_phase
+    if gate is not None and (gate not in activas or not any(approval.beyond_gate(p, c) for c in activas)):
+        raise HTTPException(status.HTTP_409_CONFLICT, "Ajusta primero la etapa que requiere aprobación.")
     if sum(e.weight for e in payload if e.enabled) == 0 and all(
             (propias[c].weight if c in propias else 1) == 0 for c in activas - set(claves)):
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Alguna etapa activa tiene que pesar")

@@ -20,6 +20,7 @@ export type PlanStep = PlanStepInput & {
   owner_name: string | null;
   due_at: string | null;
   status: PlanStepStatus;
+  approval_blocked?: boolean;
   blocked_reason: string | null;
   exception_reason: string | null;
   note: string | null;

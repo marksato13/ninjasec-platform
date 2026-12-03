@@ -38,6 +38,7 @@ from app.db.models.user import User
 from app.db.models.workflow_template import WorkflowTemplateStep, WorkflowTemplateVersion
 from app.modules.audit.services.audit_service import AuditService
 from app.modules.projects import etapas
+from app.modules.requirements import approval
 from app.modules.docs.plantillas import TIPOS_COMERCIALES
 
 router = APIRouter(prefix="/projects", tags=["project-plan"])
@@ -136,6 +137,7 @@ class PasoOut(BaseModel):
     due_at: date | None
     status: str
     blocked_reason: str | None
+    approval_blocked: bool = False
     exception_reason: str | None
     note: str | None
     evidence_doc_id: int | None
@@ -242,6 +244,17 @@ def _vista(db: Session, user: CurrentUser, p: Project) -> VistaOut:
     accion = None
     obligatorios = [s for s in salida.steps if s.required] if salida else []
     abierto = next((s for s in salida.steps if s.status not in CERRADOS), None) if salida else None
+    estado_aprobacion = approval.approval_status(db, p) if salida else None
+    if salida and estado_aprobacion in ("unassigned", "pending"):
+        abiertos = [s for s in obligatorios if s.status not in CERRADOS]
+        previos = [s for s in abiertos if not approval.beyond_gate(p, s.phase)]
+        tiene_pasos_posteriores = any(approval.beyond_gate(p, s.phase) for s in abiertos)
+        paso_antes_del_avance = previos[0] if len(previos) == 1 and tiene_pasos_posteriores else None
+        motivo = approval.SIN_REPRESENTANTE if estado_aprobacion == "unassigned" else approval.BLOQUEO
+        for s in salida.steps:
+            if s.status not in CERRADOS and (approval.beyond_gate(p, s.phase) or s is paso_antes_del_avance):
+                s.approval_blocked = True
+                s.blocked_reason = motivo
     if abierto:
         falta = [n for n, hay in (("owner", abierto.owner_user_id), ("due", abierto.due_at)) if not hay]
         if salida.formality_level != "basica" and abierto.required:
@@ -272,13 +285,20 @@ def _auditar(db: Session, user: CurrentUser, p: Project, accion: str, **datos) -
     return salida
 
 
+def _fase_del_plan(pasos: list[ProjectPlanStep], *, paso_id: int | None = None, estado: str | None = None) -> str:
+    abierto = next((
+        s for s in pasos
+        if s.required and (estado if s.id == paso_id else s.status) not in CERRADOS
+    ), None)
+    return abierto.phase if abierto else pasos[-1].phase
+
+
 def _ajustar_fase(db: Session, user: CurrentUser, p: Project, plan: ProjectPlan) -> None:
     db.flush()
-    pasos = _pasos(db, plan)
-    abierto = next((s for s in pasos if s.required and s.status not in CERRADOS), None)
-    fase = abierto.phase if abierto else pasos[-1].phase
+    fase = _fase_del_plan(_pasos(db, plan))
     if fase == p.phase:
         return
+    approval.ensure_phase_advance(db, p, fase)
     avanza = fases.indice(fase) > fases.indice(p.phase)
     p.phase = fase
     if avanza:
@@ -439,6 +459,11 @@ def cambiar_estado(project_id: int, paso_id: int, payload: EstadoIn, user: Curre
         raise HTTPException(status.HTTP_409_CONFLICT, "El paso ya está cerrado: reábrelo antes")
     if (reabre or ahora in ("blocked", "skipped")) and not payload.reason:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Escribe el motivo")
+    if ahora in ("in_progress", "done", "skipped") and approval.beyond_gate(p, paso.phase):
+        approval.ensure_approved(db, p)
+    if p.requirement_approval_phase is not None and paso.required:
+        fase_propuesta = _fase_del_plan(_pasos(db, plan), paso_id=paso.id, estado=ahora)
+        approval.ensure_phase_advance(db, p, fase_propuesta)
     if ahora == "done":
         doc = ref = None
         if payload.evidence_doc_id is not None:

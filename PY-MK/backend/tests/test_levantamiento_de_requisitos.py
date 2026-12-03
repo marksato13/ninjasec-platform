@@ -10,11 +10,14 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from app.db.models.audit_log import AuditLog
+from app.db.models.client_profile import ClientProfile
 from app.db.models.organization import Organization
 from app.db.models.project import Project
 from app.db.models.project_member import ProjectMember
+from app.db.models.project_repository import ProjectRepository
 from app.db.models.requirement_version import RequirementItem, RequirementVersion
 from app.db.models.user import User
+from app.modules.projects import github_sync
 from tests.conftest import API
 from tests.test_catalog_role_access import _client_token
 from tests.test_cliente_no_ve_borradores import _auth, _proyecto_del_cliente
@@ -124,6 +127,106 @@ def test_flujo_completo_con_observacion_y_copia(caso, db):
     assert nombres == ["created", "item_created", "item_created", "sent", "observado",
                        "created", "item_created", "sent", "aprobado", "created"]
     assert not any("Ver la semana" in a.metadata_json or "avance" in a.metadata_json for a in acciones)
+
+
+def test_representante_del_proyecto_y_version_vigente(caso, db, http_client, seed_data):
+    admin, colab, cliente, pid = caso
+    other_token, other_project = _cliente(db, http_client, seed_data)
+    other = Api(http_client, other_token)
+    proyecto = db.get(Project, pid)
+    representative = db.scalar(select(ClientProfile).where(ClientProfile.client_id == proyecto.client_id))
+    other_profile = db.scalar(select(ClientProfile).where(ClientProfile.client_id == other_project.client_id))
+    config_url = f"{URL}/projects/{pid}/approval"
+    phase_url = f"{API}/tracking/projects/{pid}/phase"
+    phase = {"phase": "diagnostico"}
+
+    assert other.c.get(config_url, headers=other.h).status_code == 404
+    assert colab.c.get(config_url, headers=colab.h).status_code == 403
+    assert admin.c.put(config_url, headers=admin.h, json={
+        **phase, "representative_id": other_profile.user_id,
+    }).status_code == 404
+    _ok(admin.c.put(config_url, headers=admin.h, json={**phase, "representative_id": None}))
+    assert _ok(admin.ver(pid))["approval"]["status"] == "unassigned"
+    assert admin.c.patch(phase_url, headers=admin.h, json={"phase": "planificacion"}).status_code == 409
+
+    # Una segunda cuenta del mismo cliente conserva lectura dentro del proyecto.
+    other_profile.client_id = proyecto.client_id
+    db.commit()
+    result = _ok(admin.c.put(config_url, headers=admin.h, json={
+        **phase, "representative_id": representative.user_id,
+    }))
+    assert {c["id"] for c in result["candidates"]} == {representative.user_id, other_profile.user_id}
+    assert other.c.get(config_url, headers=other.h).status_code == 403
+    vid = _ok(admin.abrir(pid), 201)["versions"][0]["id"]
+    _ok(admin.item(vid), 201)
+    _ok(admin.enviar(vid))
+    assert _ok(cliente.ver(pid))["can_decide"]
+    assert not _ok(other.ver(pid))["can_decide"]
+    assert other.decidir(vid).status_code == 403
+    _ok(cliente.decidir(vid))
+    assert _ok(admin.ver(pid))["approval"]["status"] == "approved"
+    _ok(admin.c.patch(phase_url, headers=admin.h, json={"phase": "planificacion"}))
+
+    v2 = _ok(admin.abrir(pid), 201)["versions"][0]["id"]
+    assert _ok(admin.ver(pid))["approval"]["status"] == "pending"
+    assert len(_ok(cliente.ver(pid))["versions"]) == 1
+    assert admin.c.patch(phase_url, headers=admin.h, json={"phase": "implementacion"}).status_code == 409
+    db.expire_all()
+    assert db.get(Project, pid).phase == "planificacion"
+    _ok(admin.enviar(v2))
+    _ok(cliente.decidir(v2))
+    _ok(admin.c.patch(phase_url, headers=admin.h, json={"phase": "implementacion"}))
+
+
+def test_plan_no_avanza_sin_aprobacion_del_representante(caso, db, monkeypatch):
+    admin, _, cliente, pid = caso
+    p = db.get(Project, pid)
+    owner_id = db.scalar(select(ClientProfile.user_id).where(ClientProfile.client_id == p.client_id))
+    _ok(admin.c.put(f"{URL}/projects/{pid}/approval", headers=admin.h, json={
+        "phase": "diagnostico", "representative_id": owner_id,
+    }))
+    plan = f"{API}/projects/{pid}/plan"
+    draft = _ok(admin.c.post(f"{plan}/draft", headers=admin.h, json={}), 201)["draft"]
+    config = _ok(admin.c.put(f"{plan}/draft", headers=admin.h, json={
+        "edit_version": draft["edit_version"],
+        "formality_level": "basica",
+        "steps": [
+            {"title": "Validar requisitos", "phase": "diagnostico", "closure_rule": "Confirmar alcance"},
+            {"title": "Diseñar el sistema", "phase": "planificacion", "closure_rule": "Entregar el diseño"},
+        ],
+    }))["draft"]
+    vista = _ok(admin.c.post(f"{plan}/draft/approve", headers=admin.h, json={
+        "edit_version": config["edit_version"],
+    }))
+    first, second = vista["approved"]["steps"]
+    assert first["approval_blocked"] and second["approval_blocked"]
+    assert "aprobación" in vista["next_action"]["blocked_reason"]
+    first_url, second_url = (f"{plan}/steps/{step['id']}/status" for step in (first, second))
+    assert admin.c.post(first_url, headers=admin.h, json={
+        "status": "skipped", "reason": "Omitir el paso",
+    }).status_code == 409
+    assert admin.c.post(second_url, headers=admin.h, json={"status": "in_progress"}).status_code == 409
+    persisted = _ok(admin.c.get(plan, headers=admin.h))["approved"]["steps"]
+    assert [step["status"] for step in persisted] == ["pending", "pending"]
+
+    db.add(ProjectRepository(
+        organization_id=p.organization_id, project_id=pid, name="Ejemplo", url="https://github.com/acme/app",
+    ))
+    db.commit()
+    monkeypatch.setattr(github_sync, "leer_repo", lambda *_: (
+        {"etapas": {"diagnostico": {"hito": "Preparación"}}}, [github_sync.Hito("Preparación", 0, 3)],
+    ))
+    synced = _ok(admin.c.post(f"{API}/tracking/projects/{pid}/phases/sync-github", headers=admin.h))
+    assert next(phase for phase in synced["phases"] if phase["key"] == "diagnostico")["repo_percent"] == 100
+    assert _ok(admin.c.get(plan, headers=admin.h))["next_action"]["blocked_reason"]
+
+    vid = _ok(admin.abrir(pid), 201)["versions"][0]["id"]
+    _ok(admin.item(vid), 201)
+    _ok(admin.enviar(vid))
+    _ok(cliente.decidir(vid))
+    updated = _ok(admin.c.post(first_url, headers=admin.h, json={"status": "done", "note": "Alcance confirmado"}))
+    assert updated["phase"] == "planificacion"
+    assert not updated["next_action"]["blocked_reason"]
 
 
 def test_enviada_o_decidida_queda_fija(caso, db):
