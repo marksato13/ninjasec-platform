@@ -1,0 +1,142 @@
+.explorer :is(a, select, input, summary):focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 3px;
+}
+
+.controls {
+  display: grid;
+  gap: 8px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg-soft);
+}
+
+.controls > label,
+.controls legend {
+  font-weight: 600;
+}
+
+.controls select {
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  padding: 6px 10px;
+  border: 1px solid var(--muted);
+  border-radius: 8px;
+  background: var(--bg-soft);
+  color: var(--text);
+  font: inherit;
+  font-size: 1rem;
+}
+
+.controls fieldset {
+  min-width: 0;
+  margin: 8px 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.options > div {
+  position: relative;
+}
+
+.options input {
+  position: absolute;
+  inset-inline-start: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  accent-color: var(--acento);
+}
+
+.options label {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 4px 10px 4px 32px;
+  border: 1px solid var(--muted);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.options input:checked + label {
+  background: var(--row-hover);
+  border-color: var(--acento);
+  font-weight: 600;
+}
+
+.context {
+  margin-top: 8px;
+}
+
+.context p:last-child {
+  margin-bottom: 0;
+}
+
+.explorer .flow {
+  list-style: decimal;
+  padding-inline-start: 24px;
+  border-inline-start: 2px solid var(--acento);
+}
+
+.flow > li {
+  margin-bottom: 10px;
+  padding-inline-start: 4px;
+}
+
+.flow > li::marker {
+  font-weight: 700;
+}
+
+.flow details {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg-soft);
+}
+
+.flow summary {
+  min-height: 48px;
+  padding: 10px 12px;
+  cursor: pointer;
+  font-weight: 600;
+  border-radius: 10px;
+}
+
+.flow summary:hover,
+.flow details[open] > summary {
+  background: var(--row-hover);
+}
+
+.stageBody {
+  padding: 12px;
+}
+
+.stageBody h3:first-child {
+  margin-top: 0;
+}
+
+.stageBody ol {
+  list-style: decimal;
+}
+
+.resources {
+  list-style: disc;
+}
+
+.explorer a {
+  color: var(--text);
+  text-decoration: underline;
+  text-decoration-color: var(--acento);
+}
+
+.stageBody a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
