@@ -62,4 +62,13 @@
 | ~~09-P-02~~ | ~~`lastRun` para todas las cards~~ | ✅ **Implementado**: tracking en `localStorage` (key `ninjasec_last_export`) con timestamp por tipo. Cada `onPdf`/`onXlsx` envuelto en async function que llama `trackExport(type)` después del download. Cards muestran `lastRun` reactivo con `lastExportFor(type)`. 6 tipos tracked: consolidated, devices, tickets, reviews, leads, review-pdf |
 | ~~09-P-03~~ | ~~Gráfico de hallazgos sin orden garantizado~~ | ✅ **Implementado** en sesión anterior |
 | ~~09-P-04~~ | ~~Filtro de fechas no aplica a Pipeline Comercial~~ | ✅ **Implementado**: backend `GET /leads/export-xlsx` ahora acepta `date_from`/`date_to` y filtra por `lead.created_at`. Frontend pasa los filtros globales `dateFrom`/`dateTo` al `exportLeadsXlsx` |
-| 09-P-05 | Persistir `lastRun` server-side (en vez de localStorage) | El tracking actual es por dispositivo. Para histórico compartido entre usuarios habría que insertar un `ReportRun` por descarga, lo cual requiere mapear cada export a un `report_id` |
+| 09-P-05 | Persistir `lastRun` server-side (en vez de localStorage) | Parcial. La tarjeta de Oportunidades usa la clave `pipeline` al leer la fecha de `GET /reports/last-exports` y al actualizarla después de una descarga. Sigue pendiente asociar cada tipo de exportación a un `report_id` y registrar un `ReportRun` por descarga. |
+
+Verificación de la fecha de Oportunidades (09-P-05, 2026-12-03).
+
+- ❌ Falló la comprobación del contrato antes del ajuste: `AssertionError [ERR_ASSERTION]: La tarjeta debe recuperar la fecha persistida al recargar`. La clave usada por la tarjeta produjo `undefined`.
+- ✅ Pasó la misma comprobación después del ajuste: `Contrato de Oportunidades: lectura del servidor y actualización inmediata coinciden (pipeline).`
+- ✅ Pasó ESLint en la página de reportes con salida `Lint enfocado: 0`.
+- ✅ Pasó la compilación de producción con `Compiled successfully in 50s`, `Finished TypeScript in 79s`, `Generating static pages using 13 workers (65/65) in 4.3s` y `Build: 0`.
+- ✅ Pasó Gitleaks sobre los cambios preparados con salida `INF no leaks found`.
+- ⏭️ Pruebas de backend y navegador sin ejecutar. La corrección se limita a las claves de la tarjeta y se comprobó el contrato con el servidor.
