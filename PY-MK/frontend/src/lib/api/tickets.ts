@@ -66,7 +66,7 @@ export async function getSupportTickets(filters?: TicketFilters): Promise<Suppor
   return request<SupportTicketItem[]>(`/support-tickets/${buildQuery({ ...filters })}`);
 }
 
-export async function getSupportTicketStats(filters?: { client_id?: number; date_from?: string }): Promise<SupportTicketStats> {
+export async function getSupportTicketStats(filters?: Pick<TicketFilters, "client_id" | "date_from" | "date_to">): Promise<SupportTicketStats> {
   return request<SupportTicketStats>(`/support-tickets/stats${buildQuery({ ...filters })}`);
 }
 

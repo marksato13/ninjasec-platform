@@ -84,3 +84,17 @@
 | ~~07-P-02~~ | ~~Estadísticas de tickets (`GET /support-tickets/stats`)~~ | ✅ **Implementado**: nueva API `getSupportTicketStats` + 4 KPI cards arriba del listado (Total / Abiertos / Cerrados / Tiempo medio). Reactivo a los filtros `client_id` y `date_from`. Datos del backend `TicketStats` (total, by_status, by_priority, open/closed counts, avg_resolution_hours) |
 | ~~07-P-03~~ | ~~Crear ticket `from-finding` desde el listado~~ | ✅ **Implementado**: botón "Desde hallazgo" en el panel-actions abre modal que carga `getSecurityReviews({})` (solo reviews con `findings_count > 0`); al elegir revisión carga `getSecurityReview(id)` para listar sus findings; al elegir finding + prioridad, hace `createTicketFromFinding`. Invalida `QK.tickets` y `["ticket-stats"]` después |
 | ~~07-P-04~~ | ~~`category` sin select fijo~~ | ✅ **Implementado** en sesión anterior |
+| ~~07-P-05~~ | ~~Aplicar el rango completo de apertura a la bandeja, los indicadores y el XLSX~~ | ✅ Fecha de calendario hasta el último microsegundo del día UTC. Los límites con hora se aplican al instante indicado, con inclusión del propio límite. |
+
+### Verificación de 07-P-05
+
+`ticket_service.py:44` aplica el rango a las tres consultas. La bandeja pasa las mismas fechas al listado, a las estadísticas y al XLSX en `support-tickets/page.tsx:86`. La regresión de API comprueba el contenido del XLSX, los totales, los límites con y sin hora y el HTTP 422 para fechas inválidas en `backend/tests/test_ticket_date_range.py:64`.
+
+| Puerta | Resultado y evidencia |
+|---|---|
+| Regresión sobre `develop` sin la corrección | ❌ Falló como se esperaba. `5 failed, 2 passed, 1 warning in 8.25s`. El listado omitió tickets del día final y las estadísticas ignoraron «Hasta». |
+| Backend focalizado: Tickets y solicitudes del Portal | ✅ Pasó. `28 passed, 1 warning in 10.57s`. El aviso corresponde a Starlette y su cliente de pruebas HTTP. |
+| ESLint de los dos archivos modificados del frontend con `--max-warnings 0` | ✅ Pasó, código 0 y salida vacía. |
+| Compilación del frontend con `NEXT_PUBLIC_API_URL=/api/v1 npm run build` | ✅ Pasó. `✓ Compiled successfully in 34.5s`, `Finished TypeScript in 55s` y `✓ Generating static pages using 13 workers (65/65) in 4.6s`. |
+| Gitleaks sobre el contenido en staging | ✅ Pasó. `INF no leaks found`. |
+| Navegador contra un entorno con datos | ⏭️ No se ejecutó. Docker Desktop no tenía activo el motor local. |
