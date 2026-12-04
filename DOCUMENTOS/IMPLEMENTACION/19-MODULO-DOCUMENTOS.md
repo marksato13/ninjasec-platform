@@ -58,8 +58,21 @@
 | 19-P-02 | Versionado de documentos | 🟡 Media | Editar pisa el contenido anterior; no hay historial de versiones |
 | 19-P-03 | Búsqueda de texto completo | 🟡 Media | Solo se filtra por proyecto y estado, no por contenido |
 | ~~19-P-04~~ | ~~Render real de Markdown~~ | — | ✅ **Resuelto 2026-12-02**: [`MarkdownSeguro`](../../PY-MK/frontend/src/components/ui/markdown-seguro.tsx) renderiza `preview_md` con elementos React en el control del documento y en el portal, sin dependencias nuevas. El HTML queda como texto; solo se enlazan `http:`, `https:` y `mailto:`. TypeScript y ESLint: salida 0. Prueba aislada del modal con Playwright a 390 px en ambos temas: página de 390 px sin desbordamiento y desplazamiento horizontal dentro del bloque de código. |
-| 19-P-05 | Descarga masiva del dossier del cliente | 🟢 Baja | Un ZIP con todos los documentos `client` sería un buen entregable de cierre |
+| ~~19-P-05~~ | ~~Descarga masiva del dossier del cliente~~ | — | ✅ ZIP con los documentos visibles al pulsar, respetando proyecto y tipo. Usa la descarga individual autorizada y un índice de enlaces HTTP(S), sin solicitar URLs externas. Conserva los adjuntos originales, limita el lote y comunica fallos sin descargar un dossier incompleto. |
 | 19-P-06 | Fecha de caducidad documental | 🟢 Baja | Contratos y SLA vencen; nada lo vigila |
+
+### Verificación de 19-P-05
+
+El ZIP usa los documentos visibles al pulsar el botón. Relee el listado, solicita los adjuntos por identificador y conserva sus bytes. El índice registra enlaces HTTP(S) válidos y deja constancia de los documentos sin archivo ni enlace. El límite por dossier es de 30 documentos y 50 MB de adjuntos.
+
+| Puerta | Resultado y evidencia |
+|---|---|
+| ZIP con datos sintéticos en Node | ✅ Pasó, código 0. `{"entries":["documento-1-igual.pdf","documento-2-igual.pdf","indice.txt"],"usedIds":[1,2],"originalsExact":true,"validLinkInIndex":true,"invalidLinksOmitted":2,"rejectsRevokedAttachment":true,"emptyRejected":true,"countLimitRejected":true,"byteLimitRejected":true}` |
+| Portal compilado con Playwright y Chromium a 390 px | ✅ Pasó, código 0. `{"viewport":"390px","documentsUnderFilters":4,"originalsExact":true,"entries":["documento-1-igual.pdf","documento-2-igual.pdf","indice.txt"],"listRequests":4,"downloadRequests":[1,2,1,2],"zipDownloads":1,"invalidLinksOmitted":true,"externalRequests":0,"noZipAfter404":true,"noZipAfterListRevocation":true,"emptyButtonDisabled":true}` |
+| Compilación del frontend con `NEXT_PUBLIC_API_URL=/api/v1 npm run build` | ✅ Pasó. `✓ Compiled successfully in 27.4s`, `Finished TypeScript in 44s` y `✓ Generating static pages using 13 workers (65/65) in 2.7s`. |
+| ESLint de la página y el módulo ZIP con `--max-warnings 0` | ✅ Pasó, código 0 y salida vacía. |
+| Gitleaks sobre el contenido en staging | ✅ Pasó. `INF no leaks found`. |
+| Backend conectado al navegador | ⏭️ No se ejecutó. La prueba del portal interceptó la API con respuestas ficticias de listado y descarga individual. |
 
 ---
 
