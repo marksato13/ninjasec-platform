@@ -413,8 +413,8 @@ export default function DashboardReportsPage() {
             { label: "Ganados",     value: leads.filter((l) => l.status === "CLOSED_WON").length },
             { label: "En propuesta", value: leads.filter((l) => l.status === "PROPOSAL").length },
           ]}
-          lastRun={lastExportFor("leads")}
-          onXlsx={async () => { await exportLeadsXlsx({ date_from: dateFrom || undefined, date_to: dateTo || undefined }); trackExport("leads"); }}
+          lastRun={lastExportFor("pipeline")}
+          onXlsx={async () => { await exportLeadsXlsx({ date_from: dateFrom || undefined, date_to: dateTo || undefined }); trackExport("pipeline"); }}
         />
 
       </div>
