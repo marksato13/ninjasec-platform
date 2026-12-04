@@ -27,7 +27,8 @@ const ROLES: Record<string, string> = {
   super_admin: "Super administrador",
 };
 
-function roleLabel(role: string) {
+function roleLabel(role: string, dashboard: boolean) {
+  if (dashboard && role === "collaborator") return "Carnalito";
   return ROLES[role] ?? role.replaceAll("_", " ");
 }
 
@@ -104,7 +105,7 @@ function ResumenFormacion({ skills, certifications }: { skills: UserSkillItem[];
   );
 }
 
-export function MiPerfil({ children }: { children?: ReactNode }) {
+export function MiPerfil({ children, dashboard = false }: { children?: ReactNode; dashboard?: boolean }) {
   const [editOpen, setEditOpen] = useState(false);
   const [pwOpen, setPwOpen] = useState(false);
   const [pwCurrent, setPwCurrent] = useState("");
@@ -192,7 +193,7 @@ export function MiPerfil({ children }: { children?: ReactNode }) {
           <ul className="stack-list">
             <li><strong>Nombre:</strong> {user.name || user.full_name}</li>
             <li><strong>Email:</strong> {user.email}</li>
-            <li><strong>Rol:</strong> {roleLabel(user.role)}</li>
+            <li><strong>Rol:</strong> {roleLabel(user.role, dashboard)}</li>
             <li><strong>Cargo:</strong> {user.job_title || "Sin cargo"}</li>
           </ul>
         ) : (

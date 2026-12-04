@@ -59,7 +59,7 @@ export function CreateTaskDialog({ userId, onClose }: { userId: number; onClose:
               {collaborators.map((member) => <option key={member.id} value={member.user_id}>{member.user_name || member.user_email}</option>)}
             </select>
           </label>
-          {team.isFetching && <p role="status">Cargando colaboradores…</p>}
+          {team.isFetching && <p role="status">Cargando carnalitos…</p>}
           {team.isError && <p role="alert">No se pudo cargar el equipo. <button type="button" onClick={() => void team.refetch()}>Reintentar</button></p>}
           <label className="form-field">Título
             <input className="input" required maxLength={160} {...form.register("title")} />

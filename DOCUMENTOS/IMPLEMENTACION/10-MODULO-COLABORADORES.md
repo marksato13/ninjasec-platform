@@ -85,3 +85,88 @@
 | ~~10-P-05~~ | ~~Upload de imagen (vs URL externa)~~ | ✅ **Resuelto 2026-08-08**: el endpoint de foto usa el storage local común, valida JPG/PNG/WEBP hasta 5 MB y sirve la imagen con autorización de tenant. `photo_url` externo sigue aceptándose sin migración |
 | ~~10-P-06~~ | ~~Migración Alembic para `area` y `photo_url`~~ | ✅ **Resuelto** (verificado 2026-08-06): `20260522_01_pending_schema_updates.py:33-36` agrega ambas columnas a `collaborator_profiles` |
 | ~~10-P-07~~ | ~~Sin estado de error visible si falla la carga de colaboradores~~ | ✅ **Resuelto 2026-08-09**: `collaborators/page.tsx` ahora destructura `error` del `useQuery` principal y renderiza `{error && <p className="form-error">Error al cargar colaboradores</p>}`. |
+| ~~10-P-08~~ | ~~Mostrar Carnalito y Carnalitos en el dashboard~~ | ✅ Implementado; ver evidencia del 2026-12-04 debajo. Textos visibles y accesibles del dashboard relativos al rol de cuenta, incluidas las etiquetas de sistema, conservando contratos y datos. Integración real y CI pendientes; no fusionado. |
+| 10-P-09 | Evaluar el cambio de nombre técnico del rol | Pendiente de una decisión sobre el contrato de compatibilidad para integraciones, permisos, rutas y datos existentes. |
+
+### Evidencia de recuperación y verificación — 2026-12-04
+
+Se recuperó el trabajo existente en `feature/dashboard-carnalitos`, basado en
+`develop` (`80c203d`). El parche original
+`%TEMP%/kage-carnalitos-recuperado-20261204.patch` coincide con los 24 archivos:
+`git apply --reverse --check` terminó con código 0 y sin salida. La recuperación
+solo añade esta evidencia; conserva intactos los 23 archivos de código del parche.
+`lib/api/client.ts` y los controles de permisos permanecen reservados a Kage.
+
+El alcance es el nombre visible: navegación, directorio, formularios, usuarios,
+perfil del dashboard, proyectos, formación y etiquetas de configuración.
+`collaborator`, `collaborators`, rutas, claves de permisos y contenido del usuario
+se conservan. El cambio técnico de nombre sigue en 10-P-09. No incluye PR #332.
+
+| Puerta | Estado | Evidencia o motivo |
+| --- | --- | --- |
+| Coincidencia del parche / diff | ✅ Pasó | `git apply --reverse --check` y `git diff --check`: salida vacía, código 0. |
+| TypeScript | ✅ Pasó | `npx tsc --noEmit`: salida vacía; `TSC_EXIT=0`. |
+| ESLint | ✅ Pasó | `npx eslint . --max-warnings 0`: salida vacía; `ESLINT_EXIT=0`. |
+| Build | ✅ Pasó | `NEXT_PUBLIC_API_URL=/api/v1 npm run build`; salida real debajo. |
+| npm audit | ✅ Pasó | `npm audit --audit-level=critical`: `found 0 vulnerabilities`, código 0. |
+| Navegador: comprobaciones sintéticas | ✅ Pasó | Playwright MCP, servidor del checkout en `127.0.0.1:3129`, API interceptada; resultados debajo. |
+| Script de navegador anterior | ❌ Falló | Selectores incorrectos: el estado vacío es un párrafo y la agrupación de usuarios no es un encabezado. Se corrigieron los selectores de la prueba, sin editar la UI. |
+| Integración real / WebSocket | ⏭️ No se ejecutó | Docker inactivo; las respuestas HTTP fueron sintéticas. El WebSocket de alertas no fue simulado y registró el error inferior. |
+| Backend pytest | ⏭️ No se ejecutó | Sin cambios backend; esta entrega comprueba exclusivamente textos de frontend. |
+| npm ci | ⏭️ No se ejecutó | Se usó `node_modules` existente; instalación limpia queda al CI. |
+| Gitleaks | ✅ Pasó | `gitleaks protect --staged --no-banner --redact`: `10:41AM INF 0 commits scanned.`, `10:41AM INF scanned ~13466 bytes (13.47 KB) in 485ms`, `10:41AM INF no leaks found`, `GITLEAKS_EXIT=0`. |
+| Semgrep | ⏭️ No se ejecutó | Ejecutable no disponible localmente; queda al CI. |
+| Trivy fs | ⏭️ No se ejecutó | Ejecutable no disponible localmente y Docker inactivo; queda al CI. |
+
+Salida real de build (extracto):
+
+```text
+> ninjasec-frontend@0.1.0 build
+> next build
+▲ Next.js 16.4.6 (Turbopack)
+✓ Running next.config.ts took 78ms
+  Creating an optimized production build ...
+✓ Compiled successfully in 4.8s
+  Running TypeScript ...
+  Finished TypeScript in 9.3s ...
+  Collecting page data using 13 workers ...
+✓ Generating static pages using 13 workers (65/65) in 3.0s
+  Finalizing page optimization ...
+BUILD_EXIT=0
+```
+
+Prueba de navegador: sesión ficticia y respuestas interceptadas para `auth/me`,
+`navigation/me`, `navigation/config`, `module-access/me`, `users` y listas vacías
+en los demás endpoints HTTP. No se usaron credenciales reales ni se enviaron
+formularios. Se abrió el directorio vacío y su diálogo de creación; se filtró
+Usuarios por «Carnalito» y se comprobó que el valor seguía siendo `collaborator`.
+El usuario sintético `Texto literal: Colaborador de prueba` permaneció intacto.
+En Menús se comprobó el checkbox accesible `Carnalitos para Carnalito`, marcado,
+y la ruta `/dashboard/collaborators`. El perfil móvil mostró «Carnalito».
+
+Resultados reales de Playwright MCP:
+
+```json
+{"directory":true,"sidebarPathUnchanged":true,"creationDialog":true,"usersRoleFilter":true,"roleValueUnchanged":true,"userTextUnchanged":true,"serverMenuLabel":true,"ariaLabel":true,"viewport":"1280x900","synthetic":true}
+{"profileRole":"Carnalito","oldRoleLabelCount":0,"viewport":"390x844","synthetic":true}
+```
+
+Fallos de los selectores del script anterior (resueltos en la comprobación):
+
+```text
+TimeoutError: locator.waitFor: Timeout 15000ms exceeded.
+  - waiting for getByRole('heading', { name: 'Ningún carnalito por aquí' }) to be visible
+TimeoutError: locator.waitFor: Timeout 30000ms exceeded.
+  - waiting for getByRole('heading', { name: 'Carnalitos', exact: true }) to be visible
+```
+
+Límites observados, no declarados como aprobados:
+
+```text
+failed to connect to the docker API at npipe:////./pipe/dockerDesktopLinuxEngine; check if the path is correct and if the daemon is running: open //./pipe/dockerDesktopLinuxEngine: El sistema no puede encontrar el archivo especificado.
+[ERROR] WebSocket connection to 'ws://127.0.0.1:3129/api/v1/alerts/ws' failed: Error during WebSocket handshake: net::ERR_INVALID_HTTP_RESPONSE
+```
+
+Las pruebas sintéticas no validan autorización, aislamiento, persistencia ni
+operaciones CRUD reales; tampoco cubren todas las pantallas modificadas.
+El merge requiere CI y autorización humana. No se activaron despliegues.
