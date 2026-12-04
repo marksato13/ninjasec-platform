@@ -2,11 +2,11 @@ from __future__ import annotations
 
 import json
 
-from datetime import datetime
+from datetime import UTC, date, datetime, time
 
 from app.core.time_utils import utcnow
 from fastapi import HTTPException
-from sqlalchemy import select
+from sqlalchemy import Select, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.common.alcance import clientes_visibles, ve_cliente
@@ -35,6 +35,26 @@ from app.modules.support_tickets.schemas import (
 )
 
 
+def _as_naive_utc(value: datetime) -> datetime:
+    if value.tzinfo is None:
+        return value
+    return value.astimezone(UTC).replace(tzinfo=None)
+
+
+def _filter_by_opening_date(
+    stmt: Select[tuple[SupportTicket]],
+    date_from: datetime | None,
+    date_to: date | datetime | None,
+) -> Select[tuple[SupportTicket]]:
+    if date_from is not None:
+        stmt = stmt.where(SupportTicket.opened_at >= _as_naive_utc(date_from))
+    if isinstance(date_to, datetime):
+        stmt = stmt.where(SupportTicket.opened_at <= _as_naive_utc(date_to))
+    elif date_to is not None:
+        stmt = stmt.where(SupportTicket.opened_at <= datetime.combine(date_to, time.max))
+    return stmt
+
+
 class TicketService:
     def __init__(self, db: Session, current_user):
         self.db = db
@@ -60,7 +80,7 @@ class TicketService:
         ticket_status: str | None = None,
         priority: str | None = None,
         date_from: datetime | None = None,
-        date_to: datetime | None = None,
+        date_to: date | datetime | None = None,
     ) -> list[SupportTicket]:
         stmt = self._base_stmt()
         if self.current_user.role == RoleCode.CLIENT.value:
@@ -74,10 +94,7 @@ class TicketService:
             stmt = stmt.where(SupportTicket.status == ticket_status)
         if priority:
             stmt = stmt.where(SupportTicket.priority == priority)
-        if date_from:
-            stmt = stmt.where(SupportTicket.opened_at >= date_from)
-        if date_to:
-            stmt = stmt.where(SupportTicket.opened_at <= date_to)
+        stmt = _filter_by_opening_date(stmt, date_from, date_to)
         stmt = stmt.order_by(SupportTicket.opened_at.desc())
         return list(self.db.scalars(stmt).all())
 
@@ -87,7 +104,7 @@ class TicketService:
         ticket_status: str | None = None,
         priority: str | None = None,
         date_from: datetime | None = None,
-        date_to: datetime | None = None,
+        date_to: date | datetime | None = None,
     ) -> list[SupportTicket]:
         stmt = self._base_stmt()
         if client_id:
@@ -96,10 +113,7 @@ class TicketService:
             stmt = stmt.where(SupportTicket.status == ticket_status)
         if priority:
             stmt = stmt.where(SupportTicket.priority == priority)
-        if date_from:
-            stmt = stmt.where(SupportTicket.opened_at >= date_from)
-        if date_to:
-            stmt = stmt.where(SupportTicket.opened_at <= date_to)
+        stmt = _filter_by_opening_date(stmt, date_from, date_to)
         stmt = stmt.order_by(SupportTicket.opened_at.desc())
         return list(self.db.scalars(stmt).all())
 
@@ -107,12 +121,12 @@ class TicketService:
         self,
         client_id: int | None = None,
         date_from: datetime | None = None,
+        date_to: date | datetime | None = None,
     ) -> TicketStats:
         stmt = self._base_stmt()
         if client_id:
             stmt = stmt.where(SupportTicket.client_id == client_id)
-        if date_from:
-            stmt = stmt.where(SupportTicket.opened_at >= date_from)
+        stmt = _filter_by_opening_date(stmt, date_from, date_to)
 
         tickets = self.db.scalars(stmt).all()
         by_status: dict[str, int] = {}
