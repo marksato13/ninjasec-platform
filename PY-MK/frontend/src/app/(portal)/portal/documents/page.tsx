@@ -11,6 +11,7 @@ import {
   downloadFile,
   getDocTypes,
   getMe,
+  getProjectDocFile,
   getProjectDocs,
   getProjects,
   ProjectDocItem,
@@ -20,6 +21,7 @@ import {
 import { notifyError, notifySuccess } from "@/lib/alerts";
 import { MarkdownSeguro } from "@/components/ui/markdown-seguro";
 import { Modal } from "@/components/ui/modal";
+import { buildDocumentDossier } from "@/lib/document-dossier";
 import { DecisionDocumento } from "@/components/portal/decision-documento";
 
 // ── File type helpers ─────────────────────────────────────────────────────────
@@ -55,6 +57,7 @@ export default function PortalDocumentsPage() {
   const [filterProjectId, setFilterProjectId] = useState("");
   const [filterDocTypeId, setFilterDocTypeId] = useState("");
   const [previewDoc, setPreviewDoc] = useState<ProjectDocItem | null>(null);
+  const [preparingDossier, setPreparingDossier] = useState(false);
 
   const [editingDoc, setEditingDoc] = useState<ProjectDocItem | null>(null);
   const [formProjectId, setFormProjectId] = useState("");
@@ -198,6 +201,30 @@ export default function PortalDocumentsPage() {
     }
   }
 
+  async function downloadDossier() {
+    if (preparingDossier || filteredDocs.length === 0) return;
+    const visibleIds = new Set(filteredDocs.map((doc) => doc.id));
+    setPreparingDossier(true);
+    try {
+      // Refresca los permisos antes de incluir incluso los documentos que solo tienen enlace.
+      const visibleNow = (await getProjectDocs()).filter((doc) => visibleIds.has(doc.id));
+      if (visibleNow.length !== visibleIds.size) {
+        throw new Error("Cambió la lista de documentos disponibles. Actualiza la página y vuelve a intentarlo.");
+      }
+      const dossier = await buildDocumentDossier(visibleNow, getProjectDocFile);
+      const url = URL.createObjectURL(dossier);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "dossier-documentos.zip";
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      notifyError("No se pudo armar el dossier", error instanceof Error ? error.message : "");
+    } finally {
+      setPreparingDossier(false);
+    }
+  }
+
   return (
     <section className="page-stack">
       <div className="section-heading">
@@ -218,8 +245,25 @@ export default function PortalDocumentsPage() {
                 Nuevo documento
               </button>
             </div>
-          ) : null}
+          ) : (
+            <div className="panel-actions">
+              <button
+                className="button button-secondary"
+                type="button"
+                onClick={downloadDossier}
+                disabled={preparingDossier || !!loadError || filteredDocs.length === 0}
+                aria-busy={preparingDossier}
+                aria-describedby="dossier-scope"
+              >
+                <Download size={14} />
+                {preparingDossier ? "Preparando dossier…" : "Descargar dossier"}
+              </button>
+            </div>
+          )}
         </div>
+        {role === "client" && (
+          <p id="dossier-scope" className="muted-small">Incluye solo los documentos visibles con estos filtros.</p>
+        )}
         {/* Filters */}
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center", marginBottom: 4 }}>
           <select aria-label="Filtrar por proyecto" value={filterProjectId} onChange={(e) => setFilterProjectId(e.target.value)} style={{ flex: "1 1 180px", minWidth: 0 }}>

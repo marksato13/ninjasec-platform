@@ -108,7 +108,7 @@ Los seis huecos de integridad y aislamiento. **63 tests pasan** (26 previos + 37
 | 16 Auditoría | [~~16-P-01~~](16-MODULO-AUDITORIA.md) | [~~16-P-02~~](16-MODULO-AUDITORIA.md) [~~16-P-03~~](16-MODULO-AUDITORIA.md) `16-P-04` `16-P-06` | `16-P-05` |
 | 17 Aprobaciones | — | `17-P-03` | `17-P-06` |
 | 18 Alertas | [~~18-P-02~~](18-MODULO-ALERTAS.md) [~~18-P-04~~](18-MODULO-ALERTAS.md) | [~~18-P-01~~](18-MODULO-ALERTAS.md) `18-P-03` `18-P-06` `18-P-07` | `18-P-05` |
-| 19 Documentos | [~~19-P-01~~](19-MODULO-DOCUMENTOS.md) | `19-P-02` `19-P-03` [~~19-P-04~~](19-MODULO-DOCUMENTOS.md) | `19-P-05` `19-P-06` |
+| 19 Documentos | [~~19-P-01~~](19-MODULO-DOCUMENTOS.md) | `19-P-02` `19-P-03` [~~19-P-04~~](19-MODULO-DOCUMENTOS.md) | [~~19-P-05~~](19-MODULO-DOCUMENTOS.md#verificación-de-19-p-05) `19-P-06` |
 | 20 Configuración | [~~20-P-01~~](20-MODULO-CONFIGURACION.md) [~~20-P-02~~](20-MODULO-CONFIGURACION.md) [~~20-P-05~~](20-MODULO-CONFIGURACION.md) [~~20-P-11~~](20-MODULO-CONFIGURACION.md) | `20-P-03` ~~`20-P-04`~~ `20-P-10` | — |
 | 21 Skills / certs | — | ~~`21-P-03`~~ [~~21-P-04~~](21-MODULO-SKILLS-CERTIFICACIONES.md) [~~21-P-05~~](21-MODULO-SKILLS-CERTIFICACIONES.md) | `21-P-06` ~~`21-P-07`~~ |
 | 22 Tareas portal | [~~22-P-01~~](22-MODULO-TAREAS-PORTAL.md) | [~~22-P-02~~](22-MODULO-TAREAS-PORTAL.md) ~~`22-P-04`~~ | ~~`22-P-03`~~ `22-P-05` |
