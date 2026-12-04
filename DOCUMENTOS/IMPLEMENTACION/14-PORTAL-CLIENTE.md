@@ -114,3 +114,16 @@
 | ~~14-P-02~~ | ~~Cambiar contraseña desde el portal~~ | ✅ **Implementado**: nuevo endpoint `POST /auth/change-password` con verificación + audit. UI con modal de 3 inputs y validación. Verificado vía API: con contraseña incorrecta devuelve 400 "Contraseña actual incorrecta"; con la correcta devuelve 200 y permite login con la nueva |
 | ~~14-P-03~~ | ~~"Servicios contratados" como KPI real~~ | ✅ **Implementado**: `portal-shell.tsx` ahora hace `getClients()` (que para CLIENT devuelve sólo su empresa) + `getClientServices(id)`, y cuenta los que tienen `ends_at` futuro o `null`. El label del quick link también pasó de "Catálogo de servicios" a "Servicios contratados" |
 | ~~14-P-04~~ | ~~Restricción de documentos por cliente~~ | ✅ **Implementado** (auditado): el endpoint `GET /project-docs` ya filtra por `Project.client_id == profile.client_id` cuando `current_user.role == CLIENT`, además exige `Project enabled` y `visibility=CLIENT` |
+| ~~14-P-05~~ | ~~Entregables por revisar en el inicio~~ | ✅ El inicio muestra solo entregables activos y visibles para el cliente sin decisión, con enlace a Documentos. Conserva tickets, distingue errores de cada fuente de un estado vacío y no promete avisos automáticos. |
+
+### Verificación de 14-P-05
+
+La carga de Documentos se reutiliza en `portal-shell.tsx`. El inicio enlaza a la biblioteca, donde el cliente registra sus decisiones. El proyecto y la fecha se muestran cuando están disponibles.
+
+| Puerta | Resultado y evidencia |
+|---|---|
+| Playwright con la compilación y Chromium a 390 px | ✅ Pasó, código 0. `{"viewport":"390px","visibleTickets":1,"visibleDocuments":2,"documentCount":7,"excludedDocuments":5,"mixedSources":true,"singleRequestPerSource":true,"noMutation":true,"documentsLink":true,"metadataOnlyIfAvailable":true,"noOverflow":true,"documentsFailureKeepsTickets":true,"ticketsFailureKeepsDocuments":true,"accurateEmptyState":true}` |
+| Compilación del frontend con `NEXT_PUBLIC_API_URL=/api/v1 npm run build` | ✅ Pasó. `✓ Compiled successfully in 31.7s`, `Finished TypeScript in 36.7s` y `✓ Generating static pages using 13 workers (65/65) in 2.2s`. |
+| ESLint de `portal-shell.tsx` con `--max-warnings 0` | ✅ Pasó, código 0 y salida vacía. |
+| Gitleaks sobre el contenido en staging | ✅ Pasó. `INF no leaks found`. |
+| Navegador conectado al backend | ⏭️ No se ejecutó. Los casos se probaron con respuestas ficticias de la API. |

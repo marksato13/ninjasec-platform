@@ -12,13 +12,14 @@ import {
   getProjectDocs,
   getProjects,
   getSupportTickets,
+  ProjectDocItem,
   ProjectItem,
   SupportTicketItem,
 } from "@/lib/api";
 import { clearSession, getStoredToken, isPortalRole, isTokenExpired } from "@/lib/auth";
 import { esRechazoDeSesion, LOGIN_EXPIRED_PATH, SessionExpiredError } from "@/lib/session-expired";
 import { ProyectoResumen } from "@/components/portal/proyecto-resumen";
-import { hace } from "@/components/portal/etiquetas";
+import { fecha, hace } from "@/components/portal/etiquetas";
 import s from "@/components/portal/portal.module.css";
 
 /**
@@ -48,7 +49,7 @@ export function PortalShell() {
   const [proyectos, setProyectos] = useState<ProjectItem[] | null>(null);
   const [tickets, setTickets] = useState<SupportTicketItem[] | null>(null);
   const [equipos, setEquipos] = useState<number | null>(null);
-  const [documentos, setDocumentos] = useState<number | null>(null);
+  const [documentos, setDocumentos] = useState<ProjectDocItem[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -82,7 +83,7 @@ export function PortalShell() {
         if (proyRes.status === "fulfilled") setProyectos(proyRes.value);
         if (ticketsRes.status === "fulfilled") setTickets(ticketsRes.value);
         if (equiposRes.status === "fulfilled") setEquipos(equiposRes.value.filter((d) => d.status === "active").length);
-        if (docsRes.status === "fulfilled") setDocumentos(docsRes.value.length);
+        if (docsRes.status === "fulfilled") setDocumentos(docsRes.value);
       } catch (err) {
         if (err instanceof SessionExpiredError) return;
         if (esRechazoDeSesion(err)) clearSession();
@@ -101,6 +102,11 @@ export function PortalShell() {
   const nombre = (user?.name || user?.full_name || "").split(" ")[0];
   const activos = (proyectos ?? []).filter((p) => !CERRADOS.has(p.status.toLowerCase()));
   const esperandoTe = (tickets ?? []).filter((t) => t.status === "pending");
+  const documentsToReview = (documentos ?? []).filter(
+    (doc) => doc.enabled && doc.visibility === "client" && doc.status === "active" && !doc.client_decision,
+  );
+  const hasPendingItems = esperandoTe.length > 0 || documentsToReview.length > 0;
+  const projectNames = new Map(proyectos?.map((project) => [project.id, project.name]));
   const abiertos = tickets?.filter((t) => !CERRADOS.has(t.status));
 
   return (
@@ -136,14 +142,19 @@ export function PortalShell() {
             <div className={s.bloqueTitulo}>
               <h3 id="pendiente">Pendiente de tu lado</h3>
             </div>
-            {tickets === null ? (
-              <p className="form-error" role="alert">No se pudo comprobar si hay algo pendiente. Recarga la página para volver a intentarlo.</p>
-            ) : esperandoTe.length === 0 ? (
-              <p className={s.alDia}>Nada por ahora. Te avisaremos aquí cuando necesitemos una respuesta o una aprobación tuya.</p>
-            ) : (
+            {tickets === null && (
+              <p className="form-error" role="alert">No se pudieron consultar los tickets pendientes.</p>
+            )}
+            {documentos === null && (
+              <p className="form-error" role="alert">No se pudieron consultar los entregables por revisar.</p>
+            )}
+            {!hasPendingItems && tickets !== null && documentos !== null && (
+              <p className={s.alDia}>No tienes tickets ni entregables pendientes.</p>
+            )}
+            {hasPendingItems && (
               <ul className={s.pendientes}>
                 {esperandoTe.map((t) => (
-                  <li key={t.id}>
+                  <li key={`ticket-${t.id}`}>
                     <Link className={s.pendiente} href="/portal/tickets">
                       <MessageCircleQuestion size={18} aria-hidden="true" style={{ color: "var(--warning)", flex: "none" }} />
                       <span>
@@ -153,6 +164,21 @@ export function PortalShell() {
                     </Link>
                   </li>
                 ))}
+                {documentsToReview.map((doc) => {
+                  const updatedOn = doc.updated_at || doc.created_at;
+                  const metadata = [projectNames.get(doc.project_id), updatedOn && fecha(updatedOn)].filter(Boolean).join(" · ");
+                  return (
+                    <li key={`document-${doc.id}`}>
+                      <Link className={s.pendiente} href="/portal/documents">
+                        <FileText size={18} aria-hidden="true" style={{ color: "var(--warning)", flex: "none" }} />
+                        <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>
+                          Revisar {doc.title}
+                          {metadata && <small>{metadata}</small>}
+                        </span>
+                      </Link>
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </section>
@@ -169,7 +195,7 @@ export function PortalShell() {
                 <Ticket size={16} aria-hidden="true" /> Tickets abiertos <strong>{abiertos?.length ?? "—"}</strong>
               </Link>
               <Link className={s.acceso} href="/portal/documents">
-                <FileText size={16} aria-hidden="true" /> Documentos <strong>{documentos ?? "—"}</strong>
+                <FileText size={16} aria-hidden="true" /> Documentos <strong>{documentos?.length ?? "—"}</strong>
               </Link>
               <Link className={s.acceso} href="/portal/inventory">
                 <Server size={16} aria-hidden="true" /> Equipos <strong>{equipos ?? "—"}</strong>

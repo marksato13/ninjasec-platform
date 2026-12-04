@@ -27,7 +27,7 @@ Un pendiente resuelto se tacha en su archivo y se anota la evidencia — nunca s
 | 11 | Servicios | ✅ Operativo | 0 | – | `11-P-05` cerrado el 2026-08-06 |
 | 12 | Proyectos | ✅ Operativo | 0 | – | `12-P-06` cerrado el 2026-08-06 |
 | 13 | Usuarios | ✅ Operativo | 0 | – | |
-| 14 | Portal cliente | ✅ Operativo | 0 | – | |
+| 14 | Portal cliente | ✅ Operativo | 0 | – | [~~14-P-05~~ Entregables por revisar](14-PORTAL-CLIENTE.md#verificación-de-14-p-05) |
 | 15 | Postulaciones | ✅ Operativo | 5 | 1 | Endpoint público ya con rate limiting |
 | 16 | Auditoría | ✅ Operativo | 6 | 1 | |
 | 17 | Aprobaciones | ✅ Operativo | 2 | 0 | `17-P-01` y `17-P-02` cerrados el 2026-08-08 |
