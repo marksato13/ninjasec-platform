@@ -1,11 +1,13 @@
 import io
-from datetime import datetime
+from datetime import date, datetime
+from typing import Annotated
 
 from app.core.time_utils import utcnow
 
 import openpyxl
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 from fastapi.responses import StreamingResponse
+from pydantic import BeforeValidator
 from sqlalchemy.orm import Session
 
 from app.common.deps.auth import CurrentUser, require_roles
@@ -35,6 +37,20 @@ _VALID_PRIORITIES = {v.value for v in TicketPriority}
 _IMPORT_COLS = ["client_id", "title", "priority", "description", "category", "integration_id", "device_id"]
 
 
+def _parse_calendar_date(value: object) -> object:
+    # Pydantic convertiría YYYY-MM-DD en un datetime a medianoche.
+    # Una fecha sin hora debe conservarse como fecha.
+    if isinstance(value, str) and len(value) == 10:
+        try:
+            return date.fromisoformat(value)
+        except ValueError:
+            pass
+    return value
+
+
+TicketEndDate = Annotated[datetime | date | None, BeforeValidator(_parse_calendar_date)]
+
+
 # ---------------------------------------------------------------------------
 # Rutas estáticas primero (deben ir ANTES de /{ticket_id})
 # ---------------------------------------------------------------------------
@@ -43,12 +59,13 @@ _IMPORT_COLS = ["client_id", "title", "priority", "description", "category", "in
 def get_ticket_stats(
     client_id: int | None = None,
     date_from: datetime | None = None,
+    date_to: TicketEndDate = None,
     current_user: CurrentUser = Depends(
         require_roles(RoleCode.SUPER_ADMIN.value, RoleCode.ADMIN.value, RoleCode.COLLABORATOR.value)
     ),
     db: Session = Depends(get_db),
 ) -> TicketStats:
-    return TicketService(db, current_user).stats(client_id, date_from)
+    return TicketService(db, current_user).stats(client_id, date_from, date_to)
 
 
 @router.get("/export-xlsx")
@@ -57,7 +74,7 @@ def export_tickets_xlsx(
     ticket_status: str | None = None,
     priority: str | None = None,
     date_from: datetime | None = None,
-    date_to: datetime | None = None,
+    date_to: TicketEndDate = None,
     current_user: CurrentUser = Depends(
         require_roles(RoleCode.SUPER_ADMIN.value, RoleCode.ADMIN.value, RoleCode.COLLABORATOR.value)
     ),
@@ -96,7 +113,7 @@ def list_tickets(
     ticket_status: str | None = None,
     priority: str | None = None,
     date_from: datetime | None = None,
-    date_to: datetime | None = None,
+    date_to: TicketEndDate = None,
     current_user: CurrentUser = Depends(
         require_roles(
             RoleCode.SUPER_ADMIN.value,

@@ -83,12 +83,15 @@ export default function SupportTicketsPage() {
   const [findingPriority, setFindingPriority] = useState("medium");
   const [findingSaving, setFindingSaving] = useState(false);
 
-  const ticketFilters = {
+  const statsFilters = {
     client_id: filters.client_id ? Number(filters.client_id) : undefined,
-    ticket_status: activeStatus,
-    priority: filters.priority || undefined,
     date_from: filters.date_from || undefined,
     date_to: filters.date_to || undefined,
+  };
+  const ticketFilters = {
+    ...statsFilters,
+    ticket_status: activeStatus,
+    priority: filters.priority || undefined,
   };
 
   const { data: ticketsTodos = [] } = useQuery<SupportTicketItem[]>({
@@ -141,10 +144,6 @@ export default function SupportTicketsPage() {
     queryFn: () => getUsers(),
   });
 
-  const statsFilters = {
-    client_id: filters.client_id ? Number(filters.client_id) : undefined,
-    date_from: filters.date_from || undefined,
-  };
   const { data: stats } = useQuery<SupportTicketStats>({
     queryKey: ["ticket-stats", statsFilters],
     queryFn: () => getSupportTicketStats(statsFilters),
@@ -260,7 +259,7 @@ export default function SupportTicketsPage() {
         <div className="panel-actions">
           <button className="button button-primary" type="button" onClick={() => setCreateOpen(true)}>Crear ticket</button>
           <button className="button button-secondary" type="button" onClick={() => setFromFindingOpen(true)}>Desde hallazgo</button>
-          {isAdmin && <button className="button button-ghost" type="button" onClick={() => exportSupportTicketsXlsx({ client_id: filters.client_id ? Number(filters.client_id) : undefined, ticket_status: activeStatus, priority: filters.priority || undefined, date_from: filters.date_from || undefined, date_to: filters.date_to || undefined }).catch((err) => notifyError("No se pudo exportar", err instanceof Error ? err.message : undefined))}>Exportar XLSX</button>}
+          {isAdmin && <button className="button button-ghost" type="button" onClick={() => exportSupportTicketsXlsx(ticketFilters).catch((err) => notifyError("No se pudo exportar", err instanceof Error ? err.message : undefined))}>Exportar XLSX</button>}
           {isAdmin && <label className="button button-secondary">Importar XLSX<input hidden type="file" accept=".xlsx,.xls" onChange={async (e) => { if (!e.target.files?.[0]) return; try { const result = await importSupportTickets(e.target.files[0]); notifySuccess(`Importados: ${result.created}`); load(); } catch (err) { notifyError("No se pudo importar", err instanceof Error ? err.message : undefined); } }} /></label>}
         </div>
       </article>
