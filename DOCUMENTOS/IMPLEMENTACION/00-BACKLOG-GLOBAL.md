@@ -16,7 +16,7 @@ Un pendiente resuelto se tacha en su archivo y se anota la evidencia — nunca s
 |---|--------|--------|:--------:|:--:|------|
 | 01 | Roles y accesos | ✅ Operativo | 0 | – | Multi-tenancy documentado aquí |
 | 02 | Dashboard | ✅ Operativo | 2 | 0 | Las dos mejoras registradas ya se cerraron; ver sección 4 |
-| 03 | Clientes | ✅ Operativo | 0 | – | `03-P-06` cerrado el 2026-08-06 |
+| 03 | Clientes | ✅ Operativo | 0 | – | `03-P-06` cerrado el 2026-08-06. [~~03-P-08~~ Proyectos del cliente](03-MODULO-CLIENTES.md#verificación-de-03-p-08) |
 | 04 | Integraciones | ✅ Operativo | 0 | – | |
 | 05 | Dispositivos | ✅ Operativo | 1 | 0 | |
 | 06 | Revisiones de seguridad | ✅ Operativo | 1 | 0 | |
