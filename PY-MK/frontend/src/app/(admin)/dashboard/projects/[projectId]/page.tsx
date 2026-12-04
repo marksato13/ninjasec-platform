@@ -231,7 +231,7 @@ function ProjectDetail() {
     event.preventDefault();
     const parsedUserId = Number(memberUserId);
     if (!parsedUserId) {
-      notifyError("Selecciona un colaborador");
+      notifyError("Selecciona un carnalito");
       return;
     }
     setSavingMember(true);
@@ -489,7 +489,7 @@ function ProjectDetail() {
               {members.map((member) => (
                 <div className="table-row table-row-wide" key={member.id}>
                   <span>{member.user_name || member.user_email || `#${member.user_id}`}</span>
-                  <span>{member.role_in_project || "Colaborador"}</span>
+                  <span>{member.role_in_project || "Carnalito"}</span>
                   <span>{member.allocation_percentage ? `${member.allocation_percentage}%` : "-"}</span>
                   <span>{ASSIGNMENT_LABEL[member.assignment_type] ?? member.assignment_type}</span>
                 </div>
@@ -593,7 +593,7 @@ function ProjectDetail() {
           <div className="panel-head">
             <div>
               <p className="eyebrow">Recomendaciones</p>
-              <h3>Colaboradores sugeridos</h3>
+              <h3>Carnalitos sugeridos</h3>
             </div>
             <div className="panel-actions">
               <button className="button button-secondary" type="button" onClick={refreshRecommendations} disabled={refreshing}>
@@ -635,9 +635,9 @@ function ProjectDetail() {
 
       <Modal isOpen={memberOpen} title="Asignar miembro" onClose={() => setMemberOpen(false)}>
         <form className="entity-form" onSubmit={handleAddMember}>
-          {usersError ? <p className="form-error" role="alert">No se pudo cargar la lista de colaboradores.</p> : null}
-          <select aria-label="Colaborador" value={memberUserId} onChange={(event) => setMemberUserId(event.target.value)} required>
-            <option value="">Selecciona un colaborador</option>
+          {usersError ? <p className="form-error" role="alert">No se pudo cargar la lista de carnalitos.</p> : null}
+          <select aria-label="Carnalito" value={memberUserId} onChange={(event) => setMemberUserId(event.target.value)} required>
+            <option value="">Selecciona un carnalito</option>
             {collaboratorOptions.map((user) => (
               <option key={user.id} value={user.id}>
                 {user.full_name}

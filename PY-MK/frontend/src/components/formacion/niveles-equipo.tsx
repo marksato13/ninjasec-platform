@@ -42,8 +42,8 @@ export function NivelesEquipo({ puedeCorregir }: { puedeCorregir: boolean }) {
       </article>
 
       <article className="panel">
-        <div className="panel-head"><div><p className="eyebrow">Equipo</p><h3>Nivel de cada colaborador</h3></div></div>
-        {equipo.data.length === 0 ? <div className="empty-state">Todavía no hay colaboradores.</div> : null}
+        <div className="panel-head"><div><p className="eyebrow">Equipo</p><h3>Nivel de cada carnalito</h3></div></div>
+        {equipo.data.length === 0 ? <div className="empty-state">Todavía no hay carnalitos.</div> : null}
         <div className="grid gap-5">
           {equipo.data.map((p) => (
             <Persona key={p.user_id} p={p} niveles={niveles.data} puedeCorregir={puedeCorregir} />

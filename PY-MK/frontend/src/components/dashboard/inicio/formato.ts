@@ -85,7 +85,7 @@ const ENTIDADES: Record<string, string> = {
   doc_type: "un tipo de documento",
   project_doc: "un documento de proyecto",
   user_certification: "una certificación",
-  user_skill: "una habilidad de un colaborador",
+  user_skill: "una habilidad de un carnalito",
   skill: "una habilidad",
   risk: "un riesgo",
   risk_asset: "un activo de riesgo",

@@ -1,6 +1,17 @@
 import { getStoredToken, isTokenExpired } from "@/lib/auth";
 import { ApiError, notifySessionExpired, SessionExpiredError } from "@/lib/session-expired";
 
+// Mensajes de sistema del servidor mostrados en el dashboard. Se traducen por
+// coincidencia exacta para respetar los demás errores y cualquier contenido del usuario.
+const dashboardRoleErrors = new Map([
+  ["Los accesos se ajustan solo a admins y colaboradores", "Los accesos se ajustan solo a admins y carnalitos"],
+  ["Las líneas se asignan solo a admins y colaboradores", "Las líneas se asignan solo a admins y carnalitos"],
+  ["Se asigna a un colaborador activo.", "Se asigna a un carnalito activo."],
+  ["Colaborador no encontrado", "Carnalito no encontrado"],
+  ["No está configurado el rol de colaborador", "No está configurado el rol de carnalito"],
+  ["Esta ruta es solo para colaboradores", "Esta ruta es solo para carnalitos"],
+]);
+
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8024/api/v1";
 
 async function requestResponse(path: string, options?: RequestInit): Promise<Response> {
@@ -35,6 +46,9 @@ async function requestResponse(path: string, options?: RequestInit): Promise<Res
       const err = await response.json();
       message = (err.message ?? err.detail ?? message) as string;
     } catch { /* ignore */ }
+    if (typeof window !== "undefined" && /^\/dashboard(?:\/|$)/.test(window.location.pathname)) {
+      message = dashboardRoleErrors.get(message) ?? message;
+    }
     throw new ApiError(message, response.status);
   }
 
