@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from app.common import accesos
 from app.common.deps.auth import CurrentUser, require_roles
 from app.common.deps.database import get_db
-from app.common.filtro_lineas import gestiona, limite
+from app.common.filtro_lineas import gestiona
 from app.db.models.enums import AssignmentType, ProjectStatus, RoleCode, SkillStatus
 from app.db.models.project import Project
 from app.db.models.project_member import ProjectMember
@@ -19,6 +19,7 @@ from app.db.models.skill import Skill
 from app.db.models.user import User
 from app.db.models.user_skill import UserSkill
 from app.modules.audit.services.audit_service import AuditService
+from app.modules.projects.services.members import lock_project, visible_internal_users
 from app.modules.projects.schemas import (
     ProjectMemberCreate,
     ProjectMemberRead,
@@ -286,29 +287,15 @@ def create_project_member(
     ),
     db: Session = Depends(get_db),
 ) -> dict[str, str]:
-    project = db.scalar(
-        select(Project).where(
-            Project.id == payload.project_id,
-            Project.organization_id == current_user.organization_id,
-        )
-    )
+    project = lock_project(db, payload.project_id, current_user.organization_id)
     if not project:
         raise HTTPException(status_code=404, detail="Project not found")
 
     if not gestiona(db, project):
         raise HTTPException(status_code=403, detail="El equipo lo gestiona quien lleva la línea del proyecto")
 
-    user = db.scalar(
-        select(User).where(
-            User.id == payload.user_id,
-            User.organization_id == current_user.organization_id,
-        )
-    )
-    # Asignar da acceso al proyecto: un admin limitado solo asigna a quien ve.
-    lim = limite(db)
-    if user and lim is not None and user.id not in set(db.scalars(lim.personas())):
-        user = None
-    if not user or user.role_code == RoleCode.CLIENT:
+    user = db.scalar(visible_internal_users(db, current_user.organization_id, [payload.user_id]))
+    if not user:
         raise HTTPException(status_code=404, detail="User not found")
 
     existing = db.scalar(
@@ -360,6 +347,10 @@ def delete_project_member(
     if not fila:
         raise HTTPException(status_code=404, detail="Member not found")
     member, project = fila
+    project = lock_project(db, project.id, current_user.organization_id)
+    member = db.get(ProjectMember, member.id, populate_existing=True)
+    if project is None or member is None:
+        raise HTTPException(status_code=404, detail="Member not found")
     if not gestiona(db, project):
         raise HTTPException(status_code=403, detail="El equipo lo gestiona quien lleva la línea del proyecto")
     otros = db.scalar(select(ProjectMember.id).where(

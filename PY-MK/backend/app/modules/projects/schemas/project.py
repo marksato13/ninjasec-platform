@@ -24,6 +24,7 @@ class ProjectRead(ORMModel):
     line_id: int | None = None
     line_name: str | None = None
     line_family: str | None = None
+    can_manage_team: bool = False
 
 
 class ProjectCreate(ORMModel):

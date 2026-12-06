@@ -6,7 +6,12 @@ import { UserMinus } from "lucide-react";
 
 import { createProjectMember, deleteProjectMember, getProjectMembers, getUsers, type ProjectMemberItem } from "@/lib/api";
 import { confirmDelete, notifyError, notifySuccess } from "@/lib/alerts";
+import { getProject } from "@/lib/api/projects";
+import { getStoredUser, isAdminRole } from "@/lib/auth";
+import { useMiAcceso } from "@/lib/hooks/use-mi-acceso";
 import { QK } from "@/lib/query-keys";
+
+import { EquiposReutilizables } from "./equipos-reutilizables";
 
 import { Iniciales } from "./tarjeta-proyecto";
 import styles from "./tarjeta-proyecto.module.css";
@@ -14,9 +19,22 @@ import styles from "./tarjeta-proyecto.module.css";
 const mensaje = (e: unknown) => (e instanceof Error ? e.message : undefined);
 
 /** Quién trabaja en el proyecto. Asignar da acceso al proyecto, sea de la línea que sea. */
-export function EquipoProyecto({ proyectoId, onCambio }: { proyectoId: number; onCambio?: () => void }) {
+export function EquipoProyecto({ proyectoId, canManageTeam, onCambio }: {
+  proyectoId: number;
+  canManageTeam?: boolean;
+  onCambio?: () => void;
+}) {
   const qc = useQueryClient();
   const campo = useId();
+  const isAdmin = isAdminRole(getStoredUser()?.role ?? "");
+  const { nivelDeRuta } = useMiAcceso();
+  const access = nivelDeRuta(`/dashboard/projects/${proyectoId}`);
+  const project = useQuery({
+    queryKey: QK.project(proyectoId),
+    queryFn: () => getProject(proyectoId),
+    enabled: isAdmin && access === "write" && canManageTeam === undefined,
+  });
+  const manageTeams = isAdmin && access === "write" && (canManageTeam ?? project.data?.can_manage_team) === true;
   const [persona, setPersona] = useState("");
   const [rol, setRol] = useState("");
   const equipo = useQuery({ queryKey: QK.projectMembers(proyectoId), queryFn: () => getProjectMembers(proyectoId) });
@@ -93,6 +111,7 @@ export function EquipoProyecto({ proyectoId, onCambio }: { proyectoId: number; o
           {agregar.isPending ? "Asignando…" : "Asignar"}
         </button>
       </form>
+      {manageTeams ? <EquiposReutilizables projectId={proyectoId} users={usuarios.data} onAssigned={refrescar} /> : null}
     </>
   );
 }

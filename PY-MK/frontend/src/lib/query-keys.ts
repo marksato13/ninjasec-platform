@@ -49,6 +49,7 @@ export const QK = {
   // Projects
   projects:        ()                          => ["projects"]                   as const,
   project:         (id: number)               => ["projects", id]               as const,
+  projectTeams:    ()                          => ["project-teams", getStoredUser()?.id ?? null] as const,
   projectMembers:  (id: number)               => ["projects", id, "members"]    as const,
 
   // Services
