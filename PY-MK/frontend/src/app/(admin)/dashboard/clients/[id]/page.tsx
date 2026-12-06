@@ -45,6 +45,7 @@ import { formatClientStatus, getStatusBadgeClass } from "@/lib/role-utils";
 import { getDeviceStatusLabel, getReviewStatusLabel, getSeverityLabel, getTicketStatusLabel } from "@/lib/labels";
 import { QK } from "@/lib/query-keys";
 import { AccesoCliente } from "@/components/dashboard/acceso-cliente";
+import { ClientProjects } from "@/components/dashboard/client-projects";
 import { SistemasLista } from "@/components/ninja-dev/sistemas-lista";
 
 // Las consolas (integrations) y la puntuacion por host son de la capsula de
@@ -52,7 +53,7 @@ import { SistemasLista } from "@/components/ninja-dev/sistemas-lista";
 // muestra lo que depende de ellas.
 const TELEMETRIA = capsulaActiva("telemetria");
 
-type TabKey = "resumen" | "info" | "sites" | "contacts" | "services" | "access" | "integrations" | "inventory" | "sistemas" | "tickets" | "reviews";
+type TabKey = "resumen" | "info" | "sites" | "contacts" | "services" | "access" | "integrations" | "inventory" | "sistemas" | "projects" | "tickets" | "reviews";
 
 const tabs: { key: TabKey; label: string }[] = [
   { key: "resumen",      label: "Resumen" },
@@ -60,6 +61,7 @@ const tabs: { key: TabKey; label: string }[] = [
   { key: "sites",        label: "Sedes" },
   { key: "contacts",     label: "Contactos" },
   { key: "services",     label: "Servicios" },
+  { key: "projects",     label: "Proyectos" },
   { key: "access",       label: "Acceso" },
   ...(TELEMETRIA ? [{ key: "integrations" as TabKey, label: "Consolas" }] : []),
   { key: "inventory",    label: "Inventario" },
@@ -557,6 +559,8 @@ export default function ClientDetailPage() {
       })() : null}
 
       {activeTab === "sistemas" ? <SistemasLista clientId={clientId} /> : null}
+
+      {activeTab === "projects" ? <ClientProjects key={client.id} client={client} isAdmin={puedeEditar} /> : null}
 
       {activeTab === "tickets" ? (() => {
         const filteredTickets = tickets.filter((t) => {
