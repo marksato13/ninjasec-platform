@@ -450,7 +450,7 @@ export default function DashboardSettingsPage() {
             </div>
           </div>
           <p style={{ color: "var(--muted)", margin: 0, fontSize: "0.88rem" }}>
-            Crea líneas de negocio y decide en cuáles trabaja cada admin y colaborador.
+            Crea líneas de negocio y decide en cuáles trabaja cada admin y carnalito.
           </p>
         </article>
       )}

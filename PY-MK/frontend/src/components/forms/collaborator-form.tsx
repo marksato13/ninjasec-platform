@@ -40,7 +40,7 @@ export function CollaboratorForm({ onCreated }: CollaboratorFormProps) {
       });
       onCreated(created);
       reset();
-      notifySuccess("Colaborador creado", "El perfil fue registrado.");
+      notifySuccess("Carnalito creado", "El perfil fue registrado.");
     } catch (err) {
       notifyError("No se pudo crear el perfil", err instanceof Error ? err.message : undefined);
     }
@@ -54,7 +54,7 @@ export function CollaboratorForm({ onCreated }: CollaboratorFormProps) {
       <input placeholder="Disponibilidad" {...register("availability")} />
       {firstError ? <p className="form-error">{firstError}</p> : null}
       <button className="button button-primary" type="submit" disabled={isSubmitting}>
-        {isSubmitting ? "Guardando..." : "Crear colaborador"}
+        {isSubmitting ? "Guardando..." : "Crear carnalito"}
       </button>
     </form>
   );

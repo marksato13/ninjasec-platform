@@ -9,6 +9,15 @@ export function formatRoleLabel(role: string) {
   return map[normalized] ?? role.replaceAll("_", " ");
 }
 
+/** Etiquetas de cuenta del dashboard. Los códigos de rol conservan su significado. */
+export function formatDashboardRoleLabel(role: string) {
+  return role.toLowerCase() === "collaborator" ? "Carnalito" : formatRoleLabel(role);
+}
+
+export function formatDashboardModuleLabel(key: string, label: string) {
+  return key === "collaborators" || key === "/dashboard/collaborators" ? "Carnalitos" : label;
+}
+
 export function getAccessLabel(role: string) {
   const normalized = role?.toLowerCase?.() ?? "";
   const map: Record<string, string> = {

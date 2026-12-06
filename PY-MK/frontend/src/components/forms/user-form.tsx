@@ -90,7 +90,7 @@ export function UserForm({ onCreated }: UserFormProps) {
       {jobTitleValue === "Otro" ? <input placeholder="Especifica el cargo" {...register("customJobTitle")} /> : null}
       <select aria-label="Rol" {...register("role")}>
         {esSuperAdmin ? <option value="admin">Admin</option> : null}
-        <option value="collaborator">Colaborador</option>
+        <option value="collaborator">Carnalito</option>
         <option value="client">Cliente</option>
       </select>
       {!esSuperAdmin && rol === "collaborator" ? <p className="muted-small">Quedará en tus líneas.</p> : null}

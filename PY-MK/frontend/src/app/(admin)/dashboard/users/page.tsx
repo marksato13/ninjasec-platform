@@ -14,7 +14,7 @@ import { UserForm } from "@/components/forms/user-form";
 import { EnlaceClave } from "@/components/usuarios/enlace-clave";
 import { JOB_TITLE_OPTIONS } from "@/lib/constants";
 import {
-  formatRoleLabel,
+  formatDashboardRoleLabel,
   getAccessLabel,
   getAvatarHue,
   getInitials,
@@ -40,7 +40,7 @@ function lastLoginLabel(iso?: string | null) {
 const ROLE_OPTIONS = [
   { value: "super_admin",  label: "Super Admin"  },
   { value: "admin",        label: "Admin"         },
-  { value: "collaborator", label: "Colaborador"   },
+  { value: "collaborator", label: "Carnalito"   },
   { value: "client",       label: "Cliente"       },
 ];
 
@@ -48,7 +48,7 @@ const ROLE_ORDER = ["super_admin", "admin", "collaborator", "client"];
 const ROLE_LABELS: Record<string, string> = {
   super_admin: "Super Admins",
   admin: "Administradores",
-  collaborator: "Colaboradores",
+  collaborator: "Carnalitos",
   client: "Clientes",
 };
 
@@ -317,7 +317,7 @@ export default function UsersPage() {
                 <option value="all">Todos los roles</option>
                 <option value="super_admin">Super Admin</option>
                 <option value="admin">Admin</option>
-                <option value="collaborator">Colaborador</option>
+                <option value="collaborator">Carnalito</option>
                 <option value="client">Cliente</option>
               </select>
               <select aria-label="Todos los estados" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
@@ -436,7 +436,7 @@ export default function UsersPage() {
                     <div style={{ color: "var(--muted)", fontSize: "0.73rem" }}>{user.email}</div>
                   </span>
                   <span className="muted-small">{user.job_title || "—"}</span>
-                  <span><span className={`badge badge-role ${getRoleBadgeClass(user.role_code)}`}>{formatRoleLabel(user.role_code)}</span></span>
+                  <span><span className={`badge badge-role ${getRoleBadgeClass(user.role_code)}`}>{formatDashboardRoleLabel(user.role_code)}</span></span>
                   <span>
                     <span style={{ fontSize: "0.75rem", fontWeight: 600, color: user.is_active ? "var(--success)" : "var(--muted)" }}>
                       ● {user.is_active ? "Activo" : "Inactivo"}
@@ -522,7 +522,7 @@ export default function UsersPage() {
               </div>
               <div>
                 <span className="card-label">Rol</span>
-                <span>{formatRoleLabel(viewUser.role_code)}</span>
+                <span>{formatDashboardRoleLabel(viewUser.role_code)}</span>
               </div>
               <div>
                 <span className="card-label">Acceso</span>
