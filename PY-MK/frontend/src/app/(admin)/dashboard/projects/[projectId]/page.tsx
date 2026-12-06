@@ -360,7 +360,7 @@ function ProjectDetail() {
         />
       </Modal>
       <Modal isOpen={equipoAbierto} title={`Equipo de ${project.name}`} onClose={() => setEquipoAbierto(false)}>
-        <EquipoProyecto proyectoId={project.id} onCambio={() => setLocalMembers(null)} />
+        <EquipoProyecto proyectoId={project.id} canManageTeam={project.can_manage_team} onCambio={() => setLocalMembers(null)} />
       </Modal>
       <div className="tab-list">
         {tabs.filter((tab) => (tab.key !== "plan" && tab.key !== "evidence") || canSeeTeamTabs).map((tab) => (

@@ -85,6 +85,8 @@
 | ~~12-P-09~~ | ~~Relación explícita entre proyectos~~ | ✅ **Implementado** (2026-12-01): tabla `project_links` (migración `20261210_01`), `/projects/{id}/links`, seis tipos que se leen en los dos sentidos, solo admins y dentro de sus líneas. Pruebas: `tests/test_editar_y_relacionar_proyectos.py` |
 | 12-P-10 | Estado y aprobación de requisitos en el Centro de mando ([#317](https://github.com/marksato13/ninjasec-platform/issues/317)) | Resumen interno en producción. El control optativo por etapa se prepara para integración. La designación del representante del piloto queda pendiente de confirmación con el cliente. |
 
+| 12-P-11 | Equipos reutilizables y confirmación atómica | Backend verificado localmente. Publicación pendiente. |
+
 ### Evidencia de 12-P-10
 
 El resumen usa el GET de requisitos del proyecto y su clave de caché existente. Distingue la versión más reciente de una aprobación histórica y abre la pestaña Requisitos. La previsualización y el portal del cliente excluyen el resumen. Las etapas conservan sus reglas de avance.
@@ -110,3 +112,20 @@ La configuración está en Requisitos del equipo y solo la administran los perfi
 | Playwright con API y perfiles ficticios | ✅ Pasó | `PASÓ representante`, `PASÓ lector`, `PASÓ admin`, `PASÓ plan`. |
 | Alembic | ✅ Pasó sin conexión | `20261221_01 (head)`. El SQL genera tres `ADD COLUMN` y la clave foránea `ON DELETE SET NULL`. |
 | PostgreSQL local | ⏭️ No se ejecutó | Motor Docker local inaccesible. El CI ejecuta la migración sobre un PostgreSQL desechable. |
+
+### Evidencia de 12-P-11
+
+La confirmación agrupa el alta de todas las personas seleccionadas, su recibo y la auditoría en una sola transacción. Los equipos y proyectos ajenos se ocultan con HTTP 404. El alta requiere la misma autorización por línea y persona que la asignación individual.
+
+| Puerta | Estado | Evidencia |
+|---|---|---|
+| Migración en PostgreSQL local | Pasó | `20261221_02 (head)`; `Running upgrade 20261221_01 -> 20261221_02, Catálogo de equipos y comprobantes de confirmación.` |
+| Concurrencia en PostgreSQL | Pasó | `EQUIPOS_POSTGRES_OK \| 3 carreras comprobadas con pg_blocking_pids`; alta de equipo contra equipo, asignación individual y conversión de ticket. |
+| Atomicidad e idempotencia | Pasó | `HTTP 500 \| Fallo controlado de auditoría`; se verificaron cero altas tras revertir. `HTTP 200 \| Lote completo tras rollback`, `HTTP 200 \| Reintento idempotente`, `HTTP 409 \| Duplicados históricos impiden el lote`. `TEST_EXIT=0`. |
+| Aislamiento de organización, rol y línea | Pasó | `HTTP 404 \| Confirmación rechaza proyecto ajeno`, `HTTP 404 \| Confirmación rechaza equipo ajeno`, `HTTP 404 \| Confirmación rechaza persona ajena`, `HTTP 403 \| Carnalito no confirma equipos`, `HTTP 404 \| Admin limitado no asigna persona de otra línea`, `HTTP 200 \| Admin limitado asigna persona visible`. |
+| Regresión de Proyectos y Tickets | Pasó | `35 passed, 2 warnings in 9.78s`. |
+| TypeScript, ESLint y compilación local | Pasó | Código `0`; `Compiled successfully in 44s`; `Generating static pages ... (65/65)`. |
+| Playwright móvil local, API simulada | Pasó | `PASÓ selección explícita, estados y reintento con mismo UUID`; `PASÓ conflicto 409 exige otra vista y reselección`; `PASÓ catálogo actualizado y viewport móvil sin desbordamiento`; `PASÓ permiso false oculta flujo nuevo y conserva alta individual`. |
+| Producción | No se ejecutó | La verificación usó únicamente un PostgreSQL local desechable. |
+
+La comprobación reproducible vive en `PY-MK/backend/scripts/verify_project_teams_postgres.py`. Ejecutarla desde el directorio del backend con `PYTHONPATH=.`, `APP_ENV=testing` y un PostgreSQL desechable vacío en `127.0.0.1:55433`, con la base `verify_12p11` y el usuario local `pilot`. El script verifica el destino y aplica Alembic antes de crear datos sintéticos.

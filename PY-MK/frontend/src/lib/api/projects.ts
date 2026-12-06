@@ -1,6 +1,6 @@
 import { request } from "./client";
 
-export type ProjectItem = { id: number; name: string; status: string; description?: string | null; organization_id?: number | null; client_id?: number | null; project_type_id?: number | null; area_id?: number | null; service_id?: number | null; product_id?: number | null; start_date?: string | null; end_date?: string | null; budget_label?: string | null; created_at?: string | null; updated_at?: string | null; line_id?: number | null; line_name?: string | null; line_family?: "sec" | "dev" | null };
+export type ProjectItem = { id: number; can_manage_team?: boolean; name: string; status: string; description?: string | null; organization_id?: number | null; client_id?: number | null; project_type_id?: number | null; area_id?: number | null; service_id?: number | null; product_id?: number | null; start_date?: string | null; end_date?: string | null; budget_label?: string | null; created_at?: string | null; updated_at?: string | null; line_id?: number | null; line_name?: string | null; line_family?: "sec" | "dev" | null };
 /** business_line: "sec" (Ninja Sec), "dev" (Ninja Dev) o null (de las dos). */
 export type AreaItem = { id: number; name: string; slug: string; is_active: boolean; business_line?: "sec" | "dev" | null };
 export type ProjectTypeItem = { id: number; name: string; slug: string; is_active: boolean };

@@ -98,3 +98,10 @@ Pipeline de proyectos activos y en planificación. Gestiona los proyectos de imp
 - Un administrador puede indicar la etapa hasta la que se puede avanzar y seleccionar una cuenta activa del cliente del proyecto como representante. La aprobación se emite en el portal sobre la versión enviada, con actor, fecha y auditoría.
 - Mientras falte una aprobación de la versión vigente, el Plan y el seguimiento manual impiden avanzar más allá de la etapa configurada. Una versión nueva o un cambio de representante vuelve a exigir aprobación, sin revertir fases ya ejecutadas. Los cierres de GitHub actualizan el avance técnico.
 - Los proyectos existentes conservan su comportamiento hasta que se configure una etapa. Confirma la designación con el cliente antes de aplicarla al proyecto piloto.
+
+## 12-P-11 · Equipos reutilizables
+
+- Admin y Super Admin pueden guardar un conjunto de personas visibles de su organización y elegirlo desde el equipo de un proyecto. «Agregar persona» conserva su flujo individual.
+- Antes de confirmar, la vista distingue quién se puede agregar, quién ya está y quién no está disponible. Cada alta exige selección explícita y los permisos vigentes de gestión del proyecto y asignación de esa persona. El catálogo por sí solo no concede acceso a proyectos.
+- La confirmación revalida la vista en PostgreSQL. Si la vista cambió o hay duplicados históricos, devuelve un conflicto y no aplica el lote. Conserva los atributos de las membresías existentes. Repetir exactamente la misma solicitud devuelve el resultado previo.
+- Las altas por equipo, las individuales, la eliminación de membresías y la conversión a un proyecto existente coordinan las escrituras mediante el mismo bloqueo de proyecto. El catálogo guarda una selección reutilizable. Crearlo no altera ninguna membresía de proyecto.
