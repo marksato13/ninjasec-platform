@@ -23,7 +23,7 @@ import { ClasificarPorLinea } from "@/components/lineas/clasificar";
 import { ModulosPorPersona } from "@/components/lineas/modulos";
 
 const FAMILIA = { sec: "Ninja Sec", dev: "Ninja Dev" } as const;
-const ROL: Record<string, string> = { super_admin: "Super admin", admin: "Admin", collaborator: "Colaborador" };
+const ROL: Record<string, string> = { super_admin: "Super admin", admin: "Admin", collaborator: "Carnalito" };
 const MOTIVO: Record<MotivoAlcance, string> = {
   proyecto: "proyecto", orden: "orden de trabajo", ticket: "ticket", revision: "revisión", auditoria: "auditoría", linea: "su línea",
 };
@@ -87,7 +87,7 @@ export default function LineasPage() {
         <p className="muted-small" style={{ margin: 0 }}>
           El rol dice qué puede hacer una persona; la línea, sobre qué parte del negocio.{" "}
           <strong>Un admin ve solo lo de sus líneas.</strong> Lo que no tiene línea lo ven el super admin y quien
-          tiene todas. Un colaborador ve solo los clientes con los que tiene trabajo asignado.
+          tiene todas. Un carnalito ve solo los clientes con los que tiene trabajo asignado.
         </p>
       </article>
 
@@ -241,7 +241,7 @@ function Alcance({ acceso }: { acceso: AccesoLinea }) {
       {q.error ? <p className="form-error" role="alert">No se pudo cargar: {mensaje(q.error)}</p> : null}
       {q.data?.all_clients ? <p className="muted-small" style={{ margin: 0 }}>Todos los clientes.</p> : null}
       {q.data && !q.data.all_clients && q.data.clients.length === 0 ? (
-        <p className="muted-small" style={{ margin: 0 }}>Ninguno. A un admin, asígnale una línea; a un colaborador, un proyecto, una orden o un ticket.</p>
+        <p className="muted-small" style={{ margin: 0 }}>Ninguno. A un admin, asígnale una línea; a un carnalito, un proyecto, una orden o un ticket.</p>
       ) : null}
       {q.data && q.data.clients.length > 0 ? (
         <ul className="m-0 grid gap-1 pl-5">

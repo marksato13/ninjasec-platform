@@ -13,7 +13,7 @@ import s from "./formacion.module.css";
 import { Nivel } from "./mis-skills";
 import { AREAS, fecha } from "./utils";
 
-const ROL: Record<string, string> = { super_admin: "Super admin", admin: "Admin", collaborator: "Colaborador" };
+const ROL: Record<string, string> = { super_admin: "Super admin", admin: "Admin", collaborator: "Carnalito" };
 
 const enArea = (c: CertificacionPublica, filtro: AreaCert | "todas") =>
   filtro === "todas" || c.area === filtro || c.area === "both";
@@ -49,7 +49,7 @@ function SkillMatrix({ people, singleFirst }: { people: FilaMatriz[]; singleFirs
   return (
     <div className={s.skillMatrixScroll} role="region" aria-label="Matriz por skill" tabIndex={0}>
       <table className={s.skillMatrix}>
-        <caption className="sr-only">Skills validadas por colaborador</caption>
+        <caption className="sr-only">Skills validadas por carnalito</caption>
         <thead>
           <tr>
             <th scope="col">Skill</th>
@@ -98,7 +98,7 @@ export function MatrizEquipo() {
   if (matriz.isLoading) return <div className="empty-state">Cargando el equipo…</div>;
   if (matriz.error) return <p className="form-error">No se pudo cargar la matriz del equipo.</p>;
   const filas = matriz.data ?? [];
-  if (filas.length === 0) return <EmptyState icon={Users} title="Todavía no hay equipo" description="Invita colaboradores desde Usuarios." />;
+  if (filas.length === 0) return <EmptyState icon={Users} title="Todavía no hay equipo" description="Invita carnalitos desde Usuarios." />;
 
   return (
     <div className="page-stack">
