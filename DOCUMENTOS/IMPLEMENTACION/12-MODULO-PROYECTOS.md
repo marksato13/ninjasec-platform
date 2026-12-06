@@ -124,6 +124,8 @@ La confirmación agrupa el alta de todas las personas seleccionadas, su recibo y
 | Atomicidad e idempotencia | Pasó | `HTTP 500 \| Fallo controlado de auditoría`; se verificaron cero altas tras revertir. `HTTP 200 \| Lote completo tras rollback`, `HTTP 200 \| Reintento idempotente`, `HTTP 409 \| Duplicados históricos impiden el lote`. `TEST_EXIT=0`. |
 | Aislamiento de organización, rol y línea | Pasó | `HTTP 404 \| Confirmación rechaza proyecto ajeno`, `HTTP 404 \| Confirmación rechaza equipo ajeno`, `HTTP 404 \| Confirmación rechaza persona ajena`, `HTTP 403 \| Carnalito no confirma equipos`, `HTTP 404 \| Admin limitado no asigna persona de otra línea`, `HTTP 200 \| Admin limitado asigna persona visible`. |
 | Regresión de Proyectos y Tickets | Pasó | `35 passed, 2 warnings in 9.78s`. |
+| TypeScript, ESLint y compilación local | Pasó | Código `0`; `Compiled successfully in 44s`; `Generating static pages ... (65/65)`. |
+| Playwright móvil local, API simulada | Pasó | `PASÓ selección explícita, estados y reintento con mismo UUID`; `PASÓ conflicto 409 exige otra vista y reselección`; `PASÓ catálogo actualizado y viewport móvil sin desbordamiento`; `PASÓ permiso false oculta flujo nuevo y conserva alta individual`. |
 | Producción | No se ejecutó | La verificación usó únicamente un PostgreSQL local desechable. |
 
 La comprobación reproducible vive en `PY-MK/backend/scripts/verify_project_teams_postgres.py`. Ejecutarla desde el directorio del backend con `PYTHONPATH=.`, `APP_ENV=testing` y un PostgreSQL desechable vacío en `127.0.0.1:55433`, con la base `verify_12p11` y el usuario local `pilot`. El script verifica el destino y aplica Alembic antes de crear datos sintéticos.

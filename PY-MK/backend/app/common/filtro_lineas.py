@@ -111,7 +111,7 @@ POR_PERSONA = frozenset({
 ESPECIALES = frozenset({
     "clients", "client_systems", "client_services", "service_requests", "devices", "work_events", "audit_logs",
     "study_progress", "risk_threats", "risk_vulnerabilities", "project_links",
-    "work_order_projects",
+    "work_order_projects", "project_team_confirmations",
 })
 
 # Sin línea: solo para quien lo ve todo.
