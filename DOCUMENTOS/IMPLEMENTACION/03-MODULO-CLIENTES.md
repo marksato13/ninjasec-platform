@@ -111,3 +111,17 @@
 | ~~03-P-05~~ | ~~`deleteClient()` sin botón en UI~~ | ✅ **Implementado** en sesión anterior |
 | ~~03-P-06~~ | ~~Crear migración Alembic para los campos city/country~~ | ✅ **Resuelto** (verificado 2026-08-06): `app/db/migrations/versions/20260522_01_pending_schema_updates.py:27-30` agrega `clients.city` y `clients.country` con guarda `_has_column()` idempotente |
 | ~~03-P-07~~ | ~~Nombre, razón social y RUC editables; alta sin correo~~ | ✅ **Implementado** (2026-12-01): `legal_name` y `tax_id` (migración `20261210_01`). Además el nombre editado no se guardaba, el alta exigía correo aunque quedara vacío, y guardaba el contacto en «tamaño» y su correo en «notas»: ahora crea el contacto |
+| ~~03-P-08~~ | ~~Consultar y crear proyectos desde la ficha del cliente~~ | ✅ Lista proyectos autorizados vinculados por el identificador exacto del cliente, con estado, enlace y estados de carga, error y vacío. Permite el alta con el cliente de la ficha cuando los accesos de Clientes y Proyectos lo autorizan; respeta solo lectura y módulo bloqueado. |
+
+### Verificación de 03-P-08
+
+La pestaña reutiliza `GET /projects/` y `QK.projects()`. Cuando el API solo devuelve resúmenes o el acceso a Proyectos está bloqueado, se muestra el estado de acceso sin enlazar al módulo. El alta usa `ProjectForm` y conserva el cliente de la ficha como contexto fijo.
+
+| Puerta | Resultado y evidencia |
+|---|---|
+| Playwright a 390 px con la API simulada | ✅ Pasó, código 0. `{"viewport":"390px","scenarios":9,"onlyExactClientId":true,"projectLink":true,"status":true,"noOverflow":true,"contextualClientId":7,"singleCreatePost":true,"noClientCatalogRequest":true,"noReassignments":true,"readOnlyAndCollaboratorNoCreate":true,"blockedNoFetch":true,"summaryIsNotEmpty":true,"loading":true,"error":true,"empty":true}` |
+| Backend focalizado, con SQLite descartable | ✅ Pasó. `29 passed, 6 warnings in 12.83s` en `test_proyecto_sin_cliente.py`, `test_modos_backend.py` y `test_menus_por_rol.py`. Los avisos son deprecaciones de Starlette. |
+| Compilación con `NEXT_PUBLIC_API_URL=/api/v1 npm run build` | ✅ Pasó. `✓ Compiled successfully in 5.6s`, `Finished TypeScript in 7.0s`, `✓ Generating static pages using 13 workers (65/65) in 3.2s`. |
+| ESLint de los tres archivos de frontend con `--max-warnings 0` | ✅ Pasó, código 0 y salida vacía. |
+| Gitleaks sobre el contenido en staging | ✅ Pasó. `INF no leaks found`. |
+| Navegador conectado a un backend real | ⏭️ No se ejecutó. Los casos de navegador usaron datos ficticios interceptados. |
