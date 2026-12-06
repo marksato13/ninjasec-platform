@@ -46,7 +46,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { clearSession, getStoredUser } from "@/lib/auth";
-import { formatRoleLabel, getInitials } from "@/lib/role-utils";
+import { formatDashboardRoleLabel, getInitials } from "@/lib/role-utils";
 import { getMisMenus, getPendingApprovalsCount } from "@/lib/api";
 import { QK } from "@/lib/query-keys";
 import { rutaDisponible } from "@/lib/capsulas";
@@ -146,7 +146,7 @@ const navGroups: NavGroup[] = [
     label: "Equipo",
     staffAllowed: true,
     items: [
-      { label: "Colaboradores", href: "/dashboard/collaborators", icon: IC(UserCheck) },
+      { label: "Carnalitos", href: "/dashboard/collaborators", icon: IC(UserCheck) },
       { label: "Formación",     href: "/dashboard/formacion",     icon: IC(GraduationCap) },
       { label: "Usuarios",      href: "/dashboard/users",         icon: IC(Users),             adminOnly: true },
       { label: "Postulaciones", href: "/dashboard/applications",  icon: IC(BriefcaseBusiness), adminOnly: true },
@@ -228,7 +228,7 @@ export function Sidebar({ isOpen = false, isCollapsed = false, onClose }: Sideba
           <div style={{ flex: 1, minWidth: 0 }}>
             <p style={{ margin: 0, fontSize: "0.95rem", fontWeight: 700, color: "var(--text)" }}>Ninja Tech</p>
             <span className="pill" style={{ fontSize: "0.65rem", padding: "2px 7px" }}>
-              {formatRoleLabel(role)}
+              {formatDashboardRoleLabel(role)}
             </span>
           </div>
         )}
@@ -321,7 +321,7 @@ export function Sidebar({ isOpen = false, isCollapsed = false, onClose }: Sideba
           </div>
           <div className="sidebar-footer-info">
             <p className="sidebar-footer-name">{user.name}</p>
-            <p className="sidebar-footer-role">{formatRoleLabel(role)}</p>
+            <p className="sidebar-footer-role">{formatDashboardRoleLabel(role)}</p>
           </div>
           <button
             className="sidebar-footer-btn"

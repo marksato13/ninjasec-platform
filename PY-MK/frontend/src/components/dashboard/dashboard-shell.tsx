@@ -207,7 +207,7 @@ export function DashboardShell() {
     ? [
         { clave: "areas", titulo: "Áreas Ninja Sec y Ninja Dev", como: "Configuración › Áreas", href: "/dashboard/settings", hecho: (areas.data ?? []).some((a) => a.is_active) },
         { clave: "servicios", titulo: "Servicios publicados", como: "Servicios › Nuevo servicio", href: "/dashboard/services", hecho: (servicios.data ?? []).some((s) => s.active) },
-        { clave: "colaborador", titulo: "Primer colaborador", como: "Colaboradores › Nuevo colaborador", href: "/dashboard/collaborators", hecho: (colaboradores.data ?? []).length > 0 },
+        { clave: "colaborador", titulo: "Primer carnalito", como: "Carnalitos › Nuevo carnalito", href: "/dashboard/collaborators", hecho: (colaboradores.data ?? []).length > 0 },
         { clave: "cliente", titulo: "Primer cliente", como: "Clientes › Nuevo, o convierte un lead", href: "/dashboard/clients", hecho: (clientes.data ?? []).length > 0 },
         { clave: "proyecto", titulo: "Primer proyecto", como: "Proyectos › Nuevo proyecto", href: "/dashboard/projects", hecho: (proyectos.data ?? []).length > 0 },
       ]

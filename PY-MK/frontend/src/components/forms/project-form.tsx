@@ -28,6 +28,7 @@ import { PROJECT_TEMPLATES, type ProjectTemplate } from "@/lib/project-templates
 
 type ProjectFormProps = {
   onCreated: (project: ProjectItem) => void;
+  client?: Pick<DashboardClient, "id" | "company_name">;
 };
 
 const statusOptions = [
@@ -37,7 +38,7 @@ const statusOptions = [
   { value: "completed", label: "Completado" },
 ];
 
-export function ProjectForm({ onCreated }: ProjectFormProps) {
+export function ProjectForm({ onCreated, client }: ProjectFormProps) {
   const {
     register,
     handleSubmit,
@@ -48,7 +49,7 @@ export function ProjectForm({ onCreated }: ProjectFormProps) {
     resolver: zodResolver(projectFormSchema),
     defaultValues: {
       name: "",
-      clientId: "",
+      clientId: client ? String(client.id) : "",
       projectTypeId: "",
       serviceId: "",
       productId: "",
@@ -69,9 +70,17 @@ export function ProjectForm({ onCreated }: ProjectFormProps) {
   const [areas, setAreas] = useState<AreaItem[]>([]);
   const [selectedTemplate, setSelectedTemplate] = useState<ProjectTemplate | null>(null);
   const firstError = useMemo(() => Object.values(errors)[0]?.message, [errors]);
+  const hasFixedClient = !!client;
 
   useEffect(() => {
-    Promise.all([getMe(), getClients(), getProjectTypes(), getServices(), getProducts(), getAreas()])
+    Promise.all([
+      getMe(),
+      hasFixedClient ? Promise.resolve([]) : getClients(),
+      getProjectTypes(),
+      getServices(),
+      getProducts(),
+      getAreas(),
+    ])
       .then(([me, clientsData, typesData, servicesData, productsData, areasData]) => {
         setOrganizationId(me.organization_id ?? null);
         setCurrentUserId(me.id);
@@ -82,7 +91,7 @@ export function ProjectForm({ onCreated }: ProjectFormProps) {
         setAreas(areasData.filter((item) => item.is_active));
       })
       .catch(() => setOrganizationId(null));
-  }, []);
+  }, [hasFixedClient]);
 
   function applyTemplate(template: ProjectTemplate | null) {
     setSelectedTemplate(template);
@@ -98,7 +107,7 @@ export function ProjectForm({ onCreated }: ProjectFormProps) {
       return;
     }
 
-    const parsedClientId = values.clientId ? Number(values.clientId) : null;
+    const parsedClientId = client?.id ?? (values.clientId ? Number(values.clientId) : null);
     const parsedProjectTypeId = Number(values.projectTypeId);
     const parsedServiceId = values.serviceId ? Number(values.serviceId) : null;
     const parsedProductId = values.productId ? Number(values.productId) : null;
@@ -176,14 +185,22 @@ export function ProjectForm({ onCreated }: ProjectFormProps) {
       </div>
 
       <input placeholder="Nombre" {...register("name")} required />
-      <select aria-label="Cliente" {...register("clientId")}>
-        <option value="">Sin cliente por ahora</option>
-        {clients.map((client) => (
-          <option key={client.id} value={client.id}>
-            {client.company_name}
-          </option>
-        ))}
-      </select>
+      {client ? (
+        <label className="muted-small">
+          Cliente
+          <input value={client.company_name} readOnly />
+          <input type="hidden" {...register("clientId")} />
+        </label>
+      ) : (
+        <select aria-label="Cliente" {...register("clientId")}>
+          <option value="">Sin cliente por ahora</option>
+          {clients.map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.company_name}
+            </option>
+          ))}
+        </select>
+      )}
       <select aria-label="Tipo de proyecto" {...register("projectTypeId")} required>
         <option value="">Selecciona tipo de proyecto</option>
         {projectTypes.map((type) => (

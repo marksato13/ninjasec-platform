@@ -147,7 +147,7 @@ export function FormSistema({ sistema, clientId, clients, projects, saving, onSu
         </label>
       </div>
       <p className="muted-small" style={{ margin: 0 }}>
-        El colaborador ve el sistema solo si es miembro del proyecto que lo construyó.
+        El carnalito ve el sistema solo si es miembro del proyecto que lo construyó.
       </p>
       <button className="button button-primary" type="button" disabled={saving} onClick={enviar}>
         {saving ? "Guardando…" : sistema ? "Guardar cambios" : "Registrar sistema"}

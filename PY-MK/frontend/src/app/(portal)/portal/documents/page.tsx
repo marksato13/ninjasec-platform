@@ -19,6 +19,7 @@ import {
   updateProjectDoc,
 } from "@/lib/api";
 import { notifyError, notifySuccess } from "@/lib/alerts";
+import { QK } from "@/lib/query-keys";
 import { MarkdownSeguro } from "@/components/ui/markdown-seguro";
 import { Modal } from "@/components/ui/modal";
 import { buildDocumentDossier } from "@/lib/document-dossier";
@@ -48,8 +49,6 @@ const STATUS_BADGE: Record<string, { cls: string; label: string }> = {
 type PortalDocumentsData = {
   me: Awaited<ReturnType<typeof getMe>>;
   docsData: ProjectDocItem[];
-  projectsData: ProjectItem[];
-  docTypesData: DocTypeItem[];
 };
 
 export default function PortalDocumentsPage() {
@@ -75,15 +74,13 @@ export default function PortalDocumentsPage() {
   const { data, isLoading, error: queryError } = useQuery<PortalDocumentsData>({
     queryKey: ["portal-documents"],
     queryFn: async () => {
-      const [me, docsData, projectsData, docTypesData] = await Promise.all([
-        getMe(),
-        getProjectDocs(),
-        getProjects(),
-        getDocTypes(),
-      ]);
-      return { me, docsData, projectsData, docTypesData };
+      const [me, docsData] = await Promise.all([getMe(), getProjectDocs()]);
+      return { me, docsData };
     },
   });
+
+  const projectsQuery = useQuery<ProjectItem[]>({ queryKey: QK.projects(), queryFn: getProjects });
+  const docTypesQuery = useQuery<DocTypeItem[]>({ queryKey: QK.docTypes(), queryFn: getDocTypes });
 
   const loadError = queryError
     ? queryError instanceof Error
@@ -92,8 +89,12 @@ export default function PortalDocumentsPage() {
     : "";
 
   const role = data?.me.role ?? "client";
-  const projects = useMemo(() => data?.projectsData ?? [], [data]);
-  const docTypes = useMemo(() => (data?.docTypesData ?? []).filter((item) => item.is_active), [data]);
+  const projects = useMemo(() => projectsQuery.data ?? [], [projectsQuery.data]);
+  const docTypes = useMemo(
+    () => (docTypesQuery.data ?? []).filter((item) => item.is_active),
+    [docTypesQuery.data],
+  );
+  const canManageDocuments = role !== "client" && !!projectsQuery.data && !!docTypesQuery.data;
   const docs = useMemo(() => data?.docsData ?? [], [data]);
 
   const filteredDocs = useMemo(() =>
@@ -107,9 +108,9 @@ export default function PortalDocumentsPage() {
   const docTypeMap = useMemo(() => {
     const map = new Map<number, string>();
     // Todos, no solo los activos: un documento antiguo puede usar un tipo ya inactivo.
-    (data?.docTypesData ?? []).forEach((docType) => map.set(docType.id, docType.name));
+    (docTypesQuery.data ?? []).forEach((docType) => map.set(docType.id, docType.name));
     return map;
-  }, [data]);
+  }, [docTypesQuery.data]);
 
   const projectMap = useMemo(() => {
     const map = new Map<number, string>();
@@ -241,7 +242,7 @@ export default function PortalDocumentsPage() {
           </div>
           {role !== "client" ? (
             <div className="panel-actions">
-              <button className="button button-primary" type="button" onClick={openNew}>
+              <button className="button button-primary" type="button" onClick={openNew} disabled={!canManageDocuments}>
                 Nuevo documento
               </button>
             </div>
@@ -264,13 +265,19 @@ export default function PortalDocumentsPage() {
         {role === "client" && (
           <p id="dossier-scope" className="muted-small">Incluye solo los documentos visibles con estos filtros.</p>
         )}
+        {!loadError && projectsQuery.isError && (
+          <p className="form-error" role="alert">No se pudo cargar la lista de proyectos. Los documentos siguen disponibles.</p>
+        )}
+        {!loadError && docTypesQuery.isError && (
+          <p className="form-error" role="alert">No se pudo cargar el catálogo de tipos. Los documentos siguen disponibles.</p>
+        )}
         {/* Filters */}
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center", marginBottom: 4 }}>
-          <select aria-label="Filtrar por proyecto" value={filterProjectId} onChange={(e) => setFilterProjectId(e.target.value)} style={{ flex: "1 1 180px", minWidth: 0 }}>
+          <select aria-label="Filtrar por proyecto" value={filterProjectId} onChange={(e) => setFilterProjectId(e.target.value)} disabled={!projectsQuery.data || !!loadError} style={{ flex: "1 1 180px", minWidth: 0 }}>
             <option value="">Todos los proyectos</option>
             {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
-          <select aria-label="Filtrar por tipo" value={filterDocTypeId} onChange={(e) => setFilterDocTypeId(e.target.value)} style={{ flex: "1 1 180px", minWidth: 0 }}>
+          <select aria-label="Filtrar por tipo" value={filterDocTypeId} onChange={(e) => setFilterDocTypeId(e.target.value)} disabled={!docTypesQuery.data || !!loadError} style={{ flex: "1 1 180px", minWidth: 0 }}>
             <option value="">Todos los tipos</option>
             {docTypes.map((dt) => <option key={dt.id} value={dt.id}>{dt.name}</option>)}
           </select>
@@ -347,7 +354,7 @@ export default function PortalDocumentsPage() {
                       </button>
                     )}
                     {role !== "client" && (
-                      <button className="button button-ghost button-sm" type="button" onClick={() => startEdit(doc)}>Editar</button>
+                      <button className="button button-ghost button-sm" type="button" onClick={() => startEdit(doc)} disabled={!canManageDocuments}>Editar</button>
                     )}
                   </div>
                 </article>

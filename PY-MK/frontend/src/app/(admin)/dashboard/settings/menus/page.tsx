@@ -1,5 +1,7 @@
 "use client";
 
+import { formatDashboardModuleLabel } from "@/lib/role-utils";
+
 import { type CSSProperties, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -18,14 +20,14 @@ import { QK } from "@/lib/query-keys";
 const SUPERFICIES: { id: Superficie; titulo: string; ayuda: string }[] = [
   { id: "public", titulo: "Sitio web", ayuda: "La barra que ve cualquier visitante, sin iniciar sesión." },
   { id: "staff", titulo: "Panel del equipo", ayuda: "El menú lateral de /dashboard." },
-  { id: "portal", titulo: "Portal", ayuda: "El menú lateral de /portal, para clientes y colaboradores." },
+  { id: "portal", titulo: "Portal", ayuda: "El menú lateral de /portal, para clientes y carnalitos." },
 ];
 
 const AUDIENCIA: Record<string, string> = {
   visitor: "Visitante",
   super_admin: "Super admin",
   admin: "Admin",
-  collaborator: "Colaborador",
+  collaborator: "Carnalito",
   client: "Cliente",
 };
 
@@ -190,7 +192,7 @@ export default function MenusPage() {
                       style={{ "--columnas": columnas } as CSSProperties}
                     >
                       <span>
-                        {o.etiqueta}{" "}
+                        {formatDashboardModuleLabel(o.clave, o.etiqueta)}{" "}
                         <code className="muted-small">{o.clave}</code>
                         {apagada && (
                           <span
@@ -216,7 +218,7 @@ export default function MenusPage() {
                               checked={efectivo(o, a)}
                               disabled={fija || guardar.isPending}
                               title={fija ? "No se puede ocultar: dejaría a alguien sin forma de entrar." : undefined}
-                              aria-label={`${o.etiqueta} para ${AUDIENCIA[a] ?? a}`}
+                              aria-label={`${formatDashboardModuleLabel(o.clave, o.etiqueta)} para ${AUDIENCIA[a] ?? a}`}
                               onChange={() => alternar(o, a)}
                             />
                             <span className="hidden max-[1100px]:inline">{AUDIENCIA[a] ?? a}</span>

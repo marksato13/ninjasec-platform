@@ -59,6 +59,11 @@ Página de 360° del cliente con tabs:
 - Estado (scheduled / in_progress / closed)
 - Hallazgos por revisión
 
+### Tab: Proyectos
+- Lista los proyectos accesibles que tienen el identificador exacto del cliente, con estado y enlace al detalle.
+- Los administradores con escritura en Clientes y Proyectos pueden crear un proyecto para el cliente de la ficha.
+- Si el acceso a Proyectos se bloquea, la pestaña informa que el listado no está disponible.
+
 ### Tab: Servicios
 - Servicios contratados por el cliente
 - Estado de cada solicitud de servicio
@@ -74,6 +79,7 @@ Cliente
   ├── Tickets de soporte (1 cliente → N tickets)
   ├── Revisiones de seguridad (1 cliente → N revisiones)
   ├── Servicios contratados (1 cliente → N servicios)
+  ├── Proyectos (1 cliente → N proyectos)
   └── Usuario portal (1 cliente → N usuarios con rol "client")
 ```
 

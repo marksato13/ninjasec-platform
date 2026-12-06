@@ -20,7 +20,7 @@ import { studyAssignmentSchema, studyModuleLinkSchema, studyPlanEditSchema, stud
 import s from "./formacion.module.css";
 
 export const AUDIENCE_LABELS: Record<PlanAudience, string> = {
-  colaborador: "Colaboradores",
+  colaborador: "Carnalitos",
   cliente: "Clientes",
   ambos: "Ambos",
 };

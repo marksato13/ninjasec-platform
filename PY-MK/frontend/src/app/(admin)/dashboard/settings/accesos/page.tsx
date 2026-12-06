@@ -1,5 +1,7 @@
 "use client";
 
+import { formatDashboardModuleLabel } from "@/lib/role-utils";
+
 import { type KeyboardEvent, useId, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -26,7 +28,7 @@ const SOURCE_LABEL: Record<OrigenAcceso, string> = {
   role: "por rol", family: "fuera de su familia", line: "por línea", user: "ajuste personal",
 };
 const ROLE_LABEL: Record<string, string> = {
-  super_admin: "Super admin", admin: "Admin", collaborator: "Colaborador", client: "Cliente",
+  super_admin: "Super admin", admin: "Admin", collaborator: "Carnalito", client: "Cliente",
 };
 const LINE_LEVELS = [
   { value: null, label: "Sin límite" },
@@ -209,12 +211,12 @@ function PersonAccess({ person, matrix, editor }: { person: PersonaAcceso; matri
             });
             return (
               <div key={entry.code} className={ROW}>
-                <Segments label={entry.label} value={access?.level ?? "none"} reason={reason} disabled={Boolean(editor.pending)}
+                <Segments label={formatDashboardModuleLabel(entry.code, entry.label)} value={access?.level ?? "none"} reason={reason} disabled={Boolean(editor.pending)}
                   options={matrix.levels.map((value) => ({ value, label: LEVEL_LABEL[value], disabled: fixed || (!allowed && value !== "none") }))}
                   onChange={save} />
                 {access ? <div className="muted-small">Nivel efectivo: {LEVEL_LABEL[access.level]} <Source source={access.source} /></div> : null}
                 <SaveStatus busy={busy} />
-                {!fixed && access?.override != null ? <ResetButton label={entry.label} disabled={Boolean(editor.pending)} onClick={() => save(null)} /> : null}
+                {!fixed && access?.override != null ? <ResetButton label={formatDashboardModuleLabel(entry.code, entry.label)} disabled={Boolean(editor.pending)} onClick={() => save(null)} /> : null}
               </div>
             );
           })}
@@ -285,7 +287,7 @@ function LineCard({ line, modules, editor }: { line: LineaAcceso; modules: Modul
         const busy = editor.pending?.kind === "line" && editor.pending.id === line.id && editor.pending.code === entry.code;
         return (
           <div key={entry.code} className={ROW}>
-            <Segments label={entry.label} options={LINE_LEVELS} value={value} disabled={Boolean(editor.pending)}
+            <Segments label={formatDashboardModuleLabel(entry.code, entry.label)} options={LINE_LEVELS} value={value} disabled={Boolean(editor.pending)}
               onChange={(limit) => editor.save({ kind: "line", id: line.id, code: entry.code, limit })} />
             <p className="muted-small m-0">Límite actual: {LINE_LEVELS.find((option) => option.value === value)?.label}</p>
             <SaveStatus busy={busy} />
@@ -321,7 +323,7 @@ function LookupView({ matrix }: { matrix: MatrizAccesos }) {
         <select className={INPUT} name="acceso" value={selection} onChange={(event) => setSelection(event.currentTarget.value)}>
           <option value="">Elige un módulo o permiso fino</option>
           <optgroup label="Módulos">
-            {matrix.modules.map((item) => <option key={item.code} value={`module:${item.code}`}>{item.label}</option>)}
+            {matrix.modules.map((item) => <option key={item.code} value={`module:${item.code}`}>{formatDashboardModuleLabel(item.code, item.label)}</option>)}
           </optgroup>
           <optgroup label="Permisos finos">
             {matrix.capabilities.map((item) => <option key={item.code} value={`capability:${item.code}`}>{item.label}</option>)}
@@ -330,7 +332,7 @@ function LookupView({ matrix }: { matrix: MatrizAccesos }) {
       </label>
       {selection && rows.length === 0 ? <p className="empty-state">No hay personas en la matriz para esta consulta.</p> : null}
       {rows.length > 0 ? (
-        <ul className="m-0 mt-3 list-none p-0" aria-label={`Personas y acceso a ${capability?.label ?? entry?.label}`}>
+        <ul className="m-0 mt-3 list-none p-0" aria-label={`Personas y acceso a ${capability?.label ?? (entry && formatDashboardModuleLabel(entry.code, entry.label))}`}>
           {rows.map(({ person, label, reason }) => (
             <li key={person.user_id} className={`${ROW} [content-visibility:auto] [contain-intrinsic-size:auto_72px] sm:grid-cols-2`}>
               <div><strong>{person.full_name}</strong><div className="muted-small"><PersonRole person={person} /></div></div>

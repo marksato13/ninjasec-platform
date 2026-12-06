@@ -25,7 +25,7 @@ import { getStoredUser } from "@/lib/auth";
 import { QK } from "@/lib/query-keys";
 import { CollaboratorForm } from "@/components/forms/collaborator-form";
 import {
-  formatRoleLabel,
+  formatDashboardRoleLabel,
   getAvatarHue,
   getInitials,
   getRoleBadgeClass,
@@ -199,14 +199,14 @@ export default function DashboardCollaboratorsPage() {
   }
 
   async function handleDelete(profileId: number) {
-    const ok = await confirmDelete({ title: "¿Eliminar colaborador?", text: "Se eliminará el perfil permanentemente." });
+    const ok = await confirmDelete({ title: "¿Eliminar carnalito?", text: "Se eliminará el perfil permanentemente." });
     if (!ok) return;
     try {
       await deleteCollaborator(profileId);
       queryClient.setQueryData<typeof data>(CLAVE, (prev) =>
         prev ? { ...prev, profiles: prev.profiles.filter((p) => p.id !== profileId) } : prev
       );
-      notifySuccess("Colaborador eliminado");
+      notifySuccess("Carnalito eliminado");
     } catch (err) {
       notifyError("No se pudo eliminar", err instanceof Error ? err.message : undefined);
     }
@@ -215,7 +215,7 @@ export default function DashboardCollaboratorsPage() {
   async function handleBulkDelete() {
     const ids = [...bulk.selected];
     const ok = await confirmDelete({
-      title: `¿Eliminar ${ids.length} colaborador${ids.length === 1 ? "" : "es"}?`,
+      title: `¿Eliminar ${ids.length} carnalito${ids.length === 1 ? "" : "s"}?`,
       text: "Se eliminarán los perfiles seleccionados permanentemente.",
     });
     if (!ok) return;
@@ -225,8 +225,8 @@ export default function DashboardCollaboratorsPage() {
       prev ? { ...prev, profiles: prev.profiles.filter((p) => !ids.includes(p.id)) } : prev
     );
     bulk.clear();
-    if (failed > 0) notifyError("Algunos colaboradores no se pudieron eliminar", `${failed} de ${ids.length} fallaron`);
-    else notifySuccess("Colaboradores eliminados");
+    if (failed > 0) notifyError("Algunos carnalitos no se pudieron eliminar", `${failed} de ${ids.length} fallaron`);
+    else notifySuccess("Carnalitos eliminados");
   }
 
   function openEdit(profile: CollaboratorProfile) {
@@ -319,7 +319,7 @@ export default function DashboardCollaboratorsPage() {
       <div className="section-heading">
         <div>
           <p className="eyebrow">Admin</p>
-          <h2>Colaboradores
+          <h2>Carnalitos
             <span style={{ marginLeft: 10, fontSize: "1rem", fontWeight: 500, color: "var(--success)" }}>
               ● {availableCount} disponible{availableCount !== 1 ? "s" : ""}
             </span>
@@ -330,7 +330,7 @@ export default function DashboardCollaboratorsPage() {
           <ViewModeToggle mode={viewMode} onChange={setViewMode} />
           {isAdmin && (
             <button className="button button-primary" type="button" onClick={() => setCreateOpen(true)}>
-              Nuevo colaborador
+              Nuevo carnalito
             </button>
           )}
         </div>
@@ -398,13 +398,13 @@ export default function DashboardCollaboratorsPage() {
           )}
         </div>
         <span className="muted-small" aria-live="polite">
-          {filtered.length} de {profiles.length} colaboradores
+          {filtered.length} de {profiles.length} {profiles.length === 1 ? "carnalito" : "carnalitos"}
         </span>
       </article>
 
       {/* Loading */}
-      {error && <p className="form-error">Error al cargar colaboradores</p>}
-      {isLoading && <div className="state-panel">Cargando colaboradores...</div>}
+      {error && <p className="form-error">Error al cargar carnalitos</p>}
+      {isLoading && <div className="state-panel">Cargando carnalitos...</div>}
 
       {/* ── CARDS VIEW ── */}
       {!isLoading && viewMode === "cards" && (
@@ -431,7 +431,7 @@ export default function DashboardCollaboratorsPage() {
                   </div>
                   <div className="card-badges">
                     <span className={`badge badge-role ${getRoleBadgeClass(user?.role_code || "collaborator")}`}>
-                      {formatRoleLabel(user?.role_code || "collaborator")}
+                      {formatDashboardRoleLabel(user?.role_code || "collaborator")}
                     </span>
                     <span style={{ fontSize: "0.72rem", color, fontWeight: 600 }}>
                       ● {availLabel(profile.availability_status)}
@@ -517,9 +517,9 @@ export default function DashboardCollaboratorsPage() {
           {filtered.length === 0 && (
             <EmptyState
               icon={Users}
-              title="Ningún colaborador por aquí"
+              title="Ningún carnalito por aquí"
               description="Prueba con otros filtros o registra a alguien del equipo."
-              action={isAdmin ? { label: "Nuevo colaborador", onClick: () => setCreateOpen(true) } : undefined}
+              action={isAdmin ? { label: "Nuevo carnalito", onClick: () => setCreateOpen(true) } : undefined}
             />
           )}
         </div>
@@ -531,7 +531,7 @@ export default function DashboardCollaboratorsPage() {
           {isSuperAdmin && (
             <BulkActionBar
               count={bulk.count}
-              itemLabel="colaborador"
+              itemLabel="carnalito"
               onClear={bulk.clear}
               actions={[{ label: "Eliminar", variant: "danger", icon: <Trash2 size={14} />, onClick: handleBulkDelete }]}
             />
@@ -539,10 +539,10 @@ export default function DashboardCollaboratorsPage() {
           <div className="table-like">
             <div className="table-row table-head !grid-cols-[24px_32px_minmax(0,1fr)_140px_100px_120px_100px_170px] max-[1100px]:!hidden">
               {isSuperAdmin ? (
-                <input type="checkbox" checked={bulk.allSelected} onChange={bulk.toggleAll} aria-label="Seleccionar todos los colaboradores" />
+                <input type="checkbox" checked={bulk.allSelected} onChange={bulk.toggleAll} aria-label="Seleccionar todos los carnalitos" />
               ) : <span />}
               <span></span>
-              <span>Colaborador</span>
+              <span>Carnalito</span>
               <span>Cargo</span>
               <span>Seniority</span>
               <span>Skills</span>
@@ -586,7 +586,7 @@ export default function DashboardCollaboratorsPage() {
       )}
 
       {/* ── CREATE MODAL ── */}
-      <Modal isOpen={createOpen} title="Nuevo colaborador" onClose={() => setCreateOpen(false)}>
+      <Modal isOpen={createOpen} title="Nuevo carnalito" onClose={() => setCreateOpen(false)}>
         <CollaboratorForm
           onCreated={(profile) => {
             queryClient.setQueryData<typeof data>(CLAVE, (prev) =>
@@ -599,7 +599,7 @@ export default function DashboardCollaboratorsPage() {
       </Modal>
 
       {/* ── EDIT MODAL ── */}
-      <Modal isOpen={!!editProfile} title={`Editar — ${usersById[editProfile?.user_id ?? 0]?.full_name ?? "Colaborador"}`} onClose={() => setEditProfile(null)}>
+      <Modal isOpen={!!editProfile} title={`Editar — ${usersById[editProfile?.user_id ?? 0]?.full_name ?? "Carnalito"}`} onClose={() => setEditProfile(null)}>
         <div className="entity-form">
           <input aria-label="Cargo / posición" value={editForm.position_title} onChange={(e) => setEditForm((f) => ({ ...f, position_title: e.target.value }))} placeholder="Cargo / posición" />
           <select aria-label="Disponibilidad" value={editForm.availability_status} onChange={(e) => setEditForm((f) => ({ ...f, availability_status: e.target.value }))}>

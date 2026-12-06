@@ -37,7 +37,7 @@ const topbarTitles: Record<string, { title: string; subtitle: string }> = {
   "/dashboard/services":           { title: "Servicios",             subtitle: "Catálogo de servicios activos" },
   "/dashboard/projects":           { title: "Proyectos",             subtitle: "Pipeline y estado de proyectos" },
   "/dashboard/users":              { title: "Usuarios",              subtitle: "Cuentas y roles del sistema" },
-  "/dashboard/collaborators":      { title: "Colaboradores",         subtitle: "Perfiles y disponibilidad" },
+  "/dashboard/collaborators":      { title: "Carnalitos",         subtitle: "Perfiles y disponibilidad" },
   "/dashboard/applications":       { title: "Postulaciones",         subtitle: "Proceso de selección" },
   "/dashboard/audit":              { title: "Auditoría",             subtitle: "Trazabilidad de acciones" },
   "/dashboard/risks":              { title: "Riesgos",               subtitle: "Activos, amenazas y tratamiento" },
