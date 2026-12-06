@@ -115,6 +115,53 @@
 | ~~14-P-03~~ | ~~"Servicios contratados" como KPI real~~ | ✅ **Implementado**: `portal-shell.tsx` ahora hace `getClients()` (que para CLIENT devuelve sólo su empresa) + `getClientServices(id)`, y cuenta los que tienen `ends_at` futuro o `null`. El label del quick link también pasó de "Catálogo de servicios" a "Servicios contratados" |
 | ~~14-P-04~~ | ~~Restricción de documentos por cliente~~ | ✅ **Implementado** (auditado): el endpoint `GET /project-docs` ya filtra por `Project.client_id == profile.client_id` cuando `current_user.role == CLIENT`, además exige `Project enabled` y `visibility=CLIENT` |
 | ~~14-P-05~~ | ~~Entregables por revisar en el inicio~~ | ✅ El inicio muestra solo entregables activos y visibles para el cliente sin decisión, con enlace a Documentos. Conserva tickets, distingue errores de cada fuente de un estado vacío y no promete avisos automáticos. |
+| ~~14-P-06~~ | ~~Conservar documentos ante fallos auxiliares~~ | Implementado y validado localmente; pendiente de revisión y fusión. Fallos de proyectos o tipos conservan el listado y sus acciones, con aviso y solo filtros disponibles. Un fallo del listado o del usuario sigue mostrando error de carga. Con ambos catálogos la gestión existente conserva su funcionamiento. Ver evidencia debajo. |
+
+### Verificación de 14-P-06 (2026-12-05)
+
+Recuperado el diff pausado en la rama `fix/portal-documentos-carga-parcial`,
+base `80c203d` de `develop`. Se conserva la implementación recuperada y se añaden
+pruebas en `PY-MK/frontend/tests/portal-documentos.mjs`.
+
+| Puerta | Estado y evidencia |
+|---|---|
+| Regresión de consultas y renderizado | ✅ Pasó: `node --test tests/portal-documentos.mjs`, código 0; salida debajo |
+| TypeScript | ✅ Pasó: `npx tsc --noEmit`, código 0, salida vacía |
+| ESLint completo | ✅ Pasó: `npx eslint . --max-warnings 0`, código 0, salida vacía |
+| Build | ✅ Pasó: `NEXT_PUBLIC_API_URL=/api/v1 npm run build`, código 0; extracto literal debajo |
+| Audit | ✅ Pasó: `npm audit --audit-level=critical`, código 0; `1 low severity vulnerability` en minimatch, sin cambios de dependencias |
+| Diff | ✅ Pasó: `git diff --check`, código 0, salida vacía |
+| Gitleaks | ✅ Pasó: `gitleaks protect --staged --no-banner --redact`, código 0: `INF no leaks found` |
+| Backend pytest | ⏭️ No se ejecutó: cambio exclusivo de frontend y documentación |
+| npm ci | ⏭️ No se ejecutó: se reutilizaron dependencias instaladas del checkout recuperado; lockfile sin cambios |
+| Semgrep y Trivy | ⏭️ No se ejecutaron localmente: ejecutables no disponibles; pendientes de CI |
+| Navegador e integración real | ⏭️ No se ejecutó: validación aislada con API y hooks de consulta simulados; no acredita interacción, descargas reales ni permisos de servidor |
+
+Salida de regresión (tiempos omitidos):
+
+```text
+ℹ tests 7
+ℹ suites 0
+ℹ pass 7
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+```
+
+Extracto literal del build:
+
+```text
+✓ Compiled successfully in 11.9s
+  Finished TypeScript in 10.0s ...
+✓ Generating static pages using 13 workers (65/65) in 2.7s
+```
+
+La primera ejecución de lint con el test en formato CJS falló con
+`A configuration object specifies rule "react-hooks/set-state-in-effect", but could not find plugin "react-hooks".`
+Se cambió únicamente el arnés de pruebas a ESM y se volvió a ejecutar el lint completo con éxito.
+Aprendizaje: los clones independientes de `%TEMP%` no aparecen en `git worktree list`;
+hay que contrastar ambos inventarios al recuperar un diff pausado.
 
 ### Verificación de 14-P-05
 
