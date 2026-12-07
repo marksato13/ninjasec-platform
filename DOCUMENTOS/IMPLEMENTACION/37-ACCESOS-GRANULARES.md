@@ -60,3 +60,11 @@ Pruebas locales con FastAPI 0.165.0 fijado: `PYTHONPATH="<deps-fastapi165>;." py
 | Navegador con matriz sintética local | ✅ Pasó | `8 comprobaciones aprobadas`. Se observaron una alerta ante el fallo, los ajustes y restablecimientos enviados, cinco guardados seguidos de una recarga y los estados y motivos en la consulta de instructor. Se comprobó también el guard, la búsqueda, el orden en móvil y el foco de las pestañas. |
 | Integración con el backend | ⏭️ No se ejecutó | El endpoint de matriz está en desarrollo. |
 | Build, npm audit, Gitleaks, Semgrep y Trivy | ⏭️ No se ejecutaron | Las puertas locales del encargo fueron TypeScript, ESLint y una prueba con datos sintéticos. |
+
+### Avance de 37-P-07
+
+La capacidad `reports.export` controla PDF y XLSX consolidados. El valor por rol conserva las descargas del admin y el superadministrador puede deshabilitarlas por persona. La capacidad training.verify_certifications permite a un admin autorizado validar certificaciones de carnalitos de su organización con escritura en Formación. projects.view_budget controla el acceso a budget_label. El admin lo conserva por rol y la concesión a un carnalito solo opera en proyectos a los que ya tiene acceso.
+
+- Pasó en SQLite local: `21 passed, 6 warnings in 5.26s` (`test_accesos_niveles.py` y `test_regression_users_reports_permissions.py`).
+
+- Pasó backend: 64 passed, 8 warnings in 22.94s.

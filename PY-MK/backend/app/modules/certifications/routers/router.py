@@ -24,6 +24,7 @@ from fastapi.responses import FileResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.common.accesos import de_persona, require_capacidad
 from app.common.deps.auth import CurrentUser, get_current_user, require_roles
 from app.common.deps.database import get_db
 from app.common.filtro_lineas import solo_personas
@@ -265,9 +266,11 @@ def update_user_certification(
 def verify_user_certification(
     cert_id: int,
     payload: UserCertificationVerify,
-    current_user: CurrentUser = Depends(require_roles(RoleCode.SUPER_ADMIN.value)),
+    current_user: CurrentUser = Depends(require_capacidad("training.verify_certifications")),
     db: Session = Depends(get_db),
 ) -> UserCertificationRead:
+    if de_persona(db, current_user).modulos["training"].level != "write":
+        raise HTTPException(status_code=403, detail="Insufficient permissions")
     certification = db.scalar(
         select(UserCertification).where(UserCertification.id == cert_id)
     )
@@ -277,6 +280,9 @@ def verify_user_certification(
     target_user = db.scalar(select(User).where(User.id == certification.user_id))
     if not target_user or target_user.organization_id != current_user.organization_id:
         raise HTTPException(status_code=404, detail="User not found")
+
+    if current_user.role != RoleCode.SUPER_ADMIN.value and target_user.role_code != RoleCode.COLLABORATOR:
+        raise HTTPException(status_code=403, detail="Insufficient permissions")
 
     try:
         status_value = CertificationStatus(payload.status)
@@ -292,9 +298,6 @@ def verify_user_certification(
     certification.verified_by = current_user.id
     certification.verified_at = utcnow()
     db.add(certification)
-    db.commit()
-    db.refresh(certification)
-
     AuditService(db).record(
         current_user.organization_id,
         f"user_certification.{certification.status.value}",

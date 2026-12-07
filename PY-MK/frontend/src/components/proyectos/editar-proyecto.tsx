@@ -11,6 +11,7 @@ import {
 } from "@/lib/api";
 import { notifyError, notifySuccess } from "@/lib/alerts";
 import { getStoredUser } from "@/lib/auth";
+import { useMiAcceso } from "@/lib/hooks/use-mi-acceso";
 import { QK } from "@/lib/query-keys";
 import { projectEditFormSchema, type ProjectEditFormValues } from "@/lib/validation";
 
@@ -31,6 +32,7 @@ const id = (v?: string) => (v ? Number(v) : null);
 
 export function EditarProyecto({ proyecto: p, areas, tipos, servicios, productos, onGuardado, onCancelar }: Props) {
   const superAdmin = getStoredUser()?.role === "super_admin";
+  const canViewBudget = useMiAcceso().tienePermiso("projects.view_budget");
   const lineas = useQuery({ queryKey: QK.businessLines(), queryFn: getLineas, enabled: superAdmin });
   const [linea, setLinea] = useState(texto(p.line_id));
   const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<ProjectEditFormValues>({
@@ -55,7 +57,8 @@ export function EditarProyecto({ proyecto: p, areas, tipos, servicios, productos
     try {
       final = await updateProject(p.id, {
         name: v.name, status: v.status, description: v.description?.trim() || null,
-        start_date: v.startDate || null, end_date: v.endDate || null, budget_label: v.budgetLabel?.trim() || null,
+        start_date: v.startDate || null, end_date: v.endDate || null,
+        ...(canViewBudget ? { budget_label: v.budgetLabel?.trim() || null } : {}),
         project_type_id: id(v.projectTypeId), area_id: id(v.areaId), service_id: id(v.serviceId), product_id: id(v.productId),
       });
     } catch (e) {
@@ -118,7 +121,7 @@ export function EditarProyecto({ proyecto: p, areas, tipos, servicios, productos
         <label>Inicio<input type="date" {...register("startDate")} /></label>
         <label>Fin previsto<input type="date" {...register("endDate")} /></label>
       </div>
-      <label>Presupuesto<input {...register("budgetLabel")} maxLength={80} /></label>
+      {canViewBudget ? <label>Presupuesto<input {...register("budgetLabel")} maxLength={80} /></label> : null}
       <label>Descripción<textarea rows={4} {...register("description")} /></label>
       {primerError ? <p className="form-error" role="alert">{primerError}</p> : null}
       <div className="panel-actions">
