@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from uuid import uuid4
 
 import pytest
@@ -167,7 +168,7 @@ def test_matriz_solo_super_admin_y_de_su_organizacion(http_client, db, e):
     m = r.json()
     assert m["levels"] == ["none", "read", "write"]
     assert {u["user_id"] for u in m["users"]} == {e.u[AD], e.u[CO]}
-    assert {x["code"] for x in m["capabilities"]} == {"training.instructor"}
+    assert {x["code"] for x in m["capabilities"]} == {"training.instructor", "training.verify_certifications", "projects.view_budget", "reports.export"}
     assert all(x["group"] for x in m["modules"]) and len(m["lines"]) == 1
     assert http_client.get(f"{API}/module-access/matrix", headers=e.h[AD]).status_code == 403
     # Lo de otra organización no existe para él.
@@ -241,3 +242,133 @@ def test_una_sesion_sin_acceso_no_se_vuelve_anonima(http_client, e):
     _niveles(http_client, e, AD, modules={"leads": "none"})
     r = http_client.post(f"{API}/leads/", json={}, headers=e.h[AD])
     assert r.status_code == 403 and r.json()["detail"] == "No tienes acceso a este módulo"
+
+
+@pytest.mark.parametrize("format_name", ["pdf", "xlsx"])
+def test_retirar_y_restablecer_exportacion_consolidada(http_client, e, format_name):
+    url = f"{API}/reports/consolidated-{format_name}?client_id={e.c}"
+    assert http_client.get(url, headers=e.h[AD]).status_code == 200
+    result = _niveles(http_client, e, AD, capabilities={"reports.export": False})
+    assert result.status_code == 200, result.text
+    assert http_client.get(url, headers=e.h[AD]).status_code == 403
+    result = _niveles(http_client, e, AD, capabilities={"reports.export": None})
+    assert result.status_code == 200, result.text
+    assert http_client.get(url, headers=e.h[AD]).status_code == 200
+
+
+def test_admin_delegado_valida_solo_carnalitos_y_requiere_escritura(http_client, db, e):
+    from app.db.models.user_certification import UserCertification
+
+    cert = UserCertification(user_id=e.u[CO], name="Certificación de prueba")
+    own = UserCertification(user_id=e.u[AD], name="Certificación propia")
+    db.add_all([cert, own])
+    db.commit()
+    assert _niveles(http_client, e, AD, capabilities={"training.verify_certifications": True}).status_code == 200
+    url = f"{API}/user-certifications/{cert.id}/verify"
+    assert http_client.post(url, json={"status": "approved"}, headers=e.h[AD]).status_code == 200
+    assert http_client.post(f"{API}/user-certifications/{own.id}/verify",
+                            json={"status": "approved"}, headers=e.h[AD]).status_code == 403
+    assert _niveles(http_client, e, AD, modules={"training": "read"}).status_code == 200
+    assert http_client.post(url, json={"status": "approved"}, headers=e.h[AD]).status_code == 403
+
+
+def test_caducidad_devuelve_el_acceso_heredado_en_la_siguiente_peticion(http_client, e, monkeypatch):
+    from datetime import date
+
+    monkeypatch.setattr(accesos, "access_date_in_lima", lambda: date(2026, 12, 6))
+    change = _niveles(http_client, e, AD, modules={"clients": "read"}, module_expirations={"clients": "2026-12-06"})
+    assert change.status_code == 200, change.text
+    assert _escribe(http_client, e, AD) == 403
+
+    monkeypatch.setattr(accesos, "access_date_in_lima", lambda: date(2026, 12, 7))
+    effective = http_client.get(f"{API}/module-access/me", headers=e.h[AD])
+    assert effective.json()["modules"]["clients"] == "write"
+    assert _escribe(http_client, e, AD) == 422
+
+
+def test_no_se_fecha_un_ajuste_inexistente(http_client, e, monkeypatch):
+    from datetime import date
+
+    monkeypatch.setattr(accesos, "access_date_in_lima", lambda: date(2026, 12, 6))
+    change = _niveles(http_client, e, AD, module_expirations={"clients": "2026-12-06"})
+    assert change.status_code == 422, change.text
+
+
+def test_matriz_devuelve_la_fecha_y_permite_quitarla(http_client, e, monkeypatch):
+    from datetime import date
+
+    monkeypatch.setattr(accesos, "access_date_in_lima", lambda: date(2026, 12, 6))
+    change = _niveles(http_client, e, AD, modules={"clients": "read"}, module_expirations={"clients": "2026-12-06"})
+    assert change.status_code == 200, change.text
+    assert change.json()["module_expirations"] == {"clients": "2026-12-06"}
+    monkeypatch.setattr(accesos, "access_date_in_lima", lambda: date(2026, 12, 7))
+    matrix = http_client.get(f"{API}/module-access/matrix", headers=e.h[SA]).json()
+    person = next(row for row in matrix["users"] if row["user_id"] == e.u[AD])
+    assert person["modules"]["clients"]["level"] == "write"
+    assert person["module_expirations"] == {"clients": "2026-12-06"}
+    change = _niveles(http_client, e, AD, module_expirations={"clients": None})
+    assert change.json()["module_expirations"] == {}
+    assert _escribe(http_client, e, AD) == 403
+
+
+@pytest.mark.parametrize("template,role,modules,capabilities", [
+    ("instructor", CO, {"training": "write"}, {"training.instructor": True}),
+    ("comercial", AD, {"leads": "write", "clients": "read", "quotes": "read"}, {}),
+    ("auditor-junior", AD, {"reviews": "read"}, {}),
+])
+def test_plantillas_previsualizan_y_se_aplican_una_vez(http_client, db, e, template, role, modules, capabilities):
+    url = f"{API}/module-access/{e.u[role]}/templates/{template}"
+    count = lambda: db.query(AuditLog).filter_by(action="user.access_updated", organization_id=e.org).count()
+    baseline = count()
+    response = http_client.get(url, headers=e.h[SA])
+    assert response.status_code == 200, response.text
+    preview = response.json()
+    assert {c["code"]: c["after"] for c in preview["changes"]} == modules | capabilities
+    assert count() == baseline
+    confirmation = {k: preview[k] for k in ("version", "revision")}
+    response = http_client.put(url, json=confirmation, headers=e.h[SA])
+    assert response.status_code == 200, response.text
+    for code, value in modules.items():
+        assert response.json()["modules"][code]["override"] == value
+    for code, value in capabilities.items():
+        assert response.json()["capabilities"][code]["override"] == value
+    assert count() == baseline + 1
+    event = db.query(AuditLog).filter_by(action="user.access_updated", organization_id=e.org).order_by(AuditLog.id.desc()).first()
+    assert json.loads(event.metadata_json)["template"] == {"id": template, "version": 1}
+    assert http_client.put(url, json=confirmation, headers=e.h[SA]).status_code == 409
+    updated = http_client.get(url, headers=e.h[SA]).json()
+    assert updated["changes"] == []
+    assert http_client.put(url, json={k: updated[k] for k in confirmation}, headers=e.h[SA]).status_code == 200
+    assert count() == baseline + 1
+
+
+def test_plantilla_no_sobrescribe_un_cambio_posterior(http_client, e):
+    url = f"{API}/module-access/{e.u[AD]}/templates/comercial"
+    preview = http_client.get(url, headers=e.h[SA]).json()
+    assert _niveles(http_client, e, AD, modules={"clients": "none"}).status_code == 200
+    response = http_client.put(url, json={k: preview[k] for k in ("version", "revision")}, headers=e.h[SA])
+    assert response.status_code == 409
+    effective = http_client.get(f"{API}/module-access/me", headers=e.h[AD]).json()
+    assert effective["modules"]["clients"] == "none"
+
+
+def test_plantilla_exige_superadmin_y_preserva_ajustes_fechados(http_client, e):
+    url = f"{API}/module-access/{e.u[AD]}/templates/comercial"
+    assert http_client.get(url, headers=e.h[AD]).status_code == 403
+    assert http_client.get(f"{API}/module-access/{e.u[CO]}/templates/comercial", headers=e.h[SA]).status_code == 422
+    assert _niveles(http_client, e, AD, modules={"clients": "none"},
+                    module_expirations={"clients": "2099-01-01"}).status_code == 200
+    assert http_client.get(url, headers=e.h[SA]).status_code == 422
+
+
+def test_plantilla_aisla_organizaciones_y_rechaza_sin_escrituras(http_client, db, e):
+    foreign = _escenario(db)
+    foreign_url = f"{API}/module-access/{foreign.u[AD]}/templates/instructor"
+    assert http_client.get(foreign_url, headers=e.h[SA]).status_code == 404
+    assert http_client.put(foreign_url, json={"version": 1, "revision": "0" * 64},
+                           headers=e.h[SA]).status_code == 404
+    url = f"{API}/module-access/{e.u[CO]}/templates/comercial"
+    assert http_client.put(url, json={"version": 1, "revision": "0" * 64},
+                           headers=e.h[SA]).status_code == 422
+    events = db.query(AuditLog).filter_by(action="user.access_updated", organization_id=e.org)
+    assert events.count() == 0

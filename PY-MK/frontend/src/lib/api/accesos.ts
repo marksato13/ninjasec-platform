@@ -48,6 +48,7 @@ export interface PersonaAcceso {
   is_active: boolean;
   line_ids: number[];
   modules: Record<string, NivelEfectivo>;
+  module_expirations?: Record<string, string>;
   capabilities: Record<string, CapacidadEfectiva>;
 }
 
@@ -61,6 +62,7 @@ export interface MatrizAccesos {
 
 export interface CambioAccesoPersona {
   modules?: Record<string, NivelAcceso | null>;
+  module_expirations?: Record<string, string | null>;
   capabilities?: Record<string, boolean | null>;
 }
 
@@ -81,3 +83,32 @@ export const updateAccesoLinea = (lineId: number, policies: Record<string, "read
   request<LineaAcceso>(`/module-access/lines/${lineId}`, { method: "PUT", body: JSON.stringify({ policies }) });
 
 export const getMiAcceso = () => request<MiAcceso>("/module-access/me");
+
+export interface AccessTemplate {
+  id: string;
+  version: number;
+  label: string;
+}
+
+export interface AccessTemplatePreview {
+  version: number;
+  revision: string;
+  changes: Array<{
+    kind: "module" | "capability";
+    code: string;
+    label: string;
+    before: NivelAcceso | boolean;
+    after: NivelAcceso | boolean;
+    previous_override: NivelAcceso | boolean | null;
+  }>;
+}
+
+export const getAccessTemplates = () => request<AccessTemplate[]>("/module-access/templates");
+
+export const previewAccessTemplate = (userId: number, templateId: string) =>
+  request<AccessTemplatePreview>(`/module-access/${userId}/templates/${templateId}`);
+
+export const applyAccessTemplate = (userId: number, templateId: string, preview: AccessTemplatePreview) =>
+  request<PersonaAcceso>(`/module-access/${userId}/templates/${templateId}`, {
+    method: "PUT", body: JSON.stringify({ version: preview.version, revision: preview.revision }),
+  });

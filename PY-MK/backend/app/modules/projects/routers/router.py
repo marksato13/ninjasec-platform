@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
+from app.common.accesos import de_persona
 from app.common.deps.auth import CurrentUser, require_roles
 from app.common.deps.database import get_db
 from app.common.filtro_lineas import gestiona
@@ -52,6 +53,11 @@ def _cliente_propio_o_404(db: Session, current_user: CurrentUser, client_id: int
     return client
 
 
+def project_response(project: Project, can_view_budget: bool) -> ProjectRead:
+    result = ProjectRead.model_validate(project)
+    return result if can_view_budget else result.model_copy(update={"budget_label": None})
+
+
 @router.get("/", response_model=list[ProjectRead])
 def list_projects(
     current_user: CurrentUser = Depends(
@@ -83,7 +89,8 @@ def list_projects(
         )
     if "projects" in apagados(db, current_user):
         return [ProjectRead(id=p.id, organization_id=p.organization_id, name=p.name, status="") for p in db.scalars(stmt)]
-    return [ProjectRead.model_validate(item) for item in db.scalars(stmt).all()]
+    can_view_budget = de_persona(db, current_user).puede("projects.view_budget")
+    return [project_response(item, can_view_budget) for item in db.scalars(stmt)]
 
 
 @router.post("/", response_model=ProjectRead, status_code=status.HTTP_201_CREATED)
@@ -167,8 +174,12 @@ def create_project(
             detail="Project cannot be active without collaborators",
         )
 
+    if payload.budget_label is not None and not de_persona(db, current_user).puede("projects.view_budget"):
+        raise HTTPException(status_code=403, detail="Insufficient permissions")
+
     project = Project(
         organization_id=payload.organization_id,
+        budget_label=payload.budget_label,
         client_id=payload.client_id,
         project_type_id=payload.project_type_id,
         area_id=area_id,
@@ -192,7 +203,7 @@ def create_project(
         metadata_json=json.dumps({"client_id": project.client_id}),
     )
     db.refresh(project)
-    return ProjectRead.model_validate(project)
+    return project_response(project, de_persona(db, current_user).puede("projects.view_budget"))
 
 
 @router.put("/{project_id}/client", response_model=ProjectRead)
@@ -243,7 +254,7 @@ def assign_project_client(
         metadata_json=json.dumps({"client_id": client.id}),
     )
     db.refresh(project)
-    return ProjectRead.model_validate(project)
+    return project_response(project, de_persona(db, current_user).puede("projects.view_budget"))
 
 
 @router.get("/{project_id}", response_model=ProjectRead)
@@ -283,7 +294,8 @@ def get_project(
             raise HTTPException(status_code=404, detail="Project not found")
 
     can_manage_team = current_user.role in (RoleCode.SUPER_ADMIN.value, RoleCode.ADMIN.value) and gestiona(db, project)
-    return ProjectRead.model_validate(project).model_copy(update={"can_manage_team": can_manage_team})
+    return project_response(project, de_persona(db, current_user).puede("projects.view_budget")).model_copy(
+        update={"can_manage_team": can_manage_team})
 
 
 @router.delete("/{project_id}")
@@ -329,6 +341,9 @@ def update_project(
         raise HTTPException(status_code=404, detail="Project not found")
     if project.organization_id != current_user.organization_id:
         raise HTTPException(status_code=404, detail="Project not found")
+
+    if "budget_label" in payload.model_fields_set and not de_persona(db, current_user).puede("projects.view_budget"):
+        raise HTTPException(status_code=403, detail="Insufficient permissions")
 
     if payload.status:
         try:
@@ -388,4 +403,4 @@ def update_project(
             metadata_json=json.dumps({"fields": cambios}),
         )
     db.refresh(project)
-    return ProjectRead.model_validate(project)
+    return project_response(project, de_persona(db, current_user).puede("projects.view_budget"))

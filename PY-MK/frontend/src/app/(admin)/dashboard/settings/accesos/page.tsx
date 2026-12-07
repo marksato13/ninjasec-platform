@@ -6,6 +6,10 @@ import { type KeyboardEvent, useId, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import {
+  type AccessTemplatePreview,
+  applyAccessTemplate,
+  getAccessTemplates,
+  previewAccessTemplate,
   type CambioAccesoPersona,
   type CapacidadAcceso,
   type LineaAcceso,
@@ -175,7 +179,7 @@ function PeopleView({ matrix, editor }: { matrix: MatrizAccesos; editor: Editor 
           ))}
         </ul>
       </aside>
-      {person ? <PersonAccess person={person} matrix={matrix} editor={editor} />
+      {person ? <PersonAccess key={person.user_id} person={person} matrix={matrix} editor={editor} />
         : <div className="state-panel">Selecciona una persona para gestionar sus accesos.</div>}
     </div>
   );
@@ -197,6 +201,7 @@ function PersonAccess({ person, matrix, editor }: { person: PersonaAcceso; matri
         <div><h3>{person.full_name}</h3><p className="muted-small m-0"><PersonRole person={person} /></p></div>
       </div>
       {fixed ? <p className="muted-small">{fixedReason}</p> : null}
+      {!fixed && person.is_active ? <TemplateEditor userId={person.user_id} /> : null}
       {groups.size === 0 ? <p className="empty-state">No hay módulos configurados.</p> : null}
       {[...groups].map(([group, modules]) => (
         <section key={group} className="mt-4">
@@ -215,8 +220,20 @@ function PersonAccess({ person, matrix, editor }: { person: PersonaAcceso; matri
                   options={matrix.levels.map((value) => ({ value, label: LEVEL_LABEL[value], disabled: fixed || (!allowed && value !== "none") }))}
                   onChange={save} />
                 {access ? <div className="muted-small">Nivel efectivo: {LEVEL_LABEL[access.level]} <Source source={access.source} /></div> : null}
+                {!fixed && (access?.override != null || person.module_expirations?.[entry.code]) ? (
+                  <ExpirationEditor
+                    key={person.module_expirations?.[entry.code] ?? ""}
+                    label={formatDashboardModuleLabel(entry.code, entry.label)}
+                    current={person.module_expirations?.[entry.code] ?? ""}
+                    disabled={Boolean(editor.pending)}
+                    onSave={(date) => editor.save({
+                      kind: "person", id: person.user_id, code: entry.code,
+                      patch: { module_expirations: { [entry.code]: date || null } },
+                    })}
+                  />
+                ) : null}
                 <SaveStatus busy={busy} />
-                {!fixed && access?.override != null ? <ResetButton label={formatDashboardModuleLabel(entry.code, entry.label)} disabled={Boolean(editor.pending)} onClick={() => save(null)} /> : null}
+                {!fixed && (access?.override != null || person.module_expirations?.[entry.code]) ? <ResetButton label={formatDashboardModuleLabel(entry.code, entry.label)} disabled={Boolean(editor.pending)} onClick={() => save(null)} /> : null}
               </div>
             );
           })}
@@ -230,6 +247,93 @@ function PersonAccess({ person, matrix, editor }: { person: PersonaAcceso; matri
         ))}
       </section>
     </article>
+  );
+}
+
+
+function TemplateEditor({ userId }: { userId: number }) {
+  const qc = useQueryClient();
+  const templates = useQuery({ queryKey: ["access", "templates"], queryFn: getAccessTemplates });
+  const [selected, setSelected] = useState("");
+  const [preview, setPreview] = useState<AccessTemplatePreview | null>(null);
+  const previewRequest = useMutation({
+    mutationFn: () => previewAccessTemplate(userId, selected),
+    onSuccess: setPreview,
+    onError: (error) => notifyError("No se pudo previsualizar la plantilla", error.message),
+  });
+  const applyRequest = useMutation({
+    mutationFn: (confirmation: AccessTemplatePreview) => applyAccessTemplate(userId, selected, confirmation),
+    onSuccess: async () => {
+      setPreview(null);
+      await qc.invalidateQueries({ queryKey: QK.accessMatrix() });
+      notifySuccess("Plantilla aplicada");
+    },
+    onError: (error) => {
+      setPreview(null);
+      notifyError("No se pudo aplicar la plantilla", error.message);
+    },
+  });
+  const busy = previewRequest.isPending || applyRequest.isPending;
+  const display = (value: NivelAcceso | boolean) =>
+    typeof value === "boolean" ? (value ? "Concedido" : "Sin permiso") : LEVEL_LABEL[value];
+
+  return (
+    <section className="mt-4 grid gap-2" aria-label="Plantillas de acceso">
+      <label className="grid gap-1">
+        Plantilla de acceso
+        <select aria-label="Plantilla de acceso" className={INPUT} value={selected} disabled={busy || templates.isPending}
+          onChange={(event) => { setSelected(event.currentTarget.value); setPreview(null); }}>
+          <option value="">Selecciona una plantilla</option>
+          {templates.data?.map((template) => <option key={template.id} value={template.id}>{template.label}</option>)}
+        </select>
+      </label>
+      {templates.isError ? <p role="alert">No se pudieron cargar las plantillas.</p> : null}
+      <button type="button" className="button button-secondary button-sm justify-self-start"
+        disabled={!selected || busy} onClick={() => { setPreview(null); previewRequest.mutate(); }}>
+        Previsualizar plantilla
+      </button>
+      {preview ? (
+        <div aria-label="Vista previa de plantilla" role="region">
+          {preview.changes.length ? (
+            <ul>
+              {preview.changes.map((change) => (
+                <li key={change.code}>
+                  {change.label} · {display(change.before)} → {display(change.after)}
+                  {change.previous_override === null ? " (nuevo ajuste personal)" : ""}
+                </li>
+              ))}
+            </ul>
+          ) : <p>La plantilla ya está aplicada.</p>}
+          <button type="button" className="button button-primary button-sm"
+            disabled={busy || preview.changes.length === 0} onClick={() => applyRequest.mutate(preview)}>
+            Aplicar plantilla
+          </button>
+          <button type="button" className="button button-secondary button-sm" disabled={busy}
+            onClick={() => setPreview(null)}>Cancelar vista previa</button>
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+function ExpirationEditor({ label, current, disabled, onSave }: {
+  label: string; current: string; disabled: boolean; onSave: (date: string) => void;
+}) {
+  const [date, setDate] = useState(current);
+  return (
+    <form className="grid gap-1" onSubmit={(event) => {
+      event.preventDefault();
+      onSave(date);
+    }}>
+      <label className="muted-small grid gap-1">
+        Fecha de fin · {label}
+        <input className={INPUT} type="date" value={date} disabled={disabled}
+          onChange={(event) => setDate(event.currentTarget.value)} />
+      </label>
+      <span className="muted-small">Incluye todo el día en hora de Lima. Si quitas la fecha, el ajuste vuelve a ser indefinido.</span>
+      <button type="submit" className="button button-secondary button-sm justify-self-start"
+        disabled={disabled || date === current}>Guardar fecha</button>
+    </form>
   );
 }
 

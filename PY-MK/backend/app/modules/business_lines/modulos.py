@@ -7,6 +7,8 @@ encender); siguen sirviendo y equivalen al nivel `none`.
 from __future__ import annotations
 
 import json
+from datetime import date
+from hashlib import sha256
 from types import SimpleNamespace
 from typing import Literal
 
@@ -88,7 +90,7 @@ def _ajustes(db: Session, ids: list[int]) -> dict[int, dict[str, str]]:
     por: dict[int, dict[str, str]] = {}
     if ids:
         for uid, code, lvl in db.execute(select(UserModuleBlock.user_id, UserModuleBlock.module, UserModuleBlock.level)
-                                         .where(UserModuleBlock.user_id.in_(ids))):
+                                         .where(UserModuleBlock.user_id.in_(ids), accesos.active_module_override())):
             por.setdefault(uid, {})[code] = lvl
     return por
 
@@ -203,6 +205,7 @@ class PersonaMatriz(BaseModel):
     line_ids: list[int]
     modules: dict[str, NivelEfectivoOut]
     capabilities: dict[str, CapacidadOut]
+    module_expirations: dict[str, date] = Field(default_factory=dict)
 
 
 class MatrizOut(BaseModel):
@@ -218,6 +221,7 @@ class CambioPersonaIn(BaseModel):
 
     modules: dict[str, NivelT | None] = Field(default_factory=dict, max_length=100)
     capabilities: dict[str, bool | None] = Field(default_factory=dict, max_length=50)
+    module_expirations: dict[str, date | None] = Field(default_factory=dict, max_length=100)
 
 
 class CambioLineaIn(BaseModel):
@@ -238,13 +242,26 @@ def _grupo(m) -> str:
     return o.grupo if o else "Otros"
 
 
-def _fila(u: User, suyas: set[int], ajustes: dict[str, str], finos: dict[str, bool], d: accesos.Datos) -> PersonaMatriz:
+def _module_expirations(db: Session, ids: list[int]) -> dict[int, dict[str, date]]:
+    result: dict[int, dict[str, date]] = {}
+    for user_id, module, expiration in db.execute(
+        select(UserModuleBlock.user_id, UserModuleBlock.module, UserModuleBlock.expires_on).where(
+            UserModuleBlock.user_id.in_(ids), UserModuleBlock.expires_on.is_not(None)
+        )
+    ):
+        result.setdefault(user_id, {})[module] = expiration
+    return result
+
+
+def _fila(u: User, suyas: set[int], ajustes: dict[str, str], finos: dict[str, bool],
+          d: accesos.Datos, expirations: dict[str, date]) -> PersonaMatriz:
     rol = u.role_code.value
     mods = accesos.calcular(rol, suyas, {k: v for k, v in ajustes.items() if k in POR_CODIGO}, d)
     perms = accesos.permisos(rol, mods, finos)
     return PersonaMatriz(
         user_id=u.id, full_name=u.full_name, email=u.email, role_code=rol, is_active=u.is_active,
         line_ids=sorted(suyas & d.activas.keys()),
+        module_expirations=expirations,
         modules={c: NivelEfectivoOut(level=n.level, source=n.source, override=n.override) for c, n in mods.items()},
         capabilities={c: CapacidadOut(granted=g, source=s, override=o) for c, (g, s, o) in perms.items()})
 
@@ -270,7 +287,7 @@ def _finos_de(db: Session, ids: list[int]) -> dict[int, dict[str, bool]]:
 def _fila_de(db: Session, u: User) -> PersonaMatriz:
     d = accesos.datos(db, u.organization_id)
     return _fila(u, _lineas_de(db, [u.id]).get(u.id, set()), _ajustes(db, [u.id]).get(u.id, {}),
-                 _finos_de(db, [u.id]).get(u.id, {}), d)
+                 _finos_de(db, [u.id]).get(u.id, {}), d, _module_expirations(db, [u.id]).get(u.id, {}))
 
 
 @router.get("/matrix", response_model=MatrizOut)
@@ -280,6 +297,7 @@ def matriz(user: CurrentUser = Depends(_SUPER_ADMIN), db: Session = Depends(get_
     personas = _personas(db, user.organization_id)
     ids = [p.id for p in personas]
     lineas, ajustes, finos = _lineas_de(db, ids), _ajustes(db, ids), _finos_de(db, ids)
+    expirations = _module_expirations(db, ids)
     filas_linea = db.scalars(select(BusinessLine).where(BusinessLine.id.in_(d.activas)).order_by(
         BusinessLine.name, BusinessLine.id)).all() if d.activas else []
     return MatrizOut(
@@ -290,7 +308,90 @@ def matriz(user: CurrentUser = Depends(_SUPER_ADMIN), db: Session = Depends(get_
                                       roles=list(c.asignable_a)) for c in cap.CAPACIDADES],
         lines=[LineaMatriz(id=x.id, name=x.name, family=x.family, policies=d.politicas.get(x.id, {}))
                for x in filas_linea],
-        users=[_fila(p, lineas.get(p.id, set()), ajustes.get(p.id, {}), finos.get(p.id, {}), d) for p in personas])
+        users=[_fila(p, lineas.get(p.id, set()), ajustes.get(p.id, {}), finos.get(p.id, {}), d, expirations.get(p.id, {}))
+               for p in personas])
+
+
+# Versiones explícitas: un cambio de contenido invalida las vistas previas anteriores.
+_TEMPLATES = {
+    "instructor": (1, "Instructor", {"training": "write"}, {"training.instructor": True}),
+    "comercial": (1, "Comercial", {"leads": "write", "clients": "read", "quotes": "read"}, {}),
+    "auditor-junior": (1, "Auditor junior", {"reviews": "read"}, {}),
+}
+
+
+class TemplateConfirmation(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    version: int
+    revision: str = Field(pattern=r"^[a-f0-9]{64}$")
+
+
+def _template_preview(db: Session, persona: User, template_id: str):
+    template = _TEMPLATES.get(template_id)
+    if template is None:
+        raise HTTPException(404, "Plantilla no encontrada")
+    version, _, modules, capabilities = template
+    current = _fila_de(db, persona)
+    if not persona.is_active:
+        raise HTTPException(422, "La persona debe estar activa")
+    if any(code in current.module_expirations for code in modules):
+        raise HTTPException(422, "Resuelve primero las fechas de fin de los módulos de esta plantilla")
+    if any(accesos.techo(current.role_code, code) == "none" or current.modules[code].source == "family"
+           for code in modules):
+        raise HTTPException(422, "La plantilla excede los accesos permitidos por el rol o la línea")
+    if any(current.role_code not in cap.POR_CODIGO[code].asignable_a for code in capabilities):
+        raise HTTPException(422, "La plantilla incluye un permiso que no corresponde a este rol")
+
+    changes = [
+        {"kind": "module", "code": code, "label": POR_CODIGO[code].label,
+         "before": current.modules[code].level, "after": level,
+         "previous_override": current.modules[code].override}
+        for code, level in modules.items() if current.modules[code].override != level
+    ] + [
+        {"kind": "capability", "code": code, "label": cap.POR_CODIGO[code].label,
+         "before": current.capabilities[code].granted, "after": granted,
+         "previous_override": current.capabilities[code].override}
+        for code, granted in capabilities.items() if current.capabilities[code].override != granted
+    ]
+    snapshot = current.model_dump(mode="json", exclude={"email", "full_name"})
+    revision = sha256(json.dumps([template_id, version, snapshot, modules, capabilities],
+                                 sort_keys=True).encode()).hexdigest()
+    return {"version": version, "revision": revision, "changes": changes}
+
+
+@router.get("/templates")
+def list_access_templates(user: CurrentUser = Depends(_SUPER_ADMIN)):
+    return [{"id": code, "version": version, "label": label}
+            for code, (version, label, _, _) in _TEMPLATES.items()]
+
+
+@router.get("/{user_id}/templates/{template_id}")
+def preview_access_template(
+    user_id: int, template_id: str, user: CurrentUser = Depends(_SUPER_ADMIN), db: Session = Depends(get_db)
+):
+    persona = _persona_ajustable(db, user_id, user.organization_id)
+    return _template_preview(db, persona, template_id)
+
+
+@router.put("/{user_id}/templates/{template_id}", response_model=PersonaMatriz)
+def apply_access_template(
+    user_id: int, template_id: str, confirmation: TemplateConfirmation,
+    user: CurrentUser = Depends(_SUPER_ADMIN), db: Session = Depends(get_db)
+):
+    persona = _persona_ajustable(db, user_id, user.organization_id)
+    # Mantiene estables las políticas de las líneas vigentes durante la confirmación.
+    line_ids = _lineas_de(db, [user_id]).get(user_id, set())
+    if line_ids:
+        db.scalars(select(BusinessLine.id).where(BusinessLine.id.in_(line_ids),
+                    BusinessLine.organization_id == user.organization_id).order_by(BusinessLine.id)
+                   .with_for_update()).all()
+    preview = _template_preview(db, persona, template_id)
+    if confirmation.version != preview["version"] or confirmation.revision != preview["revision"]:
+        raise HTTPException(409, "Los accesos cambiaron. Vuelve a previsualizar la plantilla")
+    _, _, modules, capabilities = _TEMPLATES[template_id]
+    return _save_person_access(db, user, persona, CambioPersonaIn(modules=modules, capabilities=capabilities),
+                               template={"id": template_id, "version": confirmation.version})
 
 
 @router.put("/{user_id}/levels", response_model=PersonaMatriz)
@@ -299,6 +400,13 @@ def ajustar_persona(
 ):
     """Fija el nivel de una persona en módulos y le da o quita permisos finos. `null` vuelve a lo de su rol y línea."""
     persona = _persona_ajustable(db, user_id, user.organization_id)
+    return _save_person_access(db, user, persona, payload)
+
+
+def _save_person_access(
+    db: Session, user: CurrentUser, persona: User, payload: CambioPersonaIn, template: dict | None = None,
+) -> PersonaMatriz:
+    user_id = persona.id
     rol = persona.role_code.value
     for code, lvl in payload.modules.items():
         if code not in POR_CODIGO:
@@ -312,7 +420,24 @@ def ajustar_persona(
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"El permiso {code} no existe")
         if rol not in c.asignable_a:
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"El permiso {code} no se da a su rol")
+    expirations_before, expirations_after = {}, {}
+    today = accesos.access_date_in_lima()
+    for code, expiration in payload.module_expirations.items():
+        if code not in POR_CODIGO or (expiration is not None and expiration < today):
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Fecha de fin o módulo inválido")
+        existing = db.get(UserModuleBlock, (user_id, code))
+        next_level = payload.modules.get(code, existing.level if existing else None)
+        if next_level is None:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "La fecha requiere un ajuste de módulo")
+        previous = existing.expires_on if existing else None
+        if previous != expiration:
+            expirations_before[code] = previous.isoformat() if previous else None
+            expirations_after[code] = expiration.isoformat() if expiration else None
     antes, despues = _fijar_niveles(db, user_id, dict(payload.modules))
+    if expirations_after:
+        db.flush()
+        for code in expirations_after:
+            db.get(UserModuleBlock, (user_id, code)).expires_on = payload.module_expirations[code]
     actuales = dict(db.execute(select(UserCapability.capability, UserCapability.granted).where(
         UserCapability.user_id == user_id)).all())
     p_antes, p_despues = {}, {}
@@ -328,12 +453,15 @@ def ajustar_persona(
         else:
             db.add(UserCapability(user_id=user_id, capability=code, granted=si))
     accesos.olvidar(db)
-    if antes or p_antes:
+    if antes or p_antes or expirations_after:
         # AuditService hace el commit: el cambio y su registro van juntos.
         AuditService(db).record(
             user.organization_id, "user.access_updated", "users", str(user_id), user.id,
             metadata_json=json.dumps({"modules": {"before": antes, "after": despues},
-                                      "capabilities": {"before": p_antes, "after": p_despues}}, sort_keys=True))
+                                      "capabilities": {"before": p_antes, "after": p_despues},
+                                      "module_expirations": {"before": expirations_before, "after": expirations_after},
+                                      **({"template": template} if template else {})},
+                                     sort_keys=True))
     return _fila_de(db, persona)
 
 

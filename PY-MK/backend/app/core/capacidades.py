@@ -28,6 +28,21 @@ CAPACIDADES: tuple[Capacidad, ...] = (
         "de acceso al repositorio.",
         "training", ("admin",), ("admin", "collaborator"),
     ),
+    Capacidad(
+        "training.verify_certifications", "Validar certificaciones",
+        "Validar o rechazar certificaciones de carnalitos de su organización.",
+        "training", (), ("admin",),
+    ),
+    Capacidad(
+        "projects.view_budget", "Ver importes de proyectos",
+        "Consultar el presupuesto de proyectos a los que ya tiene acceso.",
+        "projects", ("admin",), ("admin", "collaborator"),
+    ),
+    Capacidad(
+        "reports.export", "Exportar reportes consolidados",
+        "Descargar los reportes consolidados en PDF y XLSX.",
+        "reports", ("admin",), ("admin",),
+    ),
 )
 
 POR_CODIGO = {c.code: c for c in CAPACIDADES}

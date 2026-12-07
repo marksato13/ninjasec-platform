@@ -76,7 +76,7 @@ function Decision({
   );
 }
 
-export function Validar({ puedeValidar }: { puedeValidar: boolean }) {
+export function Validar({ puedeValidar, puedeValidarCertificaciones }: { puedeValidar: boolean; puedeValidarCertificaciones: boolean }) {
   const qc = useQueryClient();
   const [vista, setVista] = useState<Vista | null>(null);
   const [abriendo, setAbriendo] = useState<number | null>(null);
@@ -84,7 +84,7 @@ export function Validar({ puedeValidar }: { puedeValidar: boolean }) {
   const certs = useQuery({ queryKey: QK.certifications(), queryFn: getUserCertifications });
   const skills = useQuery({ queryKey: QK.userSkills(), queryFn: getUserSkills });
   const equipo = useQuery({ queryKey: QK.teamMatrix(), queryFn: getTeamMatrix });
-  const nombres = new Map((equipo.data ?? []).map((f) => [f.user_id, f.full_name]));
+  const personas = new Map((equipo.data ?? []).map((person) => [person.user_id, person]));
 
   const pendientesCert = (certs.data ?? []).filter((c) => c.status === "pending");
   const pendientesSkill = (skills.data ?? []).filter((k) => k.status === "pending");
@@ -149,7 +149,7 @@ export function Validar({ puedeValidar }: { puedeValidar: boolean }) {
     <div className="page-stack">
       {!puedeValidar ? (
         <p className="muted-small" style={{ margin: 0 }}>
-          Puedes revisar lo pendiente; validar o rechazar lo hace el super admin.
+          La validación de habilidades está reservada al superadministrador.
         </p>
       ) : null}
 
@@ -170,7 +170,7 @@ export function Validar({ puedeValidar }: { puedeValidar: boolean }) {
           <div className="page-stack">
             {pendientesCert.map((c) => (
               <div key={c.id} className={s.revision}>
-                <Credencial cert={c} persona={nombres.get(c.user_id) ?? `Persona #${c.user_id}`}>
+                <Credencial cert={c} persona={personas.get(c.user_id)?.full_name ?? `Persona #${c.user_id}`}>
                   <div className={s.actions}>
                     {c.has_file ? (
                       <button
@@ -189,7 +189,7 @@ export function Validar({ puedeValidar }: { puedeValidar: boolean }) {
                       </a>
                     ) : null}
                   </div>
-                  {puedeValidar ? (
+                  {puedeValidarCertificaciones && (puedeValidar || personas.get(c.user_id)?.role === "collaborator") ? (
                     <Decision
                       pendiente={decidirCert.isPending}
                       onAprobar={() => decidirCert.mutate({ id: c.id, status: "approved" })}
@@ -228,7 +228,7 @@ export function Validar({ puedeValidar }: { puedeValidar: boolean }) {
               <div key={k.id} className={s.skill} style={{ gridTemplateColumns: "minmax(0,1.4fr) auto minmax(0,1.4fr)" }}>
                 <div>
                   <strong><ConMarca nombre={k.skill_name ?? `Skill #${k.skill_id}`} /></strong>
-                  <p className="muted-small" style={{ margin: "2px 0 0" }}>{nombres.get(k.user_id) ?? `Persona #${k.user_id}`}</p>
+                  <p className="muted-small" style={{ margin: "2px 0 0" }}>{personas.get(k.user_id)?.full_name ?? `Persona #${k.user_id}`}</p>
                 </div>
                 <Nivel valor={k.level} />
                 {puedeValidar ? (

@@ -231,3 +231,19 @@ def test_con_lineas_no_ensena_el_proyecto_de_otra(db, http_client, e):
     assert http_client.delete(f"{API}/projects/{a}/links/{n}", headers=e.adm).status_code == 404
     assert len(_ver(http_client, e, a, e.h[RoleCode.SUPER_ADMIN])) == 1
     assert _rel(http_client, e, a, b, "related").status_code == 404
+
+
+def test_el_importe_no_se_filtra_ni_se_borra_al_retirar_la_capacidad(http_client, e):
+    assert _put(http_client, e, {"budget_label": "S/ 123"}).status_code == 200
+    change = f"{API}/module-access/{e.u[RoleCode.ADMIN].id}/levels"
+    super_headers = e.h[RoleCode.SUPER_ADMIN]
+    assert http_client.put(change, json={"capabilities": {"projects.view_budget": False}},
+                           headers=super_headers).status_code == 200
+    assert _put(http_client, e, {"budget_label": None}).status_code == 403
+    assert _put(http_client, e, {"description": "Cambio permitido"}).json()["budget_label"] is None
+    assert http_client.get(f"{API}/projects/{e.p[0]}", headers=e.adm).json()["budget_label"] is None
+    rows = http_client.get(f"{API}/projects/", headers=e.adm).json()
+    assert next(row for row in rows if row["id"] == e.p[0])["budget_label"] is None
+    assert http_client.put(change, json={"capabilities": {"projects.view_budget": None}},
+                           headers=super_headers).status_code == 200
+    assert http_client.get(f"{API}/projects/{e.p[0]}", headers=e.adm).json()["budget_label"] == "S/ 123"
