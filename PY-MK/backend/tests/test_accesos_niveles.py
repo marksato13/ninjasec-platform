@@ -269,3 +269,42 @@ def test_admin_delegado_valida_solo_carnalitos_y_requiere_escritura(http_client,
                             json={"status": "approved"}, headers=e.h[AD]).status_code == 403
     assert _niveles(http_client, e, AD, modules={"training": "read"}).status_code == 200
     assert http_client.post(url, json={"status": "approved"}, headers=e.h[AD]).status_code == 403
+
+
+def test_caducidad_devuelve_el_acceso_heredado_en_la_siguiente_peticion(http_client, e, monkeypatch):
+    from datetime import date
+
+    monkeypatch.setattr(accesos, "access_date_in_lima", lambda: date(2026, 12, 6))
+    change = _niveles(http_client, e, AD, modules={"clients": "read"}, module_expirations={"clients": "2026-12-06"})
+    assert change.status_code == 200, change.text
+    assert _escribe(http_client, e, AD) == 403
+
+    monkeypatch.setattr(accesos, "access_date_in_lima", lambda: date(2026, 12, 7))
+    effective = http_client.get(f"{API}/module-access/me", headers=e.h[AD])
+    assert effective.json()["modules"]["clients"] == "write"
+    assert _escribe(http_client, e, AD) == 422
+
+
+def test_no_se_fecha_un_ajuste_inexistente(http_client, e, monkeypatch):
+    from datetime import date
+
+    monkeypatch.setattr(accesos, "access_date_in_lima", lambda: date(2026, 12, 6))
+    change = _niveles(http_client, e, AD, module_expirations={"clients": "2026-12-06"})
+    assert change.status_code == 422, change.text
+
+
+def test_matriz_devuelve_la_fecha_y_permite_quitarla(http_client, e, monkeypatch):
+    from datetime import date
+
+    monkeypatch.setattr(accesos, "access_date_in_lima", lambda: date(2026, 12, 6))
+    change = _niveles(http_client, e, AD, modules={"clients": "read"}, module_expirations={"clients": "2026-12-06"})
+    assert change.status_code == 200, change.text
+    assert change.json()["module_expirations"] == {"clients": "2026-12-06"}
+    monkeypatch.setattr(accesos, "access_date_in_lima", lambda: date(2026, 12, 7))
+    matrix = http_client.get(f"{API}/module-access/matrix", headers=e.h[SA]).json()
+    person = next(row for row in matrix["users"] if row["user_id"] == e.u[AD])
+    assert person["modules"]["clients"]["level"] == "write"
+    assert person["module_expirations"] == {"clients": "2026-12-06"}
+    change = _niveles(http_client, e, AD, module_expirations={"clients": None})
+    assert change.json()["module_expirations"] == {}
+    assert _escribe(http_client, e, AD) == 403

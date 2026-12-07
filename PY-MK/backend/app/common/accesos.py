@@ -15,6 +15,8 @@ sí, porque los datos de sus clientes ya salen filtrados y otras pantallas los c
 
 from __future__ import annotations
 
+from datetime import date, datetime, timedelta, timezone
+
 from dataclasses import dataclass, field
 
 from fastapi import Depends, HTTPException, status
@@ -136,6 +138,14 @@ class Acceso:
         return self.permisos.get(codigo, (False, "role", None))[0]
 
 
+def access_date_in_lima() -> date:
+    return datetime.now(timezone(timedelta(hours=-5), "America/Lima")).date()
+
+
+def active_module_override():
+    return UserModuleBlock.expires_on.is_(None) | (UserModuleBlock.expires_on >= access_date_in_lima())
+
+
 def de_persona(db: Session, user) -> Acceso:
     """`user`: id, organization_id y role. Se calcula una vez por sesión (una petición)."""
     cache = db.info.setdefault("accesos", {})
@@ -155,7 +165,7 @@ def _calcular_persona(db: Session, user) -> Acceso:
         d = datos(db, user.organization_id)
         suyas = set(db.scalars(select(UserLine.line_id).where(UserLine.user_id == user.id)))
         ajustes = dict(db.execute(select(UserModuleBlock.module, UserModuleBlock.level).where(
-            UserModuleBlock.user_id == user.id)).all())
+            UserModuleBlock.user_id == user.id, active_module_override())).all())
         finos = dict(db.execute(select(UserCapability.capability, UserCapability.granted).where(
             UserCapability.user_id == user.id)).all())
     else:
