@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 from datetime import date
+from hashlib import sha256
 from types import SimpleNamespace
 from typing import Literal
 
@@ -311,12 +312,101 @@ def matriz(user: CurrentUser = Depends(_SUPER_ADMIN), db: Session = Depends(get_
                for p in personas])
 
 
+# Versiones explícitas: un cambio de contenido invalida las vistas previas anteriores.
+_TEMPLATES = {
+    "instructor": (1, "Instructor", {"training": "write"}, {"training.instructor": True}),
+    "comercial": (1, "Comercial", {"leads": "write", "clients": "read", "quotes": "read"}, {}),
+    "auditor-junior": (1, "Auditor junior", {"reviews": "read"}, {}),
+}
+
+
+class TemplateConfirmation(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    version: int
+    revision: str = Field(pattern=r"^[a-f0-9]{64}$")
+
+
+def _template_preview(db: Session, persona: User, template_id: str):
+    template = _TEMPLATES.get(template_id)
+    if template is None:
+        raise HTTPException(404, "Plantilla no encontrada")
+    version, _, modules, capabilities = template
+    current = _fila_de(db, persona)
+    if not persona.is_active:
+        raise HTTPException(422, "La persona debe estar activa")
+    if any(code in current.module_expirations for code in modules):
+        raise HTTPException(422, "Resuelve primero las fechas de fin de los módulos de esta plantilla")
+    if any(accesos.techo(current.role_code, code) == "none" or current.modules[code].source == "family"
+           for code in modules):
+        raise HTTPException(422, "La plantilla excede los accesos permitidos por el rol o la línea")
+    if any(current.role_code not in cap.POR_CODIGO[code].asignable_a for code in capabilities):
+        raise HTTPException(422, "La plantilla incluye un permiso que no corresponde a este rol")
+
+    changes = [
+        {"kind": "module", "code": code, "label": POR_CODIGO[code].label,
+         "before": current.modules[code].level, "after": level,
+         "previous_override": current.modules[code].override}
+        for code, level in modules.items() if current.modules[code].override != level
+    ] + [
+        {"kind": "capability", "code": code, "label": cap.POR_CODIGO[code].label,
+         "before": current.capabilities[code].granted, "after": granted,
+         "previous_override": current.capabilities[code].override}
+        for code, granted in capabilities.items() if current.capabilities[code].override != granted
+    ]
+    snapshot = current.model_dump(mode="json", exclude={"email", "full_name"})
+    revision = sha256(json.dumps([template_id, version, snapshot, modules, capabilities],
+                                 sort_keys=True).encode()).hexdigest()
+    return {"version": version, "revision": revision, "changes": changes}
+
+
+@router.get("/templates")
+def list_access_templates(user: CurrentUser = Depends(_SUPER_ADMIN)):
+    return [{"id": code, "version": version, "label": label}
+            for code, (version, label, _, _) in _TEMPLATES.items()]
+
+
+@router.get("/{user_id}/templates/{template_id}")
+def preview_access_template(
+    user_id: int, template_id: str, user: CurrentUser = Depends(_SUPER_ADMIN), db: Session = Depends(get_db)
+):
+    persona = _persona_ajustable(db, user_id, user.organization_id)
+    return _template_preview(db, persona, template_id)
+
+
+@router.put("/{user_id}/templates/{template_id}", response_model=PersonaMatriz)
+def apply_access_template(
+    user_id: int, template_id: str, confirmation: TemplateConfirmation,
+    user: CurrentUser = Depends(_SUPER_ADMIN), db: Session = Depends(get_db)
+):
+    persona = _persona_ajustable(db, user_id, user.organization_id)
+    # Mantiene estables las políticas de las líneas vigentes durante la confirmación.
+    line_ids = _lineas_de(db, [user_id]).get(user_id, set())
+    if line_ids:
+        db.scalars(select(BusinessLine.id).where(BusinessLine.id.in_(line_ids),
+                    BusinessLine.organization_id == user.organization_id).order_by(BusinessLine.id)
+                   .with_for_update()).all()
+    preview = _template_preview(db, persona, template_id)
+    if confirmation.version != preview["version"] or confirmation.revision != preview["revision"]:
+        raise HTTPException(409, "Los accesos cambiaron. Vuelve a previsualizar la plantilla")
+    _, _, modules, capabilities = _TEMPLATES[template_id]
+    return _save_person_access(db, user, persona, CambioPersonaIn(modules=modules, capabilities=capabilities),
+                               template={"id": template_id, "version": confirmation.version})
+
+
 @router.put("/{user_id}/levels", response_model=PersonaMatriz)
 def ajustar_persona(
     user_id: int, payload: CambioPersonaIn, user: CurrentUser = Depends(_SUPER_ADMIN), db: Session = Depends(get_db)
 ):
     """Fija el nivel de una persona en módulos y le da o quita permisos finos. `null` vuelve a lo de su rol y línea."""
     persona = _persona_ajustable(db, user_id, user.organization_id)
+    return _save_person_access(db, user, persona, payload)
+
+
+def _save_person_access(
+    db: Session, user: CurrentUser, persona: User, payload: CambioPersonaIn, template: dict | None = None,
+) -> PersonaMatriz:
+    user_id = persona.id
     rol = persona.role_code.value
     for code, lvl in payload.modules.items():
         if code not in POR_CODIGO:
@@ -369,7 +459,8 @@ def ajustar_persona(
             user.organization_id, "user.access_updated", "users", str(user_id), user.id,
             metadata_json=json.dumps({"modules": {"before": antes, "after": despues},
                                       "capabilities": {"before": p_antes, "after": p_despues},
-                                      "module_expirations": {"before": expirations_before, "after": expirations_after}},
+                                      "module_expirations": {"before": expirations_before, "after": expirations_after},
+                                      **({"template": template} if template else {})},
                                      sort_keys=True))
     return _fila_de(db, persona)
 

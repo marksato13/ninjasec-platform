@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from uuid import uuid4
 
 import pytest
@@ -308,3 +309,66 @@ def test_matriz_devuelve_la_fecha_y_permite_quitarla(http_client, e, monkeypatch
     change = _niveles(http_client, e, AD, module_expirations={"clients": None})
     assert change.json()["module_expirations"] == {}
     assert _escribe(http_client, e, AD) == 403
+
+
+@pytest.mark.parametrize("template,role,modules,capabilities", [
+    ("instructor", CO, {"training": "write"}, {"training.instructor": True}),
+    ("comercial", AD, {"leads": "write", "clients": "read", "quotes": "read"}, {}),
+    ("auditor-junior", AD, {"reviews": "read"}, {}),
+])
+def test_plantillas_previsualizan_y_se_aplican_una_vez(http_client, db, e, template, role, modules, capabilities):
+    url = f"{API}/module-access/{e.u[role]}/templates/{template}"
+    count = lambda: db.query(AuditLog).filter_by(action="user.access_updated", organization_id=e.org).count()
+    baseline = count()
+    response = http_client.get(url, headers=e.h[SA])
+    assert response.status_code == 200, response.text
+    preview = response.json()
+    assert {c["code"]: c["after"] for c in preview["changes"]} == modules | capabilities
+    assert count() == baseline
+    confirmation = {k: preview[k] for k in ("version", "revision")}
+    response = http_client.put(url, json=confirmation, headers=e.h[SA])
+    assert response.status_code == 200, response.text
+    for code, value in modules.items():
+        assert response.json()["modules"][code]["override"] == value
+    for code, value in capabilities.items():
+        assert response.json()["capabilities"][code]["override"] == value
+    assert count() == baseline + 1
+    event = db.query(AuditLog).filter_by(action="user.access_updated", organization_id=e.org).order_by(AuditLog.id.desc()).first()
+    assert json.loads(event.metadata_json)["template"] == {"id": template, "version": 1}
+    assert http_client.put(url, json=confirmation, headers=e.h[SA]).status_code == 409
+    updated = http_client.get(url, headers=e.h[SA]).json()
+    assert updated["changes"] == []
+    assert http_client.put(url, json={k: updated[k] for k in confirmation}, headers=e.h[SA]).status_code == 200
+    assert count() == baseline + 1
+
+
+def test_plantilla_no_sobrescribe_un_cambio_posterior(http_client, e):
+    url = f"{API}/module-access/{e.u[AD]}/templates/comercial"
+    preview = http_client.get(url, headers=e.h[SA]).json()
+    assert _niveles(http_client, e, AD, modules={"clients": "none"}).status_code == 200
+    response = http_client.put(url, json={k: preview[k] for k in ("version", "revision")}, headers=e.h[SA])
+    assert response.status_code == 409
+    effective = http_client.get(f"{API}/module-access/me", headers=e.h[AD]).json()
+    assert effective["modules"]["clients"] == "none"
+
+
+def test_plantilla_exige_superadmin_y_preserva_ajustes_fechados(http_client, e):
+    url = f"{API}/module-access/{e.u[AD]}/templates/comercial"
+    assert http_client.get(url, headers=e.h[AD]).status_code == 403
+    assert http_client.get(f"{API}/module-access/{e.u[CO]}/templates/comercial", headers=e.h[SA]).status_code == 422
+    assert _niveles(http_client, e, AD, modules={"clients": "none"},
+                    module_expirations={"clients": "2099-01-01"}).status_code == 200
+    assert http_client.get(url, headers=e.h[SA]).status_code == 422
+
+
+def test_plantilla_aisla_organizaciones_y_rechaza_sin_escrituras(http_client, db, e):
+    foreign = _escenario(db)
+    foreign_url = f"{API}/module-access/{foreign.u[AD]}/templates/instructor"
+    assert http_client.get(foreign_url, headers=e.h[SA]).status_code == 404
+    assert http_client.put(foreign_url, json={"version": 1, "revision": "0" * 64},
+                           headers=e.h[SA]).status_code == 404
+    url = f"{API}/module-access/{e.u[CO]}/templates/comercial"
+    assert http_client.put(url, json={"version": 1, "revision": "0" * 64},
+                           headers=e.h[SA]).status_code == 422
+    events = db.query(AuditLog).filter_by(action="user.access_updated", organization_id=e.org)
+    assert events.count() == 0
