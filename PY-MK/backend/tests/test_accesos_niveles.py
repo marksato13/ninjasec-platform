@@ -167,7 +167,7 @@ def test_matriz_solo_super_admin_y_de_su_organizacion(http_client, db, e):
     m = r.json()
     assert m["levels"] == ["none", "read", "write"]
     assert {u["user_id"] for u in m["users"]} == {e.u[AD], e.u[CO]}
-    assert {x["code"] for x in m["capabilities"]} == {"training.instructor"}
+    assert {x["code"] for x in m["capabilities"]} == {"training.instructor", "training.verify_certifications", "projects.view_budget", "reports.export"}
     assert all(x["group"] for x in m["modules"]) and len(m["lines"]) == 1
     assert http_client.get(f"{API}/module-access/matrix", headers=e.h[AD]).status_code == 403
     # Lo de otra organización no existe para él.
@@ -241,6 +241,34 @@ def test_una_sesion_sin_acceso_no_se_vuelve_anonima(http_client, e):
     _niveles(http_client, e, AD, modules={"leads": "none"})
     r = http_client.post(f"{API}/leads/", json={}, headers=e.h[AD])
     assert r.status_code == 403 and r.json()["detail"] == "No tienes acceso a este módulo"
+
+
+@pytest.mark.parametrize("format_name", ["pdf", "xlsx"])
+def test_retirar_y_restablecer_exportacion_consolidada(http_client, e, format_name):
+    url = f"{API}/reports/consolidated-{format_name}?client_id={e.c}"
+    assert http_client.get(url, headers=e.h[AD]).status_code == 200
+    result = _niveles(http_client, e, AD, capabilities={"reports.export": False})
+    assert result.status_code == 200, result.text
+    assert http_client.get(url, headers=e.h[AD]).status_code == 403
+    result = _niveles(http_client, e, AD, capabilities={"reports.export": None})
+    assert result.status_code == 200, result.text
+    assert http_client.get(url, headers=e.h[AD]).status_code == 200
+
+
+def test_admin_delegado_valida_solo_carnalitos_y_requiere_escritura(http_client, db, e):
+    from app.db.models.user_certification import UserCertification
+
+    cert = UserCertification(user_id=e.u[CO], name="Certificación de prueba")
+    own = UserCertification(user_id=e.u[AD], name="Certificación propia")
+    db.add_all([cert, own])
+    db.commit()
+    assert _niveles(http_client, e, AD, capabilities={"training.verify_certifications": True}).status_code == 200
+    url = f"{API}/user-certifications/{cert.id}/verify"
+    assert http_client.post(url, json={"status": "approved"}, headers=e.h[AD]).status_code == 200
+    assert http_client.post(f"{API}/user-certifications/{own.id}/verify",
+                            json={"status": "approved"}, headers=e.h[AD]).status_code == 403
+    assert _niveles(http_client, e, AD, modules={"training": "read"}).status_code == 200
+    assert http_client.post(url, json={"status": "approved"}, headers=e.h[AD]).status_code == 403
 
 
 def test_caducidad_devuelve_el_acceso_heredado_en_la_siguiente_peticion(http_client, e, monkeypatch):

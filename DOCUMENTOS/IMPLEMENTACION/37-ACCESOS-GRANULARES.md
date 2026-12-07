@@ -61,6 +61,14 @@ Pruebas locales con FastAPI 0.165.0 fijado: `PYTHONPATH="<deps-fastapi165>;." py
 | Integración con el backend | ⏭️ No se ejecutó | El endpoint de matriz está en desarrollo. |
 | Build, npm audit, Gitleaks, Semgrep y Trivy | ⏭️ No se ejecutaron | Las puertas locales del encargo fueron TypeScript, ESLint y una prueba con datos sintéticos. |
 
+### Avance de 37-P-07
+
+La capacidad `reports.export` controla PDF y XLSX consolidados. El valor por rol conserva las descargas del admin y el superadministrador puede deshabilitarlas por persona. La capacidad training.verify_certifications permite a un admin autorizado validar certificaciones de carnalitos de su organización con escritura en Formación. projects.view_budget controla el acceso a budget_label. El admin lo conserva por rol y la concesión a un carnalito solo opera en proyectos a los que ya tiene acceso.
+
+- Pasó en SQLite local: `21 passed, 6 warnings in 5.26s` (`test_accesos_niveles.py` y `test_regression_users_reports_permissions.py`).
+
+- Pasó backend: 64 passed, 8 warnings in 22.94s.
+
 ### Avance de 37-P-09
 
 El API de niveles admite `module_expirations` como objeto de código de módulo a fecha ISO o `null`. La fecha es inclusiva en hora de Lima (UTC−05:00). A partir de la medianoche siguiente vuelve a regir la política actual de rol y líneas. Omitir la fecha la conserva. Cambiarla se audita junto con el resto del ajuste. El editor de Accesos permite guardar y retirar la fecha de un ajuste personal de módulo. La caducidad de capacidades finas queda pendiente.
