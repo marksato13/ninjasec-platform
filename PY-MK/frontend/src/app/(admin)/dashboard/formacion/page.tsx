@@ -6,6 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import { getPendingApprovalsCount } from "@/lib/api";
 import { getStoredUser } from "@/lib/auth";
+import { useMiAcceso } from "@/lib/hooks/use-mi-acceso";
 import { QK } from "@/lib/query-keys";
 import { MatrizEquipo } from "@/components/formacion/matriz-equipo";
 import { MisCertificaciones } from "@/components/formacion/mis-certificaciones";
@@ -29,6 +30,8 @@ function Formacion() {
   const user = getStoredUser();
   const esAdmin = user?.role === "admin" || user?.role === "super_admin";
   const esSuper = user?.role === "super_admin";
+  const { tienePermiso, nivelDeRuta } = useMiAcceso();
+  const puedeValidarCertificaciones = tienePermiso("training.verify_certifications") && nivelDeRuta("/dashboard/formacion") === "write";
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -98,7 +101,7 @@ function Formacion() {
         {activa === "rutas" &&<RutasEstudio userId={user?.id} />}
         {activa === "nivel" && <MiNivel />}
         {activa === "niveles" && esAdmin && <NivelesEquipo puedeCorregir={esSuper} />}
-        {activa === "validar" && esAdmin && <Validar puedeValidar={esSuper} />}
+        {activa === "validar" && esAdmin && <Validar puedeValidar={esSuper} puedeValidarCertificaciones={puedeValidarCertificaciones} />}
         {activa === "equipo" && esAdmin && <MatrizEquipo />}
       </div>
     </section>

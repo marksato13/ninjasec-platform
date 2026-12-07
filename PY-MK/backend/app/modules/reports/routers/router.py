@@ -1,6 +1,7 @@
 import io
 from datetime import datetime
 
+from app.common.accesos import require_capacidad
 from app.common.alcance import limitar
 from app.core.time_utils import utcnow
 
@@ -49,9 +50,7 @@ def export_consolidated_xlsx(
     client_id: int,
     date_from: datetime | None = None,
     date_to: datetime | None = None,
-    current_user: CurrentUser = Depends(
-        require_roles(RoleCode.SUPER_ADMIN.value, RoleCode.ADMIN.value)
-    ),
+    current_user: CurrentUser = Depends(require_capacidad("reports.export")),
     db: Session = Depends(get_db),
 ) -> StreamingResponse:
     # Verificar que el cliente pertenece a la org del usuario
@@ -125,9 +124,7 @@ def export_consolidated_pdf(
     client_id: int,
     date_from: datetime | None = None,
     date_to: datetime | None = None,
-    current_user: CurrentUser = Depends(
-        require_roles(RoleCode.SUPER_ADMIN.value, RoleCode.ADMIN.value)
-    ),
+    current_user: CurrentUser = Depends(require_capacidad("reports.export")),
     db: Session = Depends(get_db),
 ) -> StreamingResponse:
     client = db.get(Client, client_id)
