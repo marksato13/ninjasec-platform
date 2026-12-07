@@ -111,7 +111,7 @@ POR_PERSONA = frozenset({
 ESPECIALES = frozenset({
     "clients", "client_systems", "client_services", "service_requests", "devices", "work_events", "audit_logs",
     "study_progress", "risk_threats", "risk_vulnerabilities", "project_links",
-    "work_order_projects",
+    "work_order_projects", "project_team_confirmations",
 })
 
 # Sin línea: solo para quien lo ve todo.
@@ -125,7 +125,7 @@ LIBRES = frozenset({
     "study_plans", "study_modules", "compliance_frameworks", "compliance_controls", "hardening_rules", "threats",
     "vulnerabilities", "netdoctor_issues", "catalog_devices", "catalog_device_links", "catalog_device_summaries",
     "cve_inventory_cache", "ip_reputation_cache", "solutions",
-    "workflow_template_versions", "workflow_template_steps",
+    "workflow_template_versions", "workflow_template_steps", "project_teams",
 })
 
 _T = Base.metadata.tables
@@ -197,6 +197,8 @@ class Limite:
         if tabla == "work_events":
             return or_(c("request_id").in_(self._ids("work_requests")), c("quote_id").in_(self._ids("quotes")),
                        c("work_order_id").in_(self._ids("work_orders")))
+        if tabla == "project_team_confirmations":
+            return and_(c("actor_id") == self.user_id, c("project_id").in_(self._ids("projects")))
         if tabla == "project_links":
             return and_(c("from_project_id").in_(self._ids("projects")), c("to_project_id").in_(self._ids("projects")))
         if tabla == "work_order_projects":

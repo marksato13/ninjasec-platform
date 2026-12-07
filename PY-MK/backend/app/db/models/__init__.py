@@ -38,6 +38,7 @@ from app.db.models.product import Product
 from app.db.models.project import Project
 from app.db.models.project_doc import ProjectDoc
 from app.db.models.project_member import ProjectMember
+from app.db.models.project_team import ProjectTeam, ProjectTeamConfirmation
 from app.db.models.project_recommendation import ProjectRecommendation
 from app.db.models.project_requirement import ProjectRequirement
 from app.db.models.project_task import ProjectTask
@@ -134,6 +135,8 @@ __all__ = [
     "Project",
     "ProjectDoc",
     "ProjectMember",
+    "ProjectTeam",
+    "ProjectTeamConfirmation",
     "ProjectRecommendation",
     "ProjectRequirement",
     "ProjectTask",

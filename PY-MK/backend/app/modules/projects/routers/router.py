@@ -282,7 +282,8 @@ def get_project(
         if project.organization_id != current_user.organization_id:
             raise HTTPException(status_code=404, detail="Project not found")
 
-    return ProjectRead.model_validate(project)
+    can_manage_team = current_user.role in (RoleCode.SUPER_ADMIN.value, RoleCode.ADMIN.value) and gestiona(db, project)
+    return ProjectRead.model_validate(project).model_copy(update={"can_manage_team": can_manage_team})
 
 
 @router.delete("/{project_id}")

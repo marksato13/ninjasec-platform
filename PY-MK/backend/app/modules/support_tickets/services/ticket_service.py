@@ -23,6 +23,7 @@ from app.db.models.security_review import ReviewFinding, SecurityReview
 from app.db.models.support_ticket import SupportTicket, SupportTicketEvent
 from app.db.repositories.base import Repository
 from app.modules.audit.services.audit_service import AuditService
+from app.modules.projects.services.members import lock_project
 from app.modules.support_tickets.schemas import (
     SupportTicketCreate,
     SupportTicketUpdate,
@@ -152,7 +153,7 @@ class TicketService:
             avg_resolution_hours=avg_hours,
         )
 
-    def get_or_404(self, ticket_id: int) -> SupportTicket:
+    def get_or_404(self, ticket_id: int, *, lock: bool = False) -> SupportTicket:
         stmt = (
             select(SupportTicket)
             .where(
@@ -161,6 +162,8 @@ class TicketService:
             )
             .options(selectinload(SupportTicket.events))
         )
+        if lock:
+            stmt = stmt.with_for_update(of=SupportTicket).execution_options(populate_existing=True)
         ticket = self.db.scalar(stmt)
         if not ticket:
             raise HTTPException(status_code=404, detail="Ticket not found")
@@ -364,8 +367,8 @@ class TicketService:
     # 35-P-03 · solicitudes de cambio: estimar → decide el cliente → tareas
     # ------------------------------------------------------------------
 
-    def _cambio_o_404(self, ticket_id: int) -> SupportTicket:
-        ticket = self.get_or_404(ticket_id)  # aplica organización y, si es cliente, su cliente
+    def _cambio_o_404(self, ticket_id: int, *, lock: bool = False) -> SupportTicket:
+        ticket = self.get_or_404(ticket_id, lock=lock)  # aplica organización y, si es cliente, su cliente
         if ticket.kind != "cambio":
             raise HTTPException(status_code=409, detail="Solo una solicitud de cambio se estima y se decide")
         return ticket
@@ -424,7 +427,7 @@ class TicketService:
         return ticket
 
     def convert(self, ticket_id: int, payload: TicketConvert) -> SupportTicket:
-        ticket = self._cambio_o_404(ticket_id)
+        ticket = self._cambio_o_404(ticket_id, lock=True)
         if ticket.client_decision != "approved":
             raise HTTPException(status_code=409, detail="El cliente aún no aprobó el cambio")
         if ticket.converted_project_id is not None:
@@ -440,8 +443,8 @@ class TicketService:
             raise HTTPException(status_code=404, detail="User not found")
 
         if payload.project_id is not None:
-            proyecto = self.db.get(Project, payload.project_id)
-            if proyecto is None or proyecto.organization_id != org or proyecto.client_id != ticket.client_id:
+            proyecto = lock_project(self.db, payload.project_id, org)
+            if proyecto is None or proyecto.client_id != ticket.client_id:
                 raise HTTPException(status_code=404, detail="Project not found")
             nuevo = False
         else:
@@ -469,8 +472,7 @@ class TicketService:
         self.db.add(SupportTicketEvent(ticket_id=ticket.id, event_type="change_converted",
                                        from_status=anterior, to_status=str(ticket.status),
                                        user_id=self.current_user.id, notes=f"proyecto {proyecto.id}"))
-        self.db.commit()
-        self.db.refresh(ticket)
+        self.db.flush()
         self._audit.record(
             org, "support_ticket.change_converted", "support_tickets", str(ticket.id), self.current_user.id,
             json.dumps({"project_id": proyecto.id, "new_project": nuevo, "task_id": tarea.id}),

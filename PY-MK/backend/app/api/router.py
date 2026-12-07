@@ -29,6 +29,7 @@ from app.modules.projects.routers.repositories import router as project_reposito
 from app.modules.projects.routers.plan import router as project_plan_router
 from app.modules.projects.routers.extras import router as project_extras_router
 from app.modules.projects.routers.tasks import router as project_tasks_router
+from app.modules.projects.routers.teams import router as project_teams_router
 from app.modules.security_reviews.routers.router import router as security_reviews_router
 from app.modules.skills.routers.router import router as skills_router
 from app.modules.recruitment.routers.router import router as recruitment_router
@@ -132,6 +133,7 @@ _registrar(project_repositories_router)
 _registrar(project_evidence_router)
 _registrar(project_plan_router)
 _registrar(project_extras_router)
+_registrar(project_teams_router)
 _registrar(project_tasks_router)
 _registrar(services_router)
 _registrar(leads_router)
