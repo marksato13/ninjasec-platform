@@ -117,6 +117,50 @@
 | ~~14-P-05~~ | ~~Entregables por revisar en el inicio~~ | ✅ El inicio muestra solo entregables activos y visibles para el cliente sin decisión, con enlace a Documentos. Conserva tickets, distingue errores de cada fuente de un estado vacío y no promete avisos automáticos. |
 | ~~14-P-06~~ | ~~Conservar documentos ante fallos auxiliares~~ | Implementado y validado localmente; pendiente de revisión y fusión. Fallos de proyectos o tipos conservan el listado y sus acciones, con aviso y solo filtros disponibles. Un fallo del listado o del usuario sigue mostrando error de carga. Con ambos catálogos la gestión existente conserva su funcionamiento. Ver evidencia debajo. |
 
+### 14-P-06 · Refresco de documentos (2026-12-07)
+
+Un fallo de red, HTTP 408, 429 o 5xx permite consultar la última lista cargada y reintentar. Una denegación en el listado, el usuario o los catálogos oculta los documentos y la vista previa. El dossier se deshabilita mientras alguna consulta tenga error.
+
+| Puerta | Resultado local |
+|---|---|
+| Regresiones del portal | ✅ Pasó. Salida completa de `node --test --test-reporter=spec tests/portal-documentos.mjs` debajo. |
+| TypeScript | ✅ Pasó. `tsc --noEmit --incremental false`, código 0 y salida vacía tras completar `npm ci`. El primer intento, mientras npm instalaba Next, falló con `error TS7016: Could not find a declaration file for module 'next'.` |
+| ESLint de la página y el arnés | ✅ Pasó. `eslint 'src/app/(portal)/portal/documents/page.tsx' tests/portal-documentos.mjs --max-warnings 0`, código 0 y salida vacía. |
+| Gitleaks sobre el código y las pruebas en staging | ✅ Pasó. Salida literal debajo. |
+| Build, lint global, npm audit, Semgrep y Trivy | ⏭️ No se ejecutaron localmente. La revisión local solicitó TypeScript, lint de archivos tocados y la suite del portal. |
+| Backend y navegador | ⏭️ No se ejecutaron. El cambio se verificó con renderizado aislado, consultas y estado simulados. |
+
+```text
+3:42PM INF 0 commits scanned.
+3:42PM INF scanned ~6966 bytes (6.97 KB) in 1.64s
+3:42PM INF no leaks found
+```
+
+```text
+✔ Conserva documentos con fallo de getProjects (331.7736ms)
+✔ Conserva documentos con fallo de getDocTypes (124.211ms)
+✔ Conserva documentos con fallo de getProjects y getDocTypes (99.8262ms)
+✔ El fallo principal getMe no se presenta como vacío (85.3746ms)
+✔ El fallo principal getProjectDocs no se presenta como vacío (60.8068ms)
+✔ Gestión habilitada con catálogos completos (64.3759ms)
+✔ Gestión bloqueada sin catálogo para colaborador (67.325ms)
+✔ Conserva la lista tras fallo de red y permite reintentar (87.6629ms)
+✔ Conserva la lista tras fallo de 503 y permite reintentar (55.5657ms)
+✔ Oculta lista, descarga y vista previa abierta tras 401 (77.3893ms)
+✔ Oculta lista, descarga y vista previa abierta tras 403 (43.8066ms)
+✔ Oculta lista, descarga y vista previa abierta tras sesión expirada (75.4166ms)
+✔ Oculta lista, descarga y vista previa abierta tras catálogo denegado (77.4043ms)
+✔ Oculta lista, descarga y vista previa abierta tras 404 (54.3522ms)
+ℹ tests 14
+ℹ suites 0
+ℹ pass 14
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2428.7123
+```
+
 ### Verificación de 14-P-06 (2026-12-05)
 
 Recuperado el diff pausado en la rama `fix/portal-documentos-carga-parcial`,

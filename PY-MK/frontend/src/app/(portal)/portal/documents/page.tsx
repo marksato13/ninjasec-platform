@@ -19,6 +19,7 @@ import {
   updateProjectDoc,
 } from "@/lib/api";
 import { notifyError, notifySuccess } from "@/lib/alerts";
+import { ApiError, esRechazoDeSesion, SessionExpiredError } from "@/lib/session-expired";
 import { QK } from "@/lib/query-keys";
 import { MarkdownSeguro } from "@/components/ui/markdown-seguro";
 import { Modal } from "@/components/ui/modal";
@@ -51,11 +52,16 @@ type PortalDocumentsData = {
   docsData: ProjectDocItem[];
 };
 
+function isTransient(error: unknown) {
+  return error instanceof TypeError || (error instanceof ApiError &&
+    (error.status === 408 || error.status === 429 || error.status >= 500));
+}
+
 export default function PortalDocumentsPage() {
   const [error, setError] = useState("");
   const [filterProjectId, setFilterProjectId] = useState("");
   const [filterDocTypeId, setFilterDocTypeId] = useState("");
-  const [previewDoc, setPreviewDoc] = useState<ProjectDocItem | null>(null);
+  const [previewId, setPreviewId] = useState<number | null>(null);
   const [preparingDossier, setPreparingDossier] = useState(false);
 
   const [editingDoc, setEditingDoc] = useState<ProjectDocItem | null>(null);
@@ -71,31 +77,43 @@ export default function PortalDocumentsPage() {
   const [editorOpen, setEditorOpen] = useState(false);
 
   const queryClient = useQueryClient();
-  const { data, isLoading, error: queryError } = useQuery<PortalDocumentsData>({
+  const { data, isLoading, isFetching, refetch, error: queryError } = useQuery<PortalDocumentsData>({
     queryKey: ["portal-documents"],
+    retry: false,
     queryFn: async () => {
-      const [me, docsData] = await Promise.all([getMe(), getProjectDocs()]);
-      return { me, docsData };
+      const [me, docs] = await Promise.allSettled([getMe(), getProjectDocs()]);
+      // Una denegación prevalece aunque la otra petición sufra un fallo de red.
+      if (docs.status === "rejected" && !isTransient(docs.reason)) throw docs.reason;
+      if (me.status === "rejected") throw me.reason;
+      if (docs.status === "rejected") throw docs.reason;
+      return { me: me.value, docsData: docs.value };
     },
   });
 
   const projectsQuery = useQuery<ProjectItem[]>({ queryKey: QK.projects(), queryFn: getProjects });
   const docTypesQuery = useQuery<DocTypeItem[]>({ queryKey: QK.docTypes(), queryFn: getDocTypes });
 
-  const loadError = queryError
-    ? queryError instanceof Error
-      ? queryError.message
+  const failures = [queryError, projectsQuery.error, docTypesQuery.error];
+  const denied = failures.find((error) => error instanceof SessionExpiredError || esRechazoDeSesion(error));
+  const documentError = denied || queryError;
+  const visibleData = !documentError || isTransient(documentError) ? data : undefined;
+  const dossierBlocked = failures.some(Boolean);
+  const loadError = documentError
+    ? documentError instanceof Error
+      ? documentError.message
       : "No se pudo cargar documentos"
     : "";
 
-  const role = data?.me.role ?? "client";
+  const role = visibleData?.me.role ?? "client";
   const projects = useMemo(() => projectsQuery.data ?? [], [projectsQuery.data]);
   const docTypes = useMemo(
     () => (docTypesQuery.data ?? []).filter((item) => item.is_active),
     [docTypesQuery.data],
   );
-  const canManageDocuments = role !== "client" && !!projectsQuery.data && !!docTypesQuery.data;
-  const docs = useMemo(() => data?.docsData ?? [], [data]);
+  const canManageDocuments = role !== "client" && !documentError && !!projectsQuery.data && !!docTypesQuery.data;
+  const docs = useMemo(() => visibleData?.docsData ?? [], [visibleData]);
+
+  const previewDoc = docs.find((doc) => doc.id === previewId);
 
   const filteredDocs = useMemo(() =>
     docs.filter((doc) => {
@@ -203,7 +221,7 @@ export default function PortalDocumentsPage() {
   }
 
   async function downloadDossier() {
-    if (preparingDossier || filteredDocs.length === 0) return;
+    if (dossierBlocked || preparingDossier || filteredDocs.length === 0) return;
     const visibleIds = new Set(filteredDocs.map((doc) => doc.id));
     setPreparingDossier(true);
     try {
@@ -232,7 +250,13 @@ export default function PortalDocumentsPage() {
         <h2>Documentos</h2>
       </div>
 
-      {error || loadError ? <p className="form-error" role="alert">{error || loadError}</p> : null}
+      {error && <p className="form-error" role="alert">{error}</p>}
+      {documentError && (
+        <div className="form-error" role="alert">
+          {loadError}{visibleData && " Se muestran los últimos documentos cargados."}
+          {!denied && <button type="button" className="button button-secondary" disabled={isFetching} onClick={() => void refetch()}>Reintentar</button>}
+        </div>
+      )}
 
       <article className="panel">
         <div className="panel-head">
@@ -252,7 +276,7 @@ export default function PortalDocumentsPage() {
                 className="button button-secondary"
                 type="button"
                 onClick={downloadDossier}
-                disabled={preparingDossier || !!loadError || filteredDocs.length === 0}
+                disabled={preparingDossier || dossierBlocked || filteredDocs.length === 0}
                 aria-busy={preparingDossier}
                 aria-describedby="dossier-scope"
               >
@@ -287,13 +311,13 @@ export default function PortalDocumentsPage() {
             </button>
           )}
           <span style={{ color: "var(--muted)", fontSize: "0.78rem", marginLeft: "auto" }}>
-            {data ? `${filteredDocs.length} documento${filteredDocs.length !== 1 ? "s" : ""}` : ""}
+            {visibleData ? `${filteredDocs.length} documento${filteredDocs.length !== 1 ? "s" : ""}` : ""}
           </span>
         </div>
 
         {isLoading ? (
           <div className="empty-state">Cargando documentos…</div>
-        ) : loadError ? null : filteredDocs.length === 0 ? (
+        ) : !visibleData ? null : filteredDocs.length === 0 ? (
           <div className="empty-state">{docs.length === 0 ? "Aún no hay documentos." : "Ningún documento con estos filtros."}</div>
         ) : (
           <div className="doc-grid">
@@ -334,7 +358,7 @@ export default function PortalDocumentsPage() {
                   <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: "auto", paddingTop: 4 }}>
                     {((doc.github_url && isPdf) || (!doc.github_url && doc.preview_md)) && (
                       <button className="button button-primary button-sm" type="button"
-                        onClick={() => setPreviewDoc(doc)} style={{ flex: 1, gap: 5 }}>
+                        onClick={() => setPreviewId(doc.id)} style={{ flex: 1, gap: 5 }}>
                         Ver documento
                       </button>
                     )}
@@ -365,7 +389,7 @@ export default function PortalDocumentsPage() {
       </article>
 
       {/* Preview modal — iframe for PDF, external link for others */}
-      <Modal isOpen={!!previewDoc} title={previewDoc?.title ?? "Vista previa"} onClose={() => setPreviewDoc(null)}>
+      <Modal isOpen={!!previewDoc} title={previewDoc?.title ?? "Vista previa"} onClose={() => setPreviewId(null)}>
         {previewDoc?.github_url ? (() => {
           const url = previewDoc.github_url;
           const isPdf = url.toLowerCase().includes(".pdf");
@@ -401,7 +425,7 @@ export default function PortalDocumentsPage() {
 
       {role !== "client" ? (
         <Modal
-          isOpen={editorOpen}
+          isOpen={editorOpen && canManageDocuments}
           title={editingDoc ? "Editar documento" : "Nuevo documento"}
           onClose={closeEditor}
         >
