@@ -71,3 +71,33 @@ interface MiAcceso { role: string; modules: Record<string, Nivel>; menus: Record
 Para que el frontend oculte lo que no se puede usar. El backend lo impide igualmente.
 
 Las rutas antiguas (`GET /module-access`, `PUT /module-access/{user_id}` con `blocked`) siguen funcionando: `blocked` equivale a `none`.
+
+## Plantillas de acceso 37-P-08
+
+La versión 1 define tres plantillas. Cada una propone cambios puntuales sobre los
+permisos efectivos de una persona. El rol y la familia de línea siguen
+determinando qué ajustes son elegibles. Un módulo incluido que ya tiene fecha de fin requiere resolverla antes de aplicar la plantilla. Cualquier clave que no figure en la
+plantilla queda intacta.
+
+| Plantilla | Personas elegibles | Ajustes de módulo | Capacidades |
+|---|---|---|---|
+| Instructor | Admin o colaborador | `training: write` | `training.instructor: true` |
+| Comercial | Admin | `leads: write`, `clients: read`, `quotes: read` | Ninguna |
+| Auditor junior | Admin o colaborador con acceso a la línea Sec | `reviews: read` | Ninguna |
+
+La vista previa presenta los cambios y sus niveles efectivos. La confirmación
+exige la misma versión de plantilla y revisión del destinatario. Si cambió el
+destinatario, responde 409 y solicita recalcular. Si hay un ajuste inválido,
+rechaza el conjunto. Aplica los cambios confirmados en una transacción y
+registra un único `user.access_updated` con actor, destinatario, versión y
+diferencias. Reaplicar sin diferencias no crea un evento de cambio.
+
+Pruebas de aceptación: vista previa y cancelación sin escrituras, rechazo
+atómico, conflicto tras un cambio concurrente, reaplicación idempotente,
+aislamiento por organización y respeto de los límites de rol y línea.
+
+Solo el superadministrador puede operar sobre personas activas de su propia
+organización. `GET /module-access/templates` lista las versiones disponibles.
+`GET /module-access/{user_id}/templates/{template_id}` devuelve los cambios,
+la versión y una revisión. El `PUT` de la misma ruta confirma con
+`{ version, revision }`.

@@ -80,3 +80,12 @@ El API de niveles admite `module_expirations` como objeto de código de módulo 
 - Pasó backend: 74 passed, 9 warnings in 108.05s.
 - Pasó Chromium con FastAPI local: PUT 200; la fecha persistió al recargar y quitarla conservó el ajuste read.
 - Pasó PostgreSQL 16 local desechable: upgrade hasta 20261221_03 (head), expires_on date:YES; downgrade: columnas expires_on=0; reaplicación a head exit 0.
+
+
+### Avance de 37-P-08
+
+Implementación local de Instructor, Comercial y Auditor junior. La confirmación valida la versión y la revisión, y registra un evento de auditoría por cambio. Pendiente de integración.
+
+- Pasó backend: `83 passed, 9 warnings in 130.16s`.
+- Pasó Chromium con FastAPI local: `PASS Instructor | vista previa 2 cambios | PUT 200 | persistencia al recargar`; `PASS Comercial | vista previa 2 cambios | PUT 200 | persistencia al recargar`; `PASS Auditor junior | vista previa 1 cambios | PUT 200 | persistencia al recargar`.
+- No se ejecutó en producción: publicación en pausa.
