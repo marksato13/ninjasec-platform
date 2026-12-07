@@ -60,3 +60,15 @@ Pruebas locales con FastAPI 0.165.0 fijado: `PYTHONPATH="<deps-fastapi165>;." py
 | Navegador con matriz sintética local | ✅ Pasó | `8 comprobaciones aprobadas`. Se observaron una alerta ante el fallo, los ajustes y restablecimientos enviados, cinco guardados seguidos de una recarga y los estados y motivos en la consulta de instructor. Se comprobó también el guard, la búsqueda, el orden en móvil y el foco de las pestañas. |
 | Integración con el backend | ⏭️ No se ejecutó | El endpoint de matriz está en desarrollo. |
 | Build, npm audit, Gitleaks, Semgrep y Trivy | ⏭️ No se ejecutaron | Las puertas locales del encargo fueron TypeScript, ESLint y una prueba con datos sintéticos. |
+
+### Avance de 37-P-09
+
+El API de niveles admite `module_expirations` como objeto de código de módulo a fecha ISO o `null`. La fecha es inclusiva en hora de Lima (UTC−05:00). A partir de la medianoche siguiente vuelve a regir la política actual de rol y líneas. Omitir la fecha la conserva. Cambiarla se audita junto con el resto del ajuste. El editor de Accesos permite guardar y retirar la fecha de un ajuste personal de módulo. La caducidad de capacidades finas queda pendiente.
+
+- Pasó en SQLite local: `21 passed, 7 warnings in 6.35s` (`test_accesos_niveles.py` y `test_regression_users_reports_permissions.py`).
+- Pasó la generación SQL PostgreSQL offline: `ALTER TABLE user_module_blocks ADD COLUMN expires_on DATE;`.
+- No se ejecutó la migración en PostgreSQL local: `failed to connect to the docker API at npipe:////./pipe/dockerDesktopLinuxEngine`.
+
+- Pasó backend: 74 passed, 9 warnings in 108.05s.
+- Pasó Chromium con FastAPI local: PUT 200; la fecha persistió al recargar y quitarla conservó el ajuste read.
+- Pasó PostgreSQL 16 local desechable: upgrade hasta 20261221_03 (head), expires_on date:YES; downgrade: columnas expires_on=0; reaplicación a head exit 0.

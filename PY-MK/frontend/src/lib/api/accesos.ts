@@ -48,6 +48,7 @@ export interface PersonaAcceso {
   is_active: boolean;
   line_ids: number[];
   modules: Record<string, NivelEfectivo>;
+  module_expirations?: Record<string, string>;
   capabilities: Record<string, CapacidadEfectiva>;
 }
 
@@ -61,6 +62,7 @@ export interface MatrizAccesos {
 
 export interface CambioAccesoPersona {
   modules?: Record<string, NivelAcceso | null>;
+  module_expirations?: Record<string, string | null>;
   capabilities?: Record<string, boolean | null>;
 }
 

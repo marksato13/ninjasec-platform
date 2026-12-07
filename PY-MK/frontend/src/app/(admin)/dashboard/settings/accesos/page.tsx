@@ -175,7 +175,7 @@ function PeopleView({ matrix, editor }: { matrix: MatrizAccesos; editor: Editor 
           ))}
         </ul>
       </aside>
-      {person ? <PersonAccess person={person} matrix={matrix} editor={editor} />
+      {person ? <PersonAccess key={person.user_id} person={person} matrix={matrix} editor={editor} />
         : <div className="state-panel">Selecciona una persona para gestionar sus accesos.</div>}
     </div>
   );
@@ -215,8 +215,20 @@ function PersonAccess({ person, matrix, editor }: { person: PersonaAcceso; matri
                   options={matrix.levels.map((value) => ({ value, label: LEVEL_LABEL[value], disabled: fixed || (!allowed && value !== "none") }))}
                   onChange={save} />
                 {access ? <div className="muted-small">Nivel efectivo: {LEVEL_LABEL[access.level]} <Source source={access.source} /></div> : null}
+                {!fixed && (access?.override != null || person.module_expirations?.[entry.code]) ? (
+                  <ExpirationEditor
+                    key={person.module_expirations?.[entry.code] ?? ""}
+                    label={formatDashboardModuleLabel(entry.code, entry.label)}
+                    current={person.module_expirations?.[entry.code] ?? ""}
+                    disabled={Boolean(editor.pending)}
+                    onSave={(date) => editor.save({
+                      kind: "person", id: person.user_id, code: entry.code,
+                      patch: { module_expirations: { [entry.code]: date || null } },
+                    })}
+                  />
+                ) : null}
                 <SaveStatus busy={busy} />
-                {!fixed && access?.override != null ? <ResetButton label={formatDashboardModuleLabel(entry.code, entry.label)} disabled={Boolean(editor.pending)} onClick={() => save(null)} /> : null}
+                {!fixed && (access?.override != null || person.module_expirations?.[entry.code]) ? <ResetButton label={formatDashboardModuleLabel(entry.code, entry.label)} disabled={Boolean(editor.pending)} onClick={() => save(null)} /> : null}
               </div>
             );
           })}
@@ -230,6 +242,27 @@ function PersonAccess({ person, matrix, editor }: { person: PersonaAcceso; matri
         ))}
       </section>
     </article>
+  );
+}
+
+function ExpirationEditor({ label, current, disabled, onSave }: {
+  label: string; current: string; disabled: boolean; onSave: (date: string) => void;
+}) {
+  const [date, setDate] = useState(current);
+  return (
+    <form className="grid gap-1" onSubmit={(event) => {
+      event.preventDefault();
+      onSave(date);
+    }}>
+      <label className="muted-small grid gap-1">
+        Fecha de fin · {label}
+        <input className={INPUT} type="date" value={date} disabled={disabled}
+          onChange={(event) => setDate(event.currentTarget.value)} />
+      </label>
+      <span className="muted-small">Incluye todo el día en hora de Lima. Si quitas la fecha, el ajuste vuelve a ser indefinido.</span>
+      <button type="submit" className="button button-secondary button-sm justify-self-start"
+        disabled={disabled || date === current}>Guardar fecha</button>
+    </form>
   );
 }
 
