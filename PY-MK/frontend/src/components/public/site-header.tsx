@@ -13,7 +13,6 @@ const links = [
   { href: "/nosotros", label: "Nosotros" },
   { href: "/servicios", label: "Servicios" },
   { href: "/proyectos", label: "Proyectos" },
-  { href: "/solucion", label: "Solución" },
   { href: "/contacto", label: "Contacto" },
   { href: "/colabora", label: "Colabora" },
   { href: "/login", label: "Ingresar" },
@@ -46,7 +45,7 @@ export function SiteHeader() {
   // Lo que depende de una capsula apagada devuelve 404: no se enlaza nunca, diga lo que diga
   // el servidor, y tampoco mientras no responde.
   const existe = (href: string) =>
-    (href !== "/solucion" || conApi) && (href !== "/colabora" || capsulaActiva("colabora"));
+    href !== "/colabora" || capsulaActiva("colabora");
   const enlaces = links.filter((l) => existe(l.href) && (!visibles || visibles.includes(l.href)));
 
   // El subtitulo promete reporting por API, y los conectores todavía son
