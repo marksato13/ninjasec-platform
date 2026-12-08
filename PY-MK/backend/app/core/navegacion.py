@@ -80,8 +80,6 @@ OPCIONES: tuple[Opcion, ...] = (
     _pub("/nosotros", "Nosotros"),
     _pub("/servicios", "Servicios"),
     _pub("/proyectos", "Proyectos"),
-    # Describe conectores por API: va con la capsula de telemetria.
-    Opcion("public", "/solucion", "Solución", "Sitio web", ("visitor",), capsula="telemetria"),
     _pub("/contacto", "Contacto"),
     # Con la capsula apagada no sale en el menu y la pagina responde 404.
     Opcion("public", "/colabora", "Colabora", "Sitio web", ("visitor",), capsula="colabora"),

@@ -71,11 +71,7 @@ export default function HomePage() {
               <Link className="button button-primary" href="/contacto">
                 {conApi ? "Agenda una demo" : "Agenda una reunión"}
               </Link>
-              {conApi ? (
-                <Link className="button button-secondary" href="/solucion">Ver solucion</Link>
-              ) : (
-                <Link className="button button-secondary" href="/proyectos">Ver proyectos</Link>
-              )}
+              <Link className="button button-secondary" href="/proyectos">Ver proyectos</Link>
             </div>
           </div>
 
