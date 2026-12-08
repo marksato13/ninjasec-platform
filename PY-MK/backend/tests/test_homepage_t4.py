@@ -44,7 +44,9 @@ def test_portada_roles_orden_retirada_y_medios(http_client, db, seed_data, monke
         assert http_client.put(f"{API}/manage", headers=scenario.h[role], json={"service_ids": [], "expected_service_ids": []}).status_code == 403
     assert http_client.get(f"{API}/manage").status_code == 401
     assert select_services(other.id).status_code == 404
-    assert select_services(private.id).status_code == 422
+    response = select_services(private.id)
+    assert response.status_code == 422
+    assert response.json()["detail"] == "Selecciona únicamente servicios activos y públicos"
     assert http_client.get(API).json() == []
     assert select_services(second.id, first.id).status_code == 200
     assert [item["slug"] for item in http_client.get(API).json()] == ["segundo", "primero"]
@@ -109,3 +111,14 @@ def test_portada_conserva_destacado_no_elegible_y_rechaza_edicion_obsoleta(http_
     assert [row["slug"] for row in http_client.get(API).json()] == ["dos", "uno", "tres"]
     assert put(ordered, [two, one, three]).status_code == 200
     assert put([two, one, three], ordered).status_code == 422
+
+
+def test_mensajes_de_portada_preservan_sus_caracteres():
+    from ast import Constant, parse, walk
+
+    router = Path(__file__).resolve().parents[1] / "app/modules/services/routers/homepage.py"
+    literals = [node.value for node in walk(parse(router.read_text(encoding="utf-8"))) if isinstance(node, Constant)]
+    assert literals.count("Organización no encontrada") == 1
+    assert literals.count("Selecciona únicamente servicios activos y públicos") == 1
+    assert literals.count("Variante no válida") == 2
+    assert literals.count("Retira primero la animación de este tema") == 1

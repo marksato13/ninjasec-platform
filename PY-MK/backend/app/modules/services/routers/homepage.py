@@ -57,7 +57,7 @@ def _org_services(org_id: int):
 
 def _lock_org(db: Session, org_id: int) -> None:
     if db.scalar(select(Organization.id).where(Organization.id == org_id).with_for_update()) is None:
-        raise HTTPException(404, "OrganizaciÃƒÂ³n no encontrada")
+        raise HTTPException(404, "Organización no encontrada")
 
 
 def _service(db: Session, org_id: int, service_id: int) -> Service:
@@ -132,7 +132,7 @@ def save_selection(payload: Selection, user: CurrentUser = Depends(super_admin),
         rows[key].homepage_position is None and (not rows[key].active or not rows[key].is_public)
         for key in positions
     ):
-        raise HTTPException(422, "Selecciona ÃƒÂºnicamente servicios activos y pÃƒÂºblicos")
+        raise HTTPException(422, "Selecciona únicamente servicios activos y públicos")
     changed = False
     for key, row in rows.items():
         if row.homepage_position != positions.get(key):
@@ -183,7 +183,7 @@ async def upload_media(
     user: CurrentUser = Depends(super_admin), db: Session = Depends(get_db),
 ):
     if slot not in slots:
-        raise HTTPException(422, "Variante no vÃƒÂ¡lida")
+        raise HTTPException(422, "Variante no válida")
     is_video = slot.endswith("-video")
     allowed = video_types if is_video else IMAGE_TYPES
     if file.content_type not in allowed or not _signature_matches(file.content_type, await file.read(16)):
@@ -224,12 +224,12 @@ def _cleanup(previous: dict[str, str] | None) -> None:
 @router.delete("/manage/{service_id}/media/{slot}", response_model=ManagedHighlight)
 def remove_media(service_id: int, slot: str, user: CurrentUser = Depends(super_admin), db: Session = Depends(get_db)):
     if slot not in slots:
-        raise HTTPException(422, "Variante no vÃƒÂ¡lida")
+        raise HTTPException(422, "Variante no válida")
     _lock_org(db, user.organization_id)
     row = _service(db, user.organization_id, service_id)
     media = dict(row.homepage_media or {})
     if slot.endswith("-image") and slot.replace("-image", "-video") in media:
-        raise HTTPException(422, "Retira primero la animaciÃƒÂ³n de este tema")
+        raise HTTPException(422, "Retira primero la animación de este tema")
     previous = media.pop(slot, None)
     if previous:
         row.homepage_media = media
