@@ -1,4 +1,4 @@
-from sqlalchemy import Boolean, ForeignKey, Index, String, UniqueConstraint
+from sqlalchemy import JSON, Boolean, ForeignKey, Index, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -36,6 +36,9 @@ class Service(Base):
     price_label: Mapped[str | None] = mapped_column(String(80), nullable=True)
     is_public: Mapped[bool] = mapped_column(Boolean, default=True)
     active: Mapped[bool] = mapped_column(Boolean, default=True)
+
+    homepage_position: Mapped[int | None] = mapped_column(nullable=True)
+    homepage_media: Mapped[dict | None] = mapped_column(JSON, nullable=True)
 
     organization = relationship("Organization", back_populates="services")
     area = relationship("Area", back_populates="services")

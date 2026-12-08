@@ -79,3 +79,24 @@
 | ~~11-P-03~~ | ~~`is_public` y `active` en el form de creación~~ | ✅ **Implementado**: 2 toggles en el modal de creación con etiquetas dinámicas (`Activo`/`Inactivo`, `Público en /servicios`/`Solo interno`). Defaults a `true/true`. El schema `ServiceCreate` acepta los flags |
 | ~~11-P-04~~ | ~~Ver solicitudes propias (cliente)~~ | ✅ **Implementado** en sesión anterior |
 | ~~11-P-05~~ | ~~Migración Alembic para `price_label`~~ | ✅ **Resuelto** (verificado 2026-08-06): `20260522_01_pending_schema_updates.py:39-40` |
+
+## 11-P-06 · Servicios destacados en portada
+
+Estado: implementación iniciada. Pendientes de verificar autorización, aislamiento de sitio, orden, retirada, elegibilidad, medios y auditoría.
+
+La organización del sitio se fija con HOMEPAGE_ORGANIZATION_ID en el backend. El valor por defecto deja vacía la selección pública. Los medios publicados se sirven con Cache-Control: no-store y se vuelven a autorizar en cada GET. La vista previa privada obtiene un Blob autenticado. Si el borrado físico falla después del commit auditado, la API conserva el resultado confirmado y registra una advertencia.
+
+| Puerta local | Resultado |
+|---|---|
+| Autorización, orden, retirada, elegibilidad y borrado fallido | Pasó: 1 passed, 1 warning in 17.79s con FastAPI 0.165.0. La primera ejecución con FastAPI 0.116.1 falló al cargar conftest: AssertionError: Status code 204 must not have a response body. |
+| PostgreSQL 16 desechable | Pasó: upgrade 20261221_03 a 20261221_04, downgrade a 20261221_03 y segundo upgrade. Salida final: 20261221_04 (head), MIGRATION_EXIT=0. El primer intento falló con ModuleNotFoundError: No module named app; el segundo fijó PYTHONPATH=/src. |
+| Frontend TypeScript y ESLint | Pasó: TSC_EXIT=0, ESLINT_EXIT=0; sin diagnósticos. |
+| Navegador con backend real | No se ejecutó en este bloque. El código de previsualización se revisó y la descarga autenticada se verificó en el cliente HTTP de pruebas. |
+| Build Next.js | Pasó: Compiled successfully in 53s; Generating static pages using 13 workers (65/65) in 7.1s; BUILD_EXIT=0. |
+| Diff y secretos | Pasó: DIFF_EXIT=0; no leaks found; GITLEAKS_EXIT=0. |
+| Repetición de QA en navegador con routers reales y SQLite sintético | Pasó tras añadir a la CSP media-src self y blob: WebM privado con readyState 4, error null y lista de violaciones vacía. Salida 0. La primera ejecución reprodujo MEDIA_ELEMENT_ERROR: Media load rejected by URL safety check con un GET autenticado 200. |
+| Selección no elegible y edición obsoleta | Pasó: 2 passed, 1 warning in 7.43s. Conserva el destacado oculto al ordenar y añadir; rechaza altas nuevas no elegibles y un guardado con selección anterior (409). |
+| Reproducción de tarjetas y regresión de gestión | Pasó: PLAYWRIGHT_EXIT=0. Inicia en vista, pausa fuera, termina una vez, conserva controles y no reinicia. Movimiento reducido usa el póster. ESLINT_EXIT=0; BUILD_EXIT=0 (65/65). |
+| CSP acotada y reproducción privada | Pasó: QA_INTERNAL=0 PLAYWRIGHT_EXIT=0 y QA_INTERNAL=1 PLAYWRIGHT_EXIT=0. En ambos: VIDEO privado [readyState, error, blob]: [4, null, true]; CSP nueva padre: []; CSP reproductor: []; URL revocada al retirar. La navegación interna registró previamente script-src/eval en el padre. Solo el documento estático del reproductor recibe media-src self y blob. Caddyfiles revisados en código: no definen una segunda CSP; QA sobre Next local, sin proxy. |
+| CSP efectiva y UTF-8 tras revisión | Pasó: QA_INTERNAL=0 PLAYWRIGHT_EXIT=0 y QA_INTERNAL=1 PLAYWRIGHT_EXIT=0; una sola cabecera en el reproductor, media-src exacta, padre sin media-src y sin cambios en las directivas de base. El iframe sandbox allow-same-origin reprodujo y revocó la URL. VIDEO privado [readyState, error, blob]: [4, null, true]; CSP previa padre: [] CSP nueva padre: [] CSP reproductor: []. ESLint y build pasaron, 65/65 páginas. |
+| Mensajes UTF-8 del router | Pasó: 3 passed, 1 warning in 5.73s. El test focalizado comprueba las cinco cadenas exactas y la respuesta HTTP de elegibilidad. |

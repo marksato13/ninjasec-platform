@@ -34,7 +34,13 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   async headers() {
     if (process.env.NODE_ENV !== "production") return [];
-    return [{ source: "/:path*", headers: [{ key: "Content-Security-Policy", value: CSP }] }];
+    return [
+      { source: "/:path((?!vista-previa-video-servicio\\.html/?$).*)", headers: [{ key: "Content-Security-Policy", value: CSP }] },
+      {
+        source: "/vista-previa-video-servicio.html",
+        headers: [{ key: "Content-Security-Policy", value: `${CSP}; media-src 'self' blob:` }],
+      },
+    ];
   },
   // Auditoria de modulos 2026-11-25: paginas retiradas o mudadas. Redirigen en el
   // servidor, antes del guardia del portal (que no deja montar la pagina al equipo).

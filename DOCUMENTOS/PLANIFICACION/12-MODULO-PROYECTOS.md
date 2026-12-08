@@ -105,3 +105,7 @@ Pipeline de proyectos activos y en planificación. Gestiona los proyectos de imp
 - Antes de confirmar, la vista distingue quién se puede agregar, quién ya está y quién no está disponible. Cada alta exige selección explícita y los permisos vigentes de gestión del proyecto y asignación de esa persona. El catálogo por sí solo no concede acceso a proyectos.
 - La confirmación revalida la vista en PostgreSQL. Si la vista cambió o hay duplicados históricos, devuelve un conflicto y no aplica el lote. Conserva los atributos de las membresías existentes. Repetir exactamente la misma solicitud devuelve el resultado previo.
 - Las altas por equipo, las individuales, la eliminación de membresías y la conversión a un proyecto existente coordinan las escrituras mediante el mismo bloqueo de proyecto. El catálogo guarda una selección reutilizable. Crearlo no altera ninguna membresía de proyecto.
+
+## 12-P-12 · Casos editoriales destacados (siguiente carril)
+
+Seleccionar exclusivamente casos editoriales con autorización documentada y slug canónico. No publicar proyectos internos, identificadores privados ni contenido por cambiar una bandera interna.
