@@ -26,8 +26,6 @@ export function SiteFooter() {
           <ul>
             <li><Link href="/servicios">Servicios</Link></li>
             <li><Link href="/proyectos">Proyectos</Link></li>
-            {/* La solucion describe conectores por API: va con la capsula. */}
-            {conApi && <li><Link href="/solucion">Solución</Link></li>}
             <li><Link href="/contacto">Contacto</Link></li>
             {capsulaActiva("colabora") && <li><Link href="/colabora">Colabora</Link></li>}
           </ul>
