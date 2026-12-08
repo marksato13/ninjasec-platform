@@ -106,6 +106,8 @@ Pipeline de proyectos activos y en planificación. Gestiona los proyectos de imp
 - La confirmación revalida la vista en PostgreSQL. Si la vista cambió o hay duplicados históricos, devuelve un conflicto y no aplica el lote. Conserva los atributos de las membresías existentes. Repetir exactamente la misma solicitud devuelve el resultado previo.
 - Las altas por equipo, las individuales, la eliminación de membresías y la conversión a un proyecto existente coordinan las escrituras mediante el mismo bloqueo de proyecto. El catálogo guarda una selección reutilizable. Crearlo no altera ninguna membresía de proyecto.
 
-## 12-P-12 · Casos editoriales destacados (siguiente carril)
+## 12-P-12 · Casos editoriales destacados
 
 Seleccionar exclusivamente casos editoriales con autorización documentada y slug canónico. No publicar proyectos internos, identificadores privados ni contenido por cambiar una bandera interna.
+
+La primera entrega resuelve los slugs contra el catálogo editorial público de /proyectos y mantiene una selección ordenada en código, separada de la elegibilidad del catálogo. Cada selección requiere una referencia a una decisión documentada, que no se muestra ni debe contener datos personales. Retirar la selección o deshabilitar el caso editorial lo excluye de portada. Las entradas en preparación quedan excluidas. El detalle conserva el ancla canónica y muestra el nivel de evidencia existente.
