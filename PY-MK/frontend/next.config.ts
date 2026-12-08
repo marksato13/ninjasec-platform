@@ -16,8 +16,6 @@ const CSP = [
   `script-src 'self' 'unsafe-inline' ${GOOGLE}`,
   `style-src 'self' 'unsafe-inline' ${GOOGLE}`,
   "img-src 'self' data: blob: https:",
-  // La vista previa autenticada usa un Blob local, también al navegar desde el dashboard.
-  "media-src 'self' blob:",
   "font-src 'self' data:",
   `connect-src 'self' ${GOOGLE}`,
   // El portal muestra en un iframe los PDF entregados al cliente, alojados fuera
@@ -36,7 +34,13 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   async headers() {
     if (process.env.NODE_ENV !== "production") return [];
-    return [{ source: "/:path*", headers: [{ key: "Content-Security-Policy", value: CSP }] }];
+    return [
+      { source: "/:path*", headers: [{ key: "Content-Security-Policy", value: CSP }] },
+      {
+        source: "/vista-previa-video-servicio.html",
+        headers: [{ key: "Content-Security-Policy", value: `${CSP}; media-src 'self' blob:` }],
+      },
+    ];
   },
   // Auditoria de modulos 2026-11-25: paginas retiradas o mudadas. Redirigen en el
   // servidor, antes del guardia del portal (que no deja montar la pagina al equipo).
@@ -58,7 +62,7 @@ const nextConfig: NextConfig = {
   },
   async rewrites() {
     return [
-      // Catch-all con trailing slash explícito (debe ir antes del genérico)
+      // Catch-all con trailing slash explÃ­cito (debe ir antes del genÃ©rico)
       {
         source: "/api/v1/:path*/",
         destination: `${BACKEND_URL}/api/v1/:path*/`,
