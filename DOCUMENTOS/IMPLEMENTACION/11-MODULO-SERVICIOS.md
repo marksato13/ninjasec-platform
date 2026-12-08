@@ -114,6 +114,25 @@ La organización del sitio se fija con HOMEPAGE_ORGANIZATION_ID en el backend. E
 | HTTP local | Pasó | `GET /solucion 404` · `GET / 200 telemetria=activa enlaces_a_solucion=0` · `GET /sitemap.xml 200 /, /servicios, /proyectos, /nosotros, /contacto` |
 | npm audit, umbral crítico | Pasó | `1 low severity vulnerability` (minimatch) |
 | Gitleaks sobre el índice | Pasó | `no leaks found` · `GITLEAKS_EXIT=0` |
-| pytest | No se ejecutó | El diff abarca el frontend público y su checklist. |
+| pytest · catálogo de navegación | Pasó | `23 passed, 6 warnings in 6.18s` |
+| pytest · suite completa | No se ejecutó | Se verificó el módulo de menús por rol, que cubre el cambio del catálogo. |
 | Semgrep | No se ejecutó | El ejecutable local no está instalado en PATH. |
 | Trivy | No se ejecutó | El ejecutable local no está instalado en PATH. |
+
+### Catálogo de visitantes con telemetría activa
+
+- [x] Eliminar la entrada de visitante de `/solucion`. La prueba consulta el menú público sin sesión con `capsulas_activas="telemetria"`, exige HTTP 200 y comprueba que la respuesta excluye la ruta.
+- Antes del retiro, la prueba falló con `E   AssertionError: assert '/solucion' not in ['/', '/nosotros', '/servicios', '/proyectos', '/solucion', '/contacto', ...]`.
+
+Comando ejecutado desde `PY-MK/backend` y salida final:
+
+```powershell
+$env:PYTHONPATH='.'
+& "$env:LOCALAPPDATA/ninjasec-pruebas/venv312/Scripts/python.exe" -m pytest -q --disable-warnings tests/test_menus_por_rol.py
+```
+
+```text
+tests\test_menus_por_rol.py .......................                      [100%]
+
+======================= 23 passed, 6 warnings in 6.18s ========================
+```
