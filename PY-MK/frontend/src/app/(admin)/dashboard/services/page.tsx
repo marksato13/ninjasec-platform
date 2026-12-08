@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { HomepageManager } from "@/components/dashboard/homepage-manager";
 import { FolderPlus, Inbox, Layers, Shield, ShieldCheck, Trash2, X, Zap } from "lucide-react";
 import { EmptyState } from "@/components/ui/empty-state";
 
@@ -175,6 +176,7 @@ export default function DashboardServicesPage() {
       });
       queryClient.setQueryData<ServiceItem[]>(QK.services(), (prev = []) => [...prev, created]);
       notifySuccess("Servicio creado");
+      void queryClient.invalidateQueries({ queryKey: QK.managedHighlights() });
       setCreateOpen(false);
       setCreateForm({ title: "", category: "", summary: "", description: "", price_label: "", is_public: true, active: true });
     } catch (err) {
@@ -191,6 +193,8 @@ export default function DashboardServicesPage() {
       await deleteService(service.id);
       queryClient.setQueryData<ServiceItem[]>(QK.services(), (prev = []) => prev.filter((s) => s.id !== service.id));
       notifySuccess("Servicio eliminado");
+      void queryClient.invalidateQueries({ queryKey: QK.managedHighlights() });
+      void queryClient.invalidateQueries({ queryKey: QK.highlights() });
     } catch (err) {
       notifyError("No se pudo eliminar", err instanceof Error ? err.message : undefined);
     }
@@ -247,6 +251,7 @@ export default function DashboardServicesPage() {
       </div>
 
       {/* ── CATALOG ── */}
+      {isSuperAdmin && <HomepageManager />}
       <article className="panel">
         <div className="panel-head">
           <div><p className="eyebrow">Catálogo</p><h3>Servicios disponibles</h3></div>

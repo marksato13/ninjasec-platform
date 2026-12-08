@@ -129,3 +129,7 @@ La confirmación agrupa el alta de todas las personas seleccionadas, su recibo y
 | Producción | No se ejecutó | La verificación usó únicamente un PostgreSQL local desechable. |
 
 La comprobación reproducible vive en `PY-MK/backend/scripts/verify_project_teams_postgres.py`. Ejecutarla desde el directorio del backend con `PYTHONPATH=.`, `APP_ENV=testing` y un PostgreSQL desechable vacío en `127.0.0.1:55433`, con la base `verify_12p11` y el usuario local `pilot`. El script verifica el destino y aplica Alembic antes de crear datos sintéticos.
+
+## 12-P-12 · Casos editoriales destacados
+
+Pendiente. La selección se hará sobre casos editoriales autorizados por slug.

@@ -81,3 +81,10 @@ Columnas: ID, Cliente, Servicio, Estado, Fecha
 - Solicitudes: `GET /api/v1/services/requests`
 - Nueva solicitud: `POST /api/v1/services/requests`
 - Actualizar estado: `PATCH /api/v1/services/requests/{id}`
+
+## 11-P-06 · Servicios destacados en portada
+
+- El Super Admin selecciona servicios existentes de su organización, los ordena, los retira y configura los medios por tema.
+- El sitio público usa una organización configurada en el servidor y publica solo la selección explícita con servicios activos y públicos. Sin configuración, la sección queda vacía.
+- Los medios se cargan en la aplicación, con tipos y tamaños limitados, y las animaciones requieren un póster. El login conserva su ruta.
+- Los cambios se auditan. El catálogo de servicios mantiene su comportamiento.

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ArrowRight, FilePieChart, Gauge, Plug, ShieldCheck } from "lucide-react";
 
 import { PublicPageShell } from "@/components/public/public-page-shell";
+import { HomepageHighlights } from "@/components/public/homepage-highlights";
 import { Mascot } from "@/components/ui/mascot";
 import { capsulaActiva } from "@/lib/capsulas";
 
@@ -99,7 +100,8 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Las dos areas activas, justo bajo la portada y en el mismo orden en movil y escritorio. */}
+      <HomepageHighlights />
+
       <section className="branch-cards landing-reveal landing-reveal--delay-1" aria-label="Áreas de Ninja Tech">
         <article className="panel branch-card branch-card--sec" id="ninja-sec">
           <div className="branch-card__head">

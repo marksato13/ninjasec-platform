@@ -79,3 +79,18 @@
 | ~~11-P-03~~ | ~~`is_public` y `active` en el form de creación~~ | ✅ **Implementado**: 2 toggles en el modal de creación con etiquetas dinámicas (`Activo`/`Inactivo`, `Público en /servicios`/`Solo interno`). Defaults a `true/true`. El schema `ServiceCreate` acepta los flags |
 | ~~11-P-04~~ | ~~Ver solicitudes propias (cliente)~~ | ✅ **Implementado** en sesión anterior |
 | ~~11-P-05~~ | ~~Migración Alembic para `price_label`~~ | ✅ **Resuelto** (verificado 2026-08-06): `20260522_01_pending_schema_updates.py:39-40` |
+
+## 11-P-06 · Servicios destacados en portada
+
+Estado: implementación iniciada. Pendientes de verificar autorización, aislamiento de sitio, orden, retirada, elegibilidad, medios y auditoría.
+
+La organización del sitio se fija con HOMEPAGE_ORGANIZATION_ID en el backend. El valor por defecto deja vacía la selección pública. Los medios publicados se sirven con Cache-Control: no-store y se vuelven a autorizar en cada GET. La vista previa privada obtiene un Blob autenticado. Si el borrado físico falla después del commit auditado, la API conserva el resultado confirmado y registra una advertencia.
+
+| Puerta local | Resultado |
+|---|---|
+| Autorización, orden, retirada, elegibilidad y borrado fallido | Pasó: 1 passed, 1 warning in 17.79s con FastAPI 0.165.0. La primera ejecución con FastAPI 0.116.1 falló al cargar conftest: AssertionError: Status code 204 must not have a response body. |
+| PostgreSQL 16 desechable | Pasó: upgrade 20261221_03 a 20261221_04, downgrade a 20261221_03 y segundo upgrade. Salida final: 20261221_04 (head), MIGRATION_EXIT=0. El primer intento falló con ModuleNotFoundError: No module named app; el segundo fijó PYTHONPATH=/src. |
+| Frontend TypeScript y ESLint | Pasó: TSC_EXIT=0, ESLINT_EXIT=0; sin diagnósticos. |
+| Navegador con backend real | No se ejecutó en este bloque. El código de previsualización se revisó y la descarga autenticada se verificó en el cliente HTTP de pruebas. |
+| Build Next.js | Pasó: Compiled successfully in 53s; Generating static pages using 13 workers (65/65) in 7.1s; BUILD_EXIT=0. |
+| Diff y secretos | Pasó: DIFF_EXIT=0; no leaks found; GITLEAKS_EXIT=0. |
