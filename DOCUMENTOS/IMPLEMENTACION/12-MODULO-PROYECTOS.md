@@ -132,4 +132,11 @@ La comprobación reproducible vive en `PY-MK/backend/scripts/verify_project_team
 
 ## 12-P-12 · Casos editoriales destacados
 
-Pendiente. La selección se hará sobre casos editoriales autorizados por slug.
+Implementado en rama para revisión. La portada usa exclusivamente la lista de slugs autorizados en `PY-MK/frontend/src/lib/editorial-highlights.ts`. Reutiliza `proyectosVisibles()` y proyecta slug, título, resumen y etiqueta de evidencia. La lista real queda vacía hasta contar con decisiones documentadas. El catálogo público y sus anclas siguen disponibles en /proyectos. La referencia de aprobación queda en el servidor. No se consulta la API de proyectos internos.
+
+| Comprobación | Estado | Evidencia |
+|---|---|---|
+| Contrato por slug con datos sintéticos | Pasó | `node --test tests/editorial-highlights.mjs`: `tests 2`, `pass 2`, `fail 0`. Node emitió `MODULE_TYPELESS_PACKAGE_JSON`. |
+| ESLint focalizado | Pasó | `ESLINT_EXIT=0`. El primer intento durante npm ci falló con `Cannot find module 'next/dist/compiled/babel-packages'`. |
+| Producción y CI remoto | No se ejecutó | Solo se verificó el worktree local antes de abrir el borrador. |
+| Build y HTML local | Pasó: BUILD_EXIT=0, 65/65 páginas. SMOKE_OK: portada sin bloque editorial; detalle público conserva ancla. El primer npm run build no encontró next mientras se instalaban dependencias; se ejecutó el binario local de Next. |
