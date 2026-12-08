@@ -9,7 +9,7 @@ Requisitos: [`PLANIFICACION/36`](../PLANIFICACION/36-MODULO-ORDENES-DE-TRABAJO.m
 | 36-P-00 | Validar el diseño | #119 | Mark | ✅ Cerrado el 2026-11-26 |
 | 36-P-01 | Modelos, migración `20261203_01`, `states.py` | #120 | Claude | ✅ En `develop` |
 | 36-P-02 | API con aislamiento por rol, organización y técnico; auditoría; menú | #121 | Claude | ✅ En `develop` (#202) |
-| 36-P-03 | Pruebas de la tabla de transiciones, con mutación | #122 | Obrero | Espera a #120 |
+| ~~36-P-03~~ | Pruebas de la tabla de transiciones, con mutación | [#122](https://github.com/marksato13/ninjasec-platform/issues/122) | Obrero | ✅ Integrado en [#167](https://github.com/marksato13/ninjasec-platform/pull/167) (`678b933`). Verificación en `develop` al pie. |
 | 36-P-04 | Panel del admin: órdenes | #123 | Claude | ✅ Integrado en #204 |
 | 36-P-05 | Solicitudes y editor de cotizaciones | #124 | Claude | ✅ Integrado en #204 |
 | 36-P-06 | «Mis órdenes» del técnico y portal del cliente | #125 | Claude | ✅ Integrado en #204 |
@@ -30,3 +30,13 @@ Requisitos: [`PLANIFICACION/36`](../PLANIFICACION/36-MODULO-ORDENES-DE-TRABAJO.m
 | `alembic downgrade -1` y `upgrade head` | ✅ 5 tablas → 0 → 5 |
 | `alembic check` | ✅ «No new upgrade operations detected»: modelo y migración cuadran |
 | Mutación de #122 (`return actor in allowed` → `return True`) | ✅ la línea existe una vez y el reemplazo cambia el archivo |
+
+## Verificación de 36-P-03 · 2026-12-08
+
+Sobre `develop` en `0b36810`, se ejecutó [la prueba de transiciones](../../PY-MK/backend/tests/test_work_order_states.py) con pytest y `--noconftest` para aislar la tabla de estados de las fixtures de base de datos.
+
+| Puerta | Estado | Salida |
+| --- | --- | --- |
+| Tabla de transiciones original | ✅ Pasó | `19 passed in 0.53s` |
+| Detección de la mutación en una copia temporal de `states.py` (se sustituyó `return actor in allowed` por `return True`) | ✅ Pasó | `FAILED test_work_order_states.py::test_solo_el_tecnico_asignado_inicia[admin-False]` · `AssertionError: assert True is False` · `1 failed, 1 passed in 0.23s` |
+| Suite backend completa | ⏭️ No se ejecutó localmente | La corrección solo afecta al checklist. El resultado histórico de integración figura en los [controles del PR #167](https://github.com/marksato13/ninjasec-platform/pull/167/checks). |
