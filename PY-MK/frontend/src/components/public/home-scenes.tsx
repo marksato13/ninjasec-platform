@@ -1,0 +1,234 @@
+"use client";
+
+import Image from "next/image";
+import Link from "next/link";
+import { Menu, Moon, Pause, Play, Sun } from "lucide-react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+
+import { applyTheme, readStoredTheme } from "@/components/theme/themes";
+
+import { usePublicNavigation } from "./use-public-navigation";
+
+const mediaRoot = "/brand/portada";
+const motionQuery = "(prefers-reduced-motion: reduce)";
+
+function subscribe(listener: () => void) {
+  const motion = matchMedia(motionQuery);
+  const observer = new MutationObserver(listener);
+  observer.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ["data-theme"],
+  });
+  motion.addEventListener("change", listener);
+  return () => {
+    observer.disconnect();
+    motion.removeEventListener("change", listener);
+  };
+}
+
+function preferences() {
+  const theme =
+    document.documentElement.dataset.theme ??
+    readStoredTheme() ??
+    (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+  return (
+    (theme === "light" ? "claro" : "oscuro") +
+    (matchMedia(motionQuery).matches ? "-static" : "")
+  );
+}
+const serverSnapshot = () => "";
+
+export function HomeHeader() {
+  const prefs = useSyncExternalStore(subscribe, preferences, serverSnapshot);
+  const { available, visiblePaths } = usePublicNavigation();
+  const links = visiblePaths ? [...new Set(visiblePaths)].flatMap(path => available.filter(link => link.href === path)) : available;
+  const showLogin = links.some(link => link.href === "/login");
+  const showContact = links.some(link => link.href === "/contacto");
+  const light = prefs.startsWith("claro");
+  const [open, setOpen] = useState(false);
+  const menuButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    function close(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setOpen(false);
+        menuButton.current?.focus();
+      }
+    }
+    document.addEventListener("keydown", close);
+    return () => document.removeEventListener("keydown", close);
+  }, [open]);
+
+  return (
+    <header className={open ? "cabecera abierta" : "cabecera"}>
+      <div className="envoltura">
+        <a
+          href="#inicio"
+          className="logo"
+          aria-label="Ninja Tech, ir al inicio"
+        >
+          {prefs && (
+            <Image
+              unoptimized
+              src={
+                mediaRoot + (light ? "/logo-claro.webp" : "/logo-oscuro.webp")
+              }
+              width={light ? 296 : 409}
+              height={80}
+              alt="Ninja Tech"
+            />
+          )}
+        </a>
+        <nav
+          className="nav"
+          id="home-navigation"
+          aria-label="Principal"
+          onClick={() => setOpen(false)}
+        >
+          {links.filter(link => link.href !== "/login").map(link =>
+            <Link key={link.href} href={link.href}>{link.label}</Link>
+          )}
+        </nav>
+        <div className="acciones">
+          <button
+            className="control"
+            type="button"
+            aria-label="Tema oscuro"
+            aria-pressed={!light}
+            onClick={() => applyTheme(light ? "dark" : "light", true)}
+          >
+            {light ? <Moon /> : <Sun />}
+          </button>
+          {showLogin && <Link className="control" href="/login">
+            Ingresar
+          </Link>}
+          {showContact && <Link className="boton boton-principal" href="/contacto">
+            Agenda una reunión
+          </Link>}
+          <button
+            ref={menuButton}
+            className="control menu-boton"
+            type="button"
+            aria-controls="home-navigation"
+            aria-expanded={open}
+            aria-label={open ? "Cerrar menú" : "Abrir menú"}
+            onClick={() => setOpen(!open)}
+          >
+            <Menu />
+          </button>
+        </div>
+      </div>
+    </header>
+  );
+}
+
+type SceneName =
+  | "portada"
+  | "ciberseguridad"
+  | "infraestructura"
+  | "desarrollo";
+
+function ScenePlayer({
+  base,
+  visible,
+  loop,
+  name,
+}: {
+  base: string;
+  visible: boolean;
+  loop: boolean;
+  name: string;
+}) {
+  const video = useRef<HTMLVideoElement>(null);
+  const [format, setFormat] = useState<"webm" | "mp4" | null>("webm");
+  const [paused, setPaused] = useState(false);
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const player = video.current;
+    if (!player) return;
+    if (visible && !paused && !player.ended) {
+      void player.play().catch((error: DOMException) => {
+        if (error.name === "NotAllowedError") setPaused(true);
+      });
+    } else player.pause();
+  }, [visible, paused, format]);
+
+  if (!format) return null;
+  return (
+    <>
+      <video
+        key={format}
+        ref={video}
+        src={base + "." + format}
+        poster={base + ".webp"}
+        muted
+        playsInline
+        loop={loop}
+        preload="none"
+        aria-hidden="true"
+        onLoadedData={() => setReady(true)}
+        onEnded={() => setReady(false)}
+        onError={() => {
+          setReady(false);
+          setFormat(format === "webm" ? "mp4" : null);
+        }}
+      />
+      {ready && (
+        <button
+          aria-pressed={paused}
+          className="control pausa"
+          type="button"
+          aria-label={
+            (paused ? "Reanudar" : "Pausar") + " animación de " + name
+          }
+          onClick={() => setPaused(!paused)}
+        >
+          {paused ? <Play /> : <Pause />}
+        </button>
+      )}
+    </>
+  );
+}
+
+export function HomeScene({ name }: { name: SceneName }) {
+  const prefs = useSyncExternalStore(subscribe, preferences, serverSnapshot);
+  const ref = useRef<HTMLElement>(null);
+  const [visible, setVisible] = useState(false);
+  const [entered, setEntered] = useState(false);
+  useEffect(() => {
+    if (!ref.current) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        setVisible(entry.isIntersecting);
+        if (entry.isIntersecting) setEntered(true);
+      },
+      { threshold: 0.1 },
+    );
+    observer.observe(ref.current);
+    return () => observer.disconnect();
+  }, []);
+  const base = mediaRoot + "/" + name + "-" + prefs.split("-")[0];
+  return (
+    <figure className="escena" data-escena={name} ref={ref}>
+      {prefs && (entered || name === "portada") && (
+        <Image
+          unoptimized
+          src={base + ".webp"}
+          alt=""
+          width={640}
+          height={480}
+          loading={name === "portada" ? "eager" : "lazy"}
+        />
+      )}
+      {prefs && !prefs.endsWith("-static") && entered && (
+        <ScenePlayer
+          key={base}
+          base={base}
+          visible={visible}
+          loop={name === "portada"}
+          name={name}
+        />
+      )}
+    </figure>
+  );
+}
