@@ -35,7 +35,7 @@ const nextConfig: NextConfig = {
   async headers() {
     if (process.env.NODE_ENV !== "production") return [];
     return [
-      { source: "/:path*", headers: [{ key: "Content-Security-Policy", value: CSP }] },
+      { source: "/:path((?!vista-previa-video-servicio\\.html/?$).*)", headers: [{ key: "Content-Security-Policy", value: CSP }] },
       {
         source: "/vista-previa-video-servicio.html",
         headers: [{ key: "Content-Security-Policy", value: `${CSP}; media-src 'self' blob:` }],
@@ -62,7 +62,7 @@ const nextConfig: NextConfig = {
   },
   async rewrites() {
     return [
-      // Catch-all con trailing slash explÃ­cito (debe ir antes del genÃ©rico)
+      // Catch-all con trailing slash explícito (debe ir antes del genérico)
       {
         source: "/api/v1/:path*/",
         destination: `${BACKEND_URL}/api/v1/:path*/`,

@@ -25,7 +25,7 @@ function PrivatePreview({ id, slot }: { id: number; slot: Slot }) {
     };
   }, [id, slot]);
   if (error) return <p role="alert">No se pudo cargar la vista previa.</p>;
-  if (!url) return <p role="status">Cargando vista previaâ€¦</p>;
+  if (!url) return <p role="status">Cargando vista previa…</p>;
   return slot.endsWith("-video")
     ? <iframe key={url} src="/vista-previa-video-servicio.html" title="Vista previa de la animación"
         sandbox="allow-same-origin" style={{ width: "100%", height: 200, border: 0 }}
@@ -33,7 +33,7 @@ function PrivatePreview({ id, slot }: { id: number; slot: Slot }) {
           const video = event.currentTarget.contentDocument?.querySelector("video");
           if (video) video.src = url;
         }} />
-    : <Image src={url} alt="Vista previa del pÃ³ster" unoptimized width={240} height={160} style={{ objectFit: "contain", maxWidth: "100%" }} />;
+    : <Image src={url} alt="Vista previa del póster" unoptimized width={240} height={160} style={{ objectFit: "contain", maxWidth: "100%" }} />;
 }
 
 function MediaEditor({ item }: { item: ManagedHighlight }) {
@@ -54,17 +54,17 @@ function MediaEditor({ item }: { item: ManagedHighlight }) {
       {(["image", "video"] as const).map(kind => {
         const video = kind === "video";
         const slot: Slot = `${theme}-${kind}`;
-        const label = video ? "AnimaciÃ³n" : "PÃ³ster";
+        const label = video ? "Animación" : "Póster";
         const limit = video ? 12 : 4;
         return <div key={kind} className="page-stack">
-          <label>{label} Â· {video ? "MP4 o WebM" : "PNG, JPEG o WebP"} Â· hasta {limit} MB
+          <label>{label} · {video ? "MP4 o WebM" : "PNG, JPEG o WebP"} · hasta {limit} MB
             <input type="file" accept={video ? "video/mp4,video/webm" : "image/jpeg,image/png,image/webp"}
               disabled={video && !item.media[`${theme}-image`]} onChange={event => {
                 const file = event.target.files?.[0];
                 event.target.value = "";
                 if (!file) return;
                 if (file.size > limit * 1024 * 1024) {
-                  notifyError("El archivo supera el lÃ­mite", `El mÃ¡ximo es de ${limit} MB.`);
+                  notifyError("El archivo supera el límite", `El máximo es de ${limit} MB.`);
                   return;
                 }
                 mutation.mutate({ slot, file });
@@ -75,7 +75,7 @@ function MediaEditor({ item }: { item: ManagedHighlight }) {
               {preview === slot ? "Cerrar vista previa" : "Vista previa"}
             </button>
             <button type="button" className="button button-ghost" disabled={!video && !!item.media[`${theme}-video`]} onClick={async () => {
-              if (await confirmDelete({ title: `Â¿Retirar el medio de ${item.title}?`, text: `${label} del tema ${theme === "light" ? "claro" : "oscuro"}.` })) mutation.mutate({ slot });
+              if (await confirmDelete({ title: `¿Retirar el medio de ${item.title}?`, text: `${label} del tema ${theme === "light" ? "claro" : "oscuro"}.` })) mutation.mutate({ slot });
             }}>Retirar medio</button>
           </div>}
           {preview === slot && item.media[slot] && <PrivatePreview key={slot} id={item.id} slot={slot} />}
@@ -116,18 +116,18 @@ export function HomepageManager() {
   }
   return <section className="panel page-stack" aria-labelledby="homepage-manager">
     <h3 id="homepage-manager">Portada</h3>
-    {isPending ? <p role="status">Cargando selecciÃ³nâ€¦</p> : isError ? <p role="alert">No se pudo cargar la portada. <button onClick={() => void refetch()}>Reintentar</button></p> : <>
-      <label>AÃ±adir servicio a la portada
+    {isPending ? <p role="status">Cargando selección…</p> : isError ? <p role="alert">No se pudo cargar la portada. <button onClick={() => void refetch()}>Reintentar</button></p> : <>
+      <label>Añadir servicio a la portada
         <select value="" disabled={selection.isPending || !available.length || ids.length >= 50}
           onChange={event => save([...ids, Number(event.target.value)])}>
-          <option value="">Seleccionar servicio pÃºblico y activo</option>
+          <option value="">Seleccionar servicio público y activo</option>
           {available.map(row => <option key={row.id} value={row.id}>{row.title}</option>)}
         </select>
       </label>
-      {selected.length === 0 && <p>AÃºn no hay servicios seleccionados.</p>}
+      {selected.length === 0 && <p>Aún no hay servicios seleccionados.</p>}
       <ol className="page-stack">
         {selected.map(row => <li key={row.id}>
-          <strong>{row.title}</strong> {(!row.active || !row.is_public) && "Â· Fuera de publicaciÃ³n"}
+          <strong>{row.title}</strong> {(!row.active || !row.is_public) && "· Fuera de publicación"}
           <div className="hero-actions">
             <button className="button button-secondary" disabled={selection.isPending || eligibleIds.indexOf(row.id) <= 0} onClick={() => move(row.id, -1)}>Subir</button>
             <button className="button button-secondary" disabled={selection.isPending || !eligibleIds.includes(row.id) || eligibleIds.at(-1) === row.id} onClick={() => move(row.id, 1)}>Bajar</button>
