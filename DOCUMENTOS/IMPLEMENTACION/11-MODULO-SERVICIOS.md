@@ -95,3 +95,5 @@ La organización del sitio se fija con HOMEPAGE_ORGANIZATION_ID en el backend. E
 | Build Next.js | Pasó: Compiled successfully in 53s; Generating static pages using 13 workers (65/65) in 7.1s; BUILD_EXIT=0. |
 | Diff y secretos | Pasó: DIFF_EXIT=0; no leaks found; GITLEAKS_EXIT=0. |
 | Repetición de QA en navegador con routers reales y SQLite sintético | Pasó tras añadir a la CSP media-src self y blob: WebM privado con readyState 4, error null y lista de violaciones vacía. Salida 0. La primera ejecución reprodujo MEDIA_ELEMENT_ERROR: Media load rejected by URL safety check con un GET autenticado 200. |
+| Selección no elegible y edición obsoleta | Pasó: 2 passed, 1 warning in 7.43s. Conserva el destacado oculto al ordenar y añadir; rechaza altas nuevas no elegibles y un guardado con selección anterior (409). |
+| Reproducción de tarjetas y regresión de gestión | Pasó: PLAYWRIGHT_EXIT=0. Inicia en vista, pausa fuera, termina una vez, conserva controles y no reinicia. Movimiento reducido usa el póster. ESLINT_EXIT=0; BUILD_EXIT=0 (65/65). |

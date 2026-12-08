@@ -33,10 +33,15 @@ def test_portada_roles_orden_retirada_y_medios(http_client, db, seed_data, monke
     db.commit()
 
     def select_services(*ids):
-        return http_client.put(f"{API}/manage", headers=session, json={"service_ids": ids})
+        rows = http_client.get(f"{API}/manage", headers=session).json()
+        selected = sorted((row for row in rows if row["position"] is not None), key=lambda row: row["position"])
+        return http_client.put(
+            f"{API}/manage", headers=session,
+            json={"service_ids": ids, "expected_service_ids": [row["id"] for row in selected]},
+        )
 
     for role in (RoleCode.ADMIN, RoleCode.COLLABORATOR, RoleCode.CLIENT):
-        assert http_client.put(f"{API}/manage", headers=scenario.h[role], json={"service_ids": []}).status_code == 403
+        assert http_client.put(f"{API}/manage", headers=scenario.h[role], json={"service_ids": [], "expected_service_ids": []}).status_code == 403
     assert http_client.get(f"{API}/manage").status_code == 401
     assert select_services(other.id).status_code == 404
     assert select_services(private.id).status_code == 422
@@ -73,3 +78,34 @@ def test_portada_roles_orden_retirada_y_medios(http_client, db, seed_data, monke
     actions = db.scalars(select(AuditLog.action).where(AuditLog.organization_id == org_id)).all()
     assert actions.count("service.homepage.selection_updated") == 3
     assert actions.count("service.homepage.media_removed") == 1
+
+
+def test_portada_conserva_destacado_no_elegible_y_rechaza_edicion_obsoleta(http_client, db, seed_data, monkeypatch):
+    scenario = _escenario(db)
+    session = scenario.h[RoleCode.SUPER_ADMIN]
+    monkeypatch.setattr(settings, "homepage_organization_id", scenario.org)
+    rows = [
+        Service(organization_id=scenario.org, slug=slug, title=slug, homepage_position=position, is_public=public)
+        for slug, position, public in (("uno", 0, True), ("oculto", 1, False), ("dos", 2, True),
+                                       ("tres", None, True), ("privado", None, False))
+    ]
+    db.add_all(rows)
+    db.commit()
+    one, hidden, two, three, private = [row.id for row in rows]
+
+    def put(expected, selection):
+        return http_client.put(
+            f"{API}/manage", headers=session,
+            json={"service_ids": selection, "expected_service_ids": expected},
+        )
+
+    initial = [one, hidden, two]
+    ordered = [two, hidden, one, three]
+    result = put(initial, ordered)
+    assert result.status_code == 200
+    assert next(row for row in result.json() if row["id"] == hidden)["position"] == 1
+    assert put(initial, [one]).status_code == 409
+    assert put(ordered, [*ordered, private]).status_code == 422
+    assert [row["slug"] for row in http_client.get(API).json()] == ["dos", "uno", "tres"]
+    assert put(ordered, [two, one, three]).status_code == 200
+    assert put([two, one, three], ordered).status_code == 422

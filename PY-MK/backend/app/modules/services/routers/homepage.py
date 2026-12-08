@@ -26,6 +26,7 @@ headers = {"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"}
 class Selection(BaseModel):
     model_config = ConfigDict(extra="forbid")
     service_ids: list[int] = Field(max_length=50)
+    expected_service_ids: list[int] = Field(max_length=50)
 
 
 class PublicHighlight(BaseModel):
@@ -119,9 +120,18 @@ def save_selection(payload: Selection, user: CurrentUser = Depends(super_admin),
         raise HTTPException(422, "Un servicio solo puede seleccionarse una vez")
     _lock_org(db, user.organization_id)
     rows = {row.id: row for row in db.scalars(_org_services(user.organization_id))}
+    current = sorted(
+        (row for row in rows.values() if row.homepage_position is not None),
+        key=lambda row: (row.homepage_position, row.id),
+    )
+    if payload.expected_service_ids != [row.id for row in current]:
+        raise HTTPException(409, "La selección cambió. Revisa el orden actualizado antes de volver a guardar")
     if positions.keys() - rows.keys():
         raise HTTPException(404, "Servicio no encontrado")
-    if any(not rows[key].active or not rows[key].is_public for key in positions):
+    if any(
+        rows[key].homepage_position is None and (not rows[key].active or not rows[key].is_public)
+        for key in positions
+    ):
         raise HTTPException(422, "Selecciona ÃƒÂºnicamente servicios activos y pÃƒÂºblicos")
     changed = False
     for key, row in rows.items():

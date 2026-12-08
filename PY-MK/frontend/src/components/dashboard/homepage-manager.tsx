@@ -98,20 +98,23 @@ export function HomepageManager() {
   });
   const selected = data.filter(row => row.position !== null).sort((a, b) => a.position! - b.position!);
   const available = data.filter(row => row.position === null && row.active && row.is_public);
-  const ids = selected.filter(row => row.active && row.is_public).map(row => row.id);
+  const ids = selected.map(row => row.id);
+  const eligibleIds = selected.filter(row => row.active && row.is_public).map(row => row.id);
+  const save = (next: number[]) => selection.mutate({ ids: next, expected: ids });
   const current = data.find(row => row.id === editing);
   function move(id: number, delta: number) {
     const ordered = [...ids];
     const index = ordered.indexOf(id);
-    [ordered[index], ordered[index + delta]] = [ordered[index + delta], ordered[index]];
-    selection.mutate(ordered);
+    const neighbor = ordered.indexOf(eligibleIds[eligibleIds.indexOf(id) + delta]);
+    [ordered[index], ordered[neighbor]] = [ordered[neighbor], ordered[index]];
+    save(ordered);
   }
   return <section className="panel page-stack" aria-labelledby="homepage-manager">
     <h3 id="homepage-manager">Portada</h3>
     {isPending ? <p role="status">Cargando selección…</p> : isError ? <p role="alert">No se pudo cargar la portada. <button onClick={() => void refetch()}>Reintentar</button></p> : <>
       <label>Añadir servicio a la portada
         <select value="" disabled={selection.isPending || !available.length || ids.length >= 50}
-          onChange={event => selection.mutate([...ids, Number(event.target.value)])}>
+          onChange={event => save([...ids, Number(event.target.value)])}>
           <option value="">Seleccionar servicio público y activo</option>
           {available.map(row => <option key={row.id} value={row.id}>{row.title}</option>)}
         </select>
@@ -121,11 +124,11 @@ export function HomepageManager() {
         {selected.map(row => <li key={row.id}>
           <strong>{row.title}</strong> {(!row.active || !row.is_public) && "· Fuera de publicación"}
           <div className="hero-actions">
-            <button className="button button-secondary" disabled={selection.isPending || ids.indexOf(row.id) <= 0} onClick={() => move(row.id, -1)}>Subir</button>
-            <button className="button button-secondary" disabled={selection.isPending || !ids.includes(row.id) || ids.at(-1) === row.id} onClick={() => move(row.id, 1)}>Bajar</button>
+            <button className="button button-secondary" disabled={selection.isPending || eligibleIds.indexOf(row.id) <= 0} onClick={() => move(row.id, -1)}>Subir</button>
+            <button className="button button-secondary" disabled={selection.isPending || !eligibleIds.includes(row.id) || eligibleIds.at(-1) === row.id} onClick={() => move(row.id, 1)}>Bajar</button>
             <button className="button button-ghost" disabled={selection.isPending} onClick={() => {
               if (editing === row.id) setEditing(null);
-              selection.mutate(ids.filter(id => id !== row.id));
+              save(ids.filter(id => id !== row.id));
             }}>Retirar de portada</button>
           </div>
         </li>)}

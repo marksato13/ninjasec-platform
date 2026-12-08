@@ -88,3 +88,5 @@ Columnas: ID, Cliente, Servicio, Estado, Fecha
 - El sitio público usa una organización configurada en el servidor y publica solo la selección explícita con servicios activos y públicos. Sin configuración, la sección queda vacía.
 - Los medios se cargan en la aplicación, con tipos y tamaños limitados, y las animaciones requieren un póster. El login conserva su ruta.
 - Los cambios se auditan. El catálogo de servicios mantiene su comportamiento.
+- Si un destacado pierde elegibilidad, conserva su selección y posición editorial hasta una retirada explícita. La portada lo oculta mientras no esté activo y público. El guardado compara la selección leída con la vigente y devuelve 409 si otro editor la cambió.
+- Las animaciones de las tarjetas se reproducen una vez al entrar en vista, se pausan fuera de ella y conservan controles. Con movimiento reducido se muestra el póster.
