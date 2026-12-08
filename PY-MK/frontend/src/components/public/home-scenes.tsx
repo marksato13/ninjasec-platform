@@ -7,6 +7,8 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { applyTheme, readStoredTheme } from "@/components/theme/themes";
 
+import { usePublicNavigation } from "./use-public-navigation";
+
 const mediaRoot = "/brand/portada";
 const motionQuery = "(prefers-reduced-motion: reduce)";
 
@@ -38,6 +40,10 @@ const serverSnapshot = () => "";
 
 export function HomeHeader() {
   const prefs = useSyncExternalStore(subscribe, preferences, serverSnapshot);
+  const { available, visiblePaths } = usePublicNavigation();
+  const links = visiblePaths ? [...new Set(visiblePaths)].flatMap(path => available.filter(link => link.href === path)) : available;
+  const showLogin = links.some(link => link.href === "/login");
+  const showContact = links.some(link => link.href === "/contacto");
   const light = prefs.startsWith("claro");
   const [open, setOpen] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
@@ -79,11 +85,9 @@ export function HomeHeader() {
           aria-label="Principal"
           onClick={() => setOpen(false)}
         >
-          <a href="#areas">Servicios</a>
-          <Link href="/proyectos">Proyectos</Link>
-          <a href="#metodo">Cómo trabajamos</a>
-          <a href="#equipo">Nosotros</a>
-          <Link href="/contacto">Contacto</Link>
+          {links.filter(link => link.href !== "/login").map(link =>
+            <Link key={link.href} href={link.href}>{link.label}</Link>
+          )}
         </nav>
         <div className="acciones">
           <button
@@ -95,12 +99,12 @@ export function HomeHeader() {
           >
             {light ? <Moon /> : <Sun />}
           </button>
-          <Link className="control" href="/login">
+          {showLogin && <Link className="control" href="/login">
             Ingresar
-          </Link>
-          <Link className="boton boton-principal" href="/contacto">
+          </Link>}
+          {showContact && <Link className="boton boton-principal" href="/contacto">
             Agenda una reunión
-          </Link>
+          </Link>}
           <button
             ref={menuButton}
             className="control menu-boton"
@@ -163,7 +167,7 @@ function ScenePlayer({
         preload="none"
         aria-hidden="true"
         onLoadedData={() => setReady(true)}
-        onEnded={() => setPaused(true)}
+        onEnded={() => setReady(false)}
         onError={() => {
           setReady(false);
           setFormat(format === "webm" ? "mp4" : null);
@@ -171,15 +175,13 @@ function ScenePlayer({
       />
       {ready && (
         <button
+          aria-pressed={paused}
           className="control pausa"
           type="button"
           aria-label={
             (paused ? "Reanudar" : "Pausar") + " animación de " + name
           }
-          onClick={() => {
-            if (paused && video.current?.ended) video.current.currentTime = 0;
-            setPaused(!paused);
-          }}
+          onClick={() => setPaused(!paused)}
         >
           {paused ? <Play /> : <Pause />}
         </button>
