@@ -100,3 +100,20 @@ La organización del sitio se fija con HOMEPAGE_ORGANIZATION_ID en el backend. E
 | CSP acotada y reproducción privada | Pasó: QA_INTERNAL=0 PLAYWRIGHT_EXIT=0 y QA_INTERNAL=1 PLAYWRIGHT_EXIT=0. En ambos: VIDEO privado [readyState, error, blob]: [4, null, true]; CSP nueva padre: []; CSP reproductor: []; URL revocada al retirar. La navegación interna registró previamente script-src/eval en el padre. Solo el documento estático del reproductor recibe media-src self y blob. Caddyfiles revisados en código: no definen una segunda CSP; QA sobre Next local, sin proxy. |
 | CSP efectiva y UTF-8 tras revisión | Pasó: QA_INTERNAL=0 PLAYWRIGHT_EXIT=0 y QA_INTERNAL=1 PLAYWRIGHT_EXIT=0; una sola cabecera en el reproductor, media-src exacta, padre sin media-src y sin cambios en las directivas de base. El iframe sandbox allow-same-origin reprodujo y revocó la URL. VIDEO privado [readyState, error, blob]: [4, null, true]; CSP previa padre: [] CSP nueva padre: [] CSP reproductor: []. ESLint y build pasaron, 65/65 páginas. |
 | Mensajes UTF-8 del router | Pasó: 3 passed, 1 warning in 5.73s. El test focalizado comprueba las cinco cadenas exactas y la respuesta HTTP de elegibilidad. |
+
+## ~~11-P-07~~ · Retiro de la página pública de solución
+
+- [x] Retirar la ruta pública, sus enlaces de cabecera, pie y portada y su entrada del sitemap. Con telemetría activa, la ruta debe devolver 404 y la portada y el sitemap deben seguir disponibles.
+
+| Puerta local | Estado | Salida o motivo |
+|---|---|---|
+| Diff | Pasó | `DIFF_EXIT=0` |
+| Instalación | Pasó | `added 467 packages in 1m` |
+| ESLint, máximo cero avisos | Pasó | `ESLINT_EXIT=0` |
+| Compilación con telemetría activa | Pasó | `✓ Generating static pages using 13 workers (64/64) in 3.0s` · `├ ○ /dashboard/soluciones` · `BUILD_EXIT=0` |
+| HTTP local | Pasó | `GET /solucion 404` · `GET / 200 telemetria=activa enlaces_a_solucion=0` · `GET /sitemap.xml 200 /, /servicios, /proyectos, /nosotros, /contacto` |
+| npm audit, umbral crítico | Pasó | `1 low severity vulnerability` (minimatch) |
+| Gitleaks sobre el índice | Pasó | `no leaks found` · `GITLEAKS_EXIT=0` |
+| pytest | No se ejecutó | El diff abarca el frontend público y su checklist. |
+| Semgrep | No se ejecutó | El ejecutable local no está instalado en PATH. |
+| Trivy | No se ejecutó | El ejecutable local no está instalado en PATH. |
