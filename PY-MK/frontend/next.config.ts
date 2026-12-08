@@ -16,6 +16,8 @@ const CSP = [
   `script-src 'self' 'unsafe-inline' ${GOOGLE}`,
   `style-src 'self' 'unsafe-inline' ${GOOGLE}`,
   "img-src 'self' data: blob: https:",
+  // La vista previa autenticada usa un Blob local, también al navegar desde el dashboard.
+  "media-src 'self' blob:",
   "font-src 'self' data:",
   `connect-src 'self' ${GOOGLE}`,
   // El portal muestra en un iframe los PDF entregados al cliente, alojados fuera

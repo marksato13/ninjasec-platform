@@ -94,3 +94,4 @@ La organización del sitio se fija con HOMEPAGE_ORGANIZATION_ID en el backend. E
 | Navegador con backend real | No se ejecutó en este bloque. El código de previsualización se revisó y la descarga autenticada se verificó en el cliente HTTP de pruebas. |
 | Build Next.js | Pasó: Compiled successfully in 53s; Generating static pages using 13 workers (65/65) in 7.1s; BUILD_EXIT=0. |
 | Diff y secretos | Pasó: DIFF_EXIT=0; no leaks found; GITLEAKS_EXIT=0. |
+| Repetición de QA en navegador con routers reales y SQLite sintético | Pasó tras añadir a la CSP media-src self y blob: WebM privado con readyState 4, error null y lista de violaciones vacía. Salida 0. La primera ejecución reprodujo MEDIA_ELEMENT_ERROR: Media load rejected by URL safety check con un GET autenticado 200. |
