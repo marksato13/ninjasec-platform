@@ -105,15 +105,6 @@ La organización del sitio se fija con HOMEPAGE_ORGANIZATION_ID en el backend. E
 
 - [x] Retirar la ruta pública, sus enlaces de cabecera, pie y portada y su entrada del sitemap. Con telemetría activa, la ruta debe devolver 404 y la portada y el sitemap deben seguir disponibles.
 
-- [x] Tres menores de la revisión UI/UX del 2026-12-09, corregidos juntos:
-  - **Aviso de pestaña nueva.** Los enlaces con `target="_blank"` sacan la flecha ↗ del nombre accesible (pasa a `aria-hidden`) y añaden un texto solo para lectores de pantalla. Se corrigió también `components/public/site-footer.tsx`, que tenía el mismo defecto: sin eso la prueba nueva no comprobaba nada.
-  - **Estilos en línea retirados.** `proyectos/page.tsx` (tamaño del *pill*) y los dos de `page.tsx` pasan a clases. Mismos valores: `0.72rem`, `12px` y `20px`. Utilidad `.solo-lectores` nueva en `home.css`, que importan las dos vistas.
-  - **`<video>` del caso con proporción estable.** `video.proyecto__vista { aspect-ratio: 16 / 9 }`. Lleva `preload="none"`, así que sin alto intrínseco colapsaba a 0 y empujaba el resto al cargar. Ruta latente: ningún proyecto declara `video` hoy.
-- [x] Prueba `todo target=_blank del sitio público anuncia la pestaña nueva`, en `qa/e2e/publico/paginas.spec.ts`. **Lee el código, no la página, a propósito:** el sitio público no pinta hoy ni un solo enlace externo — `portafolio.ts` no declara `enlaces` en ningún proyecto y las cinco entradas de `REDES` tienen la URL vacía —, así que una aserción sobre el DOM recorrería cero elementos y pasaría sin comprobar nada. Comprobado en los dos sentidos: al quitar el aviso del pie, falla nombrando el archivo. La prueba también falla si alguien deja el sitio sin ningún `target="_blank"`, para que no se vuelva vacía en silencio.
-
-- [x] **Correccion sobre lo anterior, encontrada por una QA independiente, no por mi.** En la primera version `.solo-lectores` quedo anidada dentro de `.home-consulting`, en `home.css`. Las paginas que pintan `SiteFooter` a traves de `PublicPageShell` -`/clave` entre ellas- no importan esa hoja ni tienen ese contenedor, asi que el aviso «(se abre en una pestaña nueva)» se veia como texto normal: `clip-path: none`, 224x21 px, `position: static`. La utilidad pasa a `app/globals.css` como regla global, con los mismos valores.
-- [x] Prueba de NAVEGADOR nueva, 8 casos: `/clave` y `/proyectos`, a 390 y 1440 px, en claro y oscuro. Inyecta en el pie un enlace con la misma estructura que el real -hoy no se pinta ninguno, porque las cinco entradas de `REDES` tienen la URL vacia- y comprueba `clip-path: inset(50%)`, 1x1 px, `position: absolute` y que el nombre accesible sigue diciendo «se abre en una pestaña nueva». Verificada en los dos sentidos: con el estado de 6fd027e falla con `Expected "inset(50%)" / Received "none"`; con la correccion, 45 passed.
-
 | Puerta local | Estado | Salida o motivo |
 |---|---|---|
 | Diff | Pasó | `DIFF_EXIT=0` |
@@ -174,7 +165,49 @@ tests\test_menus_por_rol.py .......................                      [100%]
 - [x] Logo móvil: la caja toma la proporción del logo oscuro (409 × 80). Ambos temas quedan a la misma altura y la caja no cambia al alternar. Por debajo de 361 px, «Ingresar» se muestra como icono con nombre accesible.
 - [x] Póster con red limitada (400 kbit/s, 400 ms, 390 px): título a 551 ms, menú a 559 ms y póster a 6986 ms. El hueco de la escena está reservado desde el primer pintado, así que no hay salto de diseño.
 - [ ] Hallazgo abierto: el póster de portada depende de la hidratación, porque el tema se resuelve en cliente. Con red lenta tarda unos 7 s aunque pesa 33 KB. Corregirlo requiere cambiar el comportamiento aprobado en 11-P-08.
+
+  **Candidato vigente: #372** (`perf/poster-sin-destello`, `dbc12c2`). Mark decidió continuar **conservando la garantía de 11-P-08**: `portada.spec.ts:72` no se toca y pasa.
+
+  El `<img>` de la portada sale del servidor con el hueco reservado y **sin `src`** —el servidor no sabe el tema— y un guión en línea lo resuelve durante el análisis del HTML, antes de pintar y sin esperar a React. Replica `preferences()`: `data-theme`, luego lo guardado, luego `prefers-color-scheme`. Pide **un solo activo**, nunca el oscuro en tema claro.
+
+  Medianas de tres corridas por escenario, 390 px / 400 ms / 50 kB/s:
+
+  | Escenario | h1 | menú | póster | descargas | bytes | destello |
+  |---|---|---|---|---|---|---|
+  | claro por sistema | 545 ms | 555 ms | 5694 ms | 1 | 33 274 | no |
+  | claro guardado | 521 ms | 526 ms | 5699 ms | 1 | 33 274 | no |
+  | oscuro | 555 ms | 558 ms | 5652 ms | 1 | 31 892 | no |
+  | movimiento reducido | 490 ms | 494 ms | 5617 ms | 1 | 31 892 | no |
+
+  Comparación:
+
+  | | Póster | Descargas | Bytes en tema claro | Destello | `portada.spec.ts:72` |
+  |---|---|---|---|---|---|
+  | `develop` 1b2aacf | 8007 ms | 1 | 33 274 | no | pasa |
+  | #370, opción A | 3857 ms | 2 | 65 166 | sí, 0,6 a 0,8 s | **falla** |
+  | **#372** | 5694 ms | 1 | 33 274 | no | pasa |
+
+  −29 % frente a `develop`, con una sola descarga y sin destello en los cuatro escenarios. No llega a los 3857 ms de la opción A porque, sin `src` en el HTML, el explorador de precarga del navegador no tiene nada que adelantar: es el precio de no pedir nunca el activo equivocado.
+
+  Descartadas con números: el **póster neutro compartido** —exigiría rediseñar la escena, no reexportarla— y la **precarga en la cabecera**, que bajó el póster a 5169 ms pero subió el h1 de 545 a **1798 ms**, porque en 50 kB/s una imagen de 32 KB con prioridad alta le roba ancho de banda al CSS que pinta el texto.
+
+  **Dependencia que hay que conocer:** el guión en línea funciona porque `next.config.ts:16` declara `script-src 'self' 'unsafe-inline'`. Si algún día se endurece la CSP, necesitará un *nonce*, igual que el JSON-LD de `app/layout.tsx`.
+
+  **#370** queda como registro de la opción A, sin avanzar. **#371** se cerró sin fusionar: mismo commit, pero su rama `exp/` no pasaba la puerta GitFlow / origen.
+
+  **Sigue pendiente:** el QA independiente sobre #372 y la decisión de fusión de Mark. Por eso este hallazgo **no se tacha**.
 - [x] ~~Hallazgo abierto: la captura y el vídeo de «Plataforma de gestión de Ninja Tech» en `/proyectos` muestran la portada anterior, con «pymes» y las líneas internas.~~ Captura renovada. `public/proyectos/plataforma.jpg` pasa de 88 235 a 63 007 bytes, 1280×720, tomada de la portada fusionada en #364 con tema oscuro y movimiento reducido. Ya no aparecen «pymes», «Ninja Sec» ni «Ninja Dev»: muestra la marca única y las tres áreas. **El hallazgo nombraba un vídeo que no existe**: ningún proyecto de `lib/portafolio.ts` declara el campo `video`, y `plataforma-ninjasec` tiene un solo medio, `vista.src`. `vista.alt` no cambia porque sigue describiendo la captura.
+
+- [x] Tres menores de la revisión UI/UX del 2026-12-09, corregidos juntos:
+  - **Aviso de pestaña nueva.** Los enlaces con `target="_blank"` sacan la flecha ↗ del nombre accesible (pasa a `aria-hidden`) y añaden un texto solo para lectores de pantalla. Se corrigió también `components/public/site-footer.tsx`, que tenía el mismo defecto: sin eso la prueba nueva no comprobaba nada.
+  - **Estilos en línea retirados.** `proyectos/page.tsx` (tamaño del *pill*) y los dos de `page.tsx` pasan a clases. Mismos valores: `0.72rem`, `12px` y `20px`. Utilidad `.solo-lectores` nueva en `home.css`, que importan las dos vistas.
+  - **`<video>` del caso con proporción estable.** `video.proyecto__vista { aspect-ratio: 16 / 9 }`. Lleva `preload="none"`, así que sin alto intrínseco colapsaba a 0 y empujaba el resto al cargar. Ruta latente: ningún proyecto declara `video` hoy.
+- [x] Prueba `todo target=_blank del sitio público anuncia la pestaña nueva`, en `qa/e2e/publico/paginas.spec.ts`. **Lee el código, no la página, a propósito:** el sitio público no pinta hoy ni un solo enlace externo — `portafolio.ts` no declara `enlaces` en ningún proyecto y las cinco entradas de `REDES` tienen la URL vacía —, así que una aserción sobre el DOM recorrería cero elementos y pasaría sin comprobar nada. Comprobado en los dos sentidos: al quitar el aviso del pie, falla nombrando el archivo. La prueba también falla si alguien deja el sitio sin ningún `target="_blank"`, para que no se vuelva vacía en silencio.
+
+- [x] **Correccion sobre lo anterior, encontrada por una QA independiente, no por mi.** En la primera version `.solo-lectores` quedo anidada dentro de `.home-consulting`, en `home.css`. Las paginas que pintan `SiteFooter` a traves de `PublicPageShell` -`/clave` entre ellas- no importan esa hoja ni tienen ese contenedor, asi que el aviso «(se abre en una pestaña nueva)» se veia como texto normal: `clip-path: none`, 224x21 px, `position: static`. La utilidad pasa a `app/globals.css` como regla global, con los mismos valores.
+- [x] Prueba de NAVEGADOR nueva, 8 casos: `/clave` y `/proyectos`, a 390 y 1440 px, en claro y oscuro. Inyecta en el pie un enlace con la misma estructura que el real -hoy no se pinta ninguno, porque las cinco entradas de `REDES` tienen la URL vacia- y comprueba `clip-path: inset(50%)`, 1x1 px, `position: absolute` y que el nombre accesible sigue diciendo «se abre en una pestaña nueva». Verificada en los dos sentidos: con el estado de 6fd027e falla con `Expected "inset(50%)" / Received "none"`; con la correccion, 45 passed.
+
+- [x] **Fusionado en `develop` en `e2c74e9` (#369)**, con los **ocho controles del CI en verde**: GitFlow / origen, Backend tests, Frontend build, Contrato OpenAPI, E2E · Playwright, Security / Gitleaks, Security / Semgrep CE y Security / Trivy filesystem. El fallo de `/clave` lo detectó un **QA independiente sobre `6fd027e`**, no la revisión propia: la prueba que existía entonces leía el código y comprobaba que el aviso existiera, no que estuviera realmente oculto, que es una propiedad del navegador. De ahí la prueba de navegador del commit siguiente.
 
 | Puerta local | Estado | Salida o motivo |
 |---|---|---|
