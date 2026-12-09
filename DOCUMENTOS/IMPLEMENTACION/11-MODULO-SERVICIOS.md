@@ -143,6 +143,8 @@ tests\test_menus_por_rol.py .......................                      [100%]
 - [x] Servir los dos logos WebP extraídos del HTML y las cuatro escenas en sus dos temas. Los 24 archivos de escena entregados por el prototipo suman 958 820 bytes. El vídeo de portada vuelve a empezar, las áreas terminan una vez y el movimiento reducido usa únicamente imágenes. Si fallan ambos formatos, queda el póster sin control.
 - [x] Verificar el build local en 127.0.0.1 con datos sintéticos. El fixture base de servicios es una selección vacía. Las pruebas Playwright interceptan las respuestas públicas para comprobar la selección con contenido, el fallo del menú y los cambios de visibilidad y orden.
 
+- [x] Variante B integrada en `develop` mediante #372 (`424c748`). El CI de `c4244d1` aprobó los ocho controles. La publicación en producción queda pendiente.
+
 - [x] **QA independiente de Hibiki (Codex) sobre el candidato #372**, commit `dbc12c2`, que adelanta el póster sin romper la garantía de esta ficha. Compilación de ese commit servida en `http://127.0.0.1:8914/`, Chromium, **8 de 8 escenarios en verde**: anchos 390 y 1440 por cada uno de claro de sistema, claro guardado sobre sistema oscuro, oscuro, y oscuro guardado con movimiento reducido.
 
   En todos: **un solo `.webp`, el del tema correcto**, y ninguna imagen del otro tema **desde el primer fotograma con el póster decodificado**. Sin errores de hidratación ni de CSP, y sin vídeo con movimiento reducido.
@@ -170,13 +172,9 @@ tests\test_menus_por_rol.py .......................                      [100%]
 - [x] Servicios y proyectos agrupados en Ciberseguridad, Infraestructura y Desarrollo desde `lib/areas-publicas.ts`. Las anclas de cada proyecto se conservan. «Lo que hay que saber» pasa a «Alcance». El formulario de solicitud agrupa por área y sigue enviando el mismo id de servicio.
 - [x] Logo móvil: la caja toma la proporción del logo oscuro (409 × 80). Ambos temas quedan a la misma altura y la caja no cambia al alternar. Por debajo de 361 px, «Ingresar» se muestra como icono con nombre accesible.
 - [x] Póster con red limitada (400 kbit/s, 400 ms, 390 px): título a 551 ms, menú a 559 ms y póster a 6986 ms. El hueco de la escena está reservado desde el primer pintado, así que no hay salto de diseño.
-- [ ] Hallazgo abierto: el póster de portada depende de la hidratación, porque el tema se resuelve en cliente. Con red lenta tarda unos 7 s aunque pesa 33 KB. Corregirlo requiere cambiar el comportamiento aprobado en 11-P-08.
+- [x] ~~Hallazgo abierto: el póster de portada depende de la hidratación, porque el tema se resuelve en cliente.~~ Resuelto **sin tocar la garantía de 11-P-08**. El `<img>` de la portada sale del servidor con el hueco reservado y **sin `src`** —el servidor no sabe el tema—, y un guión en línea justo después lo resuelve durante el análisis del HTML, antes de pintar y sin esperar a React. Replica exactamente `preferences()`: `data-theme`, luego lo guardado, luego `prefers-color-scheme`. Pide **un solo activo**, nunca el oscuro en tema claro.
 
-  **Candidato vigente: #372** (`perf/poster-sin-destello`, `dbc12c2`). Mark decidió continuar **conservando la garantía de 11-P-08**: `portada.spec.ts:72` no se toca y pasa.
-
-  El `<img>` de la portada sale del servidor con el hueco reservado y **sin `src`** —el servidor no sabe el tema— y un guión en línea lo resuelve durante el análisis del HTML, antes de pintar y sin esperar a React. Replica `preferences()`: `data-theme`, luego lo guardado, luego `prefers-color-scheme`. Pide **un solo activo**, nunca el oscuro en tema claro.
-
-  Medianas de tres corridas por escenario, 390 px / 400 ms / 50 kB/s:
+  Medido a 390 px con 400 ms de latencia y 50 kB/s, tres corridas, medianas:
 
   | Escenario | h1 | menú | póster | descargas | bytes | destello |
   |---|---|---|---|---|---|---|
@@ -185,25 +183,12 @@ tests\test_menus_por_rol.py .......................                      [100%]
   | oscuro | 555 ms | 558 ms | 5652 ms | 1 | 31 892 | no |
   | movimiento reducido | 490 ms | 494 ms | 5617 ms | 1 | 31 892 | no |
 
-  Comparación:
+  Frente a los 8007 ms de `develop`: **−29 %**, con una sola descarga y sin destello en ninguno de los cuatro escenarios. `portada.spec.ts:72` pasa sin tocarla.
 
-  | | Póster | Descargas | Bytes en tema claro | Destello | `portada.spec.ts:72` |
-  |---|---|---|---|---|---|
-  | `develop` 1b2aacf | 8007 ms | 1 | 33 274 | no | pasa |
-  | #370, opción A | 3857 ms | 2 | 65 166 | sí, 0,6 a 0,8 s | **falla** |
-  | **#372** | 5694 ms | 1 | 33 274 | no | pasa |
-
-  −29 % frente a `develop`, con una sola descarga y sin destello en los cuatro escenarios. No llega a los 3857 ms de la opción A porque, sin `src` en el HTML, el explorador de precarga del navegador no tiene nada que adelantar: es el precio de no pedir nunca el activo equivocado.
-
-  Descartadas con números: el **póster neutro compartido** —exigiría rediseñar la escena, no reexportarla— y la **precarga en la cabecera**, que bajó el póster a 5169 ms pero subió el h1 de 545 a **1798 ms**, porque en 50 kB/s una imagen de 32 KB con prioridad alta le roba ancho de banda al CSS que pinta el texto.
-
-  **Dependencia que hay que conocer:** el guión en línea funciona porque `next.config.ts:16` declara `script-src 'self' 'unsafe-inline'`. Si algún día se endurece la CSP, necesitará un *nonce*, igual que el JSON-LD de `app/layout.tsx`.
-
-  **#370** queda como registro de la opción A, sin avanzar. **#371** se cerró sin fusionar: mismo commit, pero su rama `exp/` no pasaba la puerta GitFlow / origen.
-
-  **Estado del candidato:** CI en verde —los ocho controles— y **QA independiente aprobado**: Hibiki (Codex) lo verificó sobre `dbc12c2` en 8 de 8 escenarios, con un solo `.webp` del tema correcto en todos y sin errores de hidratación ni de CSP. El detalle está en 11-P-08, porque lo que comprueba es la garantía de esa ficha.
-
-  **Sigue pendiente solo la decisión de fusión de Mark.** Por eso este hallazgo **no se tacha**: el código está verificado, pero #372 sigue en borrador y nadie ha decidido fusionarlo.
+  **Lo que se probó y se descartó, con números:**
+  - *Póster neutro compartido.* No viable sin inventar una escena nueva: el claro son sólidos blancos con aristas grises y el oscuro sólidos navy con aristas claras. Un único activo que lea bien sobre los dos lienzos no es reexportar, es rediseñar.
+  - *Precarga en la cabecera* (`<link rel="preload" as="image" fetchpriority="high">` con el tema resuelto antes del cuerpo). Bajó el póster a 5169 ms, pero **subió el h1 de 545 a 1798 ms**: en un enlace de 50 kB/s, una imagen de 32 KB con prioridad alta le roba ancho de banda al CSS que pinta el texto. Cambio neto a peor. Revertida.
+  - *Pintar el oscuro desde el servidor* (PR #370, opción A). Más rápido —3857 ms— pero rompe la garantía: dos descargas (65 166 B) y destello de 0,6 a 0,8 s en tema claro.
 - [x] ~~Hallazgo abierto: la captura y el vídeo de «Plataforma de gestión de Ninja Tech» en `/proyectos` muestran la portada anterior, con «pymes» y las líneas internas.~~ Captura renovada. `public/proyectos/plataforma.jpg` pasa de 88 235 a 63 007 bytes, 1280×720, tomada de la portada fusionada en #364 con tema oscuro y movimiento reducido. Ya no aparecen «pymes», «Ninja Sec» ni «Ninja Dev»: muestra la marca única y las tres áreas. **El hallazgo nombraba un vídeo que no existe**: ningún proyecto de `lib/portafolio.ts` declara el campo `video`, y `plataforma-ninjasec` tiene un solo medio, `vista.src`. `vista.alt` no cambia porque sigue describiendo la captura.
 
 - [x] Tres menores de la revisión UI/UX del 2026-12-09, corregidos juntos:
