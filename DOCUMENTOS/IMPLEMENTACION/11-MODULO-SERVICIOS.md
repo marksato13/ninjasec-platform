@@ -165,7 +165,7 @@ tests\test_menus_por_rol.py .......................                      [100%]
 - [x] Logo móvil: la caja toma la proporción del logo oscuro (409 × 80). Ambos temas quedan a la misma altura y la caja no cambia al alternar. Por debajo de 361 px, «Ingresar» se muestra como icono con nombre accesible.
 - [x] Póster con red limitada (400 kbit/s, 400 ms, 390 px): título a 551 ms, menú a 559 ms y póster a 6986 ms. El hueco de la escena está reservado desde el primer pintado, así que no hay salto de diseño.
 - [ ] Hallazgo abierto: el póster de portada depende de la hidratación, porque el tema se resuelve en cliente. Con red lenta tarda unos 7 s aunque pesa 33 KB. Corregirlo requiere cambiar el comportamiento aprobado en 11-P-08.
-- [ ] Hallazgo abierto: la captura y el vídeo de «Plataforma de gestión de Ninja Tech» en `/proyectos` muestran la portada anterior, con «pymes» y las líneas internas. Hay que regrabar ese medio. No se retiró porque es contenido editorial publicado.
+- [x] ~~Hallazgo abierto: la captura y el vídeo de «Plataforma de gestión de Ninja Tech» en `/proyectos` muestran la portada anterior, con «pymes» y las líneas internas.~~ Captura renovada. `public/proyectos/plataforma.jpg` pasa de 88 235 a 63 007 bytes, 1280×720, tomada de la portada fusionada en #364 con tema oscuro y movimiento reducido. Ya no aparecen «pymes», «Ninja Sec» ni «Ninja Dev»: muestra la marca única y las tres áreas. **El hallazgo nombraba un vídeo que no existe**: ningún proyecto de `lib/portafolio.ts` declara el campo `video`, y `plataforma-ninjasec` tiene un solo medio, `vista.src`. `vista.alt` no cambia porque sigue describiendo la captura.
 
 | Puerta local | Estado | Salida o motivo |
 |---|---|---|
