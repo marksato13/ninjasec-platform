@@ -292,6 +292,8 @@
   color: var(--text);
   border-color: var(--line);
   font-weight: 600;
+  /* Venia de un `style` en linea en proyectos/page.tsx. Mismo valor. */
+  font-size: 0.72rem;
 }
 
 /* Contacto */

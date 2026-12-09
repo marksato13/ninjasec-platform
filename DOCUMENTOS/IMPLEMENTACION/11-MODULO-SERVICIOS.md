@@ -105,6 +105,15 @@ La organización del sitio se fija con HOMEPAGE_ORGANIZATION_ID en el backend. E
 
 - [x] Retirar la ruta pública, sus enlaces de cabecera, pie y portada y su entrada del sitemap. Con telemetría activa, la ruta debe devolver 404 y la portada y el sitemap deben seguir disponibles.
 
+- [x] Tres menores de la revisión UI/UX del 2026-12-09, corregidos juntos:
+  - **Aviso de pestaña nueva.** Los enlaces con `target="_blank"` sacan la flecha ↗ del nombre accesible (pasa a `aria-hidden`) y añaden un texto solo para lectores de pantalla. Se corrigió también `components/public/site-footer.tsx`, que tenía el mismo defecto: sin eso la prueba nueva no comprobaba nada.
+  - **Estilos en línea retirados.** `proyectos/page.tsx` (tamaño del *pill*) y los dos de `page.tsx` pasan a clases. Mismos valores: `0.72rem`, `12px` y `20px`. Utilidad `.solo-lectores` nueva en `home.css`, que importan las dos vistas.
+  - **`<video>` del caso con proporción estable.** `video.proyecto__vista { aspect-ratio: 16 / 9 }`. Lleva `preload="none"`, así que sin alto intrínseco colapsaba a 0 y empujaba el resto al cargar. Ruta latente: ningún proyecto declara `video` hoy.
+- [x] Prueba `todo target=_blank del sitio público anuncia la pestaña nueva`, en `qa/e2e/publico/paginas.spec.ts`. **Lee el código, no la página, a propósito:** el sitio público no pinta hoy ni un solo enlace externo — `portafolio.ts` no declara `enlaces` en ningún proyecto y las cinco entradas de `REDES` tienen la URL vacía —, así que una aserción sobre el DOM recorrería cero elementos y pasaría sin comprobar nada. Comprobado en los dos sentidos: al quitar el aviso del pie, falla nombrando el archivo. La prueba también falla si alguien deja el sitio sin ningún `target="_blank"`, para que no se vuelva vacía en silencio.
+
+- [x] **Correccion sobre lo anterior, encontrada por una QA independiente, no por mi.** En la primera version `.solo-lectores` quedo anidada dentro de `.home-consulting`, en `home.css`. Las paginas que pintan `SiteFooter` a traves de `PublicPageShell` -`/clave` entre ellas- no importan esa hoja ni tienen ese contenedor, asi que el aviso «(se abre en una pestaña nueva)» se veia como texto normal: `clip-path: none`, 224x21 px, `position: static`. La utilidad pasa a `app/globals.css` como regla global, con los mismos valores.
+- [x] Prueba de NAVEGADOR nueva, 8 casos: `/clave` y `/proyectos`, a 390 y 1440 px, en claro y oscuro. Inyecta en el pie un enlace con la misma estructura que el real -hoy no se pinta ninguno, porque las cinco entradas de `REDES` tienen la URL vacia- y comprueba `clip-path: inset(50%)`, 1x1 px, `position: absolute` y que el nombre accesible sigue diciendo «se abre en una pestaña nueva». Verificada en los dos sentidos: con el estado de 6fd027e falla con `Expected "inset(50%)" / Received "none"`; con la correccion, 45 passed.
+
 | Puerta local | Estado | Salida o motivo |
 |---|---|---|
 | Diff | Pasó | `DIFF_EXIT=0` |

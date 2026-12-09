@@ -152,7 +152,7 @@ export default function HomePage() {
                 </ul>
               </article>
             </div>
-            <p style={{ marginTop: 12 }}>
+            <p className="seguir">
               <Link className="enlace" href="/servicios">
                 Ver todos los servicios
                 <ArrowRight aria-hidden="true" />
@@ -227,7 +227,7 @@ export default function HomePage() {
                 desarrollo y ciberseguridad que trabaja en casos reales, con
                 seguimiento.
               </p>
-              <p style={{ marginTop: 20 }}>
+              <p className="seguir-amplio">
                 <Link className="enlace" href="/nosotros">
                   Conoce al equipo
                   <ArrowRight aria-hidden="true" />

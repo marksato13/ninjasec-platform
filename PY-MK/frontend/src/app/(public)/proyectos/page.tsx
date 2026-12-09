@@ -44,7 +44,7 @@ function Tarjeta({ p }: { p: ProyectoPublico }) {
             {ev.texto}
           </span>
           {p.tecnologias.map((t) => (
-            <span key={t} className="pill max-w-full whitespace-normal" style={{ fontSize: "0.72rem" }}><ConMarca nombre={t} size={13} /></span>
+            <span key={t} className="pill max-w-full whitespace-normal"><ConMarca nombre={t} size={13} /></span>
           ))}
         </div>
         <h3 id={`${p.id}-titulo`}>{p.titulo}</h3>
@@ -114,7 +114,12 @@ function Tarjeta({ p }: { p: ProyectoPublico }) {
               target="_blank"
               rel="noopener noreferrer"
             >
-              <ConMarca nombre={`${e.texto} ↗`} url={e.href} />
+              <ConMarca nombre={e.texto} url={e.href} />
+              {/* La flecha es decorativa: fuera del nombre accesible, que
+                  algunos lectores leen como «flecha noreste». El aviso de
+                  pestaña nueva va en texto, no en un title. */}
+              <span aria-hidden="true">{" ↗"}</span>
+              <span className="solo-lectores"> (se abre en una pestaña nueva)</span>
             </a>
           ))}
         </div>

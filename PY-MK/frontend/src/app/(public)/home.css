@@ -104,6 +104,15 @@ html:not([data-theme="light"]) .home-consulting {
     transform: translateY(80px);
   }
 
+  /* Enlace de continuacion al final de un bloque. Sustituyen a dos
+     `style` en linea de la portada; los valores son los que habia. */
+  .seguir {
+    margin-top: 12px;
+  }
+  .seguir-amplio {
+    margin-top: 20px;
+  }
+
   /* Cabecera */
   .cabecera {
     position: sticky;
