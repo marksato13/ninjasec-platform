@@ -2,7 +2,8 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { Menu, Moon, Pause, Play, Sun } from "lucide-react";
+import { usePathname } from "next/navigation";
+import { LogIn, Menu, Moon, Pause, Play, Sun } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { applyTheme, readStoredTheme } from "@/components/theme/themes";
@@ -38,12 +39,19 @@ function preferences() {
 }
 const serverSnapshot = () => "";
 
-export function HomeHeader() {
+/**
+ * Cabecera pública. En la portada el logo baja a `#inicio`; en las demás
+ * páginas lleva a `/`. El enlace de la página actual se marca con
+ * `aria-current` para que se lea y se vea dónde estás.
+ */
+export function HomeHeader({ logoHref = "#inicio" }: { logoHref?: string }) {
+  const pathname = usePathname();
   const prefs = useSyncExternalStore(subscribe, preferences, serverSnapshot);
   const { available, visiblePaths } = usePublicNavigation();
   const links = visiblePaths ? [...new Set(visiblePaths)].flatMap(path => available.filter(link => link.href === path)) : available;
   const showLogin = links.some(link => link.href === "/login");
-  const showContact = links.some(link => link.href === "/contacto");
+  // En /contacto la llamada sobra: la persona ya está en el formulario.
+  const showContact = links.some(link => link.href === "/contacto") && pathname !== "/contacto";
   const light = prefs.startsWith("claro");
   const [open, setOpen] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
@@ -62,8 +70,8 @@ export function HomeHeader() {
   return (
     <header className={open ? "cabecera abierta" : "cabecera"}>
       <div className="envoltura">
-        <a
-          href="#inicio"
+        <Link
+          href={logoHref}
           className="logo"
           aria-label="Ninja Tech, ir al inicio"
         >
@@ -78,7 +86,7 @@ export function HomeHeader() {
               alt="Ninja Tech"
             />
           )}
-        </a>
+        </Link>
         <nav
           className="nav"
           id="home-navigation"
@@ -86,7 +94,7 @@ export function HomeHeader() {
           onClick={() => setOpen(false)}
         >
           {links.filter(link => link.href !== "/login").map(link =>
-            <Link key={link.href} href={link.href}>{link.label}</Link>
+            <Link key={link.href} href={link.href} aria-current={pathname === link.href ? "page" : undefined}>{link.label}</Link>
           )}
         </nav>
         <div className="acciones">
@@ -99,8 +107,9 @@ export function HomeHeader() {
           >
             {light ? <Moon /> : <Sun />}
           </button>
-          {showLogin && <Link className="control" href="/login">
-            Ingresar
+          {showLogin && <Link className="control ingresar" href="/login" aria-current={pathname === "/login" ? "page" : undefined}>
+            <LogIn aria-hidden="true" />
+            <span>Ingresar</span>
           </Link>}
           {showContact && <Link className="boton boton-principal" href="/contacto">
             Agenda una reunión
@@ -122,7 +131,7 @@ export function HomeHeader() {
   );
 }
 
-type SceneName =
+export type SceneName =
   | "portada"
   | "ciberseguridad"
   | "infraestructura"
@@ -190,7 +199,11 @@ function ScenePlayer({
   );
 }
 
-export function HomeScene({ name }: { name: SceneName }) {
+/**
+ * Escena isométrica. `still` deja solo el póster (sin vídeo ni control), para
+ * vistas donde la animación distraería de la tarea, como el acceso.
+ */
+export function HomeScene({ name, still = false }: { name: SceneName; still?: boolean }) {
   const prefs = useSyncExternalStore(subscribe, preferences, serverSnapshot);
   const ref = useRef<HTMLElement>(null);
   const [visible, setVisible] = useState(false);
@@ -220,7 +233,7 @@ export function HomeScene({ name }: { name: SceneName }) {
           loading={name === "portada" ? "eager" : "lazy"}
         />
       )}
-      {prefs && !prefs.endsWith("-static") && entered && (
+      {prefs && !still && !prefs.endsWith("-static") && entered && (
         <ScenePlayer
           key={base}
           base={base}

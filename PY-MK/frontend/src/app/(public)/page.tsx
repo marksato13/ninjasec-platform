@@ -3,6 +3,7 @@ import { ArrowRight, Check } from "lucide-react";
 import { HomeHeader, HomeScene } from "@/components/public/home-scenes";
 import { EditorialHighlights } from "@/components/public/editorial-highlights";
 import { HomepageHighlights } from "@/components/public/homepage-highlights";
+import { HomeFooter } from "@/components/public/home-footer";
 import "./home.css";
 
 export const metadata = {
@@ -14,8 +15,6 @@ export const metadata = {
     "Protegemos tus redes, mantenemos tu infraestructura en pie y construimos el software que tu empresa usa a diario.",
   alternates: { canonical: "/" },
 };
-
-import { capsulaActiva } from "@/lib/capsulas";
 
 export default function HomePage() {
   return (
@@ -317,22 +316,7 @@ export default function HomePage() {
         </section>
       </main>
 
-      <footer className="pie">
-        <div className="envoltura">
-          <span>
-            <b translate="no">Ninja Tech</b>. Ciberseguridad, infraestructura y
-            desarrollo de software. Perú.
-          </span>
-          <nav aria-label="Rutas del sitio">
-            <Link href="/servicios">Servicios</Link>
-            <Link href="/proyectos">Proyectos</Link>
-            <Link href="/nosotros">Nosotros</Link>
-            {capsulaActiva("telemetria") && <Link href="/solucion">Solución</Link>}
-            <Link href="/contacto">Contacto</Link>
-            <Link href="/login">Ingresar</Link>
-          </nav>
-        </div>
-      </footer>
+      <HomeFooter />
     </div>
   );
 }
