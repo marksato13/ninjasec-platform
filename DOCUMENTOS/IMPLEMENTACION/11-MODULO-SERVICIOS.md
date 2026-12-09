@@ -143,6 +143,12 @@ tests\test_menus_por_rol.py .......................                      [100%]
 - [x] Servir los dos logos WebP extraídos del HTML y las cuatro escenas en sus dos temas. Los 24 archivos de escena entregados por el prototipo suman 958 820 bytes. El vídeo de portada vuelve a empezar, las áreas terminan una vez y el movimiento reducido usa únicamente imágenes. Si fallan ambos formatos, queda el póster sin control.
 - [x] Verificar el build local en 127.0.0.1 con datos sintéticos. El fixture base de servicios es una selección vacía. Las pruebas Playwright interceptan las respuestas públicas para comprobar la selección con contenido, el fallo del menú y los cambios de visibilidad y orden.
 
+- [x] **QA independiente de Hibiki (Codex) sobre el candidato #372**, commit `dbc12c2`, que adelanta el póster sin romper la garantía de esta ficha. Compilación de ese commit servida en `http://127.0.0.1:8914/`, Chromium, **8 de 8 escenarios en verde**: anchos 390 y 1440 por cada uno de claro de sistema, claro guardado sobre sistema oscuro, oscuro, y oscuro guardado con movimiento reducido.
+
+  En todos: **un solo `.webp`, el del tema correcto**, y ninguna imagen del otro tema **desde el primer fotograma con el póster decodificado**. Sin errores de hidratación ni de CSP, y sin vídeo con movimiento reducido.
+
+  Es una verificación **independiente**, hecha con otro motor y otra compilación: no son las medidas de rendimiento propias que están en 11-P-09, que miden cuándo aparece el póster. Esta comprueba **qué se pide**, que es justo lo que protege la garantía `portada.spec.ts:72`.
+
 | Puerta local | Estado | Salida o motivo |
 |---|---|---|
 | Instalación frontend | Pasó | `added 467 packages in 1m` |
@@ -195,7 +201,9 @@ tests\test_menus_por_rol.py .......................                      [100%]
 
   **#370** queda como registro de la opción A, sin avanzar. **#371** se cerró sin fusionar: mismo commit, pero su rama `exp/` no pasaba la puerta GitFlow / origen.
 
-  **Sigue pendiente:** el QA independiente sobre #372 y la decisión de fusión de Mark. Por eso este hallazgo **no se tacha**.
+  **Estado del candidato:** CI en verde —los ocho controles— y **QA independiente aprobado**: Hibiki (Codex) lo verificó sobre `dbc12c2` en 8 de 8 escenarios, con un solo `.webp` del tema correcto en todos y sin errores de hidratación ni de CSP. El detalle está en 11-P-08, porque lo que comprueba es la garantía de esa ficha.
+
+  **Sigue pendiente solo la decisión de fusión de Mark.** Por eso este hallazgo **no se tacha**: el código está verificado, pero #372 sigue en borrador y nadie ha decidido fusionarlo.
 - [x] ~~Hallazgo abierto: la captura y el vídeo de «Plataforma de gestión de Ninja Tech» en `/proyectos` muestran la portada anterior, con «pymes» y las líneas internas.~~ Captura renovada. `public/proyectos/plataforma.jpg` pasa de 88 235 a 63 007 bytes, 1280×720, tomada de la portada fusionada en #364 con tema oscuro y movimiento reducido. Ya no aparecen «pymes», «Ninja Sec» ni «Ninja Dev»: muestra la marca única y las tres áreas. **El hallazgo nombraba un vídeo que no existe**: ningún proyecto de `lib/portafolio.ts` declara el campo `video`, y `plataforma-ninjasec` tiene un solo medio, `vista.src`. `vista.alt` no cambia porque sigue describiendo la captura.
 
 - [x] Tres menores de la revisión UI/UX del 2026-12-09, corregidos juntos:
