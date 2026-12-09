@@ -108,3 +108,4 @@ Se retiró la variable local sin uso en `TicketService.add_event`. La consulta `
 | Comparación del AST | ✅ Pasó. El AST coincide tras normalizar únicamente la asignación eliminada. |
 | Backend focalizado | ❌ La carga de `conftest.py` con Python del sistema terminó con `AssertionError: Status code 204 must not have a response body` en el router de repositorios. El ejecutable del entorno previsto fue bloqueado por Control de aplicaciones. |
 | Ruff | ⏭️ No se ejecutó. El ejecutable y el módulo no están disponibles en el entorno local. |
+| Gitleaks | ✅ Pasó. `no leaks found`. |
