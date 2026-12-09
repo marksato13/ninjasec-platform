@@ -172,7 +172,7 @@ tests\test_menus_por_rol.py .......................                      [100%]
 | ESLint, máximo cero avisos | Pasó | `ESLINT_EXIT=0` |
 | TypeScript frontend | Pasó | `TSC_EXIT=0` |
 | Build Next con API relativa | Pasó | `✓ Compiled successfully in 3.8s` · `✓ Generating static pages using 13 workers (64/64) in 1801ms`. Un primer build en Git Bash convirtió `/api/v1` en una ruta de Windows. Se repitió con `MSYS_NO_PATHCONV=1`. |
-| Chromium, suite pública | Pasó parcialmente | `32 passed`, `3 failed`. Fallan las tres pruebas del proxy `/api/v1` de `humo.spec.ts` (`apiRequestContext.get: Timeout 10000ms exceeded`), porque no había ningún backend local escuchando en `:8024`. Pasan las 12 nuevas de `paginas.spec.ts` y las 6 de `portada.spec.ts`. |
+| Chromium, suite pública | Pasó | `35 passed (35.7s)`: 12 de `paginas.spec.ts`, 6 de `portada.spec.ts` y 17 de `humo.spec.ts`. Se usó un backend desechable (uvicorn en 127.0.0.1:8124 con SQLite temporal) y el rewrite previsto, con `BACKEND_INTERNAL_URL=http://127.0.0.1:8124`. Primera corrida: `32 passed`, `3 failed`. Fallaban las tres pruebas del proxy (`apiRequestContext.get: Timeout 10000ms exceeded`) porque el rewrite apuntaba al valor por defecto `http://backend:8024`, que fuera de Docker no resuelve (`ENOTFOUND`, 500 tras 3-7 s). Con el backend levantado y a través del proxy: `/api/v1/clients/` → 401 `application/json`; `/api/v1/clients` → 307 `Location: /api/v1/clients/`. No se cambió código ni pruebas. |
 | Audit npm, umbral crítico | Pasó | `1 low severity vulnerability` |
 | Gitleaks, índice | Pasó | `no leaks found` |
 | Diff, índice | Pasó | `DIFF_EXIT=0` |
