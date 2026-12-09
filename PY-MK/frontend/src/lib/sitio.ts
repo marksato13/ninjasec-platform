@@ -16,7 +16,7 @@ export const SITIO_NOMBRE = "Ninja Tech";
 export const SITIO_IMAGEN = "/brand/logo-ninja-tech.webp";
 
 export const SITIO_DESCRIPCION =
-  "Ciberseguridad y desarrollo de software para pymes en Perú. Dos áreas: Ninja Sec y Ninja Dev.";
+  "Ciberseguridad, infraestructura y desarrollo de software en Perú.";
 
 
 /**
