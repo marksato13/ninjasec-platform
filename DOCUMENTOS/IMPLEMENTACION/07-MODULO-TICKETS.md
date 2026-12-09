@@ -98,3 +98,14 @@
 | Compilación del frontend con `NEXT_PUBLIC_API_URL=/api/v1 npm run build` | ✅ Pasó. `✓ Compiled successfully in 34.5s`, `Finished TypeScript in 55s` y `✓ Generating static pages using 13 workers (65/65) in 4.6s`. |
 | Gitleaks sobre el contenido en staging | ✅ Pasó. `INF no leaks found`. |
 | Navegador contra un entorno con datos | ⏭️ No se ejecutó. Docker Desktop no tenía activo el motor local. |
+
+### Mantenimiento del registro de eventos · inventario #115
+
+Se retiró la variable local sin uso en `TicketService.add_event`. La consulta `get_or_404(ticket_id)` se ejecuta antes de guardar el evento y conserva la validación existente.
+
+| Puerta | Resultado y evidencia |
+|---|---|
+| Comparación del AST | ✅ Pasó. El AST coincide tras normalizar únicamente la asignación eliminada. |
+| Backend focalizado | ❌ La carga de `conftest.py` con Python del sistema terminó con `AssertionError: Status code 204 must not have a response body` en el router de repositorios. El ejecutable del entorno previsto fue bloqueado por Control de aplicaciones. |
+| Ruff | ⏭️ No se ejecutó. El ejecutable y el módulo no están disponibles en el entorno local. |
+| Gitleaks | ✅ Pasó. `no leaks found`. |
