@@ -222,3 +222,60 @@ test("si hay enlaces externos pintados, su nombre accesible lo dice", async ({ p
     }
   }
 });
+
+/**
+ * El aviso de pestaña nueva se recorta en TODA página que pinte el pie.
+ *
+ * Lo encontró una QA independiente sobre 6fd027e: `.solo-lectores` vivía
+ * anidada dentro de `.home-consulting`, en `home.css`. Las páginas que usan
+ * `SiteFooter` a través de `PublicPageShell` —`/clave` entre ellas— no
+ * importan esa hoja ni tienen ese contenedor, así que el texto se veía.
+ *
+ * La prueba inyecta un enlace con la misma estructura que el del pie, porque
+ * hoy no se pinta ninguno: las cinco entradas de `REDES` tienen la URL vacía.
+ * Sin inyectar no habría nada que medir.
+ */
+for (const ruta of ["/clave", "/proyectos"]) {
+  for (const ancho of [390, 1440]) {
+    for (const tema of ["dark", "light"] as const) {
+      test(`${ruta} a ${ancho} px en ${tema}: el aviso de pestaña nueva queda recortado`, async ({ page }) => {
+        await page.setViewportSize({ width: ancho, height: ancho === 390 ? 844 : 900 });
+        await page.emulateMedia({ colorScheme: tema });
+        await page.goto(ruta);
+
+        const pie = page.locator("footer");
+        await expect(pie).toBeVisible();
+
+        // Misma estructura que `site-footer.tsx`, dentro del propio pie.
+        await pie.evaluate(el => {
+          const a = document.createElement("a");
+          a.href = "https://ejemplo.invalid/";
+          a.target = "_blank";
+          a.rel = "noopener noreferrer";
+          a.id = "enlace-sintetico";
+          a.textContent = "LinkedIn";
+          const aviso = document.createElement("span");
+          aviso.className = "solo-lectores";
+          aviso.textContent = " (se abre en una pestaña nueva)";
+          a.appendChild(aviso);
+          el.appendChild(a);
+        });
+
+        const aviso = page.locator("#enlace-sintetico .solo-lectores");
+        const medido = await aviso.evaluate(el => {
+          const st = getComputedStyle(el);
+          const r = el.getBoundingClientRect();
+          return { clipPath: st.clipPath, position: st.position, ancho: Math.round(r.width), alto: Math.round(r.height) };
+        });
+
+        expect(medido.clipPath, "el aviso no está recortado: se ve como texto").toBe("inset(50%)");
+        expect(medido.position).toBe("absolute");
+        expect(medido.ancho).toBe(1);
+        expect(medido.alto).toBe(1);
+
+        // Recortado, pero sigue en el nombre accesible.
+        await expect(page.locator("#enlace-sintetico")).toHaveAccessibleName(/se abre en una pestaña nueva/);
+      });
+    }
+  }
+}

@@ -4352,6 +4352,26 @@ a {
 .public-form .opciones__item input { width: 18px; height: 18px; padding: 0; flex: none; accent-color: var(--primary); }
 
 .proyecto { display: grid; gap: 16px; }
+/* Texto solo para lectores de pantalla.
+   GLOBAL a proposito. En su primera version vivia anidada dentro de
+   `.home-consulting`, en home.css, y las paginas que pintan SiteFooter sin
+   ese contenedor -/clave, por ejemplo- mostraban el aviso de pestana nueva
+   como texto visible. Lo encontro una QA independiente, no yo.
+
+   `clip-path` en vez del viejo `clip`, y 1px en vez de 0: a 0 px algunos
+   lectores se saltan el contenido. */
+.solo-lectores {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
 .proyecto__vista { display: block; width: 100%; height: auto; border-radius: 12px; border: 1px solid var(--line); background: var(--bg-soft); }
 /* El <video> del caso lleva preload="none": hasta que no llegan los
    metadatos no tiene alto intrinseco, y con `height: auto` colapsa a 0 y
