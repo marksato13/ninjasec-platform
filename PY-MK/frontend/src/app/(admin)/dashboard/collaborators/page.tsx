@@ -3,9 +3,10 @@
 import type { CSSProperties } from "react";
 import { useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Trash2, Users, X } from "lucide-react";
-import { EmptyState } from "@/components/ui/empty-state";
+import { AlertTriangle, Search, SearchX, SlidersHorizontal, Trash2, Users, X } from "lucide-react";
 import { ConMarca } from "@/components/ui/marca-icono";
+import d from "@/components/directorio/directorio.module.css";
+import { NOMBRE_MODO, useModo } from "@/lib/modo";
 
 
 import {
@@ -98,7 +99,11 @@ export default function DashboardCollaboratorsPage() {
   const [filterSeniority, setFilterSeniority] = useState("");
   const [filterArea, setFilterArea] = useState("");
   const [filterSkills, setFilterSkills] = useState<string[]>([]);
+  const [busqueda, setBusqueda] = useState("");
+  const [filtrosAbiertos, setFiltrosAbiertos] = useState(false);
   const skillSelect = useRef<HTMLSelectElement>(null);
+  const buscador = useRef<HTMLInputElement>(null);
+  const modo = useModo();
   const [viewMode, setViewMode] = useState<"cards" | "table">("cards");
 
   // Modals
@@ -110,7 +115,7 @@ export default function DashboardCollaboratorsPage() {
   // Skills expand state (card id → expanded bool)
   const [expandedSkills, setExpandedSkills] = useState<Record<number, boolean>>({});
 
-  const { data, isLoading, error } = useQuery({
+  const { data, isLoading, error, refetch, isFetching } = useQuery({
     queryKey: CLAVE,
     queryFn: async () => {
       const [profiles, users] = await Promise.all([getCollaborators(), getUsers()]);
@@ -166,26 +171,38 @@ export default function DashboardCollaboratorsPage() {
   );
   const remainingSkills = skillOptions.filter((skill) => !filterSkills.includes(skill));
 
+  const texto = busqueda.trim().toLocaleLowerCase("es");
   const filtered = useMemo(() =>
     profiles.filter((p) => {
+      if (texto) {
+        const user = usersById[p.user_id];
+        const pajar = [user?.full_name, p.full_name, user?.email, p.position_title, p.area]
+          .filter(Boolean).join(" ").toLocaleLowerCase("es");
+        if (!pajar.includes(texto)) return false;
+      }
       if (filterAvail    && (p.availability_status ?? "").toLowerCase() !== filterAvail) return false;
       if (filterSeniority && p.seniority !== filterSeniority) return false;
       if (filterArea && p.area !== filterArea) return false;
       return filterSkills.every((skill) => p.approved_skills?.includes(skill));
     }),
-  [profiles, filterAvail, filterSeniority, filterArea, filterSkills]);
+  [profiles, usersById, texto, filterAvail, filterSeniority, filterArea, filterSkills]);
 
   const bulk = useBulkSelection(filtered.map((p) => p.id));
 
   // KPIs
   const availableCount = profiles.filter((p) => (p.availability_status ?? "").toLowerCase() === "available").length;
 
+  // Filtros de los selectores (la búsqueda va aparte: tiene su propio campo visible).
+  const filtrosActivos = [filterAvail, filterSeniority, filterArea].filter(Boolean).length + filterSkills.length;
+  const hayFiltros = filtrosActivos > 0 || texto.length > 0;
+
   function clearFilters() {
+    setBusqueda("");
     setFilterAvail("");
     setFilterSeniority("");
     setFilterArea("");
     setFilterSkills([]);
-    skillSelect.current?.focus();
+    buscador.current?.focus();
   }
 
   // El nombre y las skills aprobadas se completan en el listado.
@@ -312,103 +329,187 @@ export default function DashboardCollaboratorsPage() {
     );
   }
 
-  return (
-    <section className="page-stack">
+  const total = profiles.length;
+  const listo = !isLoading && !error;
+  const vacio = listo && total === 0;
+  const sinResultados = listo && total > 0 && filtered.length === 0;
+  const etiquetaDisp = AVAIL_LABEL[filterAvail] ?? filterAvail;
 
-      {/* Header */}
-      <div className="section-heading">
+  return (
+    <section className={`page-stack ${d.directorio}`} aria-busy={isLoading || undefined}>
+
+      {/* Cabecera: el título lleva el resumen y hay un único CTA primario. */}
+      <header className={`${d.cabecera} ${d.entra}`}>
         <div>
-          <p className="eyebrow">Admin</p>
-          <h2>Carnalitos
-            <span style={{ marginLeft: 10, fontSize: "1rem", fontWeight: 500, color: "var(--success)" }}>
-              ● {availableCount} disponible{availableCount !== 1 ? "s" : ""}
-            </span>
-          </h2>
+          <h2 className={d.titulo}>Carnalitos</h2>
+          {listo && total > 0 ? (
+            <p className={d.resumen}>
+              <span><strong>{total}</strong> en el equipo</span>
+              <span><span className={d.punto} aria-hidden="true" /><strong>{availableCount}</strong> disponible{availableCount !== 1 ? "s" : ""}</span>
+            </p>
+          ) : (
+            <p className={d.resumen}>Directorio del equipo de Ninja Tech</p>
+          )}
         </div>
-        <div className="panel-actions">
-          {/* View toggle */}
-          <ViewModeToggle mode={viewMode} onChange={setViewMode} />
+        <div className={d.acciones}>
+          {total > 0 && <ViewModeToggle mode={viewMode} onChange={setViewMode} />}
           {isAdmin && (
             <button className="button button-primary" type="button" onClick={() => setCreateOpen(true)}>
               Nuevo carnalito
             </button>
           )}
         </div>
-      </div>
+      </header>
 
-      {/* Filters */}
-      <article className="panel filters-panel">
-        <div className="filters-grid [&_select]:min-h-[44px] [&_select]:min-w-0 [&_select]:touch-manipulation [&_select:focus-visible]:outline [&_select:focus-visible]:outline-2 [&_select:focus-visible]:outline-[var(--primary)]">
-          <select aria-label="Todas las disponibilidades" value={filterAvail} onChange={(e) => setFilterAvail(e.target.value)}>
-            <option value="">Todas las disponibilidades</option>
-            <option value="available">● Disponible</option>
-            <option value="busy">● Ocupado</option>
-            <option value="partial">● Parcial</option>
-            <option value="off">● No disponible</option>
-          </select>
-          <select aria-label="Todos los seniority" value={filterSeniority} onChange={(e) => setFilterSeniority(e.target.value)}>
-            <option value="">Todos los seniority</option>
-            {seniorityOptions.map((s) => <option key={s} value={s}>{s}</option>)}
-          </select>
-          <select aria-label="Todas las áreas" value={filterArea} onChange={(e) => setFilterArea(e.target.value)}>
-            <option value="">Todas las áreas</option>
-            {areaOptions.map((a) => <option key={a} value={a}>{a}</option>)}
-          </select>
-          <div className="col-span-full min-w-0">
-            <label className="mb-1 block text-sm font-semibold" htmlFor="collaborator-skill-filter">Skill</label>
-            <select
-              id="collaborator-skill-filter"
-              name="skill"
-              className="sm:max-w-xs"
-              ref={skillSelect}
-              value=""
-              onChange={(e) => {
-                const skill = e.target.value;
-                if (skill) setFilterSkills((current) => [...current, skill]);
-              }}
+      {/* Filtros: solo tienen sentido cuando hay a quién filtrar. */}
+      {listo && total > 0 && (
+        <div className={d.barra} role="search" aria-label="Filtrar carnalitos">
+          <div className={d.fila}>
+            <label className={d.busqueda}>
+              <span className="solo-lectores">Buscar por nombre, correo, cargo o área</span>
+              <Search size={16} aria-hidden="true" />
+              <input
+                ref={buscador}
+                className={d.control}
+                type="search"
+                value={busqueda}
+                onChange={(e) => setBusqueda(e.target.value)}
+                placeholder="Buscar nombre, correo o cargo"
+                autoComplete="off"
+              />
+            </label>
+            <button
+              type="button"
+              className={d.alternar}
+              aria-expanded={filtrosAbiertos}
+              aria-controls="carnalitos-selectores"
+              onClick={() => setFiltrosAbiertos((v) => !v)}
             >
-              <option value="" disabled>{remainingSkills.length > 0 ? "Añadir skill…" : "Sin más skills disponibles"}</option>
-              {remainingSkills.map((skill) => <option key={skill} value={skill}>{skill}</option>)}
-            </select>
-            {filterSkills.length > 0 && (
-              <ul className="mt-2 flex list-none flex-wrap gap-2 p-0">
-                {filterSkills.map((skill) => (
-                  <li key={skill} className="min-w-0 max-w-full">
-                    <button
-                      className="button button-secondary !min-h-[44px] min-w-[44px] max-w-full !rounded-full !whitespace-normal touch-manipulation"
-                      type="button"
-                      aria-label={`Quitar skill ${skill}`}
-                      onClick={() => {
-                        setFilterSkills((current) => current.filter((selected) => selected !== skill));
-                        skillSelect.current?.focus();
-                      }}
-                    >
-                      <span className="min-w-0 [overflow-wrap:anywhere]" translate="no">{skill}</span>
-                      <X size={16} className="shrink-0" aria-hidden="true" />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-          {(filterAvail || filterSeniority || filterArea || filterSkills.length > 0) && (
-            <button className="button button-ghost !min-h-[44px] min-w-[44px] touch-manipulation" type="button" onClick={clearFilters}>
-              Limpiar filtros
+              <SlidersHorizontal size={16} aria-hidden="true" />
+              Filtros{filtrosActivos > 0 ? ` (${filtrosActivos})` : ""}
             </button>
-          )}
-        </div>
-        <span className="muted-small" aria-live="polite">
-          {filtered.length} de {profiles.length} {profiles.length === 1 ? "carnalito" : "carnalitos"}
-        </span>
-      </article>
+            <div id="carnalitos-selectores" className={d.selectores} data-abierto={filtrosAbiertos}>
+              <select className={d.control} aria-label="Disponibilidad" value={filterAvail} onChange={(e) => setFilterAvail(e.target.value)}>
+                <option value="">Disponibilidad</option>
+                <option value="available">Disponible</option>
+                <option value="busy">Ocupado</option>
+                <option value="partial">Parcial</option>
+                <option value="off">No disponible</option>
+              </select>
+              <select className={d.control} aria-label="Seniority" value={filterSeniority} onChange={(e) => setFilterSeniority(e.target.value)} disabled={seniorityOptions.length === 0}>
+                <option value="">Seniority</option>
+                {seniorityOptions.map((s) => <option key={s} value={s}>{s}</option>)}
+              </select>
+              <select className={d.control} aria-label="Área" value={filterArea} onChange={(e) => setFilterArea(e.target.value)} disabled={areaOptions.length === 0}>
+                <option value="">Área</option>
+                {areaOptions.map((a) => <option key={a} value={a}>{a}</option>)}
+              </select>
+              <select
+                id="collaborator-skill-filter"
+                name="skill"
+                className={d.control}
+                aria-label="Añadir skill al filtro"
+                ref={skillSelect}
+                value=""
+                disabled={remainingSkills.length === 0}
+                onChange={(e) => {
+                  const skill = e.target.value;
+                  if (skill) setFilterSkills((current) => [...current, skill]);
+                }}
+              >
+                <option value="">{remainingSkills.length > 0 ? "Skill" : "Sin skills aprobadas"}</option>
+                {remainingSkills.map((skill) => <option key={skill} value={skill}>{skill}</option>)}
+              </select>
+            </div>
+          </div>
 
-      {/* Loading */}
-      {error && <p className="form-error">Error al cargar carnalitos</p>}
-      {isLoading && <div className="state-panel">Cargando carnalitos...</div>}
+          <div className={d.estado}>
+            {filtrosActivos > 0 ? (
+              <ul className={d.chips} aria-label="Filtros activos">
+                {filterAvail && (
+                  <li><button type="button" className={d.chip} aria-label={`Quitar filtro disponibilidad ${etiquetaDisp}`} onClick={() => { setFilterAvail(""); buscador.current?.focus(); }}>
+                    <span>Disponibilidad</span>{etiquetaDisp}<X size={14} aria-hidden="true" />
+                  </button></li>
+                )}
+                {filterSeniority && (
+                  <li><button type="button" className={d.chip} aria-label={`Quitar filtro seniority ${filterSeniority}`} onClick={() => { setFilterSeniority(""); buscador.current?.focus(); }}>
+                    <span>Seniority</span>{filterSeniority}<X size={14} aria-hidden="true" />
+                  </button></li>
+                )}
+                {filterArea && (
+                  <li><button type="button" className={d.chip} aria-label={`Quitar filtro área ${filterArea}`} onClick={() => { setFilterArea(""); buscador.current?.focus(); }}>
+                    <span>Área</span>{filterArea}<X size={14} aria-hidden="true" />
+                  </button></li>
+                )}
+                {filterSkills.map((skill) => (
+                  <li key={skill}><button type="button" className={d.chip} aria-label={`Quitar skill ${skill}`} onClick={() => {
+                    setFilterSkills((current) => current.filter((selected) => selected !== skill));
+                    skillSelect.current?.focus();
+                  }}>
+                    <span>Skill</span><span translate="no" style={{ color: "inherit" }}>{skill}</span><X size={14} aria-hidden="true" />
+                  </button></li>
+                ))}
+                <li><button type="button" className={d.limpiar} onClick={clearFilters}>Limpiar</button></li>
+              </ul>
+            ) : modo !== "todo" ? (
+              <p className={d.nota}>El directorio muestra a todo el equipo: el modo {NOMBRE_MODO[modo]} no lo filtra.</p>
+            ) : <span />}
+            <p className={d.contador} aria-live="polite">
+              {hayFiltros
+                ? `${filtered.length} de ${total} ${total === 1 ? "carnalito" : "carnalitos"}`
+                : `${total} ${total === 1 ? "carnalito" : "carnalitos"}`}
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* Error: no se mezcla con el vacío ni con un contador en cero. */}
+      {error && (
+        <div className={d.aviso} data-tipo="error" role="alert">
+          <span className={d.avisoIcono} aria-hidden="true"><AlertTriangle size={20} strokeWidth={1.75} /></span>
+          <p className={d.avisoTitulo}>No se pudo cargar el directorio</p>
+          <p className={d.avisoTexto}>
+            {error instanceof Error && error.message ? `${error.message}. ` : ""}Vuelve a intentarlo; si sigue igual, avisa al equipo.
+          </p>
+          <button className="button button-secondary" type="button" onClick={() => void refetch()} disabled={isFetching} aria-busy={isFetching || undefined}>
+            {isFetching ? "Reintentando…" : "Reintentar"}
+          </button>
+        </div>
+      )}
+
+      {isLoading && (
+        <div className={d.rejilla} aria-hidden="true">
+          <div className={d.esqueleto} /><div className={d.esqueleto} /><div className={d.esqueleto} />
+        </div>
+      )}
+      {isLoading && <p className="solo-lectores" role="status">Cargando carnalitos…</p>}
+
+      {/* Equipo vacío: ancho completo, sin repetir el CTA de la cabecera. */}
+      {vacio && (
+        <div className={`${d.aviso} ${d.entra}`} role="status">
+          <span className={d.avisoIcono} aria-hidden="true"><Users size={20} strokeWidth={1.75} /></span>
+          <p className={d.avisoTitulo}>Todavía no hay carnalitos</p>
+          <p className={d.avisoTexto}>
+            {isAdmin
+              ? "Registra al primero con «Nuevo carnalito»: necesita una cuenta de usuario ya creada."
+              : "Cuando un administrador registre al equipo, aparecerá aquí."}
+          </p>
+        </div>
+      )}
+
+      {/* Sin resultados por filtros: la salida es quitar filtros, no crear. */}
+      {sinResultados && (
+        <div className={d.aviso} role="status">
+          <span className={d.avisoIcono} aria-hidden="true"><SearchX size={20} strokeWidth={1.75} /></span>
+          <p className={d.avisoTitulo}>Ningún carnalito coincide</p>
+          <p className={d.avisoTexto}>Hay {total} en el equipo, pero ninguno cumple estos filtros. Quita alguno o límpialos todos.</p>
+          <button className="button button-secondary" type="button" onClick={clearFilters}>Limpiar filtros</button>
+        </div>
+      )}
 
       {/* ── CARDS VIEW ── */}
-      {!isLoading && viewMode === "cards" && (
-        <div className="card-grid">
+      {listo && viewMode === "cards" && filtered.length > 0 && (
+        <div className={`${d.rejilla} ${d.entra}`}>
           {filtered.map((profile) => {
             const user      = usersById[profile.user_id];
             const name      = user?.full_name || profile.full_name || `Usuario #${profile.user_id}`;
@@ -421,7 +522,6 @@ export default function DashboardCollaboratorsPage() {
               <article
                 className="card collaborator-card"
                 key={profile.id}
-                style={{ borderLeft: `3px solid ${color}` }}
               >
                 <div className="card-header">
                   <CollabAvatar profile={profile} size={42} />
@@ -433,8 +533,8 @@ export default function DashboardCollaboratorsPage() {
                     <span className={`badge badge-role ${getRoleBadgeClass(user?.role_code || "collaborator")}`}>
                       {formatDashboardRoleLabel(user?.role_code || "collaborator")}
                     </span>
-                    <span style={{ fontSize: "0.72rem", color, fontWeight: 600 }}>
-                      ● {availLabel(profile.availability_status)}
+                    <span className={d.disponibilidad} style={{ "--estado": color } as CSSProperties}>
+                      {availLabel(profile.availability_status)}
                     </span>
                   </div>
                 </div>
@@ -490,10 +590,11 @@ export default function DashboardCollaboratorsPage() {
                       <button
                         type="button"
                         className="tag"
-                        style={{ cursor: "pointer", background: "var(--primary)", color: "#fff", border: "none" }}
+                        style={{ cursor: "pointer", background: "var(--primary-soft)", color: "var(--text)", border: "1px solid var(--line-active)" }}
+                        aria-expanded={expanded}
                         onClick={() => setExpandedSkills((prev) => ({ ...prev, [profile.id]: !expanded }))}
                       >
-                        {expanded ? "Menos ▲" : `+${skills.length - 4} más`}
+                        {expanded ? "Ver menos" : `+${skills.length - 4} más`}
                       </button>
                     )}
                   </div>
@@ -506,7 +607,7 @@ export default function DashboardCollaboratorsPage() {
                     </button>
                   )}
                   {isSuperAdmin && (
-                    <button className="button button-danger button-sm" type="button" onClick={() => handleDelete(profile.id)}>
+                    <button className="button button-destructive button-sm" type="button" onClick={() => handleDelete(profile.id)}>
                       Eliminar
                     </button>
                   )}
@@ -514,19 +615,11 @@ export default function DashboardCollaboratorsPage() {
               </article>
             );
           })}
-          {filtered.length === 0 && (
-            <EmptyState
-              icon={Users}
-              title="Ningún carnalito por aquí"
-              description="Prueba con otros filtros o registra a alguien del equipo."
-              action={isAdmin ? { label: "Nuevo carnalito", onClick: () => setCreateOpen(true) } : undefined}
-            />
-          )}
         </div>
       )}
 
       {/* ── TABLE VIEW ── */}
-      {!isLoading && viewMode === "table" && (
+      {listo && viewMode === "table" && filtered.length > 0 && (
         <article className="panel">
           {isSuperAdmin && (
             <BulkActionBar
@@ -575,12 +668,11 @@ export default function DashboardCollaboratorsPage() {
                     {(isAdmin || (isCollaborator && profile.user_id === currentUser?.id)) && (
                       <button className="button button-secondary button-sm" type="button" onClick={() => openEdit(profile)}>Editar</button>
                     )}
-                    {isSuperAdmin && <button className="button button-danger button-sm" type="button" onClick={() => handleDelete(profile.id)}>Eliminar</button>}
+                    {isSuperAdmin && <button className="button button-destructive button-sm" type="button" onClick={() => handleDelete(profile.id)}>Eliminar</button>}
                   </span>
                 </div>
               );
             })}
-            {filtered.length === 0 && <div className="empty-state">Sin resultados.</div>}
           </div>
         </article>
       )}
