@@ -153,3 +153,72 @@ test("póster de portada con red lenta: título, menú y logo disponibles mientr
   await expect(poster).toHaveJSProperty("complete", true);
   expect(await page.locator('[data-escena="portada"]').boundingBox()).toEqual(escena);
 });
+
+/**
+ * Todo enlace que abre pestaña nueva lo anuncia.
+ *
+ * Esta prueba mira el CÓDIGO y no la página, a propósito: hoy el sitio
+ * público no pinta ni un solo enlace externo. `portafolio.ts` no declara
+ * `enlaces` en ningún proyecto y las cinco entradas de `REDES` tienen la URL
+ * vacía, así que el pie tampoco los muestra. Una aserción sobre el DOM
+ * recorrería cero elementos y pasaría sin comprobar nada.
+ *
+ * Leyendo el código encuentra los dos `target="_blank"` que existen, y sigue
+ * sirviendo el día que alguien añada un tercero.
+ */
+test("todo target=_blank del sitio público anuncia la pestaña nueva", async () => {
+  const fs = await import("node:fs/promises");
+  const path = await import("node:path");
+
+  const raiz = path.resolve(__dirname, "../../../PY-MK/frontend/src");
+  const carpetas = [path.join(raiz, "app", "(public)"), path.join(raiz, "components", "public")];
+
+  const archivos: string[] = [];
+  for (const carpeta of carpetas) {
+    const encontrar = async (dir: string) => {
+      for (const e of await fs.readdir(dir, { withFileTypes: true })) {
+        const completo = path.join(dir, e.name);
+        if (e.isDirectory()) await encontrar(completo);
+        else if (e.name.endsWith(".tsx")) archivos.push(completo);
+      }
+    };
+    await encontrar(carpeta);
+  }
+
+  const AVISO = "se abre en una pestaña nueva";
+  const sinAviso: string[] = [];
+  let encontrados = 0;
+
+  for (const archivo of archivos) {
+    const fuente = await fs.readFile(archivo, "utf8");
+    for (const bloque of fuente.split(/<a\b/).slice(1)) {
+      const anchor = bloque.slice(0, bloque.indexOf("</a>") + 4);
+      if (!/target=["{]?["']?_blank/.test(anchor)) continue;
+      encontrados += 1;
+      if (!anchor.includes(AVISO)) {
+        sinAviso.push(path.relative(raiz, archivo));
+      }
+    }
+  }
+
+  // Si esto falla, la prueba se volvió vacía: alguien quitó los enlaces y
+  // ya no está comprobando nada.
+  expect(encontrados, "no hay ningún target=_blank que revisar").toBeGreaterThan(0);
+  expect(sinAviso, `enlaces que abren pestaña nueva sin avisarlo: ${sinAviso.join(", ")}`).toEqual([]);
+});
+
+/**
+ * Complemento del anterior, para cuando los enlaces empiecen a existir: si
+ * hay alguno en la página, su nombre accesible tiene que decir que abre otra
+ * pestaña. Hoy recorre cero y por eso NO sustituye a la prueba de código.
+ */
+test("si hay enlaces externos pintados, su nombre accesible lo dice", async ({ page }) => {
+  for (const ruta of ["/", "/proyectos", "/servicios", "/nosotros", "/contacto"]) {
+    await page.goto(ruta);
+    const externos = page.locator('a[target="_blank"]');
+    for (let i = 0; i < (await externos.count()); i++) {
+      const nombre = (await externos.nth(i).getAttribute("aria-label")) ?? (await externos.nth(i).innerText());
+      expect(nombre, `${ruta}: enlace externo sin aviso`).toContain("pestaña nueva");
+    }
+  }
+});

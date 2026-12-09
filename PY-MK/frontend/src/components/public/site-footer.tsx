@@ -37,7 +37,10 @@ export function SiteFooter() {
             <ul>
               {redes.map((r) => (
                 <li key={r.nombre}>
-                  <a href={r.url} target="_blank" rel="noopener noreferrer">{r.nombre}</a>
+                  <a href={r.url} target="_blank" rel="noopener noreferrer">
+                    {r.nombre}
+                    <span className="solo-lectores"> (se abre en una pestaña nueva)</span>
+                  </a>
                 </li>
               ))}
             </ul>

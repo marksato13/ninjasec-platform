@@ -105,6 +105,12 @@ La organización del sitio se fija con HOMEPAGE_ORGANIZATION_ID en el backend. E
 
 - [x] Retirar la ruta pública, sus enlaces de cabecera, pie y portada y su entrada del sitemap. Con telemetría activa, la ruta debe devolver 404 y la portada y el sitemap deben seguir disponibles.
 
+- [x] Tres menores de la revisión UI/UX del 2026-12-09, corregidos juntos:
+  - **Aviso de pestaña nueva.** Los enlaces con `target="_blank"` sacan la flecha ↗ del nombre accesible (pasa a `aria-hidden`) y añaden un texto solo para lectores de pantalla. Se corrigió también `components/public/site-footer.tsx`, que tenía el mismo defecto: sin eso la prueba nueva no comprobaba nada.
+  - **Estilos en línea retirados.** `proyectos/page.tsx` (tamaño del *pill*) y los dos de `page.tsx` pasan a clases. Mismos valores: `0.72rem`, `12px` y `20px`. Utilidad `.solo-lectores` nueva en `home.css`, que importan las dos vistas.
+  - **`<video>` del caso con proporción estable.** `video.proyecto__vista { aspect-ratio: 16 / 9 }`. Lleva `preload="none"`, así que sin alto intrínseco colapsaba a 0 y empujaba el resto al cargar. Ruta latente: ningún proyecto declara `video` hoy.
+- [x] Prueba `todo target=_blank del sitio público anuncia la pestaña nueva`, en `qa/e2e/publico/paginas.spec.ts`. **Lee el código, no la página, a propósito:** el sitio público no pinta hoy ni un solo enlace externo — `portafolio.ts` no declara `enlaces` en ningún proyecto y las cinco entradas de `REDES` tienen la URL vacía —, así que una aserción sobre el DOM recorrería cero elementos y pasaría sin comprobar nada. Comprobado en los dos sentidos: al quitar el aviso del pie, falla nombrando el archivo. La prueba también falla si alguien deja el sitio sin ningún `target="_blank"`, para que no se vuelva vacía en silencio.
+
 | Puerta local | Estado | Salida o motivo |
 |---|---|---|
 | Diff | Pasó | `DIFF_EXIT=0` |
