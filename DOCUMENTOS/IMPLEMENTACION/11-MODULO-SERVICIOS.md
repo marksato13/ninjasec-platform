@@ -164,7 +164,23 @@ tests\test_menus_por_rol.py .......................                      [100%]
 - [x] Servicios y proyectos agrupados en Ciberseguridad, Infraestructura y Desarrollo desde `lib/areas-publicas.ts`. Las anclas de cada proyecto se conservan. «Lo que hay que saber» pasa a «Alcance». El formulario de solicitud agrupa por área y sigue enviando el mismo id de servicio.
 - [x] Logo móvil: la caja toma la proporción del logo oscuro (409 × 80). Ambos temas quedan a la misma altura y la caja no cambia al alternar. Por debajo de 361 px, «Ingresar» se muestra como icono con nombre accesible.
 - [x] Póster con red limitada (400 kbit/s, 400 ms, 390 px): título a 551 ms, menú a 559 ms y póster a 6986 ms. El hueco de la escena está reservado desde el primer pintado, así que no hay salto de diseño.
-- [ ] Hallazgo abierto: el póster de portada depende de la hidratación, porque el tema se resuelve en cliente. Con red lenta tarda unos 7 s aunque pesa 33 KB. Corregirlo requiere cambiar el comportamiento aprobado en 11-P-08.
+- [x] ~~Hallazgo abierto: el póster de portada depende de la hidratación, porque el tema se resuelve en cliente.~~ Resuelto **sin tocar la garantía de 11-P-08**. El `<img>` de la portada sale del servidor con el hueco reservado y **sin `src`** —el servidor no sabe el tema—, y un guión en línea justo después lo resuelve durante el análisis del HTML, antes de pintar y sin esperar a React. Replica exactamente `preferences()`: `data-theme`, luego lo guardado, luego `prefers-color-scheme`. Pide **un solo activo**, nunca el oscuro en tema claro.
+
+  Medido a 390 px con 400 ms de latencia y 50 kB/s, tres corridas, medianas:
+
+  | Escenario | h1 | menú | póster | descargas | bytes | destello |
+  |---|---|---|---|---|---|---|
+  | claro por sistema | 545 ms | 555 ms | 5694 ms | 1 | 33 274 | no |
+  | claro guardado | 521 ms | 526 ms | 5699 ms | 1 | 33 274 | no |
+  | oscuro | 555 ms | 558 ms | 5652 ms | 1 | 31 892 | no |
+  | movimiento reducido | 490 ms | 494 ms | 5617 ms | 1 | 31 892 | no |
+
+  Frente a los 8007 ms de `develop`: **−29 %**, con una sola descarga y sin destello en ninguno de los cuatro escenarios. `portada.spec.ts:72` pasa sin tocarla.
+
+  **Lo que se probó y se descartó, con números:**
+  - *Póster neutro compartido.* No viable sin inventar una escena nueva: el claro son sólidos blancos con aristas grises y el oscuro sólidos navy con aristas claras. Un único activo que lea bien sobre los dos lienzos no es reexportar, es rediseñar.
+  - *Precarga en la cabecera* (`<link rel="preload" as="image" fetchpriority="high">` con el tema resuelto antes del cuerpo). Bajó el póster a 5169 ms, pero **subió el h1 de 545 a 1798 ms**: en un enlace de 50 kB/s, una imagen de 32 KB con prioridad alta le roba ancho de banda al CSS que pinta el texto. Cambio neto a peor. Revertida.
+  - *Pintar el oscuro desde el servidor* (PR #370, opción A). Más rápido —3857 ms— pero rompe la garantía: dos descargas (65 166 B) y destello de 0,6 a 0,8 s en tema claro.
 - [x] ~~Hallazgo abierto: la captura y el vídeo de «Plataforma de gestión de Ninja Tech» en `/proyectos` muestran la portada anterior, con «pymes» y las líneas internas.~~ Captura renovada. `public/proyectos/plataforma.jpg` pasa de 88 235 a 63 007 bytes, 1280×720, tomada de la portada fusionada en #364 con tema oscuro y movimiento reducido. Ya no aparecen «pymes», «Ninja Sec» ni «Ninja Dev»: muestra la marca única y las tres áreas. **El hallazgo nombraba un vídeo que no existe**: ningún proyecto de `lib/portafolio.ts` declara el campo `video`, y `plataforma-ninjasec` tiene un solo medio, `vista.src`. `vista.alt` no cambia porque sigue describiendo la captura.
 
 | Puerta local | Estado | Salida o motivo |
