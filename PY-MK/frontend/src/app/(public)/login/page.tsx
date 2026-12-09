@@ -1,38 +1,43 @@
 import { Suspense } from "react";
+import Link from "next/link";
 
 import { LoginForm } from "@/components/dashboard/login-form";
-import { PublicPageShell } from "@/components/public/public-page-shell";
-import { Mascot } from "@/components/ui/mascot";
+import { HomeScene } from "@/components/public/home-scenes";
+import { PublicSite } from "@/components/public/public-site";
 import { metadatosDePagina } from "@/lib/sitio";
 
 export const metadata = {
-  ...metadatosDePagina(
-    "/login",
-    "Ingresar",
-    "Acceso al panel de Ninja Tech.",
-  ),
+  ...metadatosDePagina("/login", "Ingresar", "Acceso al panel de Ninja Tech."),
   robots: { index: false, follow: false },
 };
 
 // Sin cifras ni sellos decorativos: «99.9 % uptime», «SOC» e «ISO 27001» no tenían respaldo.
+// La escena va quieta (solo póster): aquí la tarea es entrar, no mirar.
 export default function LoginPage() {
   return (
-    <PublicPageShell>
-      <div className="acceso">
-        <aside className="acceso__kuro">
-          <Mascot variant="hero" size="md" priority float={false} glow={false} />
-          <p>Desde aquí entran el equipo y los clientes de Ninja Tech.</p>
-        </aside>
-        <div className="acceso__form">
-          <h1>Inicia sesión</h1>
-          <p>Te llevamos al panel o al portal según el rol de tu cuenta.</p>
-          <div className="acceso__tarjeta">
-            <Suspense fallback={<div className="state-panel">Cargando…</div>}>
-              <LoginForm />
-            </Suspense>
+    <PublicSite>
+      <section className="apertura acceso-pagina" aria-labelledby="acceso-titulo">
+        <div className="envoltura">
+          <div className="acceso-presentacion">
+            <HomeScene name="portada" still />
+            <p>
+              Desde aquí entran el equipo y los clientes de Ninja Tech. Te
+              llevamos al panel o al portal según el rol de tu cuenta.
+            </p>
+          </div>
+          <div className="acceso-formulario">
+            <h1 id="acceso-titulo">Inicia sesión</h1>
+            <div className="acceso-tarjeta">
+              <Suspense fallback={<p className="state-panel">Cargando…</p>}>
+                <LoginForm />
+              </Suspense>
+            </div>
+            <p className="nota">
+              ¿Aún no trabajas con nosotros? <Link href="/contacto">Agenda una reunión</Link>.
+            </p>
           </div>
         </div>
-      </div>
-    </PublicPageShell>
+      </section>
+    </PublicSite>
   );
 }

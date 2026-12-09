@@ -100,3 +100,45 @@ La organización del sitio se fija con HOMEPAGE_ORGANIZATION_ID en el backend. E
 | CSP acotada y reproducción privada | Pasó: QA_INTERNAL=0 PLAYWRIGHT_EXIT=0 y QA_INTERNAL=1 PLAYWRIGHT_EXIT=0. En ambos: VIDEO privado [readyState, error, blob]: [4, null, true]; CSP nueva padre: []; CSP reproductor: []; URL revocada al retirar. La navegación interna registró previamente script-src/eval en el padre. Solo el documento estático del reproductor recibe media-src self y blob. Caddyfiles revisados en código: no definen una segunda CSP; QA sobre Next local, sin proxy. |
 | CSP efectiva y UTF-8 tras revisión | Pasó: QA_INTERNAL=0 PLAYWRIGHT_EXIT=0 y QA_INTERNAL=1 PLAYWRIGHT_EXIT=0; una sola cabecera en el reproductor, media-src exacta, padre sin media-src y sin cambios en las directivas de base. El iframe sandbox allow-same-origin reprodujo y revocó la URL. VIDEO privado [readyState, error, blob]: [4, null, true]; CSP previa padre: [] CSP nueva padre: [] CSP reproductor: []. ESLint y build pasaron, 65/65 páginas. |
 | Mensajes UTF-8 del router | Pasó: 3 passed, 1 warning in 5.73s. El test focalizado comprueba las cinco cadenas exactas y la respuesta HTTP de elegibilidad. |
+
+## ~~11-P-08~~ · Portada pública de Ninja Tech
+
+- [x] Integrar en la ruta raíz el HTML aprobado de Hibiki, con navegación pública configurable, acceso al portal y una sola marca. Se conservan la selección de servicios de 11-P-06 y la autorización editorial de 12-P-12. Las tarjetas del prototipo no suplen una selección editorial vacía.
+- [x] Servir los dos logos WebP extraídos del HTML y las cuatro escenas en sus dos temas. Los 24 archivos de escena entregados por el prototipo suman 958 820 bytes. El vídeo de portada vuelve a empezar, las áreas terminan una vez y el movimiento reducido usa únicamente imágenes. Si fallan ambos formatos, queda el póster sin control.
+- [x] Verificar el build local en 127.0.0.1 con datos sintéticos. El fixture base de servicios es una selección vacía. Las pruebas Playwright interceptan las respuestas públicas para comprobar la selección con contenido, el fallo del menú y los cambios de visibilidad y orden.
+
+| Puerta local | Estado | Salida o motivo |
+|---|---|---|
+| Instalación frontend | Pasó | `added 467 packages in 1m` |
+| ESLint, máximo cero avisos | Pasó | `ESLINT_EXIT=0` |
+| TypeScript frontend | Pasó | `TSC_EXIT=0` |
+| Build Next con API relativa | Pasó | `✓ Compiled successfully in 5.4s` · `✓ Generating static pages using 13 workers (64/64) in 1634ms` · `┌ ○ /` |
+| Selección editorial | Pasó | `ℹ tests 2` · `ℹ pass 2` · `ℹ fail 0` |
+| Chromium, QA de portada | Pasó | `6 passed (6.3s)` con `playwright test portada.spec.ts --project=publico --workers=2`. El primer intento dejó parte de la portada visible al desplazar el área y obtuvo `Expected: true Received: false` para la pausa fuera de vista. La prueba final desplaza el área al inicio de la ventana. |
+| TypeScript QA | Pasó | `> tsc --noEmit -p tsconfig.json` sin diagnósticos. El primer intento obtuvo `error TS2339: Property 'currentTime' does not exist on type 'SVGElement \| HTMLElement'`. Se tipó el elemento de vídeo. |
+| Audit npm, umbral crítico | Pasó | `1 low severity vulnerability` (minimatch) |
+| Gitleaks, índice | Pasó | `no leaks found` |
+| Diff, índice | Pasó | `DIFF_EXIT=0` |
+| pytest backend | No se ejecutó | Entrega limitada a la portada. Las pruebas de navegador usan fixtures del contrato público. |
+| Semgrep y Trivy | No se ejecutó localmente | Los ejecutables no están disponibles en PATH. Las puertas remotas quedan a cargo del CI del PR. |
+
+## ~~11-P-09~~ · Páginas públicas interiores sobre la portada
+
+- [x] Armazón común `PublicSite` con la cabecera y el pie de la portada. El enlace de la página actual lleva `aria-current`. En `/contacto` la cabecera omite «Agenda una reunión».
+- [x] Servicios y proyectos agrupados en Ciberseguridad, Infraestructura y Desarrollo desde `lib/areas-publicas.ts`. Las anclas de cada proyecto se conservan. «Lo que hay que saber» pasa a «Alcance». El formulario de solicitud agrupa por área y sigue enviando el mismo id de servicio.
+- [x] Logo móvil: la caja toma la proporción del logo oscuro (409 × 80). Ambos temas quedan a la misma altura y la caja no cambia al alternar. Por debajo de 361 px, «Ingresar» se muestra como icono con nombre accesible.
+- [x] Póster con red limitada (400 kbit/s, 400 ms, 390 px): título a 551 ms, menú a 559 ms y póster a 6986 ms. El hueco de la escena está reservado desde el primer pintado, así que no hay salto de diseño.
+- [ ] Hallazgo abierto: el póster de portada depende de la hidratación, porque el tema se resuelve en cliente. Con red lenta tarda unos 7 s aunque pesa 33 KB. Corregirlo requiere cambiar el comportamiento aprobado en 11-P-08.
+- [ ] Hallazgo abierto: la captura y el vídeo de «Plataforma de gestión de Ninja Tech» en `/proyectos` muestran la portada anterior, con «pymes» y las líneas internas. Hay que regrabar ese medio. No se retiró porque es contenido editorial publicado.
+
+| Puerta local | Estado | Salida o motivo |
+|---|---|---|
+| ESLint, máximo cero avisos | Pasó | `ESLINT_EXIT=0` |
+| TypeScript frontend | Pasó | `TSC_EXIT=0` |
+| Build Next con API relativa | Pasó | `✓ Compiled successfully in 3.8s` · `✓ Generating static pages using 13 workers (64/64) in 1801ms`. Un primer build en Git Bash convirtió `/api/v1` en una ruta de Windows. Se repitió con `MSYS_NO_PATHCONV=1`. |
+| Chromium, suite pública | Pasó | `35 passed (35.7s)`: 12 de `paginas.spec.ts`, 6 de `portada.spec.ts` y 17 de `humo.spec.ts`. Se usó un backend desechable (uvicorn en 127.0.0.1:8124 con SQLite temporal) y el rewrite previsto, con `BACKEND_INTERNAL_URL=http://127.0.0.1:8124`. Primera corrida: `32 passed`, `3 failed`. Fallaban las tres pruebas del proxy (`apiRequestContext.get: Timeout 10000ms exceeded`) porque el rewrite apuntaba al valor por defecto `http://backend:8024`, que fuera de Docker no resuelve (`ENOTFOUND`, 500 tras 3-7 s). Con el backend levantado y a través del proxy: `/api/v1/clients/` → 401 `application/json`; `/api/v1/clients` → 307 `Location: /api/v1/clients/`. No se cambió código ni pruebas. |
+| Audit npm, umbral crítico | Pasó | `1 low severity vulnerability` |
+| Gitleaks, índice | Pasó | `no leaks found` |
+| Diff, índice | Pasó | `DIFF_EXIT=0` |
+| pytest backend | No se ejecutó | El cambio solo toca el frontend y las pruebas. |
+| Semgrep y Trivy | No se ejecutó localmente | Los ejecutables no están en el PATH. Quedan a cargo del CI del PR. |

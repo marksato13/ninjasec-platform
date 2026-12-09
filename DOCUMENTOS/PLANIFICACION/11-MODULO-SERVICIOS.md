@@ -90,3 +90,10 @@ Columnas: ID, Cliente, Servicio, Estado, Fecha
 - Los cambios se auditan. El catálogo de servicios mantiene su comportamiento.
 - Si un destacado pierde elegibilidad, conserva su selección y posición editorial hasta una retirada explícita. La portada lo oculta mientras no esté activo y público. El guardado compara la selección leída con la vigente y devuelve 409 si otro editor la cambió.
 - Las animaciones de las tarjetas se reproducen una vez al entrar en vista, se pausan fuera de ella y conservan controles. Con movimiento reducido se muestra el póster.
+
+## 11-P-09 · Páginas públicas interiores sobre la portada
+
+- `/nosotros`, `/servicios`, `/proyectos`, `/contacto` y la presentación de `/login` usan la cabecera, los tokens, las escenas y el pie de la portada (11-P-08). Las rutas no cambian.
+- Una sola marca, Ninja Tech, con tres áreas públicas: Ciberseguridad, Infraestructura y Desarrollo. La web no nombra líneas internas ni segmentos de cliente.
+- Se conservan el menú público configurable, la autenticación, los destacados de servicio elegidos por el Super Admin, los proyectos publicables y sus criterios de evidencia. La nube sigue como trabajo en preparación, sin contratación.
+- Las escenas cumplen las reglas de 11-P-08. En el acceso la escena queda quieta. El logo conserva su caja al cambiar de tema y mantiene la misma altura en ambos temas a 320 y 390 px.

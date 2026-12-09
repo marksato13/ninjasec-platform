@@ -3,52 +3,19 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
-import { getMenuPublico } from "@/lib/api";
+import { usePublicNavigation } from "./use-public-navigation";
 import { capsulaActiva } from "@/lib/capsulas";
-
-const links = [
-  { href: "/", label: "Inicio" },
-  { href: "/nosotros", label: "Nosotros" },
-  { href: "/servicios", label: "Servicios" },
-  { href: "/proyectos", label: "Proyectos" },
-  { href: "/solucion", label: "Solución" },
-  { href: "/contacto", label: "Contacto" },
-  { href: "/colabora", label: "Colabora" },
-  { href: "/login", label: "Ingresar" },
-];
 
 export function SiteHeader() {
   const pathname = usePathname();
-  // Lo que se muestra lo decide el servidor (menus editables por rol).
-  // Mientras no llega, o si falla, se muestra todo: la barra nunca se queda
-  // vacia por un fallo de red.
-  const [visibles, setVisibles] = useState<string[] | null>(null);
+  const { available, visiblePaths } = usePublicNavigation();
+  const enlaces = available.filter(({ href }) => !visiblePaths || visiblePaths.includes(href));
   // En pantallas chicas el menu va plegado detras de un boton.
   const [abierto, setAbierto] = useState(false);
 
-  useEffect(() => {
-    let vivo = true;
-    getMenuPublico()
-      .then((r) => {
-        if (vivo) setVisibles(r.visibles);
-      })
-      .catch(() => {
-        /* se queda con todos los enlaces */
-      });
-    return () => {
-      vivo = false;
-    };
-  }, []);
-
   const conApi = capsulaActiva("telemetria");
-  // Lo que depende de una capsula apagada devuelve 404: no se enlaza nunca, diga lo que diga
-  // el servidor, y tampoco mientras no responde.
-  const existe = (href: string) =>
-    (href !== "/solucion" || conApi) && (href !== "/colabora" || capsulaActiva("colabora"));
-  const enlaces = links.filter((l) => existe(l.href) && (!visibles || visibles.includes(l.href)));
-
   // El subtitulo promete reporting por API, y los conectores todavía son
   // simulados: solo se dice con la capsula de telemetria encendida.
   const subtitulo = conApi
