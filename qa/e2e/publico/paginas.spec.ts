@@ -153,3 +153,129 @@ test("póster de portada con red lenta: título, menú y logo disponibles mientr
   await expect(poster).toHaveJSProperty("complete", true);
   expect(await page.locator('[data-escena="portada"]').boundingBox()).toEqual(escena);
 });
+
+/**
+ * Todo enlace que abre pestaña nueva lo anuncia.
+ *
+ * Esta prueba mira el CÓDIGO y no la página, a propósito: hoy el sitio
+ * público no pinta ni un solo enlace externo. `portafolio.ts` no declara
+ * `enlaces` en ningún proyecto y las cinco entradas de `REDES` tienen la URL
+ * vacía, así que el pie tampoco los muestra. Una aserción sobre el DOM
+ * recorrería cero elementos y pasaría sin comprobar nada.
+ *
+ * Leyendo el código encuentra los dos `target="_blank"` que existen, y sigue
+ * sirviendo el día que alguien añada un tercero.
+ */
+test("todo target=_blank del sitio público anuncia la pestaña nueva", async () => {
+  const fs = await import("node:fs/promises");
+  const path = await import("node:path");
+
+  const raiz = path.resolve(__dirname, "../../../PY-MK/frontend/src");
+  const carpetas = [path.join(raiz, "app", "(public)"), path.join(raiz, "components", "public")];
+
+  const archivos: string[] = [];
+  for (const carpeta of carpetas) {
+    const encontrar = async (dir: string) => {
+      for (const e of await fs.readdir(dir, { withFileTypes: true })) {
+        const completo = path.join(dir, e.name);
+        if (e.isDirectory()) await encontrar(completo);
+        else if (e.name.endsWith(".tsx")) archivos.push(completo);
+      }
+    };
+    await encontrar(carpeta);
+  }
+
+  const AVISO = "se abre en una pestaña nueva";
+  const sinAviso: string[] = [];
+  let encontrados = 0;
+
+  for (const archivo of archivos) {
+    const fuente = await fs.readFile(archivo, "utf8");
+    for (const bloque of fuente.split(/<a\b/).slice(1)) {
+      const anchor = bloque.slice(0, bloque.indexOf("</a>") + 4);
+      if (!/target=["{]?["']?_blank/.test(anchor)) continue;
+      encontrados += 1;
+      if (!anchor.includes(AVISO)) {
+        sinAviso.push(path.relative(raiz, archivo));
+      }
+    }
+  }
+
+  // Si esto falla, la prueba se volvió vacía: alguien quitó los enlaces y
+  // ya no está comprobando nada.
+  expect(encontrados, "no hay ningún target=_blank que revisar").toBeGreaterThan(0);
+  expect(sinAviso, `enlaces que abren pestaña nueva sin avisarlo: ${sinAviso.join(", ")}`).toEqual([]);
+});
+
+/**
+ * Complemento del anterior, para cuando los enlaces empiecen a existir: si
+ * hay alguno en la página, su nombre accesible tiene que decir que abre otra
+ * pestaña. Hoy recorre cero y por eso NO sustituye a la prueba de código.
+ */
+test("si hay enlaces externos pintados, su nombre accesible lo dice", async ({ page }) => {
+  for (const ruta of ["/", "/proyectos", "/servicios", "/nosotros", "/contacto"]) {
+    await page.goto(ruta);
+    const externos = page.locator('a[target="_blank"]');
+    for (let i = 0; i < (await externos.count()); i++) {
+      const nombre = (await externos.nth(i).getAttribute("aria-label")) ?? (await externos.nth(i).innerText());
+      expect(nombre, `${ruta}: enlace externo sin aviso`).toContain("pestaña nueva");
+    }
+  }
+});
+
+/**
+ * El aviso de pestaña nueva se recorta en TODA página que pinte el pie.
+ *
+ * Lo encontró una QA independiente sobre 6fd027e: `.solo-lectores` vivía
+ * anidada dentro de `.home-consulting`, en `home.css`. Las páginas que usan
+ * `SiteFooter` a través de `PublicPageShell` —`/clave` entre ellas— no
+ * importan esa hoja ni tienen ese contenedor, así que el texto se veía.
+ *
+ * La prueba inyecta un enlace con la misma estructura que el del pie, porque
+ * hoy no se pinta ninguno: las cinco entradas de `REDES` tienen la URL vacía.
+ * Sin inyectar no habría nada que medir.
+ */
+for (const ruta of ["/clave", "/proyectos"]) {
+  for (const ancho of [390, 1440]) {
+    for (const tema of ["dark", "light"] as const) {
+      test(`${ruta} a ${ancho} px en ${tema}: el aviso de pestaña nueva queda recortado`, async ({ page }) => {
+        await page.setViewportSize({ width: ancho, height: ancho === 390 ? 844 : 900 });
+        await page.emulateMedia({ colorScheme: tema });
+        await page.goto(ruta);
+
+        const pie = page.locator("footer");
+        await expect(pie).toBeVisible();
+
+        // Misma estructura que `site-footer.tsx`, dentro del propio pie.
+        await pie.evaluate(el => {
+          const a = document.createElement("a");
+          a.href = "https://ejemplo.invalid/";
+          a.target = "_blank";
+          a.rel = "noopener noreferrer";
+          a.id = "enlace-sintetico";
+          a.textContent = "LinkedIn";
+          const aviso = document.createElement("span");
+          aviso.className = "solo-lectores";
+          aviso.textContent = " (se abre en una pestaña nueva)";
+          a.appendChild(aviso);
+          el.appendChild(a);
+        });
+
+        const aviso = page.locator("#enlace-sintetico .solo-lectores");
+        const medido = await aviso.evaluate(el => {
+          const st = getComputedStyle(el);
+          const r = el.getBoundingClientRect();
+          return { clipPath: st.clipPath, position: st.position, ancho: Math.round(r.width), alto: Math.round(r.height) };
+        });
+
+        expect(medido.clipPath, "el aviso no está recortado: se ve como texto").toBe("inset(50%)");
+        expect(medido.position).toBe("absolute");
+        expect(medido.ancho).toBe(1);
+        expect(medido.alto).toBe(1);
+
+        // Recortado, pero sigue en el nombre accesible.
+        await expect(page.locator("#enlace-sintetico")).toHaveAccessibleName(/se abre en una pestaña nueva/);
+      });
+    }
+  }
+}
