@@ -220,17 +220,32 @@ export function HomeScene({ name, still = false }: { name: SceneName; still?: bo
     observer.observe(ref.current);
     return () => observer.disconnect();
   }, []);
-  const base = mediaRoot + "/" + name + "-" + prefs.split("-")[0];
+  // En el servidor `prefs` es "" porque el tema se resuelve en cliente. Pero el
+  // tema que el CSS aplica cuando todavia no hay `data-theme` NO es ambiguo:
+  // home.css usa `html:not([data-theme="light"]) .home-consulting`, es decir,
+  // oscuro por defecto. Asi que el poster oscuro es el correcto, y pintarlo ya
+  // en el HTML del servidor quita la espera a la hidratacion.
+  //
+  // Medido a 390 px con 400 ms de latencia y 50 kB/s: el poster pasaba de
+  // 8007 ms (mediana de tres) a aparecer con el primer HTML.
+  //
+  // Solo la portada. Las otras tres escenas se cargan al entrar en pantalla
+  // con IntersectionObserver, que necesita JS de todas formas, y adelantarlas
+  // gastaria descarga en algo que quiza no se llegue a ver.
+  const tema = prefs ? prefs.split("-")[0] : "oscuro";
+  const base = mediaRoot + "/" + name + "-" + tema;
+  const esPortada = name === "portada";
   return (
     <figure className="escena" data-escena={name} ref={ref}>
-      {prefs && (entered || name === "portada") && (
+      {(prefs || esPortada) && (entered || esPortada) && (
         <Image
           unoptimized
           src={base + ".webp"}
           alt=""
           width={640}
           height={480}
-          loading={name === "portada" ? "eager" : "lazy"}
+          loading={esPortada ? "eager" : "lazy"}
+          fetchPriority={esPortada ? "high" : undefined}
         />
       )}
       {prefs && !still && !prefs.endsWith("-static") && entered && (
