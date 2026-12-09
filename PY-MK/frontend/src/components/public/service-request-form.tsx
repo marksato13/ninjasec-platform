@@ -4,6 +4,7 @@ import { FormEvent, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 
 import { createServiceRequest, getServices } from "@/lib/api";
+import { AREA_DE_CATEGORIA } from "@/lib/areas-publicas";
 import { QK } from "@/lib/query-keys";
 
 type ServiceOption = {
@@ -13,25 +14,20 @@ type ServiceOption = {
 };
 
 /**
- * A que rama pertenece cada categoria del catalogo. Es solo la ETIQUETA que ve la persona: los
- * valores que se envian (el id del servicio) y las categorias de la base de datos no cambian.
+ * El grupo que ve la persona sale de la categoría del catálogo y usa las tres
+ * áreas públicas. Los valores que se envían (el id del servicio) no cambian.
  *
- * «nube» (AWS) no es una rama activa: es la futura Ninja Cloud, que no se contrata desde aqui.
- * Se omite del formulario, pero el servicio sigue existiendo en la base de datos.
+ * «nube» (AWS) está en preparación y no se contrata desde aquí: se omite del
+ * formulario, pero el servicio sigue existiendo en la base de datos.
  */
-const RAMA_DE_CATEGORIA: Record<string, string> = {
-  infraestructura: "Ninja Sec",
-  seguridad: "Ninja Sec",
-  desarrollo: "Ninja Dev",
-};
-const ORDEN_RAMAS = ["Ninja Sec", "Ninja Dev", "Otros"];
+const ORDEN_RAMAS = ["Ciberseguridad", "Infraestructura", "Desarrollo", "Otros"];
 
 function agrupar(servicios: ServiceOption[]): { rama: string; items: ServiceOption[] }[] {
   const porRama = new Map<string, ServiceOption[]>();
   for (const s of servicios) {
     const cat = (s.category ?? "").toLowerCase();
     if (cat === "nube") continue;
-    const rama = RAMA_DE_CATEGORIA[cat] ?? "Otros";
+    const rama = AREA_DE_CATEGORIA[cat] ?? "Otros";
     porRama.set(rama, [...(porRama.get(rama) ?? []), s]);
   }
   return ORDEN_RAMAS.filter((r) => porRama.has(r)).map((r) => ({ rama: r, items: porRama.get(r)! }));
@@ -78,8 +74,8 @@ export function ServiceRequestForm() {
   }
 
   return (
-    <form className="public-form" onSubmit={handleSubmit}>
-      <h3>Solicitar un servicio</h3>
+    <form className="public-form" onSubmit={handleSubmit} aria-labelledby="solicitar-servicio">
+      <h3 id="solicitar-servicio">Solicitar un servicio</h3>
       <select aria-label="Servicio" value={serviceId} onChange={(event) => setServiceId(event.target.value)} required>
         <option value="">Selecciona un servicio</option>
         {agrupar(services.filter((item) => item.id)).map((g) => (

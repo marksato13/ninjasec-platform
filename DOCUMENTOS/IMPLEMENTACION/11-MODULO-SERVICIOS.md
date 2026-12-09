@@ -157,3 +157,24 @@ tests\test_menus_por_rol.py .......................                      [100%]
 | Diff, índice | Pasó | `DIFF_EXIT=0` |
 | pytest backend | No se ejecutó | Entrega limitada a la portada. Las pruebas de navegador usan fixtures del contrato público. |
 | Semgrep y Trivy | No se ejecutó localmente | Los ejecutables no están disponibles en PATH. Las puertas remotas quedan a cargo del CI del PR. |
+
+## ~~11-P-09~~ · Páginas públicas interiores sobre la portada
+
+- [x] Armazón común `PublicSite` con la cabecera y el pie de la portada. El enlace de la página actual lleva `aria-current`. En `/contacto` la cabecera omite «Agenda una reunión».
+- [x] Servicios y proyectos agrupados en Ciberseguridad, Infraestructura y Desarrollo desde `lib/areas-publicas.ts`. Las anclas de cada proyecto se conservan. «Lo que hay que saber» pasa a «Alcance». El formulario de solicitud agrupa por área y sigue enviando el mismo id de servicio.
+- [x] Logo móvil: la caja toma la proporción del logo oscuro (409 × 80). Ambos temas quedan a la misma altura y la caja no cambia al alternar. Por debajo de 361 px, «Ingresar» se muestra como icono con nombre accesible.
+- [x] Póster con red limitada (400 kbit/s, 400 ms, 390 px): título a 551 ms, menú a 559 ms y póster a 6986 ms. El hueco de la escena está reservado desde el primer pintado, así que no hay salto de diseño.
+- [ ] Hallazgo abierto: el póster de portada depende de la hidratación, porque el tema se resuelve en cliente. Con red lenta tarda unos 7 s aunque pesa 33 KB. Corregirlo requiere cambiar el comportamiento aprobado en 11-P-08.
+- [ ] Hallazgo abierto: la captura y el vídeo de «Plataforma de gestión de Ninja Tech» en `/proyectos` muestran la portada anterior, con «pymes» y las líneas internas. Hay que regrabar ese medio. No se retiró porque es contenido editorial publicado.
+
+| Puerta local | Estado | Salida o motivo |
+|---|---|---|
+| ESLint, máximo cero avisos | Pasó | `ESLINT_EXIT=0` |
+| TypeScript frontend | Pasó | `TSC_EXIT=0` |
+| Build Next con API relativa | Pasó | `✓ Compiled successfully in 3.8s` · `✓ Generating static pages using 13 workers (64/64) in 1801ms`. Un primer build en Git Bash convirtió `/api/v1` en una ruta de Windows. Se repitió con `MSYS_NO_PATHCONV=1`. |
+| Chromium, suite pública | Pasó parcialmente | `32 passed`, `3 failed`. Fallan las tres pruebas del proxy `/api/v1` de `humo.spec.ts` (`apiRequestContext.get: Timeout 10000ms exceeded`), porque no había ningún backend local escuchando en `:8024`. Pasan las 12 nuevas de `paginas.spec.ts` y las 6 de `portada.spec.ts`. |
+| Audit npm, umbral crítico | Pasó | `1 low severity vulnerability` |
+| Gitleaks, índice | Pasó | `no leaks found` |
+| Diff, índice | Pasó | `DIFF_EXIT=0` |
+| pytest backend | No se ejecutó | El cambio solo toca el frontend y las pruebas. |
+| Semgrep y Trivy | No se ejecutó localmente | Los ejecutables no están en el PATH. Quedan a cargo del CI del PR. |
