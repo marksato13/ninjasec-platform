@@ -141,6 +141,18 @@ Implementado en rama para revisión. La portada usa exclusivamente la lista de s
 | Producción y CI remoto | No se ejecutó | Solo se verificó el worktree local antes de abrir el borrador. |
 | Build y HTML local | Pasó: BUILD_EXIT=0, 65/65 páginas. SMOKE_OK: portada sin bloque editorial; detalle público conserva ancla. El primer npm run build no encontró next mientras se instalaban dependencias; se ejecutó el binario local de Next. |
 
+### Verificación del desplazamiento a las fichas · 2026-12-09
+
+Con la selección vacía, Playwright pulsó enlaces sintéticos desde la portada al catálogo local compilado. En Chromium, el borde inferior de la cabecera quedó a 73 px. Distancia medida en píxeles CSS desde ese borde hasta el inicio de cada destino:
+
+| Destino | Escritorio (1440 × 900) | Pixel 7 emulado (412 × 839) |
+|---|---:|---:|
+| `#plataforma-ninjasec` | 14.765625 | 15.109375 |
+| `#lab-alta-disponibilidad` | 15.0625 | 15.28125 |
+| `#aws` (en preparación) | 14.65625 | 15.015625 |
+| `#desarrollo` (sección) | 15.390625 | 14.9375 |
+| `#plataforma-ninjasec` con el margen desactivado | -73.234375 | -72.890625 |
+
 ### Cambiar la selección editorial
 
 En un PR de frontend, editar `approvedHighlights` en `PY-MK/frontend/src/lib/editorial-highlights.ts`. Para agregar un destacado, usar como `slug` el `id` exacto de una entrada elegible de `proyectosVisibles()` y registrar en `approvalRef` la referencia a su autorización documentada, sin copiar datos personales. El orden del arreglo determina el orden de portada. Para retirar un destacado, quitar su entrada. Los enlaces anteriores de portada y la presencia en el catálogo no acreditan autorización.

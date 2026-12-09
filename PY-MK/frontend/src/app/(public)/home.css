@@ -82,7 +82,9 @@ html:not([data-theme="light"]) .home-consulting {
     outline-offset: 3px;
     border-radius: var(--radio-s);
   }
-  section[id] {
+  section[id],
+  article.caso[id],
+  article.preparacion[id] {
     scroll-margin-top: 88px;
   }
   .saltar {
