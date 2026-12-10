@@ -54,6 +54,7 @@ from app.modules.workflow_templates.router import router as workflow_templates_r
 from app.modules.solutions.router import router as solutions_router
 from app.modules.navigation.router import router as navigation_router
 from app.modules.study.router import router as study_router
+from app.modules.alliances.router import router as alliance_router
 from app.modules.tracking.inbox import router as project_inbox_router
 from app.modules.tracking.router import router as tracking_router
 from app.modules.payments.router import router as payments_router
@@ -107,6 +108,7 @@ _registrar(workflow_templates_router)
 _registrar(study_router)
 _registrar(tracking_router)
 _registrar(project_inbox_router)
+_registrar(alliance_router)
 _registrar(payments_router)
 _registrar(client_systems_router)
 _registrar(deployments_router)

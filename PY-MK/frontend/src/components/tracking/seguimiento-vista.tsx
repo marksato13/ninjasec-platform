@@ -10,6 +10,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import type { z } from "zod";
 
+import { ProjectAlliances } from "./project-alliances";
 import { ProjectInbox } from "./project-inbox";
 
 import { Modal } from "@/components/ui/modal";
@@ -731,6 +732,7 @@ export function SeguimientoVista({
       <PhasePath phases={view.phases} />
 
       {showActions && teamSummary}
+      {!preview && <ProjectAlliances key={`alliances-${view.id}`} projectId={view.id} team={modo === "equipo"} />}
       {!preview && <ProjectInbox key={view.id} projectId={view.id} team={showActions} />}
 
       <div className={`tracking-columns${showActions || hasDevices ? " tracking-columns--split" : ""}`}>
