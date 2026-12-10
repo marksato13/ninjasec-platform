@@ -20,7 +20,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 
 import { getMisMenus } from "@/lib/api";
-import { clearSession, getStoredUser } from "@/lib/auth";
+import { usePortalUser } from "./portal-guard";
+import { clearSession } from "@/lib/auth";
 import { QK } from "@/lib/query-keys";
 import { formatRoleLabel, getInitials } from "@/lib/role-utils";
 
@@ -41,11 +42,6 @@ const clientNavItems: NavItem[] = [
   { label: "Perfil",     href: "/portal/profile",   icon: IC(User) },
 ];
 
-/** El portal es solo del cliente (PortalGuard); el equipo trabaja en el panel. */
-function getNavItems(role?: string | null) {
-  return role === "client" ? clientNavItems : [];
-}
-
 type PortalSidebarProps = {
   isOpen?: boolean;
   isCollapsed?: boolean;
@@ -55,15 +51,18 @@ type PortalSidebarProps = {
 export function PortalSidebar({ isOpen = false, isCollapsed = false, onClose }: PortalSidebarProps) {
   const router   = useRouter();
   const pathname = usePathname();
-  const user     = getStoredUser();
-  const { data: misMenus } = useQuery({
-    queryKey: QK.navMe(),
+  const user = usePortalUser();
+  const menus = useQuery({
+    queryKey: [...QK.navMe(), user.role, user.id],
     queryFn: getMisMenus,
-    staleTime: 60_000,
+    staleTime: 0,
+    gcTime: 0,
+    refetchOnWindowFocus: true,
+    refetchInterval: user.role === "partner" ? 15_000 : false,
   });
-  const visibles = misMenus?.portal ?? null;
-  const navItems = getNavItems(user?.role).filter(
-    (item) => !visibles || visibles.includes(item.href),
+  const visible = menus.isSuccess && menus.data.role === user.role ? menus.data.portal : [];
+  const navItems = clientNavItems.filter((item) =>
+    visible?.includes(item.href) && (user.role !== "partner" || item.href === "/portal/projects")
   );
 
   function handleLogout() {
@@ -107,6 +106,8 @@ export function PortalSidebar({ isOpen = false, isCollapsed = false, onClose }: 
                 key={item.href}
                 href={item.href}
                 className={`nav-item ${pathname === item.href || (item.href !== "/portal" && pathname.startsWith(item.href)) ? "nav-item-active" : ""}`}
+                onClick={onClose}
+                aria-current={pathname === item.href ? "page" : undefined}
                 title={isCollapsed ? item.label : undefined}
               >
                 <span className="nav-item-icon-wrap">{item.icon}</span>
@@ -128,10 +129,10 @@ export function PortalSidebar({ isOpen = false, isCollapsed = false, onClose }: 
               flexShrink: 0,
             }}
           >
-            {getInitials(user.name)}
+            {getInitials(user.name || user.full_name)}
           </div>
           <div className="sidebar-footer-info">
-            <p className="sidebar-footer-name">{user.name}</p>
+            <p className="sidebar-footer-name">{user.name || user.full_name}</p>
             <p className="sidebar-footer-role">{formatRoleLabel(user.role)}</p>
           </div>
           <button
