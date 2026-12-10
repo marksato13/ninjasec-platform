@@ -59,6 +59,7 @@ function isTransient(error: unknown) {
 
 export default function PortalDocumentsPage() {
   const [error, setError] = useState("");
+  const [searchText, setSearchText] = useState("");
   const [filterProjectId, setFilterProjectId] = useState("");
   const [filterDocTypeId, setFilterDocTypeId] = useState("");
   const [previewId, setPreviewId] = useState<number | null>(null);
@@ -115,13 +116,16 @@ export default function PortalDocumentsPage() {
 
   const previewDoc = docs.find((doc) => doc.id === previewId);
 
+  const query = searchText.trim().toLowerCase();
   const filteredDocs = useMemo(() =>
     docs.filter((doc) => {
       if (filterProjectId && doc.project_id !== Number(filterProjectId)) return false;
       if (filterDocTypeId && doc.doc_type_id !== Number(filterDocTypeId)) return false;
-      return true;
+      return !query || [doc.title, doc.summary, doc.preview_md].some(
+        (text) => text?.toLowerCase().includes(query),
+      );
     }),
-  [docs, filterProjectId, filterDocTypeId]);
+  [docs, filterProjectId, filterDocTypeId, query]);
 
   const docTypeMap = useMemo(() => {
     const map = new Map<number, string>();
@@ -297,6 +301,14 @@ export default function PortalDocumentsPage() {
         )}
         {/* Filters */}
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center", marginBottom: 4 }}>
+          <input
+            type="search"
+            aria-label="Buscar en título, resumen o vista previa"
+            placeholder="Buscar en documentos"
+            value={searchText}
+            onChange={(event) => setSearchText(event.target.value)}
+            style={{ flex: "1 1 220px", minWidth: 0 }}
+          />
           <select aria-label="Filtrar por proyecto" value={filterProjectId} onChange={(e) => setFilterProjectId(e.target.value)} disabled={!projectsQuery.data || !!loadError} style={{ flex: "1 1 180px", minWidth: 0 }}>
             <option value="">Todos los proyectos</option>
             {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
@@ -305,8 +317,8 @@ export default function PortalDocumentsPage() {
             <option value="">Todos los tipos</option>
             {docTypes.map((dt) => <option key={dt.id} value={dt.id}>{dt.name}</option>)}
           </select>
-          {(filterProjectId || filterDocTypeId) && (
-            <button className="button button-ghost button-sm" type="button" onClick={() => { setFilterProjectId(""); setFilterDocTypeId(""); }}>
+          {(searchText || filterProjectId || filterDocTypeId) && (
+            <button className="button button-ghost button-sm" type="button" onClick={() => { setSearchText(""); setFilterProjectId(""); setFilterDocTypeId(""); }}>
               Limpiar
             </button>
           )}
