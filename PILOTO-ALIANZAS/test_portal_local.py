@@ -13,7 +13,10 @@ ARTIFACT = Path(os.environ.get("ALIANZAS_QA_OUTPUT", "evidencia-portal")).resolv
 def login(page, email):
     page.get_by_label("Correo", exact=True).fill(email)
     page.get_by_label("Contraseña", exact=True).fill(PASSWORD)
-    page.get_by_role("button", name="Ingresar", exact=True).click()
+    with page.expect_response(lambda response: response.url == f"{ROOT}/api/v1/auth/login") as result:
+        page.get_by_role("button", name="Ingresar", exact=True).click()
+    retry_after = result.value.headers.get("retry-after", "sin cabecera")
+    assert result.value.status == 200, f"Login HTTP {result.value.status}, Retry-After: {retry_after}"
     expect(page.get_by_role("button", name="Cerrar sesión", exact=True)).to_be_visible()
 
 
@@ -27,6 +30,7 @@ def assert_forbidden(page):
     with page.expect_response(lambda response: response.url == f"{ROOT}/api/v1/alianzas/B") as result:
         assert project(page, "B") == 200
     assert result.value.status == 404
+    assert result.value.json() == {"detail": "Proyecto fuera de alcance"}
     expect(page.get_by_role("status").get_by_text("Proyecto no disponible para esta cuenta.", exact=True)).to_be_visible()
     assert "Entrega B" not in page.content()
     assert "48_000" not in page.content()
@@ -39,6 +43,9 @@ def run():
         browser = pw.chromium.launch(channel="msedge", headless=True)
         for width in (390, 1440):
             for theme in ("light", "dark"):
+                selected = os.environ.get("ALIANZAS_QA_CASE")
+                if selected and selected != f"{width}-{theme}":
+                    continue
                 ctx = browser.new_context(viewport={"width": width, "height": 900}, color_scheme=theme,
                                           reduced_motion="reduce")
                 page = ctx.new_page()

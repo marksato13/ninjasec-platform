@@ -85,7 +85,10 @@ def serve():
         except PermissionError as error:
             raise HTTPException(404, "Proyecto fuera de alcance") from error
 
-    uvicorn.run(app, host="127.0.0.1", port=8947)
+    try:
+        uvicorn.run(app, host="127.0.0.1", port=8947)
+    finally:
+        engine.dispose()
 
 
 if __name__ == "__main__":
