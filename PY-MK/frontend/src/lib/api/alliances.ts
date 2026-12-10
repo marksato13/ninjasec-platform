@@ -17,3 +17,35 @@ export function getAllianceProject(id: number, signal: AbortSignal) {
 export function saveAllianceData(path: string, payload: Record<string, string | number | boolean>) {
   return request<unknown>(path, { method: "POST", body: JSON.stringify(payload) });
 }
+
+export type ProfitAgreement = {
+  period: string;
+  currency: "PEN" | "USD";
+  rule: "percent" | "contributions";
+  income_minor: number;
+  shares: { partner_id: number; contribution_minor: number; basis_points: number }[];
+  costs: { reference: string; partner_id: number; amount_minor: number }[];
+};
+
+export type ProfitRecord = {
+  id: number;
+  version: number;
+  period: string;
+  currency: ProfitAgreement["currency"];
+  status: "draft" | "confirmed";
+  agreement?: ProfitAgreement;
+  net_minor?: number;
+  allocations: { partner_id: number; contribution_minor: number; cost_minor: number; payout_minor: number }[];
+};
+
+export function getProjectProfit(id: number, signal: AbortSignal) {
+  return request<ProfitRecord[]>(`${projectPath(id)}/profit`, { signal, cache: "no-store" });
+}
+
+export function createProfitAgreement(id: number, agreement: ProfitAgreement) {
+  return request<unknown>(`${projectPath(id)}/profit/agreements`, { method: "POST", body: JSON.stringify(agreement) });
+}
+
+export function confirmProfitAgreement(projectId: number, id: number) {
+  return request<unknown>(`${projectPath(projectId)}/profit/${id}/confirm`, { method: "POST" });
+}

@@ -233,3 +233,28 @@ acceso directo denegado al revocar, y sin membresías internas.
 La persistencia se comprobó reabriendo SQLite en otro proceso para la primera
 vertical. El navegador del frente contractual quedó sin evidencia en este corte.
 Hibiki recuperó Docker y ejecutó `alembic upgrade head` en PostgreSQL 16 aislado desde cero (código 0, revisión `20261221_07`). Verificó las tablas `alliance_assignments`, `alliance_deliveries`, `alliance_partners` y `alliance_settlements`. También repitió el test HTTP vigente. Esta evidencia cubre exclusivamente la revisión `20261221_07`.
+
+### Continuación · Reparto de utilidades
+
+El administrador registra un acuerdo mensual por proyecto con ingresos,
+aportes y costos aceptados. Cada edición crea una versión. El saldo positivo
+se distribuye por porcentajes o aportes, en céntimos y por mayor resto con
+desempate por ID de aliado. Una pérdida queda registrada con reparto cero.
+La confirmación audita una sola vez, conserva el historial y rechaza una
+referencia de costo ya confirmada en el proyecto. El aliado ve únicamente
+sus líneas confirmadas. Quedan fuera transferencias, integración bancaria y
+conversión de monedas.
+
+- Pasó PostgreSQL 16 desechable: `alembic current` → `20261221_08 (head)`.
+- Pasó QA independiente de backend con cuatro pruebas HTTP:
+  `4 passed, 2 warnings in 7.01s`. El recorrido con SQLite persistió tras
+  abrir otro proceso: A 502/501 céntimos, B cero y acceso de QA a B HTTP 404.
+- Pasó Edge con ocho casos de aliado autenticado a 390×844 y 1440×900 en
+  ambos temas, con recarga y selección de proyecto. Vista local
+  http://127.0.0.1:8997/alianzas. Capturas en TEMP/ninjatech-reparto-alianzas-qa.
+- QA y borrador coordinados por Kage. El despacho de interfaz dejó el
+  componente y alcanzó el límite de uso antes de informar qué skills aplicó.
+- Concurrencia HTTP en PostgreSQL no ejecutada: el recorrido HTTP usó SQLite.
+  La confirmación usa el bloqueo de proyecto y un índice único para periodos
+  confirmados en PostgreSQL. CI remoto queda a cargo de Hibiki.
+- Pasó Edge admin: login y panel de reparto visible en /dashboard/projects/1/centro.

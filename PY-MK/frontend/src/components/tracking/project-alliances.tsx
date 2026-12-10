@@ -6,6 +6,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getAllianceProject, saveAllianceData, type AllianceProject } from "@/lib/api/alliances";
 import { getUsers } from "@/lib/api/users";
 import { QK } from "@/lib/query-keys";
+import { getStoredUser } from "@/lib/auth";
+import { ProjectProfit } from "./project-profit";
 
 import styles from "./project-alliances.module.css";
 
@@ -69,6 +71,7 @@ export function ProjectAlliances({ projectId, team }: { projectId: number; team:
     mutation.mutate({ path: url, data }, { onSuccess: () => form.reset() });
   };
   const project = query.isError ? undefined : query.data;
+  const viewer = getStoredUser();
 
   if (!team && project && !project.deliveries.some((item) => item.shared)) return null;
 
@@ -163,6 +166,9 @@ export function ProjectAlliances({ projectId, team }: { projectId: number; team:
               <p role="status">{mutation.isPending ? "Guardando…" : mutation.isSuccess ? "Registro guardado." : ""}</p>
               {mutation.isError && <p role="alert">No se pudo guardar. {mutation.error.message}</p>}
             </>
+          )}
+          {team && viewer && (canManage || viewer.role === "partner") && (
+            <ProjectProfit projectId={projectId} viewerId={viewer.id} manage={canManage} assignments={project.assignments} />
           )}
         </>
       )}
