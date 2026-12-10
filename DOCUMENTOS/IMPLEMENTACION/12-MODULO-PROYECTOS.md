@@ -232,5 +232,4 @@ externa. Pasó `2 passed in 3.60s` con SQLite: A/B, misma cuenta con dos empresa
 acceso directo denegado al revocar, y sin membresías internas.
 La persistencia se comprobó reabriendo SQLite en otro proceso para la primera
 vertical. El navegador del frente contractual quedó sin evidencia en este corte.
-Docker local no encontró dockerDesktopLinuxEngine; la migración PostgreSQL
-queda para revisión de Hibiki y CI.
+Hibiki recuperó Docker y ejecutó `alembic upgrade head` en PostgreSQL 16 aislado desde cero (código 0, revisión `20261221_07`). Verificó las tablas `alliance_assignments`, `alliance_deliveries`, `alliance_partners` y `alliance_settlements`. También repitió el test HTTP vigente. Esta evidencia cubre exclusivamente la revisión `20261221_07`.
