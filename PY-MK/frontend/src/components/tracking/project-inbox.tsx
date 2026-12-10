@@ -1,0 +1,117 @@
+"use client";
+
+import { useId, useState, type FormEvent } from "react";
+import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+
+import { createProjectMessageTask, getProjectMessages, sendProjectMessage } from "@/lib/api/tracking";
+import { QK } from "@/lib/query-keys";
+
+import styles from "./project-inbox.module.css";
+
+const formatDate = new Intl.DateTimeFormat("es-PE", { dateStyle: "medium", timeStyle: "short" });
+
+export function ProjectInbox({ projectId, team }: { projectId: number; team: boolean }) {
+  const heading = useId();
+  const field = useId();
+  const cache = useQueryClient();
+  const key = QK.projectInbox(projectId, team);
+  const [body, setBody] = useState("");
+  const [notice, setNotice] = useState("");
+  const [error, setError] = useState("");
+
+  const query = useInfiniteQuery({
+    queryKey: key,
+    initialPageParam: null as number | null,
+    queryFn: ({ pageParam, signal }) => getProjectMessages(projectId, pageParam, signal),
+    getNextPageParam: (page) => page.length === 50 ? page[0].id : undefined,
+    refetchInterval: 15_000,
+  });
+  const send = useMutation({
+    mutationFn: (message: string) => sendProjectMessage(projectId, message),
+    onSuccess: async () => {
+      setBody("");
+      setNotice("Mensaje enviado.");
+      await cache.invalidateQueries({ queryKey: key });
+    },
+    onError: () => setError("No pudimos enviar el mensaje. Vuelve a intentarlo."),
+  });
+  const makeTask = useMutation({
+    mutationFn: (messageId: number) => createProjectMessageTask(projectId, messageId),
+    onSuccess: async ({ task_id }) => {
+      setNotice(`Tarea #${task_id} vinculada al mensaje.`);
+      await Promise.all([
+        cache.invalidateQueries({ queryKey: key }),
+        cache.invalidateQueries({ queryKey: QK.tracking(projectId) }),
+      ]);
+    },
+    onError: () => setError("No pudimos crear la tarea. Vuelve a intentarlo."),
+  });
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (send.isPending) return;
+    setError("");
+    setNotice("");
+    if (!body.trim()) {
+      setError("Escribe un mensaje antes de enviarlo.");
+      document.getElementById(field)?.focus();
+      return;
+    }
+    send.mutate(body.trim());
+  }
+
+  const messages = query.data?.pages.slice().reverse().flat() ?? [];
+  return (
+    <section className={styles.inbox} aria-labelledby={heading}>
+      <h3 id={heading}>Mensajes del proyecto</h3>
+      {query.isPending && <p role="status">Cargando mensajes…</p>}
+      {query.isError && (
+        <p role="alert">
+          No pudimos cargar los mensajes.{" "}
+          <button type="button" className="button button-ghost" onClick={() => void query.refetch()}>
+            Reintentar
+          </button>
+        </p>
+      )}
+      {query.isSuccess && messages.length === 0 && <p>Aún no hay mensajes en este proyecto.</p>}
+      {query.hasNextPage && (
+        <button type="button" className="button button-ghost" disabled={query.isFetchingNextPage}
+          onClick={() => void query.fetchNextPage()}>
+          {query.isFetchingNextPage ? "Cargando…" : "Ver mensajes anteriores"}
+        </button>
+      )}
+      {messages.length > 0 && (
+        <ol className={styles.thread}>
+          {messages.map((message) => (
+            <li key={message.id} data-team={message.from_team}>
+              <div className={styles.meta}>
+                <strong>{message.from_team ? "Equipo" : "Cliente"}</strong>
+                <time dateTime={message.created_at}>{formatDate.format(new Date(message.created_at))}</time>
+              </div>
+              <p className={styles.body}>{message.body}</p>
+              {team && (message.task_id !== null
+                ? <span className={styles.linked}>Tarea #{message.task_id} vinculada</span>
+                : <button type="button" className="button button-ghost"
+                    aria-label={`Crear tarea para mí desde el mensaje ${message.id}`}
+                    disabled={makeTask.isPending}
+                    onClick={() => { setError(""); setNotice(""); makeTask.mutate(message.id); }}>
+                    {makeTask.isPending && makeTask.variables === message.id ? "Creando tarea…" : "Crear tarea para mí"}
+                  </button>)}
+            </li>
+          ))}
+        </ol>
+      )}
+      <form className={styles.form} onSubmit={submit}>
+        <label htmlFor={field}>{team ? "Responder al cliente" : "Escribir al equipo"}</label>
+        <textarea id={field} name="message" autoComplete="off" required rows={3}
+          maxLength={4000} value={body} onChange={(event) => setBody(event.target.value)}
+          readOnly={send.isPending} />
+        <button type="submit" className="button button-primary" disabled={send.isPending}>
+          {send.isPending ? "Enviando…" : "Enviar mensaje"}
+        </button>
+      </form>
+      {error && <p role="alert">{error}</p>}
+      <p className={styles.feedback} role="status">{notice}</p>
+    </section>
+  );
+}

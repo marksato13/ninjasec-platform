@@ -104,6 +104,7 @@ export const QK = {
 
   // Seguimiento de proyectos
   tracking:        (id: number)                => ["tracking", id]               as const,
+  projectInbox:    (id: number, team: boolean) => ["project-inbox", id, team] as const,
   trackingPhases:  (id: number)                => ["tracking-phases", id]        as const,
   projectEvidence: (id: number)                => ["project-evidence", id, getStoredUser()?.id ?? null] as const,
   projectPlan:     (id: number)                => ["project-plan", id]           as const,

@@ -37,7 +37,7 @@ _CON_DATOS = {
     "requirement_versions": "requisitos", "work_windows": "ventanas", "project_updates": "avances",
     "project_requirements": "habilidades", "project_recommendations": "recomendaciones", "project_devices": "equipos",
     "project_repositories": "repositorios", "project_plans": "plan", "project_evidence": "evidencias",
-    "work_order_projects": "órdenes de trabajo",
+    "work_order_projects": "órdenes de trabajo", "project_messages": "mensajes del buzón",
 }
 
 
