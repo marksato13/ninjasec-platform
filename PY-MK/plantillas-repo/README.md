@@ -21,3 +21,22 @@ NinjaTech mide el % de cada etapa con los **hitos** (milestones) del repositorio
 ```
 
 Sin `etapas`, se usa el hito cuyo título coincide con el nombre de la etapa en el proyecto (sin tildes ni mayúsculas). La lectura la hace la GitHub App de NinjaTech, de solo lectura, desde el botón «Sincronizar con GitHub» del proyecto. Lo que un admin pone a mano sigue ganando.
+
+## Mis tareas
+
+`tareas` habilita que el panel de NinjaTech muestre a cada persona los issues del
+repositorio que tiene asignados. Es opcional y va en la raíz de `ninjatech.json`:
+
+```json
+"tareas": {
+  "habilitadas": true,
+  "ramas": { "44": "chore/44-piloto-mis-tareas" }
+}
+```
+
+`habilitadas` es obligatorio y booleano: sin él, o en `false`, no se leen issues.
+`ramas` es opcional y dice qué rama trabaja cada issue; la clave es el número del
+issue como texto y el valor, un nombre de rama de hasta 200 caracteres. Solo se
+devuelven los issues asignados a la persona que mira, y la lectura es de solo lectura.
+
+Las dos claves conviven: un repositorio puede declarar `tareas` y `etapas` a la vez.
