@@ -1,6 +1,6 @@
 """Conversación compartida entre el cliente y el equipo del proyecto."""
 
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -44,7 +44,8 @@ def scoped_messages(project: Project):
 
 def present(message: ProjectMessage, team: bool) -> MessageOut:
     return MessageOut(id=message.id, from_team=message.from_team, body=message.body,
-                      created_at=message.created_at, task_id=message.task_id if team else None)
+                      created_at=message.created_at.replace(tzinfo=timezone.utc),
+                      task_id=message.task_id if team else None)
 
 
 @router.get("", response_model=list[MessageOut])

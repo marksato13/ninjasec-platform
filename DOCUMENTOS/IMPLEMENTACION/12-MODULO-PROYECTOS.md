@@ -203,3 +203,8 @@ equipo a 390 y 1440 px en claro y oscuro. Tras escribir, responder, convertir
 y recargar, el reintento devolvió el mismo ID y el acceso cruzado devolvió
 404. Salida: `1 passed, 1 warning in 34.29s`. Se reenviaron peticiones HTTP
 al backend local; el WebSocket de alertas quedó fuera del alcance.
+
+Revisión independiente de Tetsu, ctx_05d7df0c6a06: la hora UTC sin zona
+se interpretaba como hora local. La API ahora serializa el instante con
+UTC explícito. Regresión de API: `1 passed in 5.33s`. Comprobación de zona:
+`PASS: 15:00 UTC equivale a 10:00 en Lima`.

@@ -1,3 +1,5 @@
+from datetime import datetime, timedelta
+
 from sqlalchemy import select
 
 from app.db.models.project_task import ProjectTask
@@ -17,6 +19,7 @@ def test_buzon_respuesta_tarea_y_dos_clientes(db, http_client, mundo):
 
     message = post(inbox_a, a, {"body": "Consulta de A"}, 201)
     assert message["from_team"] is False
+    assert datetime.fromisoformat(message["created_at"]).utcoffset() == timedelta(0)
     other = post(inbox_b, b, {"body": "Consulta privada de B"}, 201)
     reply = post(inbox_a, team, {"body": "Respuesta del equipo"}, 201)
     assert reply["from_team"] is True
