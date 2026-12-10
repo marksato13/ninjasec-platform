@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FolderPlus, Lightbulb, Pencil, Plus, Sparkles, Trash2 } from "lucide-react";
 
@@ -25,6 +25,7 @@ export default function IdeasPage() {
   const { data: servicios = [] } = useQuery({ queryKey: QK.services(), queryFn: getServices });
   const { modo, nombre, enModo } = useLineas();
   const [filtro, setFiltro] = useState("");
+  const stateFilter = useRef<HTMLSelectElement>(null);
   const [dialogo, setDialogo] = useState<Dialogo>(null);
   const cerrar = () => setDialogo(null);
 
@@ -54,17 +55,27 @@ export default function IdeasPage() {
         </button>
       </div>
       <div className="panel-actions">
-        <select aria-label="Filtrar por estado" value={filtro} onChange={(e) => setFiltro(e.target.value)}>
-          <option value="">Todos los estados</option>
-          {Object.entries(ESTADOS_IDEA).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-          <option value="project">Ya es proyecto</option>
-        </select>
+        <label className="grid gap-1 text-sm">
+          Estado de la idea
+          <select ref={stateFilter} value={filtro} onChange={(e) => setFiltro(e.target.value)}>
+            <option value="">Todos los estados</option>
+            {Object.entries(ESTADOS_IDEA).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            <option value="project">Ya es proyecto</option>
+          </select>
+        </label>
       </div>
-      {q.isLoading ? <div className="state-panel">Cargando ideas…</div>
+      {q.isLoading ? <div className="state-panel" role="status">Cargando ideas…</div>
         : q.isError ? <p className="form-error" role="alert">No se pudieron cargar las ideas.</p>
         : visibles.length === 0 ? (
           <EmptyState icon={Lightbulb} title={todas.length ? "Ninguna idea con estos filtros" : "Todavía no hay ideas"}
-            description={todas.length ? "Cambia el estado o el modo del panel." : "Anota un proyecto posible y prepara su investigación."} />
+            description={todas.length ? "Cambia el estado o el modo del panel." : "Anota un proyecto posible y prepara su investigación."}
+            action={filtro && delModo.length > 0 ? {
+              label: "Ver todos los estados",
+              onClick: () => {
+                setFiltro("");
+                stateFilter.current?.focus();
+              },
+            } : undefined} />
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {visibles.map((i) => {
