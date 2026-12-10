@@ -92,6 +92,7 @@ export function UserForm({ onCreated }: UserFormProps) {
         {esSuperAdmin ? <option value="admin">Admin</option> : null}
         <option value="collaborator">Carnalito</option>
         <option value="client">Cliente</option>
+        {esSuperAdmin ? <option value="partner">Aliado externo</option> : null}
       </select>
       {!esSuperAdmin && rol === "collaborator" ? <p className="muted-small">Quedará en tus líneas.</p> : null}
       {!esSuperAdmin && rol === "client" ? <p className="muted-small">Después dale acceso a su empresa desde la ficha del cliente.</p> : null}

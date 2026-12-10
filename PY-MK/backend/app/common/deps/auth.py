@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from app.common import accesos, filtro_lineas, modulos_persona
 from app.common.deps.database import get_db
 from app.core.security import decode_access_token
-from app.db.models.enums import UserStatus
+from app.db.models.enums import RoleCode, UserStatus
 from app.db.repositories.users import UserRepository
 from app.modules.auth.schemas import CurrentUser
 
@@ -54,6 +54,14 @@ def get_current_user(
 
     if user.must_change_password and (request is None or request.scope["path"] not in _CON_CLAVE_TEMPORAL):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Debes cambiar tu contraseña temporal")
+
+    if user.role_code == RoleCode.PARTNER:
+        path = request.scope["path"] if request is not None else ""
+        method = request.method if request is not None else ""
+        if not ((method == "GET" and (path == "/api/v1/auth/me" or path == "/api/v1/alliances/projects"
+                                     or path.startswith("/api/v1/alliances/projects/")))
+                or (method == "POST" and path in _CON_CLAVE_TEMPORAL)):
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "Acceso limitado a Alianzas")
 
     actual = CurrentUser(
         id=user.id,

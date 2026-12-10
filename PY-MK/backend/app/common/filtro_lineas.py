@@ -55,6 +55,9 @@ POR_PADRE: dict[str, tuple[str, str]] = {
     "project_phases": ("project_id", "projects"),
     "project_requirements": ("project_id", "projects"),
     "project_tasks": ("project_id", "projects"),
+    "alliance_assignments": ("project_id", "projects"),
+    "alliance_deliveries": ("assignment_id", "alliance_assignments"),
+    "alliance_settlements": ("assignment_id", "alliance_assignments"),
     "project_messages": ("project_id", "projects"),
     "project_updates": ("project_id", "projects"),
     "requirement_versions": ("project_id", "projects"),
@@ -126,7 +129,7 @@ LIBRES = frozenset({
     "study_plans", "study_modules", "compliance_frameworks", "compliance_controls", "hardening_rules", "threats",
     "vulnerabilities", "netdoctor_issues", "catalog_devices", "catalog_device_links", "catalog_device_summaries",
     "cve_inventory_cache", "ip_reputation_cache", "solutions",
-    "workflow_template_versions", "workflow_template_steps", "project_teams",
+    "workflow_template_versions", "workflow_template_steps", "project_teams", "alliance_partners",
 })
 
 _T = Base.metadata.tables

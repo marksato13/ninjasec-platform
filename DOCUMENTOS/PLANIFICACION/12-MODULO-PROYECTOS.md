@@ -122,3 +122,14 @@ El equipo puede crear una tarea asignada a quien la crea. El mensaje
 conserva el identificador de la tarea y los reintentos devuelven el mismo
 identificador mientras la tarea exista. La tarea queda vinculada al
 proyecto y a su fase actual. Telegram queda pendiente.
+
+## 12-P-15 · Alianzas por proyecto
+
+Una organización registra empresas aliadas y asigna usuarios por contrato y
+proyecto. El rol externo inicia sesión y aterriza en Mis alianzas. Sus
+contratos no requieren pertenencia al equipo interno. Cada aliado ve sus
+entregas privadas, las compartidas de sus proyectos y sus liquidaciones.
+El cliente ve entregas compartidas de su propio proyecto. Las liquidaciones
+son registros internos e importes pactados; el módulo no ordena transferencias.
+El acuerdo marco, los criterios de aceptación y los ajustes quedan para
+entregas posteriores.

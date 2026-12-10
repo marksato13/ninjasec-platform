@@ -215,3 +215,22 @@ de reinicio de datos, y se protegió el borrado normal de proyectos con
 mensajes. Prueba local: `56 passed in 70.27s` en los inventarios y el buzón.
 El caso HTTP específico de borrado con historial devolvió 409 y la prueba
 focalizada terminó con `1 passed in 4.18s`. Sin ejecutar un reinicio de datos real.
+
+## 12-P-15 · Alianzas por proyecto
+
+Primera vertical: empresas, asignaciones, entregas y liquidaciones
+persistentes. Rol externo contractual, organización y proyecto comprobados
+en servidor. La ruta propia consulta contratos vigentes de la identidad
+autenticada. La sesión no abre endpoints de módulos internos. La vista
+oculta datos al fallar la consulta y revalida permisos cada 15 segundos
+mientras está activa; cambiar sesión limpia el caché de consultas.
+
+Flujos aplicó Frontend Design a la jerarquía del panel integrado y Web Design
+Guidelines a etiquetas, foco y estados. QA aportó las pruebas HTTP iniciales.
+Kage conservó autenticación, aislamiento y migración, y completó la regresión
+externa. Pasó `2 passed in 3.60s` con SQLite: A/B, misma cuenta con dos empresas,
+acceso directo denegado al revocar, y sin membresías internas.
+La persistencia se comprobó reabriendo SQLite en otro proceso para la primera
+vertical. El navegador del frente contractual quedó sin evidencia en este corte.
+Docker local no encontró dockerDesktopLinuxEngine; la migración PostgreSQL
+queda para revisión de Hibiki y CI.

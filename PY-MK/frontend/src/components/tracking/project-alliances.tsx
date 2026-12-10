@@ -1,0 +1,171 @@
+"use client";
+
+import { useId, type FormEvent, type ReactNode } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+
+import { getAllianceProject, saveAllianceData, type AllianceProject } from "@/lib/api/alliances";
+import { getUsers } from "@/lib/api/users";
+import { QK } from "@/lib/query-keys";
+
+import styles from "./project-alliances.module.css";
+
+function ActionForm({ name, action, busy, children }: {
+  name: string;
+  action: (data: FormData, form: HTMLFormElement) => void;
+  busy: boolean;
+  children: ReactNode;
+}) {
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    action(new FormData(event.currentTarget), event.currentTarget);
+  }
+
+  return (
+    <form onSubmit={submit}>
+      <fieldset disabled={busy}>
+        <legend>{name}</legend>
+        {children}
+        <button className="button button-primary" type="submit">{name}</button>
+      </fieldset>
+    </form>
+  );
+}
+
+function AssignmentField({ assignments }: { assignments: AllianceProject["assignments"] }) {
+  return (
+    <label>Asignación
+      <select name="assignment" required defaultValue="">
+        <option value="" disabled>Selecciona una asignación</option>
+        {assignments.map((item) => <option key={item.id} value={item.id}>{item.partner_name} · #{item.id}</option>)}
+      </select>
+    </label>
+  );
+}
+
+const currencyLabel = (minor: number, currency: string) =>
+  new Intl.NumberFormat("es-PE", { style: "currency", currency }).format(minor / 100);
+
+export function ProjectAlliances({ projectId, team }: { projectId: number; team: boolean }) {
+  const headingId = useId();
+  const client = useQueryClient();
+  const queryKey = QK.projectAlliances(projectId, team);
+  const query = useQuery({
+    queryKey,
+    queryFn: ({ signal }) => getAllianceProject(projectId, signal),
+    retry: false,
+    gcTime: 0,
+    refetchInterval: 15_000,
+  });
+  const canManage = team && !query.isError && query.data?.can_manage === true;
+  const users = useQuery({ queryKey: QK.users(), queryFn: getUsers, enabled: canManage });
+  const mutation = useMutation({
+    mutationFn: ({ path, data }: { path: string; data: Record<string, string | number | boolean> }) =>
+      saveAllianceData(path, data),
+    onSuccess: async () => client.invalidateQueries({ queryKey }),
+  });
+
+  const path = `/alliances/projects/${projectId}`;
+  const save = (url: string, data: Record<string, string | number | boolean>, form: HTMLFormElement) => {
+    mutation.mutate({ path: url, data }, { onSuccess: () => form.reset() });
+  };
+  const project = query.isError ? undefined : query.data;
+
+  if (!team && project && !project.deliveries.some((item) => item.shared)) return null;
+
+  return (
+    <section aria-labelledby={headingId} className={styles.panel}>
+      <h3 id={headingId}>{team ? "Alianzas del proyecto" : "Entregas de aliados"}</h3>
+      {query.isPending && <p role="status">Cargando entregas…</p>}
+      {query.isError && (
+        <p role="alert">No pudimos cargar las entregas.{" "}
+          <button type="button" className="button button-ghost" onClick={() => void query.refetch()}>Reintentar</button>
+        </p>
+      )}
+      {project && (
+        <>
+          {team && <h4>Entregas</h4>}
+          {project.deliveries.length === 0 && <p>Sin entregas vinculadas.</p>}
+          <ul className={styles.rows}>
+            {project.deliveries.filter((item) => team || item.shared).map((item) => (
+              <li key={item.id}><strong>{item.title}</strong>{team && <span>{item.shared ? "Visible al cliente" : "Interna"}</span>}</li>
+            ))}
+          </ul>
+          {team && (
+            <>
+              <h4>Asignaciones</h4>
+              {project.assignments.length === 0 && <p>Sin asignaciones.</p>}
+              <ul className={styles.rows}>
+                {project.assignments.map((item) => <li key={item.id}>{item.partner_name} · #{item.id}</li>)}
+              </ul>
+              <h4>Liquidaciones registradas</h4>
+              {project.settlements.length === 0 && <p>Sin liquidaciones registradas.</p>}
+              <ul className={styles.rows}>
+                {project.settlements.map((item) => (
+                  <li key={item.id}><span>{item.concept} · asignación #{item.assignment_id}</span>
+                    <strong className={styles.money}>{currencyLabel(item.amount_minor, item.currency)}</strong></li>
+                ))}
+              </ul>
+            </>
+          )}
+          {canManage && (
+            <>
+              <div className={styles.forms}>
+                <ActionForm name="Registrar aliado" busy={mutation.isPending} action={(data, form) => {
+                  save("/alliances/partners", { name: String(data.get("name")).trim() }, form);
+                }}>
+                  <label>Nombre del aliado<input name="name" required maxLength={120} /></label>
+                </ActionForm>
+                {project.partners.length > 0 && (
+                  <ActionForm name="Asignar persona" busy={mutation.isPending} action={(data, form) => {
+                    save(`${path}/assignments`, { partner_id: Number(data.get("partner")), user_id: Number(data.get("user")) }, form);
+                  }}>
+                    <label>Aliado
+                      <select name="partner" required defaultValue="">
+                        <option value="" disabled>Selecciona un aliado</option>
+                        {project.partners.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                      </select>
+                    </label>
+                    <label>Colaborador
+                      <select name="user" required defaultValue="">
+                        <option value="" disabled>Selecciona un colaborador</option>
+                        {users.data?.filter((user) => user.is_active && ["collaborator", "partner"].includes(user.role_code))
+                          .map((user) => <option key={user.id} value={user.id}>{user.full_name} · {user.email}</option>)}
+                      </select>
+                    </label>
+                    {users.isPending && <p role="status">Cargando colaboradores…</p>}
+                    {users.isError && <button type="button" className="button button-ghost" onClick={() => void users.refetch()}>Reintentar colaboradores</button>}
+                  </ActionForm>
+                )}
+                {project.assignments.length > 0 && (
+                  <>
+                    <ActionForm name="Registrar entrega" busy={mutation.isPending} action={(data, form) => {
+                      save(`${path}/deliveries`, { assignment_id: Number(data.get("assignment")), title: String(data.get("title")).trim(), shared: data.has("shared") }, form);
+                    }}>
+                      <AssignmentField assignments={project.assignments} />
+                      <label>Título<input name="title" required maxLength={160} /></label>
+                      <label className={styles.toggle}><input name="shared" type="checkbox" /> Visible al cliente</label>
+                    </ActionForm>
+                    <ActionForm name="Registrar liquidación" busy={mutation.isPending} action={(data, form) => {
+                      const [units, fraction = ""] = String(data.get("amount")).replace(",", ".").split(".");
+                      const amount = Number(units) * 100 + Number(fraction.padEnd(2, "0"));
+                      save(`${path}/settlements`, { assignment_id: Number(data.get("assignment")), concept: String(data.get("concept")).trim(), amount_minor: amount, currency: String(data.get("currency")) }, form);
+                    }}>
+                      <AssignmentField assignments={project.assignments} />
+                      <label>Concepto<input name="concept" required maxLength={160} /></label>
+                      <label>Moneda
+                        <select name="currency" required><option value="PEN">PEN</option><option value="USD">USD</option></select>
+                      </label>
+                      <label>Importe <input name="amount" inputMode="decimal" required pattern="[0-9]{1,9}([.,][0-9]{1,2})?" placeholder="0,00" /></label>
+                    </ActionForm>
+                  </>
+                )}
+              </div>
+              <p role="status">{mutation.isPending ? "Guardando…" : mutation.isSuccess ? "Registro guardado." : ""}</p>
+              {mutation.isError && <p role="alert">No se pudo guardar. {mutation.error.message}</p>}
+            </>
+          )}
+        </>
+      )}
+    </section>
+  );
+}

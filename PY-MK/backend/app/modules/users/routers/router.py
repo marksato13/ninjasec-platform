@@ -99,6 +99,9 @@ def create_user(
     if payload.organization_id != current_user.organization_id:
         raise HTTPException(status_code=403, detail="Organization access denied")
 
+    if payload.role_code == RoleCode.PARTNER.value and current_user.role != RoleCode.SUPER_ADMIN.value:
+        raise HTTPException(403, "Solo super_admin puede crear cuentas de aliados")
+
     # 01-P-05: solo super_admin puede dar de alta un super_admin o un admin.
     # Mismo criterio que update_user() -- un admin no puede escalar
     # privilegios ni de sí mismo ni de terceros vía el path de creación.
