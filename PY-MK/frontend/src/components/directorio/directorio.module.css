@@ -1,0 +1,435 @@
+/* Directorio profesional reutilizable (Carnalitos y siguientes listados de personas).
+   Todo sale de los tokens del panel (--panel, --line, --primary, --muted…), así
+   que sigue a los temas claro, oscuro, Ninja Sec, Ninja Dev y medianoche sin
+   reglas propias por tema. Un solo momento de movimiento: la entrada de la
+   cabecera y la lista al cargar. Filtrar no anima tarjetas: se hace decenas de
+   veces al día y la animación lo haría sentir lento. */
+
+.directorio {
+  --dir-ease: cubic-bezier(0.23, 1, 0.32, 1);
+  --dir-radio: 14px;
+  --dir-control: 40px;
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+
+/* ── Cabecera: título, resumen y un único CTA ─────────────────────────── */
+.cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  padding: 16px 20px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--panel);
+}
+
+.titulo {
+  margin: 0;
+  font-size: clamp(1.5rem, 2.2vw, 1.9rem);
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+
+.resumen {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.resumen strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.punto {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--success);
+  vertical-align: 1px;
+}
+
+.acciones {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* ── Barra de filtros: una fila en escritorio ─────────────────────────── */
+.barra {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--panel);
+}
+
+.fila {
+  display: grid;
+  grid-template-columns: minmax(200px, 1.6fr) repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  align-items: center;
+}
+
+.busqueda {
+  position: relative;
+  min-width: 0;
+}
+
+.busqueda svg {
+  position: absolute;
+  top: 50%;
+  left: 12px;
+  transform: translateY(-50%);
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.control {
+  width: 100%;
+  min-width: 0;
+  height: var(--dir-control);
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  /* Solo el color: el chevrón de los select viene de la regla global. */
+  background-color: var(--row);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.875rem;
+  transition: border-color 160ms ease, background-color 160ms ease;
+}
+
+select.control {
+  padding-right: 32px;
+  text-overflow: ellipsis;
+}
+
+select.control:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.busqueda .control {
+  padding-left: 36px;
+}
+
+.control::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+.control:focus-visible,
+.alternar:focus-visible,
+.chip:focus-visible,
+.limpiar:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .control:hover {
+    border-color: var(--line-active);
+  }
+}
+
+/* El botón que pliega los filtros solo existe en pantallas estrechas. */
+.alternar {
+  display: none;
+}
+
+/* ── Filtros activos y contador ───────────────────────────────────────── */
+.estado {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  min-height: 28px;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-height: 30px;
+  padding: 0 8px 0 10px;
+  border: 1px solid var(--line-active);
+  border-radius: 999px;
+  background: var(--primary-soft);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.8125rem;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  transition: background-color 160ms ease, transform 160ms var(--dir-ease);
+}
+
+.chip:active,
+.limpiar:active {
+  transform: scale(0.97);
+}
+
+.chip span {
+  color: var(--muted);
+}
+
+.limpiar {
+  min-height: 30px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--primary);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 160ms var(--dir-ease);
+}
+
+.contador {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.nota {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+/* ── Estados: error, vacío, sin resultados (ancho completo) ───────────── */
+.aviso {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 40px 24px;
+  border: 1px dashed var(--line-active);
+  border-radius: 18px;
+  background: var(--panel);
+  text-align: center;
+}
+
+.aviso[data-tipo="error"] {
+  border-style: solid;
+  border-color: color-mix(in srgb, var(--danger) 45%, transparent);
+  background: color-mix(in srgb, var(--danger) 6%, var(--panel));
+}
+
+.avisoIcono {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.aviso[data-tipo="error"] .avisoIcono {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+}
+
+.avisoTitulo {
+  margin: 4px 0 0;
+  color: var(--text);
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.avisoTexto {
+  max-width: 52ch;
+  margin: 0 0 6px;
+  color: var(--muted);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+/* ── Lista: tarjetas ─────────────────────────────────────────────────── */
+.rejilla {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  gap: 12px;
+}
+
+.disponibilidad {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text);
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.disponibilidad::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--estado, var(--muted));
+}
+
+/* Esqueleto de carga: mismo tamaño que una tarjeta para que no salte nada. */
+.esqueleto {
+  height: 196px;
+  border: 1px solid var(--line);
+  border-radius: var(--dir-radio);
+  background:
+    linear-gradient(90deg, transparent, var(--primary-soft), transparent) 0 0 / 200% 100% no-repeat,
+    var(--panel);
+  animation: barrido 1.4s linear infinite;
+}
+
+@keyframes barrido {
+  from { background-position: 200% 0, 0 0; }
+  to { background-position: -200% 0, 0 0; }
+}
+
+/* Entrada única al cargar: ya visible por defecto, sube 6 px y aparece. */
+.entra {
+  transition: opacity 220ms var(--dir-ease), transform 220ms var(--dir-ease);
+}
+
+@starting-style {
+  .entra {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .entra {
+    transition: opacity 160ms ease;
+  }
+
+  @starting-style {
+    .entra {
+      transform: none;
+    }
+  }
+
+  .esqueleto {
+    animation: none;
+  }
+
+  .chip,
+  .limpiar,
+  .control {
+    transition: none;
+  }
+
+  .chip:active,
+  .limpiar:active {
+    transform: none;
+  }
+}
+
+/* ── Pantallas estrechas: filtros plegados tras un botón ─────────────── */
+@media (max-width: 1100px) {
+  .fila {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .busqueda {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 640px) {
+  .directorio {
+    --dir-control: 44px;
+  }
+
+  .cabecera {
+    padding: 14px 16px;
+  }
+
+  .acciones {
+    width: 100%;
+  }
+
+  .acciones > :last-child {
+    flex: 1;
+  }
+
+  .fila {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .busqueda {
+    grid-column: auto;
+  }
+
+  .alternar {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: var(--dir-control);
+    padding: 0 12px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--row);
+    color: var(--text);
+    font: inherit;
+    font-size: 0.875rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .alternar[aria-expanded="true"] {
+    border-color: var(--line-active);
+    background: var(--primary-soft);
+  }
+
+  .selectores {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+  .selectores[data-abierto="false"] {
+    display: none;
+  }
+
+  .chip,
+  .limpiar {
+    min-height: 36px;
+  }
+}
+
+/* En escritorio los selectores forman parte de la fila. */
+@media (min-width: 641px) {
+  .selectores {
+    display: contents;
+  }
+}
