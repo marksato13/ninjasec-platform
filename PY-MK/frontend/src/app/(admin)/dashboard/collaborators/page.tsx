@@ -150,6 +150,10 @@ export default function DashboardCollaboratorsPage() {
     (certsByUser[userId] ?? []).filter((c) => c.is_expired).length;
 
   const profiles    = useMemo(() => data?.profiles ?? [], [data?.profiles]);
+  const candidates = useMemo(() => {
+    const matched = new Set(profiles.map((profile) => profile.user_id));
+    return (data?.users ?? []).filter((user) => user.role_code === "collaborator" && !matched.has(user.id));
+  }, [data?.users, profiles]);
   const usersById   = useMemo(() => {
     const map: Record<number, DashboardUser> = {};
     (data?.users ?? []).forEach((u) => { map[u.id] = u; });
@@ -678,11 +682,12 @@ export default function DashboardCollaboratorsPage() {
       )}
 
       {/* ── CREATE MODAL ── */}
-      <Modal isOpen={createOpen} title="Nuevo carnalito" onClose={() => setCreateOpen(false)}>
+      <Modal isOpen={createOpen} title="Crear ficha de carnalito" onClose={() => setCreateOpen(false)}>
         <CollaboratorForm
+          candidates={candidates}
           onCreated={(profile) => {
             queryClient.setQueryData<typeof data>(CLAVE, (prev) =>
-              prev ? { ...prev, profiles: [...prev.profiles, profile] } : prev
+              prev ? { ...prev, profiles: [...prev.profiles.filter((row) => row.user_id !== profile.user_id), profile] } : prev
             );
             void queryClient.invalidateQueries({ queryKey: CLAVE, exact: true });
             setCreateOpen(false);
