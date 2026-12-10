@@ -87,3 +87,15 @@ Se eligió **filesystem local persistente** en lugar de MinIO: el despliegue act
 `19-P-01` **no debe romper esa decisión.** Lo correcto es agregar el upload como *una opción más* (`file_url` propio) manteniendo `github_url` como camino preferente, no sustituirla.
 
 ⚠️ Aplica también a documentación de terceros: los datasheets de fabricantes se **enlazan a su URL oficial**, nunca se rehospedan. Ver [[29-MODULO-CATALOGO-EQUIPOS]].
+
+### 19-P-03 · Estados de búsqueda y teclado (2026-12-10)
+
+La ficha de Kaito y la verificación de Kage en 3187 cubrían carga y vacío a 390 y 1366 px. La vista de Documentos recupera `EmptyState` y añade orientación al filtrar sin coincidencias. Al activar «Limpiar filtros», el foco vuelve al buscador y se recuperan los documentos visibles.
+
+| Decisión | Comprobación |
+|---|---|
+| Frontend Design: conservar la jerarquía y los tokens del portal mediante la primitiva existente. UI UX Pro Max: distinguir repositorio vacío de búsqueda sin resultados. | Chromium con datos sintéticos a 390 y 1440 px, claro y oscuro. En cada combinación se observaron carga, vacío y búsqueda sin resultados. Carga y vacío sin desborde. |
+| Web Design Guidelines: botón nativo y foco visible. Emil: respuesta inmediata, sin animación añadida. Context7 (React): devolver foco mediante una referencia al input. | Tab desde el buscador pasa por ambos selectores y llega al botón con foco visible. Enter limpia, devuelve foco al buscador y recupera «Entrega simulada» en las cuatro combinaciones. |
+| 14-P-06: conservar los datos previos tras un fallo transitorio y ocultarlos ante denegación. | `node --test tests/portal-documentos.mjs`: `ℹ pass 14`, `ℹ fail 0`. Incluye 503, 401, 403, revocación de catálogo y sesión expirada. |
+
+Build, ESLint focalizado y `git diff --check` terminaron con código 0. Impeccable no figuraba entre las skills disponibles; la crítica de estados se apoyó en UI UX Pro Max y en la guía de interfaz. La verificación de errores y denegación se ejecutó con la suite de componentes.
