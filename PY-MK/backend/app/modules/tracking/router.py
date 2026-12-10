@@ -196,16 +196,14 @@ def _cargar(db: Session, user: CurrentUser, project_id: int) -> tuple[Project, b
     """Devuelve (proyecto, puede_gestionar). 404 si no le corresponde a quien pregunta."""
     p = db.get(Project, project_id)
     nada = HTTPException(status.HTTP_404_NOT_FOUND, "Project not found")
-    if p is None:
+    if p is None or p.organization_id != user.organization_id:
         raise nada
     if user.role in _ADMINS:
-        if p.organization_id != user.organization_id:
-            raise nada
         return p, True
     if user.role == RoleCode.COLLABORATOR.value:
         es_miembro = db.scalar(select(ProjectMember.id).where(
             ProjectMember.project_id == p.id, ProjectMember.user_id == user.id))
-        if es_miembro is None or p.organization_id != user.organization_id:
+        if es_miembro is None:
             raise nada
         return p, True
     if user.role == RoleCode.CLIENT.value:

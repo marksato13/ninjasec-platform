@@ -111,3 +111,14 @@ Pipeline de proyectos activos y en planificación. Gestiona los proyectos de imp
 Seleccionar exclusivamente casos editoriales con autorización documentada y slug canónico. No publicar proyectos internos, identificadores privados ni contenido por cambiar una bandera interna.
 
 La primera entrega resuelve los slugs contra el catálogo editorial público de /proyectos y mantiene una selección ordenada en código, separada de la elegibilidad del catálogo. Cada selección requiere una referencia a una decisión documentada, que no se muestra ni debe contener datos personales. Retirar la selección o deshabilitar el caso editorial lo excluye de portada. Las entradas en preparación quedan excluidas. El detalle conserva el ancla canónica y muestra el nivel de evidencia existente.
+
+## 12-P-14 · Buzón por proyecto
+
+El cliente escribe desde el seguimiento de su proyecto y el equipo con
+acceso responde en el mismo hilo. El buzón respeta la organización, la
+pertenencia del cliente y la membresía del equipo del seguimiento.
+
+El equipo puede crear una tarea asignada a quien la crea. El mensaje
+conserva el identificador de la tarea y los reintentos devuelven el mismo
+identificador mientras la tarea exista. La tarea queda vinculada al
+proyecto y a su fase actual. Telegram queda pendiente.

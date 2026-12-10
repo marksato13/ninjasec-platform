@@ -158,3 +158,60 @@ Con la selección vacía, Playwright pulsó enlaces sintéticos desde la portada
 En un PR de frontend, editar `approvedHighlights` en `PY-MK/frontend/src/lib/editorial-highlights.ts`. Para agregar un destacado, usar como `slug` el `id` exacto de una entrada elegible de `proyectosVisibles()` y registrar en `approvalRef` la referencia a su autorización documentada, sin copiar datos personales. El orden del arreglo determina el orden de portada. Para retirar un destacado, quitar su entrada. Los enlaces anteriores de portada y la presencia en el catálogo no acreditan autorización.
 
 La UI solo muestra las tarjetas en la portada pública, con resumen, etiqueta de evidencia y enlace a `/proyectos#slug`. La selección vacía omite la sección. El cambio de selección se revisa en código; esta entrega no incluye editor de dashboard, carga de medios ni persistencia de backend.
+
+## 12-P-14 · Buzón por proyecto
+
+- [x] Hilo compartido y paginado en portal y centro de proyecto.
+- [x] Conversión idempotente a tarea con bloqueo de fila en PostgreSQL y auditoría sin contenido del mensaje.
+- [x] QA de API con dos clientes sintéticos en una organización. Cada cliente vio su hilo, el equipo respondió y dos conversiones devolvieron el mismo ID. Se verificaron 404 entre proyectos, colaboración sin membresía y 403 al convertir como cliente.
+- [x] Migración 20261221_05 verificada con PostgreSQL desechable.
+
+Evidencia: `31 passed, 2 warnings in 38.59s` para test_project_inbox y
+test_seguimiento. PostgreSQL: `PASS PostgreSQL 16: upgrade 05, downgrade 04, upgrade 05.`
+
+Frontend Design orientó el hilo cronológico con roles legibles, bloques
+discretos y los tokens existentes. Emil orientó la confirmación en contexto
+y la ausencia de movimiento en el envío. Web Design Guidelines orientó
+etiquetas, objetivos de 44 px, foco visible y anuncios de resultado. Impeccable
+no estaba visible en los directorios de skills consultados.
+
+El turno anterior dejó creado el worktree, sin cambios de código. No quedó
+una salida de cierre recuperada. En el relevo se observó `rg .../12*`
+con error 123 por el comodín de ruta en Windows y una invocación prematura de
+`tsc` antes de que terminara `npm ci`. Ambos se corrigieron al usar
+`rg --glob` y esperar la instalación.
+
+QA de frontend: TypeScript y ESLint focalizado con código 0. Build:
+`Generating static pages using 13 workers (64/64)`. Chromium/Edge con
+respuestas sintéticas del portal a 390 y 1440 px, claro y oscuro: 4 casos
+pasaron con estado vacío, foco visible, envío por teclado, anuncio y sin
+desborde del buzón. Las dos primeras sondas fallaron por fixtures incompletos
+de sesión y evidencias; el caso aislado simuló los endpoints ajenos con 503.
+Vercel React Best Practices guio la consulta paginada compartida y la
+invalidación en paralelo al crear una tarea.
+
+El lanzamiento oculto mediante Start-Process fue rechazado por política.
+Next se ejecutó en primer plano en loopback para la prueba y se detuvo.
+El navegador del equipo, el E2E navegador/API sin mocks y la conversión
+concurrente en PostgreSQL no se ejecutaron en este corte.
+
+Seguimiento antes de integrar: la concurrencia se verificó sobre d35d753 en
+PostgreSQL 16.16. El segundo intento esperó el bloqueo y ambos obtuvieron
+el mismo ID. Quedaron una tarea, un vínculo y una auditoría.
+Edge con backend local y SQLite desechable verificó cliente A, cliente B y
+equipo a 390 y 1440 px en claro y oscuro. Tras escribir, responder, convertir
+y recargar, el reintento devolvió el mismo ID y el acceso cruzado devolvió
+404. Salida: `1 passed, 1 warning in 34.29s`. Se reenviaron peticiones HTTP
+al backend local; el WebSocket de alertas quedó fuera del alcance.
+
+Revisión independiente de Tetsu, ctx_05d7df0c6a06: la hora UTC sin zona
+se interpretaba como hora local. La API ahora serializa el instante con
+UTC explícito. Regresión de API: `1 passed in 5.33s`. Comprobación de zona:
+`PASS: 15:00 UTC equivale a 10:00 en Lima`.
+
+El CI 48476499998 detectó dos inventarios exhaustivos sin project_messages.
+Se registró la tabla bajo el filtro del proyecto y en la clasificación
+de reinicio de datos, y se protegió el borrado normal de proyectos con
+mensajes. Prueba local: `56 passed in 70.27s` en los inventarios y el buzón.
+El caso HTTP específico de borrado con historial devolvió 409 y la prueba
+focalizada terminó con `1 passed in 4.18s`. Sin ejecutar un reinicio de datos real.
