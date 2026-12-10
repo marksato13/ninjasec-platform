@@ -208,3 +208,10 @@ Revisión independiente de Tetsu, ctx_05d7df0c6a06: la hora UTC sin zona
 se interpretaba como hora local. La API ahora serializa el instante con
 UTC explícito. Regresión de API: `1 passed in 5.33s`. Comprobación de zona:
 `PASS: 15:00 UTC equivale a 10:00 en Lima`.
+
+El CI 48476499998 detectó dos inventarios exhaustivos sin project_messages.
+Se registró la tabla bajo el filtro del proyecto y en la clasificación
+de reinicio de datos, y se protegió el borrado normal de proyectos con
+mensajes. Prueba local: `56 passed in 70.27s` en los inventarios y el buzón.
+El caso HTTP específico de borrado con historial devolvió 409 y la prueba
+focalizada terminó con `1 passed in 4.18s`. Sin ejecutar un reinicio de datos real.

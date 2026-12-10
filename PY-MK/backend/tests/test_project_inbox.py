@@ -42,4 +42,7 @@ def test_buzon_respuesta_tarea_y_dos_clientes(db, http_client, mundo):
     assert all(m["task_id"] is None for m in thread)
     assert http_client.get(inbox_a, headers=team).json()[0]["task_id"] == task["task_id"]
     assert http_client.get(inbox_b, headers=b).json() == [other]
+    deletion = http_client.delete(f"{API}/projects/{pb}", headers=mundo["h"])
+    assert deletion.status_code == 409
+    assert "mensajes del buzón" in deletion.json()["detail"]
     assert http_client.get(inbox_a, headers=a, params={"before": reply["id"]}).json() == [message]
