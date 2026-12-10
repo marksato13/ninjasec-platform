@@ -6,6 +6,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getAllianceProject, saveAllianceData, type AllianceProject } from "@/lib/api/alliances";
 import { getUsers } from "@/lib/api/users";
 import { QK } from "@/lib/query-keys";
+import { ApiError } from "@/lib/session-expired";
+import { type AuthUser, getStoredUser } from "@/lib/auth";
+import { ProjectProfit } from "./project-profit";
 
 import styles from "./project-alliances.module.css";
 
@@ -45,18 +48,21 @@ function AssignmentField({ assignments }: { assignments: AllianceProject["assign
 const currencyLabel = (minor: number, currency: string) =>
   new Intl.NumberFormat("es-PE", { style: "currency", currency }).format(minor / 100);
 
-export function ProjectAlliances({ projectId, team }: { projectId: number; team: boolean }) {
+export function ProjectAlliances({ projectId, team, portalViewer }: { projectId: number; team: boolean; portalViewer?: AuthUser }) {
   const headingId = useId();
   const client = useQueryClient();
-  const queryKey = QK.projectAlliances(projectId, team);
+  const viewer = portalViewer ?? getStoredUser();
+  const queryKey = QK.projectAlliances(projectId, team, viewer?.id);
   const query = useQuery({
     queryKey,
     queryFn: ({ signal }) => getAllianceProject(projectId, signal),
     retry: false,
+    staleTime: 0,
+    refetchOnWindowFocus: true,
     gcTime: 0,
     refetchInterval: 15_000,
   });
-  const canManage = team && !query.isError && query.data?.can_manage === true;
+  const canManage = team && viewer?.role !== "partner" && !query.isError && query.data?.can_manage === true;
   const users = useQuery({ queryKey: QK.users(), queryFn: getUsers, enabled: canManage });
   const mutation = useMutation({
     mutationFn: ({ path, data }: { path: string; data: Record<string, string | number | boolean> }) =>
@@ -69,6 +75,9 @@ export function ProjectAlliances({ projectId, team }: { projectId: number; team:
     mutation.mutate({ path: url, data }, { onSuccess: () => form.reset() });
   };
   const project = query.isError ? undefined : query.data;
+  if (portalViewer && query.error instanceof ApiError && [403, 404].includes(query.error.status)) {
+    return <p className="state-panel" role="status">Este proyecto ya no está disponible.</p>;
+  }
 
   if (!team && project && !project.deliveries.some((item) => item.shared)) return null;
 
@@ -163,6 +172,9 @@ export function ProjectAlliances({ projectId, team }: { projectId: number; team:
               <p role="status">{mutation.isPending ? "Guardando…" : mutation.isSuccess ? "Registro guardado." : ""}</p>
               {mutation.isError && <p role="alert">No se pudo guardar. {mutation.error.message}</p>}
             </>
+          )}
+          {team && viewer && (canManage || viewer.role === "partner") && (
+            <ProjectProfit projectId={projectId} viewerId={viewer.id} manage={canManage} assignments={project.assignments} />
           )}
         </>
       )}

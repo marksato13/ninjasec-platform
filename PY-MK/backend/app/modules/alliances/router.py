@@ -10,12 +10,19 @@ from sqlalchemy.orm import Session
 from app.common.deps.auth import CurrentUser, get_current_user
 from app.common.deps.database import get_db
 from app.common.filtro_lineas import gestiona, solo_personas
-from app.db.models.alliance import AllianceAssignment, AllianceDelivery, AlliancePartner, AllianceSettlement
+from app.db.models.alliance import (
+    AllianceAssignment,
+    AllianceDelivery,
+    AlliancePartner,
+    AllianceProfitAgreement,
+    AllianceSettlement,
+)
 from app.db.models.enums import RoleCode
 from app.db.models.organization import Organization
 from app.db.models.project import Project
 from app.db.models.project_member import ProjectMember
 from app.db.models.user import User
+from app.modules.alliances.profit import Agreement, calculate
 from app.modules.audit.services.audit_service import AuditService
 from app.modules.projects.services.members import lock_project
 from app.modules.tracking.router import _cargar
@@ -200,3 +207,103 @@ def create_settlement(project_id: int, payload: SettlementInput,
         return {"id": existing.id}
     return {"id": _record(db, actor, "alliance_settlements", AllianceSettlement(
         organization_id=project.organization_id, **payload.model_dump()))}
+
+
+def _profit_rows(project):
+    return select(AllianceProfitAgreement).where(
+        AllianceProfitAgreement.organization_id == project.organization_id,
+        AllianceProfitAgreement.project_id == project.id,
+    )
+
+
+def _profit_view(row, partner_ids=None):
+    result = {
+        "id": row.id, "period": row.period, "version": row.version,
+        "currency": row.terms["currency"], "rule": row.terms["rule"],
+        "status": "confirmed" if row.snapshot is not None else "draft",
+    }
+    if partner_ids is None:
+        preview = row.snapshot if row.snapshot is not None else calculate(Agreement.model_validate(row.terms))
+        return {**result, "agreement": row.terms, **preview}
+    allocations = [item for item in row.snapshot["allocations"] if item["partner_id"] in partner_ids]
+    return {**result, "allocations": allocations} if allocations else None
+
+
+@router.get("/projects/{project_id}/profit")
+def profit_history(project_id: int, actor: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)):
+    if actor.role == RoleCode.PARTNER:
+        project = db.scalar(select(Project).where(
+            Project.organization_id == actor.organization_id, Project.id == project_id,
+        ))
+        if project is None:
+            raise _missing()
+        partner_ids = set(db.scalars(_assignments(project).with_only_columns(
+            AllianceAssignment.partner_id,
+        ).where(AllianceAssignment.user_id == actor.id)))
+        if not partner_ids:
+            raise _missing()
+    elif actor.role in ADMINS:
+        project, _ = _cargar(db, actor, project_id)
+        if not gestiona(db, project):
+            raise HTTPException(403, "Permiso de gestión requerido")
+        partner_ids = None
+    else:
+        raise HTTPException(403, "Ruta de administración o de aliados externos")
+    query = _profit_rows(project).order_by(AllianceProfitAgreement.period.desc(),
+                                           AllianceProfitAgreement.version.desc())
+    if partner_ids is not None:
+        query = query.where(AllianceProfitAgreement.snapshot.is_not(None))
+    return [view for row in db.scalars(query) if (view := _profit_view(row, partner_ids)) is not None]
+
+
+@router.post("/projects/{project_id}/profit/agreements")
+def save_profit_agreement(project_id: int, payload: Agreement,
+                          actor: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)):
+    project = _managed(db, actor, project_id)
+    partners = set(db.scalars(_assignments(project).with_only_columns(AllianceAssignment.partner_id)))
+    if any(share.partner_id not in partners for share in payload.shares):
+        raise _missing()
+    versions = _profit_rows(project).where(AllianceProfitAgreement.period == payload.period)
+    latest = db.scalar(versions.order_by(AllianceProfitAgreement.version.desc()).limit(1))
+    terms = payload.model_dump()
+    if latest is not None and latest.terms == terms:
+        return _profit_view(latest)
+    if latest is not None and latest.snapshot is not None:
+        raise HTTPException(409, "El periodo ya tiene un reparto confirmado")
+    row = AllianceProfitAgreement(
+        organization_id=project.organization_id, project_id=project.id, period=payload.period,
+        version=1 if latest is None else latest.version + 1, terms=terms,
+    )
+    _record(db, actor, "alliance_profit_agreements", row)
+    return _profit_view(row)
+
+
+@router.post("/projects/{project_id}/profit/{agreement_id}/confirm")
+def confirm_profit(project_id: int, agreement_id: int,
+                   actor: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)):
+    project = _managed(db, actor, project_id)
+    query = _profit_rows(project)
+    row = db.scalar(query.where(AllianceProfitAgreement.id == agreement_id))
+    if row is None:
+        raise _missing()
+    if row.snapshot is not None:
+        return _profit_view(row)
+    latest = db.scalar(query.where(AllianceProfitAgreement.period == row.period)
+                       .order_by(AllianceProfitAgreement.version.desc()).limit(1))
+    if latest.id != row.id:
+        raise HTTPException(409, "La vista previa ya no es la versión vigente")
+    agreement = Agreement.model_validate(row.terms)
+    partners = set(db.scalars(_assignments(project).with_only_columns(AllianceAssignment.partner_id)))
+    if any(share.partner_id not in partners for share in agreement.shares):
+        raise HTTPException(409, "Cambió la asignación de aliados del acuerdo")
+    references = {cost.reference.casefold() for cost in agreement.costs}
+    confirmed = db.scalars(query.where(AllianceProfitAgreement.snapshot.is_not(None)))
+    if any(references.intersection(cost["reference"].casefold() for cost in previous.terms["costs"])
+           for previous in confirmed):
+        raise HTTPException(409, "Un costo ya fue incluido en un reparto confirmado del proyecto")
+    row.snapshot = calculate(agreement)
+    AuditService(db).record(
+        project.organization_id, "alliance_profit.confirmed", "alliance_profit_agreements",
+        str(row.id), actor.id,
+    )
+    return _profit_view(row)

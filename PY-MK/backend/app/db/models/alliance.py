@@ -1,6 +1,6 @@
 """Registros de colaboración y liquidación por proyecto."""
 
-from sqlalchemy import CheckConstraint, ForeignKey, String, UniqueConstraint
+from sqlalchemy import JSON, CheckConstraint, ForeignKey, Index, String, UniqueConstraint, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
@@ -50,3 +50,23 @@ class AllianceSettlement(Base):
     concept: Mapped[str] = mapped_column(String(160))
     amount_minor: Mapped[int]
     currency: Mapped[str] = mapped_column(String(3))
+
+
+class AllianceProfitAgreement(Base):
+    __tablename__ = "alliance_profit_agreements"
+    __table_args__ = (
+        UniqueConstraint("organization_id", "project_id", "period", "version"),
+        Index(
+            "uq_alliance_profit_confirmed", "organization_id", "project_id", "period",
+            unique=True, postgresql_where=text("snapshot IS NOT NULL"),
+            sqlite_where=text("snapshot IS NOT NULL"),
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    organization_id: Mapped[int] = mapped_column(ForeignKey("organizations.id"))
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id"))
+    period: Mapped[str] = mapped_column(String(7))
+    version: Mapped[int]
+    terms: Mapped[dict] = mapped_column(JSON)
+    snapshot: Mapped[dict | None] = mapped_column(JSON(none_as_null=True))
