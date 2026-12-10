@@ -1,14 +1,16 @@
 "use client";
 
 import { ListChecks } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { getMe, getProjectTasks, updateMyTaskStatus } from "@/lib/api";
-import { getMyGitHubTasks } from "@/lib/api/projects";
+import { getMyGitHubTasks, type GitHubTask } from "@/lib/api/projects";
 import { CreateTaskDialog } from "./create-task-dialog";
 import { notifyError } from "@/lib/alerts";
 import { QK } from "@/lib/query-keys";
+
+const SIN_HITO = "Sin hito asignado";
 
 const STATUS_LABEL: Record<string, string> = {
   pending:     "Pendiente",
@@ -44,7 +46,32 @@ export default function MisTareasPage() {
     staleTime: 60_000,
     retry: false,
   });
-  const githubIssues = github.data?.issues.filter((issue) => !statusFilter || issue.status === statusFilter) ?? [];
+  // Agrupadas por hito, que es la fase del proyecto. Antes el hito iba suelto
+  // en una linea de metadatos: para saber de que fase era una tarea habia que
+  // leerla entera.
+  const grupos = useMemo(() => {
+    const lista = (github.data?.issues ?? [])
+      .filter((issue) => !statusFilter || issue.status === statusFilter);
+    const mapa = new Map<string, GitHubTask[]>();
+    for (const issue of lista) {
+      const clave = issue.milestone ?? SIN_HITO;
+      const actual = mapa.get(clave);
+      if (actual) actual.push(issue);
+      else mapa.set(clave, [issue]);
+    }
+    for (const items of mapa.values()) {
+      // Una subtarea va justo detras de la suya: ordenar por el numero del
+      // padre agrupa a la familia, y el desempate pone al padre primero.
+      items.sort((a, b) =>
+        (a.parent_number ?? a.number) - (b.parent_number ?? b.number)
+        || (a.parent_number ? 1 : 0) - (b.parent_number ? 1 : 0)
+        || a.number - b.number);
+    }
+    // «Sin hito» al final: lo que no esta en ninguna fase estorba arriba.
+    return [...mapa.entries()].sort(([a], [b]) =>
+      a === SIN_HITO ? 1 : b === SIN_HITO ? -1 : a.localeCompare(b, "es"));
+  }, [github.data, statusFilter]);
+  const totalIssues = grupos.reduce((n, [, items]) => n + items.length, 0);
 
   const tasks = admin && showTeam ? assignments : assignments.filter((task) => task.assigned_user_id === me.data?.id);
   const filtered = tasks.filter((t) =>
@@ -162,6 +189,9 @@ export default function MisTareasPage() {
             <p className="eyebrow">GitHub</p>
             <h3>Mis issues asignados</h3>
           </div>
+          <span className="muted-small">
+            {totalIssues} {totalIssues === 1 ? "issue" : "issues"}
+          </span>
           <button type="button" className="button" disabled={!me.data || github.isFetching}
             onClick={() => void github.refetch()}>
             Actualizar issues
@@ -172,24 +202,61 @@ export default function MisTareasPage() {
           {github.isError || Boolean(github.data?.unavailable_repositories)
             ? <p className="form-error">No se pudo consultar GitHub en todos los repositorios.</p>
             : null}
-          {github.isSuccess && !github.isFetching && github.data.unavailable_repositories === 0 && githubIssues.length === 0 &&
+          {github.isSuccess && !github.isFetching && github.data.unavailable_repositories === 0 && totalIssues === 0 &&
             <p className="empty-state">No hay issues asignados para mostrar con este filtro.</p>}
         </div>
-        {!github.isError && githubIssues.length > 0 && (
-          <ul className="space-y-3">
-            {githubIssues.map((issue) => (
-              <li className="min-w-0 break-words" key={`${issue.repository_id}-${issue.number}`}>
-                <a className="underline" href={issue.url} target="_blank" rel="noopener noreferrer">
-                  #{issue.number} {issue.title}
-                </a>
-                <p className="muted-small">
-                  {issue.project_name} · {STATUS_LABEL[issue.status]}
-                  {issue.milestone ? ` · Hito: ${issue.milestone}` : ""}
-                  {issue.branch ? ` · Rama: ${issue.branch}` : ""}
-                </p>
-              </li>
-            ))}
-          </ul>
+        {!github.isError && totalIssues > 0 && (
+          <div className="tareas-github">
+            {grupos.map(([hito, items]) => {
+              const hechas = items.filter((x) => x.status === "done").length;
+              return (
+                <section className="tareas-grupo" key={hito}>
+                  <header>
+                    <p className="eyebrow" style={{ margin: 0 }}>{hito}</p>
+                    <span className="muted-small">{hechas} de {items.length}</span>
+                  </header>
+                  <ul className="tareas-lista">
+                    {items.map((issue) => (
+                      <li
+                        className={`tarea${issue.parent_number ? " tarea-sub" : ""}`}
+                        key={`${issue.repository_id}-${issue.number}`}
+                      >
+                        <a className="tarea-titulo" href={issue.url} target="_blank" rel="noopener noreferrer">
+                          <span className="muted-small">#{issue.number}</span> {issue.title}
+                        </a>
+                        <span className={`badge ${issue.status === "done" ? "badge-approved" : "badge-pending"}`}>
+                          {STATUS_LABEL[issue.status]}
+                        </span>
+
+                        {/* El padre puede no ser tuyo: entonces esto es contexto,
+                            no un enlace que invite a ir a la tarea de otra persona. */}
+                        {issue.parent_number && (
+                          <p className="tarea-meta">
+                            Parte de #{issue.parent_number}
+                            {issue.parent_title ? ` · ${issue.parent_title}` : ""}
+                          </p>
+                        )}
+
+                        {issue.subtasks_total > 0 && (
+                          <p className="tarea-progreso">
+                            <span className="tarea-barra" aria-hidden="true">
+                              <i style={{ width: `${Math.round((issue.subtasks_done / issue.subtasks_total) * 100)}%` }} />
+                            </span>
+                            {issue.subtasks_done} de {issue.subtasks_total} subtareas
+                          </p>
+                        )}
+
+                        <p className="tarea-meta">
+                          {issue.project_name}
+                          {issue.branch ? ` · Rama: ${issue.branch}` : ""}
+                        </p>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              );
+            })}
+          </div>
         )}
       </article>
       {creating && admin && me.data && <CreateTaskDialog userId={me.data.id} onClose={() => setCreating(false)} />}

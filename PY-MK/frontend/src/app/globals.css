@@ -4398,3 +4398,90 @@ video.proyecto__vista { aspect-ratio: 16 / 9; }
 @media (max-width: 480px) {
   .split-grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* ---------------------------------------------------------------------------
+   Tareas de GitHub en «Mis tareas»
+   Antes era una lista plana de enlaces subrayados: para saber de que fase era
+   una tarea habia que leer una linea de metadatos separada por puntos. Ahora
+   se agrupa por hito, y una subtarea se ve colgando de la suya.
+--------------------------------------------------------------------------- */
+.tareas-github { display: grid; gap: 20px; }
+
+.tareas-grupo > header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 6px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid color-mix(in srgb, var(--text) 10%, transparent);
+}
+
+.tareas-lista { display: grid; gap: 2px; list-style: none; margin: 0; padding: 0; }
+
+.tarea {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 4px 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  /* Propiedades concretas, nunca `all`: `all` anima tambien lo que no se ve
+     y obliga al navegador a vigilarlo todo. */
+  transition: background-color 0.15s ease, border-color 0.15s ease,
+              transform 0.16s var(--ease-out);
+}
+
+/* En tactil, :hover se dispara al tocar y se queda pegado. */
+@media (hover: hover) and (pointer: fine) {
+  .tarea:hover {
+    background: color-mix(in srgb, var(--text) 4%, transparent);
+    border-color: color-mix(in srgb, var(--text) 9%, transparent);
+  }
+}
+
+/* Que responde a la pulsacion. Sutil: esta lista se ve muchas veces al dia. */
+.tarea:active { transform: scale(0.995); }
+
+/* Una subtarea cuelga de la suya: sangrado y una linea que lo dice sin texto. */
+.tarea-sub {
+  margin-left: 16px;
+  padding-left: 14px;
+  border-left: 2px solid color-mix(in srgb, var(--primary) 38%, transparent);
+  border-radius: 0 10px 10px 0;
+}
+
+.tarea-titulo { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.tarea-meta { grid-column: 1 / -1; color: var(--muted); font-size: 0.78rem; }
+
+.tarea-progreso {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  font-size: 0.76rem;
+  color: var(--muted);
+}
+
+/* Decorativa: la cifra de al lado ya lo dice, asi que no se anuncia dos veces. */
+.tarea-barra {
+  width: 76px;
+  height: 4px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text) 12%, transparent);
+  overflow: hidden;
+  flex: none;
+}
+.tarea-barra > i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--primary);
+}
+
+@media (max-width: 560px) {
+  .tarea { grid-template-columns: minmax(0, 1fr); }
+  .tarea-sub { margin-left: 10px; padding-left: 10px; }
+  .tarea-barra { width: 56px; }
+}

@@ -58,6 +58,12 @@ export type GitHubTask = {
   url: string;
   milestone: string | null;
   branch: string | null;
+  /** 0 de 0 significa que no tiene subtareas, no que esten todas sin hacer. */
+  subtasks_done: number;
+  subtasks_total: number;
+  /** De que tarea cuelga. Puede venir aunque el padre no sea tuyo. */
+  parent_number: number | null;
+  parent_title: string | null;
 };
 export const getMyGitHubTasks = () =>
   request<{ issues: GitHubTask[]; unavailable_repositories: number }>("/project-tasks/github");

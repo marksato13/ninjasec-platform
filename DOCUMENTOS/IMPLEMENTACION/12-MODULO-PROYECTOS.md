@@ -233,3 +233,90 @@ acceso directo denegado al revocar, y sin membresías internas.
 La persistencia se comprobó reabriendo SQLite en otro proceso para la primera
 vertical. El navegador del frente contractual quedó sin evidencia en este corte.
 Hibiki recuperó Docker y ejecutó `alembic upgrade head` en PostgreSQL 16 aislado desde cero (código 0, revisión `20261221_07`). Verificó las tablas `alliance_assignments`, `alliance_deliveries`, `alliance_partners` y `alliance_settlements`. También repitió el test HTTP vigente. Esta evidencia cubre exclusivamente la revisión `20261221_07`.
+
+## 12-P-16 · Subtareas de GitHub en «Mis tareas»
+
+**Qué faltaba.** La sincronización leía los issues en plano. GitHub ya
+modela subtareas, pero la plataforma no las veía: una tarea padre y sus
+cuatro hijas aparecían como cinco líneas sueltas, sin decir que una colgaba
+de otra. El hito iba escondido en una línea de metadatos separada por
+puntos, así que para saber de qué fase era una tarea había que leerla
+entera.
+
+**Lo que decide el diseño.** Se comprobó contra la API real antes de
+escribir nada:
+
+| Dato | ¿De dónde sale? | Coste |
+|---|---|---|
+| Cuántas subtareas tiene un padre y cuántas van hechas | `sub_issues_summary`, ya viene en el listado | **Ninguno** |
+| De qué padre cuelga un hijo | No existe. Ni en el listado ni en el issue individual | Una llamada **por padre**, a `/issues/{n}/sub_issues` |
+
+Por eso solo se pregunta por los issues cuyo resumen dice que tienen
+subtareas, y con el tope `_MAX_PADRES = 60`: sin él, un repositorio con
+cientos de tareas padre convertiría una lectura en una tormenta de
+peticiones.
+
+**El caso que obligó a reestructurar.** El filtro por persona estaba antes
+de construir el issue. Si se filtra ahí, una subtarea mía cuyo padre es de
+otra persona queda huérfana: se ve la hoja sin saber de qué árbol cuelga.
+Ahora se recogen todos, se arma la jerarquía y se filtra al final. Cuando el
+padre no es tuyo, su título se muestra como contexto («Parte de #71 · …»),
+no como un enlace que invite a entrar en la tarea de otra persona.
+
+**Interfaz.** Las tareas se agrupan por hito, que es la fase del proyecto,
+con su recuento por grupo; «Sin hito asignado» va al final. Una subtarea va
+justo detrás de la suya, sangrada y con una línea lateral que lo dice sin
+texto. El estado pasó de texto suelto a los `badge` que ya usa el resto de
+la plataforma. Un padre muestra su avance como barra más cifra.
+
+Reutiliza lo que ya existía en vez de inventarlo: los `badge`, y la curva
+`--ease-out` del propio sistema. El `:hover` va tras
+`@media (hover: hover) and (pointer: fine)` porque en táctil se dispara al
+tocar y se queda pegado; el `:active` baja a `scale(0.995)`, deliberadamente
+leve porque esta lista se ve muchas veces al día.
+
+### Evidencia de 12-P-16
+
+| Puerta | Estado | Salida |
+|---|---|---|
+| `npx tsc --noEmit` | ✅ Pasó | Sin salida: sin errores de tipos |
+| `npx eslint . --max-warnings 0` | ✅ Pasó | Sin avisos |
+| `npm run build` | ✅ Pasó | Compiló y emitió la tabla de rutas completa |
+| `pytest tests/test_subtareas_de_github.py` | ✅ Pasó | `4 passed` |
+| Suite completa del backend | ✅ Pasó | `1485 passed, 1 skipped, 61 warnings in 548.62s` |
+| La misma suite en `develop` sin el cambio | ✅ Pasó | `1481 passed, 1 skipped, 61 warnings in 701.85s` |
+
+La diferencia entre las dos corridas es **exactamente +4**: las cuatro
+pruebas nuevas, y ninguna regresión. Se midió contra `develop` porque un
+número de pruebas a secas no distingue «mi cambio no rompe nada» de «aquí ya
+había algo roto».
+
+Una corrida anterior dio `35 failed, 140 errors`. No fue el cambio: lancé un
+subconjunto **en paralelo** con la suite completa y ambas compitieron por la
+misma base. Repetida sola, salió limpia. Queda anotado porque el número
+engañoso llegó a escribirse.
+
+Las pruebas corren en un entorno aparte con las versiones fijadas: el sistema
+tiene FastAPI 0.116.1 y Python 3.14, y el proyecto fija `fastapi==0.165.0`.
+Sin aislarlo, la suite ni siquiera llega a importar `app.main`.
+
+Las cuatro pruebas nuevas se comprobaron **rompiendo la implementación a
+propósito** (anulando el mapa de padres y el conteo de subtareas): 3 de 4
+fallaron, y las 4 volvieron a pasar al restaurarla. Una prueba que no falla
+cuando el código está mal no prueba nada.
+
+Viven en `tests/test_subtareas_de_github.py`, aparte, porque no tocan la
+base de datos: `leer_issues` es una lectura pura contra la API.
+
+### Pendientes que deja 12-P-16
+
+| Id | Pendiente | Por qué no entró aquí |
+|---|---|---|
+| `12-P-17` | Estado «en curso» para los issues de GitHub | Hoy el estado se deriva de `cerrado`: solo hay `pending` y `done`. GitHub no tiene un estado intermedio nativo; habría que leerlo del campo Status del Projects v2, que es otra API (GraphQL) y otra decisión |
+| `12-P-18` | Vista de equipo: quién lleva qué | Cada persona ve solo lo suyo. Una vista de equipo cambia quién puede ver qué, así que es una decisión de permisos, no de interfaz |
+| `12-P-19` | Pruebas de frontend | No hay vitest ni jest en el repositorio. Introducir un marco de pruebas toca dependencias y CI: es una decisión propia, no un añadido de este cambio |
+| `12-P-20` | La jerarquía en la vista de seguimiento del proyecto | `senda-ninja.tsx` ya resuelve bien las fases; conviene verla con datos reales antes de tocarla |
+
+El orden recomendado es `12-P-19` primero: sin pruebas de frontend, cada
+cambio de interfaz se apoya solo en que el build compile, que no comprueba
+comportamiento.
