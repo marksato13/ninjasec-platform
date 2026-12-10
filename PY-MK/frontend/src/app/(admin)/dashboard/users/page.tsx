@@ -201,6 +201,9 @@ export default function UsersPage() {
       queryClient.setQueryData(QK.users(), (current?: DashboardUser[]) =>
         current ? current.map((item) => (item.id === updated.id ? updated : item)) : [updated]
       );
+      if (updated.role_code === "collaborator") {
+        void queryClient.invalidateQueries({ queryKey: QK.collaborators() });
+      }
       notifySuccess("Usuario actualizado");
       closeEdit();
     } catch (err) {

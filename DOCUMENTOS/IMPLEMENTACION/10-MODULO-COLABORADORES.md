@@ -237,3 +237,15 @@ Verificación local: `48 passed in 67.99s (0:01:07)` en alta, directorio,
 skills y filtro por línea. TypeScript y ESLint focalizado pasaron con código
 0. Gitleaks: `no leaks found`. QA de navegador y concurrencia PostgreSQL
 no ejecutados en este corte.
+
+El backfill 20261221_06 crea las fichas mínimas de cuentas existentes
+antes de la primera consulta del directorio. Conserva perfiles previos y
+no elimina fichas al bajar la revisión. Cambiar el rol a Carnalito
+asegura la ficha en la misma transacción. El área de una ficha mínima se
+completa desde el directorio.
+
+Pasó `14 passed in 5.73s`: primera consulta GET en dos organizaciones
+sin intervención manual, repetición estable, perfil previo intacto y
+cambio de rol repetido con una ficha. PostgreSQL 16 desechable:
+`PASS PostgreSQL 16: dos organizaciones, una ficha por cuenta, ficha anterior intacta, IDs estables tras repetir.`
+TypeScript y ESLint focalizado pasaron. No se ejecutó navegador.

@@ -84,3 +84,8 @@ Cada colaborador tiene:
   seleccionarla y completar sus datos. El reintento conserva la ficha y
   sus valores. Se aplican la organización y la visibilidad por línea vigentes.
 - La ficha mantiene el vínculo con la cuenta y sus asignaciones del proyecto.
+
+La revisión de datos 20261221_06 enlaza las cuentas Carnalito existentes
+antes de abrir el directorio. La promoción de una cuenta a Carnalito
+también asegura su ficha. Ambas operaciones conservan los datos de una
+ficha previa y sus asignaciones.

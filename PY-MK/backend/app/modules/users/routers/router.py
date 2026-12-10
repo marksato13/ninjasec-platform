@@ -192,6 +192,7 @@ def update_user(
         _protege_ultimo_super_admin(db, user)
 
     # Cambio de rol: solo super_admin puede hacerlo
+    ensure_profile = data.get("role_code") == RoleCode.COLLABORATOR.value
     if "role_code" in data and data["role_code"] is not None:
         if current_user.role != RoleCode.SUPER_ADMIN.value:
             raise HTTPException(status_code=403, detail="Only super_admin can change roles")
@@ -205,6 +206,13 @@ def update_user(
         setattr(user, field, value)
 
     db.add(user)
+    if ensure_profile:
+        # Comparte el bloqueo de usuario con la vinculación manual.
+        db.flush()
+        db.scalar(select(User.id).where(User.id == user.id).with_for_update())
+        existing = db.scalar(select(CollaboratorProfile.id).where(CollaboratorProfile.user_id == user.id))
+        if existing is None:
+            db.add(CollaboratorProfile(user_id=user.id, position_title=user.job_title))
     db.commit()
     db.refresh(user)
     AuditService(db).record(
