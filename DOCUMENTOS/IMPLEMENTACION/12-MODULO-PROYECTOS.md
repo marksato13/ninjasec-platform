@@ -194,3 +194,12 @@ El lanzamiento oculto mediante Start-Process fue rechazado por política.
 Next se ejecutó en primer plano en loopback para la prueba y se detuvo.
 El navegador del equipo, el E2E navegador/API sin mocks y la conversión
 concurrente en PostgreSQL no se ejecutaron en este corte.
+
+Seguimiento antes de integrar: la concurrencia se verificó sobre d35d753 en
+PostgreSQL 16.16. El segundo intento esperó el bloqueo y ambos obtuvieron
+el mismo ID. Quedaron una tarea, un vínculo y una auditoría.
+Edge con backend local y SQLite desechable verificó cliente A, cliente B y
+equipo a 390 y 1440 px en claro y oscuro. Tras escribir, responder, convertir
+y recargar, el reintento devolvió el mismo ID y el acceso cruzado devolvió
+404. Salida: `1 passed, 1 warning in 34.29s`. Se reenviaron peticiones HTTP
+al backend local; el WebSocket de alertas quedó fuera del alcance.
