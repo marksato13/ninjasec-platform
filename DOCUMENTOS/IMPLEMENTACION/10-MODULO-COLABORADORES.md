@@ -218,3 +218,22 @@ crea, edita ni borra. No se tocó la pila local `ninjasec-*`.
 
 Fuera de alcance, observado: en 390 px la barra superior compartida ocupa unos
 250 px antes del contenido; es del shell del panel, no de esta vista.
+
+## 10-P-11 · Ficha del directorio al crear un Carnalito
+
+Sobre develop 6d43830, la reproducción sintética confirmó un usuario en
+Usuarios, cero fichas coincidentes en Ninja Dev y una membresía de proyecto
+intacta. El GET del directorio parte de perfiles y el alta de usuario no
+creaba el perfil. #374 cubrió la interfaz general del directorio.
+
+Kage: ficha mínima transaccional en alta; POST de vinculación legado
+serializado por usuario, con filtro por organización y línea y respuesta
+200 para un reintento. Sin otra cuenta ni nuevas asignaciones. Área sin
+clasificar hasta edición. Flujos: selector etiquetado de cuentas ya
+existentes, con Web Design Guidelines. QA: cobertura con dos organizaciones,
+reintento y conservación de membresía.
+
+Verificación local: `48 passed in 67.99s (0:01:07)` en alta, directorio,
+skills y filtro por línea. TypeScript y ESLint focalizado pasaron con código
+0. Gitleaks: `no leaks found`. QA de navegador y concurrencia PostgreSQL
+no ejecutados en este corte.

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useId, useMemo } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 
@@ -9,10 +9,12 @@ import { notifyError, notifySuccess } from "@/lib/alerts";
 import { collaboratorFormSchema, type CollaboratorFormValues } from "@/lib/validation";
 
 type CollaboratorFormProps = {
+  candidates: { id: number; full_name: string; email: string }[];
   onCreated: (profile: CollaboratorProfile) => void;
 };
 
-export function CollaboratorForm({ onCreated }: CollaboratorFormProps) {
+export function CollaboratorForm({ candidates, onCreated }: CollaboratorFormProps) {
+  const field = useId();
   const {
     register,
     handleSubmit,
@@ -31,6 +33,10 @@ export function CollaboratorForm({ onCreated }: CollaboratorFormProps) {
   const firstError = useMemo(() => Object.values(errors)[0]?.message, [errors]);
 
   async function onSubmit(values: CollaboratorFormValues) {
+    if (!candidates.some((account) => account.id === Number(values.userId))) {
+      notifyError("Selecciona una cuenta de colaborador disponible");
+      return;
+    }
     try {
       const created = await createCollaborator({
         user_id: Number(values.userId),
@@ -40,7 +46,7 @@ export function CollaboratorForm({ onCreated }: CollaboratorFormProps) {
       });
       onCreated(created);
       reset();
-      notifySuccess("Carnalito creado", "El perfil fue registrado.");
+      notifySuccess("Ficha creada", "La cuenta ya aparece en Carnalitos.");
     } catch (err) {
       notifyError("No se pudo crear el perfil", err instanceof Error ? err.message : undefined);
     }
@@ -48,13 +54,34 @@ export function CollaboratorForm({ onCreated }: CollaboratorFormProps) {
 
   return (
     <form className="entity-form" onSubmit={handleSubmit(onSubmit)}>
-      <input placeholder="User ID" type="number" {...register("userId")} required />
-      <input placeholder="Cargo" {...register("positionTitle")} />
-      <input placeholder="Senioridad" {...register("seniority")} />
-      <input placeholder="Disponibilidad" {...register("availability")} />
-      {firstError ? <p className="form-error">{firstError}</p> : null}
-      <button className="button button-primary" type="submit" disabled={isSubmitting}>
-        {isSubmitting ? "Guardando..." : "Crear carnalito"}
+      <label htmlFor={field}>Cuenta de colaborador</label>
+      <select
+        id={field}
+        {...register("userId")}
+        required
+        disabled={candidates.length === 0}
+        aria-invalid={Boolean(errors.userId)}
+        aria-describedby={firstError || candidates.length === 0 ? `${field}-help` : undefined}
+      >
+        <option value="">Selecciona una cuenta</option>
+        {candidates.map((account) => (
+          <option key={account.id} value={account.id}>{account.full_name} — {account.email}</option>
+        ))}
+      </select>
+      {candidates.length === 0 ? (
+        <p id={`${field}-help`} className="muted-small">No hay cuentas de colaborador sin ficha disponibles.</p>
+      ) : null}
+      <label htmlFor={`${field}-position`}>Cargo</label>
+      <input id={`${field}-position`} {...register("positionTitle")} />
+      <label htmlFor={`${field}-seniority`}>Senioridad</label>
+      <input id={`${field}-seniority`} {...register("seniority")} />
+      <label htmlFor={`${field}-availability`}>Disponibilidad</label>
+      <input id={`${field}-availability`} {...register("availability")} />
+      {firstError && candidates.length > 0 ? (
+        <p id={`${field}-help`} className="form-error" role="alert">Selecciona una cuenta de colaborador.</p>
+      ) : null}
+      <button className="button button-primary" type="submit" disabled={isSubmitting || candidates.length === 0}>
+        {isSubmitting ? "Guardando…" : "Crear ficha"}
       </button>
     </form>
   );

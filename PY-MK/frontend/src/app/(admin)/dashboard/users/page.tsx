@@ -457,6 +457,9 @@ export default function UsersPage() {
         <Modal isOpen={createOpen} title="Nuevo usuario" onClose={() => setCreateOpen(false)}>
           <UserForm
             onCreated={(user) => {
+              if (user.role_code === "collaborator") {
+                void queryClient.invalidateQueries({ queryKey: QK.collaborators() });
+              }
               queryClient.setQueryData(QK.users(), (current?: DashboardUser[]) =>
                 current ? [...current, user] : [user]
               );

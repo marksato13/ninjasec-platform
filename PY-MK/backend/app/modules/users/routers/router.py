@@ -12,6 +12,7 @@ from app.common.modulos_persona import apagados
 from app.core.security import hash_password
 from app.db.base import Base
 from app.db.models.business_line import UserLine
+from app.db.models.collaborator_profile import CollaboratorProfile
 from app.db.models.enums import RoleCode, UserStatus
 from app.db.models.password_link import PasswordLink
 from app.db.models.role import Role
@@ -135,10 +136,12 @@ def create_user(
         must_change_password=True,  # la contraseña la puso otra persona
     )
     db.add(user)
-    if lim is not None and payload.role_code == RoleCode.COLLABORATOR.value:
-        # Quien crea un colaborador con líneas limitadas se lo lleva a las suyas.
+    if user.role_code == RoleCode.COLLABORATOR:
         db.flush()
-        db.add_all([UserLine(user_id=user.id, line_id=x) for x in sorted(lim.lineas)])
+        db.add(CollaboratorProfile(user_id=user.id, position_title=payload.job_title))
+        if lim is not None:
+            # Quien crea un colaborador con líneas limitadas se lo lleva a las suyas.
+            db.add_all([UserLine(user_id=user.id, line_id=x) for x in sorted(lim.lineas)])
     db.commit()
     db.refresh(user)
     is_privileged = payload.role_code in (RoleCode.SUPER_ADMIN.value, RoleCode.ADMIN.value)
