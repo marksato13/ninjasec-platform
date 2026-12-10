@@ -73,3 +73,22 @@ export const publicarAvance = (
 
 export const fijarEquipos = (id: number, device_ids: number[]) =>
   request<VistaSeguimiento>(`/tracking/projects/${id}/devices`, { method: "PUT", body: JSON.stringify({ device_ids }) });
+
+export type ProjectMessage = {
+  id: number;
+  from_team: boolean;
+  body: string;
+  created_at: string;
+  task_id: number | null;
+};
+
+const inboxPath = (id: number) => `/tracking/projects/${id}/inbox`;
+
+export const getProjectMessages = (id: number, before: number | null, signal?: AbortSignal) =>
+  request<ProjectMessage[]>(inboxPath(id) + (before === null ? "" : `?before=${before}`), { signal });
+
+export const sendProjectMessage = (id: number, body: string) =>
+  request<ProjectMessage>(inboxPath(id), { method: "POST", body: JSON.stringify({ body }) });
+
+export const createProjectMessageTask = (id: number, messageId: number) =>
+  request<{ task_id: number }>(`${inboxPath(id)}/${messageId}/task`, { method: "POST" });

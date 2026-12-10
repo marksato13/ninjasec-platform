@@ -158,3 +158,39 @@ Con la selección vacía, Playwright pulsó enlaces sintéticos desde la portada
 En un PR de frontend, editar `approvedHighlights` en `PY-MK/frontend/src/lib/editorial-highlights.ts`. Para agregar un destacado, usar como `slug` el `id` exacto de una entrada elegible de `proyectosVisibles()` y registrar en `approvalRef` la referencia a su autorización documentada, sin copiar datos personales. El orden del arreglo determina el orden de portada. Para retirar un destacado, quitar su entrada. Los enlaces anteriores de portada y la presencia en el catálogo no acreditan autorización.
 
 La UI solo muestra las tarjetas en la portada pública, con resumen, etiqueta de evidencia y enlace a `/proyectos#slug`. La selección vacía omite la sección. El cambio de selección se revisa en código; esta entrega no incluye editor de dashboard, carga de medios ni persistencia de backend.
+
+## 12-P-14 · Buzón por proyecto
+
+- [x] Hilo compartido y paginado en portal y centro de proyecto.
+- [x] Conversión idempotente a tarea con bloqueo de fila en PostgreSQL y auditoría sin contenido del mensaje.
+- [x] QA de API con dos clientes sintéticos en una organización. Cada cliente vio su hilo, el equipo respondió y dos conversiones devolvieron el mismo ID. Se verificaron 404 entre proyectos, colaboración sin membresía y 403 al convertir como cliente.
+- [x] Migración 20261221_05 verificada con PostgreSQL desechable.
+
+Evidencia: `31 passed, 2 warnings in 38.59s` para test_project_inbox y
+test_seguimiento. PostgreSQL: `PASS PostgreSQL 16: upgrade 05, downgrade 04, upgrade 05.`
+
+Frontend Design orientó el hilo cronológico con roles legibles, bloques
+discretos y los tokens existentes. Emil orientó la confirmación en contexto
+y la ausencia de movimiento en el envío. Web Design Guidelines orientó
+etiquetas, objetivos de 44 px, foco visible y anuncios de resultado. Impeccable
+no estaba visible en los directorios de skills consultados.
+
+El turno anterior dejó creado el worktree, sin cambios de código. No quedó
+una salida de cierre recuperada. En el relevo se observó `rg .../12*`
+con error 123 por el comodín de ruta en Windows y una invocación prematura de
+`tsc` antes de que terminara `npm ci`. Ambos se corrigieron al usar
+`rg --glob` y esperar la instalación.
+
+QA de frontend: TypeScript y ESLint focalizado con código 0. Build:
+`Generating static pages using 13 workers (64/64)`. Chromium/Edge con
+respuestas sintéticas del portal a 390 y 1440 px, claro y oscuro: 4 casos
+pasaron con estado vacío, foco visible, envío por teclado, anuncio y sin
+desborde del buzón. Las dos primeras sondas fallaron por fixtures incompletos
+de sesión y evidencias; el caso aislado simuló los endpoints ajenos con 503.
+Vercel React Best Practices guio la consulta paginada compartida y la
+invalidación en paralelo al crear una tarea.
+
+El lanzamiento oculto mediante Start-Process fue rechazado por política.
+Next se ejecutó en primer plano en loopback para la prueba y se detuvo.
+El navegador del equipo, el E2E navegador/API sin mocks y la conversión
+concurrente en PostgreSQL no se ejecutaron en este corte.
