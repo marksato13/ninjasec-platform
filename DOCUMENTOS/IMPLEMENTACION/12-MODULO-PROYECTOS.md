@@ -258,3 +258,22 @@ conversión de monedas.
   La confirmación usa el bloqueo de proyecto y un índice único para periodos
   confirmados en PostgreSQL. CI remoto queda a cargo de Hibiki.
 - Pasó Edge admin: login y panel de reparto visible en /dashboard/projects/1/centro.
+
+### Continuación · Portal contractual compartido
+
+El login del aliado abre Proyectos en el mismo portal del cliente.
+El menú efectivo ofrece Proyectos si existe una asignación contractual.
+El detalle del aliado reutiliza entregas y reparto; el servidor conserva
+el alcance de organización, proyecto y aliado. /alianzas redirige a
+/portal/projects para conservar los enlaces anteriores.
+
+- QA independiente: `7 passed, 2 warnings in 15.07s` en HTTP con dos aliados
+  y un cliente. Tras revocar una asignación con la sesión abierta, detalle
+  y reparto devolvieron 404. El cliente recibió 403 en el reparto.
+- Pasó regresión del menú tras revocación: `1 passed, 2 warnings in 7.07s`.
+  Registro de navegación: `8 passed, 2 warnings in 3.91s`.
+- Edge con API local y cuentas sintéticas: WIMILINE A/B, QA A y enlace
+  directo a B denegado, cliente A/B sin sección de reparto. La ruta anterior
+  redirige a Proyectos con las tres cuentas. Preview http://127.0.0.1:8997/login.
+- Pasó Edge con sesión abierta: la revocación sintética devolvió HTTP 404 y ocultó el reparto al revalidar. Se restituyó la asignación del fixture.
+- Flujos aplicó Frontend Design al portal compartido, UI UX Pro Max a navegación y estados accesibles, y Vercel React Best Practices a consultas separadas por identidad. ESLint y diff --check salieron con código 0.

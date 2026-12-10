@@ -8,6 +8,10 @@ export type AllianceProject = {
   settlements: { id: number; concept: string; amount_minor: number; currency: string; assignment_id: number }[];
 };
 
+export function getAllianceProjects(signal: AbortSignal) {
+  return request<{ id: number; name: string }[]>("/alliances/projects", { signal, cache: "no-store" });
+}
+
 const projectPath = (id: number) => `/alliances/projects/${id}`;
 
 export function getAllianceProject(id: number, signal: AbortSignal) {

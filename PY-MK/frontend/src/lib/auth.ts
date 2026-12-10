@@ -82,7 +82,7 @@ export function isAdminRole(role: string): boolean {
 }
 
 export function isPortalRole(role: string): boolean {
-  return role === "client";
+  return role === "client" || role === "partner";
 }
 
 export function getSessionDisplayName(): string {

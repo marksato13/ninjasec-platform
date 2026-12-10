@@ -111,7 +111,15 @@ export function ProjectProfit({ projectId, viewerId, manage, assignments }: {
   const [editing, setEditing] = useState(false);
   const client = useQueryClient();
   const queryKey = QK.projectProfit(projectId, viewerId, manage);
-  const history = useQuery({ queryKey, queryFn: ({ signal }) => getProjectProfit(projectId, signal), retry: false, gcTime: 0 });
+  const history = useQuery({
+    queryKey,
+    queryFn: ({ signal }) => getProjectProfit(projectId, signal),
+    retry: false,
+    gcTime: 0,
+    staleTime: 0,
+    refetchOnWindowFocus: true,
+    refetchInterval: manage ? false : 15_000,
+  });
   const saved = () => client.invalidateQueries({ queryKey });
   const confirm = useMutation({ mutationFn: (id: number) => confirmProfitAgreement(projectId, id), onSuccess: saved });
   const partnerNames = new Map(assignments.map((item) => [item.partner_id, item.partner_name]));
