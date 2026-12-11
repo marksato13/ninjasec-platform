@@ -698,38 +698,62 @@ export default function DashboardCollaboratorsPage() {
       {/* ── EDIT MODAL ── */}
       <Modal isOpen={!!editProfile} title={`Editar — ${usersById[editProfile?.user_id ?? 0]?.full_name ?? "Carnalito"}`} onClose={() => setEditProfile(null)}>
         <div className="entity-form">
-          <input aria-label="Cargo / posición" value={editForm.position_title} onChange={(e) => setEditForm((f) => ({ ...f, position_title: e.target.value }))} placeholder="Cargo / posición" />
-          <select aria-label="Disponibilidad" value={editForm.availability_status} onChange={(e) => setEditForm((f) => ({ ...f, availability_status: e.target.value }))}>
-            <option value="">Disponibilidad</option>
-            <option value="available">● Disponible</option>
-            <option value="busy">● Ocupado</option>
-            <option value="partial">● Parcial</option>
-            <option value="off">● No disponible</option>
+          <label className="grid min-w-0 gap-1 text-sm">
+            Cargo / posición
+            <input value={editForm.position_title} onChange={(e) => setEditForm((f) => ({ ...f, position_title: e.target.value }))} />
+          </label>
+          <label className="grid min-w-0 gap-1 text-sm">
+            Disponibilidad
+            <select value={editForm.availability_status} onChange={(e) => setEditForm((f) => ({ ...f, availability_status: e.target.value }))}>
+              <option value="">Disponibilidad</option>
+              <option value="available">● Disponible</option>
+              <option value="busy">● Ocupado</option>
+              <option value="partial">● Parcial</option>
+              <option value="off">● No disponible</option>
           </select>
-          <select aria-label="Seniority" value={editForm.seniority} onChange={(e) => setEditForm((f) => ({ ...f, seniority: e.target.value }))}>
-            <option value="">Seniority</option>
-            {["Junior", "Mid", "Senior", "Lead", "Principal"].map((s) => <option key={s} value={s}>{s}</option>)}
+          </label>
+          <label className="grid min-w-0 gap-1 text-sm">
+            Seniority
+            <select value={editForm.seniority} onChange={(e) => setEditForm((f) => ({ ...f, seniority: e.target.value }))}>
+              <option value="">Seniority</option>
+              {["Junior", "Mid", "Senior", "Lead", "Principal"].map((s) => <option key={s} value={s}>{s}</option>)}
           </select>
-          <select aria-label="Área sin asignar" value={editForm.area} onChange={(e) => setEditForm((f) => ({ ...f, area: e.target.value }))}>
-            <option value="">Área — sin asignar</option>
-            <option value="Operaciones">Operaciones</option>
-            <option value="Comercial">Comercial</option>
-            <option value="Administración">Administración</option>
-            <option value="Tecnología">Tecnología</option>
-            <option value="Seguridad">Seguridad</option>
+          </label>
+          <label className="grid min-w-0 gap-1 text-sm">
+            Área
+            <select value={editForm.area} onChange={(e) => setEditForm((f) => ({ ...f, area: e.target.value }))}>
+              <option value="">Área — sin asignar</option>
+              <option value="Operaciones">Operaciones</option>
+              <option value="Comercial">Comercial</option>
+              <option value="Administración">Administración</option>
+              <option value="Tecnología">Tecnología</option>
+              <option value="Seguridad">Seguridad</option>
           </select>
+          </label>
           <div style={{ gridColumn: "1 / -1", display: "flex", alignItems: "center", gap: 10 }}>
-            <input aria-label="Foto de perfil"
-              type="file"
-              accept="image/png,image/jpeg,image/webp"
-              onChange={(e) => handlePhotoUpload(e.target.files?.[0] ?? null)}
-              disabled={uploadingPhoto}
-            />
+            <label className="grid min-w-0 gap-1 text-sm">
+              Foto de perfil
+              <input
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                onChange={(e) => handlePhotoUpload(e.target.files?.[0] ?? null)}
+                disabled={uploadingPhoto}
+              />
+            </label>
             {uploadingPhoto && <span className="muted-small">Subiendo...</span>}
           </div>
-          <input aria-label="URL de foto (https://...)" value={editForm.photo_url} onChange={(e) => setEditForm((f) => ({ ...f, photo_url: e.target.value }))} placeholder="URL de foto (https://...)" />
-          <input aria-label="Skills (separadas por coma: Python, AWS, Cisco)" value={editForm.skills_json} onChange={(e) => setEditForm((f) => ({ ...f, skills_json: e.target.value }))} placeholder="Skills (separadas por coma: Python, AWS, Cisco)" />
-          <textarea aria-label="Bio / descripción profesional" value={editForm.bio} onChange={(e) => setEditForm((f) => ({ ...f, bio: e.target.value }))} placeholder="Bio / descripción profesional" rows={3} />
+          <label className="grid min-w-0 gap-1 text-sm">
+            URL de foto
+            <input value={editForm.photo_url} onChange={(e) => setEditForm((f) => ({ ...f, photo_url: e.target.value }))} placeholder="URL de foto (https://...)" />
+          </label>
+          <label className="grid min-w-0 gap-1 text-sm">
+            Skills
+            <input value={editForm.skills_json} onChange={(e) => setEditForm((f) => ({ ...f, skills_json: e.target.value }))} placeholder="Skills (separadas por coma: Python, AWS, Cisco)" />
+          </label>
+          <label className="grid min-w-0 gap-1 text-sm">
+            Bio / descripción profesional
+            <textarea value={editForm.bio} onChange={(e) => setEditForm((f) => ({ ...f, bio: e.target.value }))} rows={3} />
+          </label>
           <button className="button button-primary" type="button" onClick={saveEdit}>Guardar cambios</button>
         </div>
       </Modal>
