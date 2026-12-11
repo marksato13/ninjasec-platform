@@ -110,3 +110,18 @@ Este archivo sirve de plantilla. Para cada `.md` en `DOCUMENTOS/`:
    - Checklist ✅/❌/⚠️
    - Tabla de archivos modificados
    - Sección de pendientes con razón
+
+### 01-P-14 · Revisión de interacción del 2026-12-10
+
+Frontend Design: el selector incorpora una etiqueta visible y se conserva EmptyState. UI UX Pro Max: el vacío filtrado permite volver a todos los estados si hay ideas en el modo actual. Web Design Guidelines y Emil: Enter restablece el filtro y devuelve inmediatamente el foco al selector. Antes, solo se mostraba la explicación. La carga se anuncia con role=status.
+
+La comparación se hizo en Chromium con respuestas sintéticas, antes y después, a 390 y 1440 px en claro y oscuro. En cada combinación se abrió el formulario nuevo y el de edición, Escape devolvió el foco tras editar, cancelar la confirmación de borrado evitó la mutación y se comprobó el filtro. El backend desechable A/B quedó reservado al responsable de QA.
+
+```text
+PASS ideas 390 light después crear, editar, Escape, cancelar borrado y filtros
+PASS ideas 390 dark después crear, editar, Escape, cancelar borrado y filtros
+PASS ideas 1440 light después crear, editar, Escape, cancelar borrado y filtros
+PASS ideas 1440 dark después crear, editar, Escape, cancelar borrado y filtros
+```
+
+Pasaron el build (65/65 páginas) y ESLint focalizado (código 0). La prueba con servicios simulados cubre presentación e interacción; la persistencia de altas, edición y borrado en el lote real corresponde a la prueba independiente de QA. Impeccable no estaba disponible; se usó la guía de interfaz y la inspección de capturas para la crítica.
