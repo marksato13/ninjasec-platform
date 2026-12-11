@@ -112,7 +112,7 @@ def test_aliado_externo_con_login_y_contratos_sin_equipo(db, http_client, mundo,
     def login(user):
         response = http_client.post(f"{API}/auth/login", json={"email": user.email, "password": CLAVE})
         assert response.status_code == 200, response.text
-        assert response.json()["redirect_to"] == "/alianzas"
+        assert response.json()["redirect_to"] == "/portal/projects"
         return _auth(response.json()["access_token"])
 
     def write(path, data):

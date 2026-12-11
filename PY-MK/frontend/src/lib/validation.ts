@@ -1,6 +1,47 @@
 import { z } from "zod";
 import { EVIDENCE_STEPS, PLAN_FORMALITIES, WORKFLOW_PHASES } from "@/lib/labels";
 
+// Tanto los importes como los porcentajes se envían con dos decimales de precisión.
+const hundredths = z.string().regex(/^\d{1,11}([.,]\d{1,2})?$/, "Usa un número positivo o cero, con hasta dos decimales.")
+  .transform((value) => {
+    const [integer, fraction = ""] = value.replace(",", ".").split(".");
+    return Number(integer + fraction.padEnd(2, "0"));
+  }).pipe(z.number().max(1_000_000_000_000, "Importe fuera de rango."));
+const partnerId = z.string().regex(/^[1-9]\d*$/, "Selecciona un aliado.").transform(Number);
+
+export const profitAgreementSchema = z.object({
+  period: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Selecciona un mes válido."),
+  currency: z.enum(["PEN", "USD"]),
+  rule: z.enum(["percent", "contributions"]),
+  income_minor: hundredths,
+  shares: z.array(z.object({
+    partner_id: partnerId,
+    contribution_minor: hundredths,
+    basis_points: hundredths,
+  })).min(1).max(100),
+  costs: z.array(z.object({
+    reference: z.string().trim().min(1, "Escribe una referencia.").max(120),
+    partner_id: partnerId,
+    amount_minor: hundredths,
+  })).max(1000),
+}).transform((value) => ({
+  ...value,
+  shares: value.shares.map((share) => ({ ...share, basis_points: value.rule === "percent" ? share.basis_points : 0 })),
+})).superRefine((value, ctx) => {
+  const partners = new Set(value.shares.map((share) => share.partner_id));
+  const references = value.costs.map((cost) => cost.reference.toLowerCase());
+  const issue = (message: string) => ctx.addIssue({ code: "custom", message, path: ["root"] });
+  if (partners.size !== value.shares.length) issue("Cada aliado solo puede participar una vez.");
+  else if (value.rule === "percent" && value.shares.reduce((total, share) => total + share.basis_points, 0) !== 10_000)
+    issue("Los porcentajes de participación deben sumar 100 %.");
+  else if (value.rule === "contributions" && !value.shares.some((share) => share.contribution_minor > 0))
+    issue("Ingresa al menos un aporte mayor que cero.");
+  else if (value.costs.some((cost) => !partners.has(cost.partner_id))) issue("Asigna cada costo a un participante del acuerdo.");
+  else if (new Set(references).size !== references.length) issue("Cada costo necesita una referencia distinta.");
+});
+
+export type ProfitFormValues = z.input<typeof profitAgreementSchema>;
+
 const phaseWeight = z.string().regex(/^(?:[0-9]|10)$/, "Escribe un peso entero de 0 a 10.");
 const phasePercent = z.string().regex(/^(?:[0-9]{1,2}|100)?$/, "Escribe un porcentaje entero de 0 a 100 o déjalo vacío.");
 

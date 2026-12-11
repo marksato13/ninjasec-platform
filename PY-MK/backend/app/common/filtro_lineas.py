@@ -56,6 +56,7 @@ POR_PADRE: dict[str, tuple[str, str]] = {
     "project_requirements": ("project_id", "projects"),
     "project_tasks": ("project_id", "projects"),
     "alliance_assignments": ("project_id", "projects"),
+    "alliance_profit_agreements": ("project_id", "projects"),
     "alliance_deliveries": ("assignment_id", "alliance_assignments"),
     "alliance_settlements": ("assignment_id", "alliance_assignments"),
     "project_messages": ("project_id", "projects"),

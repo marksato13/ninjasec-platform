@@ -50,4 +50,16 @@
 
 .forms .toggle { display: flex; align-items: center; min-height: 44px; }
 .panel button { min-height: 44px; }
+.profit, .period { display: grid; gap: .8rem; min-width: 0; }
+.profit { border-top: 1px solid var(--line); padding-block-start: 1.25rem; }
+.period { border-inline-start: 3px solid var(--primary); padding-inline-start: 1rem; }
+.period + .period { margin-block-start: .75rem; }
+.period button, .profit fieldset > button { justify-self: start; }
+.actions { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem 1rem; }
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  align-items: end;
+  gap: .65rem;
+}
 .panel :is(button, input, select):focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
