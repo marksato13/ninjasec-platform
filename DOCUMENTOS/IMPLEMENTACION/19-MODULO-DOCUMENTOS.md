@@ -87,3 +87,53 @@ Se eligió **filesystem local persistente** en lugar de MinIO: el despliegue act
 `19-P-01` **no debe romper esa decisión.** Lo correcto es agregar el upload como *una opción más* (`file_url` propio) manteniendo `github_url` como camino preferente, no sustituirla.
 
 ⚠️ Aplica también a documentación de terceros: los datasheets de fabricantes se **enlazan a su URL oficial**, nunca se rehospedan. Ver [[29-MODULO-CATALOGO-EQUIPOS]].
+
+### 19-P-03 · Estados de búsqueda y teclado (2026-12-10)
+
+La ficha de Kaito y la verificación de Kage en 3187 cubrían carga y vacío a 390 y 1366 px. La vista de Documentos recupera `EmptyState` y añade orientación al filtrar sin coincidencias. Al activar «Limpiar filtros», el foco vuelve al buscador y se recuperan los documentos visibles.
+
+| Decisión | Comprobación |
+|---|---|
+| Frontend Design: conservar la jerarquía y los tokens del portal mediante la primitiva existente. UI UX Pro Max: distinguir repositorio vacío de búsqueda sin resultados. | Chromium con datos sintéticos a 390 y 1440 px, claro y oscuro. En cada combinación se observaron carga, vacío y búsqueda sin resultados. Carga y vacío sin desborde. |
+| Web Design Guidelines: botón nativo y foco visible. Emil: respuesta inmediata, sin animación añadida. Context7 (React): devolver foco mediante una referencia al input. | Tab desde el buscador pasa por ambos selectores y llega al botón con foco visible. Enter limpia, devuelve foco al buscador y recupera «Entrega simulada» en las cuatro combinaciones. |
+| 14-P-06: conservar los datos previos tras un fallo transitorio y ocultarlos ante denegación. | `node --test tests/portal-documentos.mjs`: `ℹ pass 14`, `ℹ fail 0`. Incluye 503, 401, 403, revocación de catálogo y sesión expirada. |
+
+Build, ESLint focalizado y `git diff --check` terminaron con código 0. Impeccable no figuraba entre las skills disponibles; la crítica de estados se apoyó en UI UX Pro Max y en la guía de interfaz. La verificación de errores y denegación se ejecutó con la suite de componentes.
+
+
+#### Cierre de QA en Chromium · 19-P-03
+
+- [x] Búsqueda y teclado. Tras escribir un filtro sin coincidencias y recorrer ambos selectores con Tab, «Limpiar filtros» recibe foco visible. Enter vacía el campo, le devuelve el foco y recupera la fila.
+- [x] Refresco fallido. Con una fila visible, la reconexión del navegador tras vencer la caché provoca un 503 simulado. Aparece el aviso de datos anteriores, la fila permanece y el dossier se deshabilita. Enter sobre «Reintentar» obtiene un 200 y vuelve a habilitar el dossier.
+- [x] Denegación. Una segunda reconexión recibe 403. El portal muestra la alerta, retira la fila, oculta «Reintentar» y mantiene bloqueado el dossier.
+
+Chromium local, interfaz de 21f0e603fa7e66bea18a454c3b4e5e63106d3e43, puerto 3197, altura 900 px y datos sintéticos interceptados en Playwright. Se adelantó el reloj para vencer la caché. El control de permisos del backend queda fuera de esta prueba de interfaz. Cada combinación produjo cinco capturas. La carpeta local capturas-ninja-dev/ren-381-21f0e60 incluye el guion, la salida y las imágenes. Para reproducir, ejecutar node qa.cjs allí con QA_PW apuntando al módulo Playwright local y la preview activa.
+
+Salida de la ejecución (código 0):
+
+```text
+PASS 390 light carga
+PASS 390 light vacio
+PASS 390 light búsqueda y retorno por teclado
+PASS 390 light 503: aviso, fila conservada y dossier bloqueado
+PASS 390 light 200: reintento por Enter recupera dossier
+PASS 390 light 403: alerta, documento retirado y dossier bloqueado
+PASS 390 dark carga
+PASS 390 dark vacio
+PASS 390 dark búsqueda y retorno por teclado
+PASS 390 dark 503: aviso, fila conservada y dossier bloqueado
+PASS 390 dark 200: reintento por Enter recupera dossier
+PASS 390 dark 403: alerta, documento retirado y dossier bloqueado
+PASS 1440 light carga
+PASS 1440 light vacio
+PASS 1440 light búsqueda y retorno por teclado
+PASS 1440 light 503: aviso, fila conservada y dossier bloqueado
+PASS 1440 light 200: reintento por Enter recupera dossier
+PASS 1440 light 403: alerta, documento retirado y dossier bloqueado
+PASS 1440 dark carga
+PASS 1440 dark vacio
+PASS 1440 dark búsqueda y retorno por teclado
+PASS 1440 dark 503: aviso, fila conservada y dossier bloqueado
+PASS 1440 dark 200: reintento por Enter recupera dossier
+PASS 1440 dark 403: alerta, documento retirado y dossier bloqueado
+```
