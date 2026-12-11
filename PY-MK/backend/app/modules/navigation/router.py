@@ -37,7 +37,9 @@ from app.core.navegacion import (
     opciones_de,
 )
 from app.core.time_utils import utcnow
+from app.db.models.alliance import AllianceAssignment
 from app.db.models.enums import RoleCode
+from app.db.models.project import Project
 from app.db.models.nav_visibility import NavVisibility
 from app.db.models.organization import Organization
 from app.modules.audit.services.audit_service import AuditService
@@ -160,6 +162,19 @@ def mis_menus(
             salida[superficie] = _claves_visibles(
                 db, current_user.organization_id, superficie, rol
             )
+    if rol == RoleCode.PARTNER and not db.scalar(
+        select(
+            select(AllianceAssignment.id)
+            .join(Project, Project.id == AllianceAssignment.project_id)
+            .where(
+                AllianceAssignment.user_id == current_user.id,
+                AllianceAssignment.organization_id == current_user.organization_id,
+                Project.organization_id == current_user.organization_id,
+            )
+            .exists()
+        )
+    ):
+        salida["portal"] = []
     if salida["staff"] is not None:
         salida["staff"] = [x for x in salida["staff"] if x not in sin_acceso]
     return salida

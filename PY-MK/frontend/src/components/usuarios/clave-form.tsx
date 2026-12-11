@@ -61,7 +61,7 @@ export function ClaveForm() {
       } else {
         await changeMyPassword({ current_password: actual, new_password: nueva });
         const role = getStoredUser()?.role ?? "";
-        router.replace(role === "partner" ? "/alianzas" : isPortalRole(role) ? "/portal" : "/dashboard");
+        router.replace(role === "partner" ? "/portal/projects" : isPortalRole(role) ? "/portal" : "/dashboard");
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "No se pudo guardar la contraseña");
