@@ -34,8 +34,8 @@ from dataclasses import dataclass
 SUPERFICIES: dict[str, tuple[str, ...]] = {
     "public": ("visitor",),
     "staff": ("super_admin", "admin", "collaborator"),
-    # El portal es del cliente: PortalGuard deja entrar solo a ese rol.
-    "portal": ("client",),
+    # El aliado solo accede a proyectos por contrato.
+    "portal": ("client", "partner"),
 }
 
 _STAFF = ("super_admin", "admin", "collaborator")
@@ -128,7 +128,7 @@ OPCIONES: tuple[Opcion, ...] = (
            fija=("super_admin",)),
     # --- Portal -------------------------------------------------------------
     _portal("/portal", "Inicio", ("client",)),
-    _portal("/portal/projects", "Proyectos", ("client",)),
+    _portal("/portal/projects", "Proyectos", ("client", "partner")),
     _portal("/portal/sistemas", "Mis sistemas", ("client",)),
     _portal("/portal/inventory", "Inventario", ("client",)),
     _portal("/portal/documents", "Documentos", ("client",)),

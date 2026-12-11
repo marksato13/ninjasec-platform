@@ -249,3 +249,18 @@ sin intervención manual, repetición estable, perfil previo intacto y
 cambio de rol repetido con una ficha. PostgreSQL 16 desechable:
 `PASS PostgreSQL 16: dos organizaciones, una ficha por cuenta, ficha anterior intacta, IDs estables tras repetir.`
 TypeScript y ESLint focalizado pasaron. No se ejecutó navegador.
+
+### 10-P-10 · Revisión de interacción del 2026-12-10
+
+Frontend Design y Web Design Guidelines: ocho etiquetas nativas permanecen visibles aunque el campo contenga un valor. UI UX Pro Max: se conservan los controles nativos y su orden de teclado. Emil: Escape devuelve el foco al botón Editar mediante el Modal existente. Antes, los controles dependían de aria-label, placeholders o de la opción seleccionada.
+
+La comparación se hizo en Chromium con respuestas sintéticas, antes y después, a 390 y 1440 px en claro y oscuro. En cada combinación se abrió el formulario nuevo y el de edición, Escape devolvió el foco tras editar, cancelar la confirmación de borrado evitó la mutación y se comprobó el filtro. El backend desechable A/B quedó reservado al responsable de QA.
+
+```text
+PASS collaborators 390 light después crear, editar, Escape, cancelar borrado y filtros
+PASS collaborators 390 dark después crear, editar, Escape, cancelar borrado y filtros
+PASS collaborators 1440 light después crear, editar, Escape, cancelar borrado y filtros
+PASS collaborators 1440 dark después crear, editar, Escape, cancelar borrado y filtros
+```
+
+Pasaron el build (65/65 páginas) y ESLint focalizado (código 0). La prueba con servicios simulados cubre presentación e interacción; la persistencia de altas, edición y borrado en el lote real corresponde a la prueba independiente de QA. Impeccable no estaba disponible; se usó la guía de interfaz y la inspección de capturas para la crítica.

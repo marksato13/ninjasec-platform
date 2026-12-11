@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 
 import { getProjects, ProjectItem } from "@/lib/api";
+import { usePortalUser } from "@/components/dashboard/portal-guard";
+import { getAllianceProjects } from "@/lib/api/alliances";
 import { QK } from "@/lib/query-keys";
 import { ProyectoResumen } from "@/components/portal/proyecto-resumen";
 import s from "@/components/portal/portal.module.css";
@@ -11,6 +13,45 @@ import s from "@/components/portal/portal.module.css";
 const CERRADOS = new Set(["closed", "completed", "cancelled", "canceled"]);
 
 export default function PortalProjectsPage() {
+  const user = usePortalUser();
+  return user.role === "partner" ? <AllianceProjects viewerId={user.id} /> : <ClientProjects />;
+}
+
+function AllianceProjects({ viewerId }: { viewerId: number }) {
+  const projects = useQuery({
+    queryKey: QK.allianceProjects(viewerId),
+    queryFn: ({ signal }) => getAllianceProjects(signal),
+    retry: false,
+    gcTime: 0,
+    staleTime: 0,
+    refetchOnWindowFocus: true,
+    refetchInterval: 15_000,
+  });
+
+  return (
+    <section className="page-stack">
+      <header className={s.saludo}><h2>Mis proyectos</h2></header>
+      {projects.isPending && <p role="status">Cargando proyectos…</p>}
+      {projects.isError && <div className="state-panel" role="alert">
+        <p>No se pudieron cargar tus proyectos.</p>
+        <button type="button" className="button button-ghost" onClick={() => void projects.refetch()}>Reintentar</button>
+      </div>}
+      {projects.isSuccess && (projects.data.length ? (
+        <ul className={s.pendientes}>
+          {projects.data.map((project) => (
+            <li key={project.id}>
+              <Link className={s.proyecto} href={`/portal/projects/${project.id}`}>
+                <strong>{project.name}</strong>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      ) : <p className={s.vacio}>No tienes proyectos asignados.</p>)}
+    </section>
+  );
+}
+
+function ClientProjects() {
   const { data: items = [], isLoading, error } = useQuery<ProjectItem[]>({
     queryKey: QK.projects(),
     queryFn: () => getProjects(),

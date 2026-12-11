@@ -3,8 +3,7 @@
 import Link from "next/link";
 
 import { ThemeToggle } from "@/components/theme/theme-toggle";
-import { getSessionDisplayName, getStoredUser } from "@/lib/auth";
-
+import { usePortalUser } from "./portal-guard";
 
 function getInitials(name?: string | null) {
   if (!name) return "NS";
@@ -14,12 +13,13 @@ function getInitials(name?: string | null) {
 }
 
 export function PortalHeader({ onToggleSidebar }: { onToggleSidebar?: () => void }) {
-  const user = getStoredUser();
+  const user = usePortalUser();
+  const name = user.name || user.full_name || user.email;
 
   return (
     <header className="portal-header">
       <div className="portal-header__title">
-        <h1>Portal de clientes</h1>
+        <h1>{user.role === "partner" ? "Portal de aliados" : "Portal de clientes"}</h1>
         <span style={{ color: "var(--muted)", fontSize: "0.8rem" }}>Ninja Tech</span>
       </div>
 
@@ -32,10 +32,14 @@ export function PortalHeader({ onToggleSidebar }: { onToggleSidebar?: () => void
           </button>
         ) : null}
         <ThemeToggle />
-        <Link className="button button-ghost profile-chip" href="/portal/profile">
-          <span className="profile-avatar">{getInitials(user?.name || user?.email)}</span>
-          <span className="profile-label">{getSessionDisplayName()}</span>
-        </Link>
+        {user.role === "partner" ? (
+          <span className="profile-chip">{name}</span>
+        ) : (
+          <Link className="button button-ghost profile-chip" href="/portal/profile">
+            <span className="profile-avatar">{getInitials(name)}</span>
+            <span className="profile-label">{name}</span>
+          </Link>
+        )}
       </div>
     </header>
   );
