@@ -60,10 +60,10 @@ export default function MisTareasPage() {
       else mapa.set(clave, [issue]);
     }
     for (const items of mapa.values()) {
-      // Una subtarea va justo detras de la suya: ordenar por el numero del
-      // padre agrupa a la familia, y el desempate pone al padre primero.
+      // Los números de issue son locales a cada repositorio.
       items.sort((a, b) =>
-        (a.parent_number ?? a.number) - (b.parent_number ?? b.number)
+        a.repository_id - b.repository_id
+        || (a.parent_number ?? a.number) - (b.parent_number ?? b.number)
         || (a.parent_number ? 1 : 0) - (b.parent_number ? 1 : 0)
         || a.number - b.number);
     }

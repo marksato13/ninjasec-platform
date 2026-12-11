@@ -364,3 +364,7 @@ base de datos: `leer_issues` es una lectura pura contra la API.
 El orden recomendado es `12-P-19` primero: sin pruebas de frontend, cada
 cambio de interfaz se apoya solo en que el build compile, que no comprueba
 comportamiento.
+
+### Regresión de 12-P-16 · Familias de varios repositorios
+
+Chromium con dos repositorios del mismo hito que repiten los números 10 y 11. A 390 y 1440 px, en claro y oscuro, el orden DOM fue padre A, hijas A, padre B e hija B. Se conservaron la hija con padre externo y la tarea sin metadatos de jerarquía ni hito. En cada combinación Tab recorrió los siete enlaces en ese orden con foco visible y Shift+Tab regresó al anterior. La API se simuló para reproducir las colisiones de números.
