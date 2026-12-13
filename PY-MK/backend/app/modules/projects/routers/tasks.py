@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from app.common.deps.auth import CurrentUser, require_roles
 from app.common.deps.database import get_db
 from app.db.models.client_profile import ClientProfile
-from app.db.models.enums import ProjectTaskStatus, RoleCode
+from app.db.models.enums import ProjectTaskStatus, RoleCode, UserStatus
 from app.db.models.growth import TaskReview
 from app.db.models.project import Project
 from app.db.models.project_member import ProjectMember
@@ -17,6 +17,7 @@ from app.db.models.project_tracking import ProjectUpdate
 from app.db.models.repository_access_request import RepositoryAccessRequest
 from app.db.models.user import User
 from app.db.repositories.base import Repository
+from app.modules.audit.services.audit_service import AuditService
 from app.modules.projects import github_sync
 from app.modules.projects.schemas import (
     ProjectTaskCreate,
@@ -201,14 +202,26 @@ def create_project_task(
     if not project:
         raise HTTPException(status_code=404, detail="Project not found")
 
-    assigned_user = db.scalar(
-        select(User).where(
-            User.id == payload.assigned_user_id,
-            User.organization_id == current_user.organization_id,
-        )
+    assignee = select(User).where(
+        User.id == payload.assigned_user_id,
+        User.organization_id == current_user.organization_id,
     )
+    if payload.expected_member_id is not None:
+        # Impedir que una baja concurrente deje la delegación sin relación vigente.
+        assignee = (
+            assignee.join(ProjectMember, ProjectMember.user_id == User.id)
+            .where(
+                ProjectMember.id == payload.expected_member_id,
+                ProjectMember.project_id == project.id,
+                User.role_code == RoleCode.COLLABORATOR,
+                User.status == UserStatus.ACTIVE,
+                User.is_active.is_(True),
+            )
+            .with_for_update()
+        )
+    assigned_user = db.scalar(assignee)
     if not assigned_user:
-        raise HTTPException(status_code=404, detail="Assigned user not found")
+        raise HTTPException(status_code=404, detail="El responsable no está disponible para esta tarea.")
 
     try:
         status_value = ProjectTaskStatus(payload.status)
@@ -225,7 +238,11 @@ def create_project_task(
         phase=project.phase,
     )
     db.add(task)
-    db.commit()
+    db.flush()
+    # AuditService confirma la tarea y su registro en la misma transacción.
+    AuditService(db).record(
+        current_user.organization_id, "project_task.created", "project_task", str(task.id), current_user.id,
+    )
     db.refresh(task)
     return _to_read(task, project, assigned_user)
 

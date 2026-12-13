@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { groupGitHubTasks, issueRepository, orderIssueFamilies } from "../src/lib/github-task-families.ts";
+import { groupGitHubTasks, groupGitHubTasksByProject, issueRepository, orderIssueFamilies } from "../src/lib/github-task-families.ts";
 
 const issue = (repository_id, number, parent_number = null) =>
   ({ repository_id, number, parent_number });
@@ -139,4 +139,53 @@ test("al combinar vínculos, estado y repositorio se cuentan solo los issues vis
   ]);
   assert.deepEqual(groupGitHubTasks(tasks, "done", 1, "missing-both"), []);
   assert.deepEqual(linkedIssues, original);
+});
+
+const parent = {
+  ...issue(1, 44), project_id: 9, project_name: "Portal", milestone: "Entrega", status: "done", branch: "fix/44",
+};
+const child = {
+  ...parent, number: 3, parent_number: 44, parent_title: "Portada", status: "pending", branch: null,
+};
+const secondRepo = { ...parent, repository_id: 2, status: "pending", branch: null };
+const otherProject = { ...secondRepo, project_id: 13, repository_id: 3 };
+
+test("los proyectos homónimos no mezclan recuentos aunque coincidan el hito y el número de issue", () => {
+  const tasks = [otherProject, parent];
+  assert.deepEqual(groupGitHubTasksByProject(tasks), [
+    { projectId: 9, projectName: "Portal", milestone: "Entrega", items: [parent], done: 1 },
+    { projectId: 13, projectName: "Portal", milestone: "Entrega", items: [otherProject], done: 0 },
+  ]);
+});
+
+test("un hito reúne repositorios del mismo proyecto y mantiene al padre antes de su subtarea una sola vez", () => {
+  const tasks = [secondRepo, child, parent, { ...child }];
+  const original = structuredClone(tasks);
+  assert.deepEqual(groupGitHubTasksByProject(tasks), [
+    { projectId: 9, projectName: "Portal", milestone: "Entrega", items: [parent, child, secondRepo], done: 1 },
+  ]);
+  assert.deepEqual(tasks, original);
+});
+
+test("ordena los proyectos por nombre e identificador y deja los issues sin hito al final de cada proyecto", () => {
+  const first = { ...otherProject, project_id: 21, project_name: "Áreas", repository_id: 4 };
+  const named = { ...parent, number: 45, milestone: "Sin hito asignado" };
+  const missing = { ...parent, number: 46, milestone: null };
+  const groups = groupGitHubTasksByProject([otherProject, missing, named, parent, first]);
+  assert.deepEqual(groups.map(({ projectId, milestone }) => [projectId, milestone]), [
+    [21, "Entrega"], [9, "Entrega"], [9, "Sin hito asignado"], [9, null], [13, "Entrega"],
+  ]);
+});
+
+test("los filtros de proyecto, repositorio, estado y vínculos mantienen el contexto del padre oculto", () => {
+  const tasks = [otherProject, secondRepo, child, parent];
+  assert.deepEqual(groupGitHubTasksByProject(tasks, "pending", 1, "missing-branch", 9), [
+    { projectId: 9, projectName: "Portal", milestone: "Entrega", items: [child], done: 0 },
+  ]);
+  assert.deepEqual(groupGitHubTasksByProject(tasks, "", null, "all", 13), [
+    { projectId: 13, projectName: "Portal", milestone: "Entrega", items: [otherProject], done: 0 },
+  ]);
+  assert.deepEqual(groupGitHubTasksByProject(tasks, "", 1, "all", 13), []);
+  assert.deepEqual(groupGitHubTasksByProject(tasks, "pending", null, "complete", 9), []);
+  assert.deepEqual(groupGitHubTasksByProject(tasks, "", null, "all", 99), []);
 });

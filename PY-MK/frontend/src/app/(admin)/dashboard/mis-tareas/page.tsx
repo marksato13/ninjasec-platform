@@ -1,15 +1,16 @@
 "use client";
 
 import { ListChecks } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { getMe, getProjectTasks, updateMyTaskStatus } from "@/lib/api";
 import { getMyGitHubTasks } from "@/lib/api/projects";
 import { CreateTaskDialog } from "./create-task-dialog";
 import { notifyError } from "@/lib/alerts";
+import { assigneeLabel } from "@/lib/task-assignees";
 import { QK } from "@/lib/query-keys";
-import { groupGitHubTasks, issueRepository, type IssueLinkFilter } from "@/lib/github-task-families";
+import { groupGitHubTasksByProject, issueRepository, type IssueLinkFilter } from "@/lib/github-task-families";
 
 const SIN_HITO = "Sin hito asignado";
 
@@ -21,7 +22,11 @@ const STATUS_LABEL: Record<string, string> = {
 
 export default function MisTareasPage() {
   const [statusFilter, setStatusFilter] = useState("");
+  const refreshIssues = useRef<HTMLButtonElement>(null);
+  // La consulta de issues solo distingue abiertos y cerrados.
+  const internalStatusOnly = statusFilter === "in_progress";
   const [linkFilter, setLinkFilter] = useState<IssueLinkFilter>("all");
+  const [projectFilter, setProjectFilter] = useState<number | null>(null);
   const [repositoryFilter, setRepositoryFilter] = useState<number | null>(null);
   const [showTeam, setShowTeam] = useState(false);
   const [creating, setCreating] = useState(false);
@@ -56,20 +61,29 @@ export default function MisTareasPage() {
     retry: false,
   });
   // Mantén todas las opciones al cambiar de estado, incluso con cero coincidencias.
+  const projects = useMemo(() => {
+    const names = new Map<number, string>();
+    for (const issue of github.data?.issues ?? []) names.set(issue.project_id, issue.project_name);
+    return new Map([...names].sort(([a, left], [b, right]) => left.localeCompare(right, "es") || a - b));
+  }, [github.data]);
   const repositories = useMemo(() => {
     const names = new Map<number, string>();
     for (const issue of github.data?.issues ?? []) {
+      if (projectFilter !== null && issue.project_id !== projectFilter) continue;
       if (!names.has(issue.repository_id)) names.set(issue.repository_id, issueRepository(issue));
     }
     return names;
-  }, [github.data]);
-  // Si el repositorio deja de estar disponible, evita reactivar el filtro al reaparecer.
+  }, [github.data, projectFilter]);
+  // Al actualizar, descarta filtros que ya no tienen opciones disponibles.
+  if (github.isSuccess && projectFilter !== null && !projects.has(projectFilter)) {
+    setProjectFilter(null);
+  }
   if (github.isSuccess && repositoryFilter !== null && !repositories.has(repositoryFilter)) {
     setRepositoryFilter(null);
   }
   const groups = useMemo(
-    () => groupGitHubTasks(github.data?.issues ?? [], statusFilter, repositoryFilter, linkFilter),
-    [github.data, statusFilter, repositoryFilter, linkFilter],
+    () => groupGitHubTasksByProject(github.data?.issues ?? [], statusFilter, repositoryFilter, linkFilter, projectFilter),
+    [github.data, statusFilter, repositoryFilter, linkFilter, projectFilter],
   );
   const partial = Boolean(github.data?.unavailable_repositories);
   const totalIssues = groups.reduce((count, group) => count + group.items.length, 0);
@@ -164,7 +178,9 @@ export default function MisTareasPage() {
                   <strong className="font-semibold">{task.title}</strong>
                 </span>
                 <span style={{ color: "var(--muted)", fontSize: "0.82rem" }}>{task.project_name}</span>
-                <span style={{ color: "var(--muted)", fontSize: "0.82rem" }}>{task.assigned_user_name}</span>
+                <span style={{ color: "var(--muted)", fontSize: "0.82rem", overflowWrap: "anywhere" }}>
+                  {admin && showTeam ? assigneeLabel(task.assigned_user_id, task.assigned_user_name) : task.assigned_user_name}
+                </span>
                 <span>
                   <select
                     aria-label={`Estado de la tarea ${task.id}, ${task.title}`}
@@ -193,18 +209,30 @@ export default function MisTareasPage() {
             <p className="eyebrow">GitHub</p>
             <h3>Mis issues asignados</h3>
           </div>
-          {github.isSuccess && (
+          {github.isSuccess && !internalStatusOnly && (
             <span className="muted-small" role="status">
               {totalIssues} {totalIssues === 1 ? "issue" : "issues"}{partial ? " · Parcial" : ""}
             </span>
           )}
-          <button type="button" className="button" disabled={!me.data || github.isFetching}
+          <button ref={refreshIssues} type="button" className="button" disabled={!me.data || github.isFetching}
             onClick={() => void github.refetch()}>
             Actualizar issues
           </button>
         </div>
-        {github.isSuccess && (repositories.size > 0 || linkFilter !== "all") && (
+        {github.isSuccess && !internalStatusOnly && (repositories.size > 0 || linkFilter !== "all") && (
           <div className="panel-actions">
+            {projects.size > 1 && (
+              <select
+                aria-label="Proyecto de GitHub"
+                value={projectFilter ?? ""}
+                onChange={(e) => setProjectFilter(e.target.value ? Number(e.target.value) : null)}
+              >
+                <option value="">Todos los proyectos</option>
+                {Array.from(projects, ([id, name]) => (
+                  <option key={id} value={id}>#{id} · {name}</option>
+                ))}
+              </select>
+            )}
             {repositories.size > 1 && (
               <select
                 aria-label="Repositorio de GitHub"
@@ -240,21 +268,31 @@ export default function MisTareasPage() {
               No se pudieron consultar todos los repositorios. Los resultados pueden estar incompletos.
             </p>
           )}
-          {github.isSuccess && !github.isFetching && totalIssues === 0 && (
+          {github.isSuccess && !github.isFetching && internalStatusOnly && (
+            <div className="panel-actions">
+              <p>«En curso» solo se aplica a las tareas internas. GitHub informa si cada issue está abierto o cerrado.</p>
+              <button type="button" className="button" onClick={() => {
+                setStatusFilter("");
+                refreshIssues.current?.focus();
+              }}>Ver todos los estados</button>
+            </div>
+          )}
+          {github.isSuccess && !github.isFetching && !internalStatusOnly && totalIssues === 0 && (
             <p className="empty-state">{partial
               ? "Sin coincidencias en los datos disponibles."
               : "No hay issues asignados para mostrar con este filtro."}</p>
           )}
         </div>
-        {!github.isError && totalIssues > 0 && (
+        {!github.isError && !internalStatusOnly && totalIssues > 0 && (
           <div className="tareas-github">
-            {groups.map(({ milestone, items, done }) => {
+            {groups.map(({ projectId, projectName, milestone, items, done }) => {
               const title = milestone === SIN_HITO ? `Hito «${milestone}»` : milestone ?? SIN_HITO;
               return (
-                <section className="tareas-grupo" key={milestone === null ? "unassigned" : `milestone:${milestone}`}>
+                <section className="tareas-grupo" key={JSON.stringify([projectId, milestone])}>
+                  <h4 className="tarea-proyecto"><span>#{projectId}</span> {projectName}</h4>
                   <header>
                     <p className="eyebrow" style={{ margin: 0 }}>{title}</p>
-                    <span className="muted-small">{done} de {items.length}</span>
+                    <span className="muted-small">{done} de {items.length}{partial ? " · Parcial" : ""}</span>
                   </header>
                   <ul className="tareas-lista">
                     {items.map((issue) => (
@@ -283,7 +321,9 @@ export default function MisTareasPage() {
                             <span className="tarea-barra" aria-hidden="true">
                               <i style={{ width: `${Math.round((issue.subtasks_done / issue.subtasks_total) * 100)}%` }} />
                             </span>
-                            {issue.subtasks_done} de {issue.subtasks_total} subtareas
+                            {issue.subtasks_total === 1
+                              ? (issue.subtasks_done ? "Subtarea cerrada" : "Subtarea pendiente")
+                              : `${issue.subtasks_done} de ${issue.subtasks_total} subtareas`}
                           </p>
                         )}
 

@@ -20,7 +20,7 @@ import {
   cambiarFase, fijarEquipos, getPhaseSettings, getSeguimiento, publicarAvance, savePhaseSettings, syncPhaseSettings,
   type Avance, type EstadoFase, type FaseClave, type PhaseInput, type PhaseSettings, type PhaseSyncResult, type VistaSeguimiento,
 } from "@/lib/api/tracking";
-import { getStoredUser, isAdminRole } from "@/lib/auth";
+import { type AuthUser, getStoredUser, isAdminRole } from "@/lib/auth";
 import { phaseProgress } from "@/lib/phase-progress";
 import { QK } from "@/lib/query-keys";
 import { ApiError } from "@/lib/session-expired";
@@ -457,7 +457,8 @@ function TeamActions({ view, now, onChange }: { view: VistaSeguimiento; now: num
 
   const syncPhases = useMutation({
     mutationFn: () => syncPhaseSettings(view.id),
-    onSuccess: async ({ phases, repositories }) => {
+    onMutate: () => cache.getQueryData<AuthUser>(QK.me())?.id,
+    onSuccess: async ({ phases, repositories }, _variables, userId) => {
       const read = repositories.filter((repo) => repo.status === "ok").length;
       const results = repositories.map(repositoryResult).join(" · ");
       if (!read) {
@@ -468,7 +469,15 @@ function TeamActions({ view, now, onChange }: { view: VistaSeguimiento; now: num
         notifyWarning(`Lectura parcial de GitHub (${read} de ${repositories.length})`, `Se conserva el avance anterior. ${results}`);
         return;
       }
-      await refreshPhases(phases);
+      // Mis tareas y el Centro de mando comparten esta consulta personal.
+      // Si el panel está cerrado, se leerá al abrirlo y no durante la sincronización.
+      const sameUser = userId && userId === cache.getQueryData<AuthUser>(QK.me())?.id;
+      await Promise.all([
+        refreshPhases(phases),
+        sameUser && cache.invalidateQueries({
+          queryKey: QK.myGitHubTasks(userId), exact: true, refetchType: "active",
+        }),
+      ]);
       notifySuccess("Sincronización con GitHub completada", results);
     },
     onError: (error) => {
