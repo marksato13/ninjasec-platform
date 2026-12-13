@@ -493,7 +493,9 @@ def sincronizar_github(project_id: int, user: CurrentUser = Depends(get_current_
             acc[1] += total
         informe.append(RepoSyncOut(name=r.name, status="ok", milestones=len(hitos), manifest=manifiesto is not None))
 
-    if any(x.status == "ok" for x in informe):
+    # El porcentaje combina todos los repositorios. Si falta uno, conservar
+    # tanto el avance anterior como la fecha de la última lectura completa.
+    if all(x.status == "ok" for x in informe):
         propias, ahora = etapas.filas(db, p.id), utcnow()
         linea = _linea(db, p)
         for clave in fases.CLAVES:
