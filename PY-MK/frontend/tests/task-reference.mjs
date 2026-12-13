@@ -44,12 +44,21 @@ function checkReferences(client, component, props) {
 
 // Las consultas de esta vista se satisfacen desde la caché de cada caso.
 const unexpectedQuery = () => assert.fail("La prueba de renderizado no debe hacer consultas");
-const { default: GitHubTasksPage } = load("../src/app/(admin)/dashboard/mis-tareas/page.tsx", {
+const tasksPage = "../src/app/(admin)/dashboard/mis-tareas/page.tsx";
+const tasksFixtures = {
   "@/lib/query-keys": { QK }, "@/lib/alerts": {}, "./create-task-dialog": {},
   "@/lib/api": { getMe: unexpectedQuery, getProjectTasks: unexpectedQuery },
   "@/lib/api/projects": { getMyGitHubTasks: unexpectedQuery },
   "@/lib/github-task-families": require("../src/lib/github-task-families.ts"),
-});
+};
+const { default: GitHubTasksPage } = load(tasksPage, tasksFixtures);
+
+function githubIssue(number, milestone, status = "pending") {
+  return {
+    repository_id: 9, number, title, project_id: 9, project_name: "Piloto",
+    status, milestone, branch: null, url: `https://github.com/acme/web/issues/${number}`,
+  };
+}
 
 test("Mis tareas identifica el repositorio en cada enlace aunque los issues coincidan", () => {
   const client = new QueryClient();
@@ -80,10 +89,7 @@ test("GitHub distingue resultados parciales de un fallo al actualizar y oculta e
   const client = new QueryClient();
   const me = { id: 22, role: "collaborator" };
   const key = QK.myGitHubTasks(me.id);
-  const item = {
-    repository_id: 9, number: 44, title, project_id: 9, project_name: "Piloto",
-    status: "pending", milestone: "Entrega", branch: null, url: "https://github.com/acme/web/issues/44",
-  };
+  const item = githubIssue(44, "Entrega");
   client.setQueryData(QK.me(), me);
   client.setQueryData(QK.myTasks(), []);
   const panel = () => render(client, GitHubTasksPage).split("<h3>Mis issues asignados</h3>")[1];
@@ -113,6 +119,52 @@ test("GitHub distingue resultados parciales de un fallo al actualizar y oculta e
   const restored = panel();
   assert.match(restored, /acme\/web#44/);
   assert.doesNotMatch(restored, /Parcial|No se pudieron/);
+});
+
+test("Mis tareas marca como parcial cada recuento por hito hasta recuperar todos los repositorios", () => {
+  const client = new QueryClient();
+  const me = { id: 22, role: "collaborator" };
+  client.setQueryData(QK.me(), me);
+  client.setQueryData(QK.myTasks(), []);
+  const issues = [githubIssue(44, "Entrega", "done"), githubIssue(45, "Entrega"), githubIssue(46, null)];
+  for (const unavailable of [1, 0]) {
+    client.setQueryData(QK.myGitHubTasks(me.id), { issues, unavailable_repositories: unavailable });
+    const panel = render(client, GitHubTasksPage).split("<h3>Mis issues asignados</h3>")[1];
+    const headers = [...panel.matchAll(/<header\b[^>]*>(.*?)<\/header>/gs)].map(([, html]) => textContent(html));
+    assert.equal(headers.length, 2);
+    assert.match(headers[0], /Entrega.*1 de 2/);
+    assert.match(headers[1], /Sin hito asignado.*0 de 1/);
+    for (const header of headers) {
+      if (unavailable) assert.match(header, /Parcial/);
+      else assert.doesNotMatch(header, /Parcial/);
+    }
+  }
+});
+
+test("En curso filtra las tareas internas sin mostrar un falso cero de issues", () => {
+  const client = new QueryClient();
+  const me = { id: 22, role: "collaborator" };
+  client.setQueryData(QK.me(), me);
+  client.setQueryData(QK.myTasks(), [{ ...tasks[0], status: "in_progress" }, tasks[1]]);
+  // El render estático selecciona el estado mediante el control real de la página.
+  const { default: FilteredTasks } = load(tasksPage, tasksFixtures, (type, props, ...children) => {
+    if (type === "select" && props["aria-label"] === "Filtrar por estado" && props.value === "") {
+      props.onChange({ target: { value: "in_progress" } });
+    }
+    return React.createElement(type, props, ...children);
+  });
+  for (const unavailable of [0, 1]) {
+    client.setQueryData(QK.myGitHubTasks(me.id), {
+      issues: [githubIssue(44, "Entrega")], unavailable_repositories: unavailable,
+    });
+    const html = render(client, FilteredTasks);
+    assert.match(html, /Tarea #123/);
+    assert.doesNotMatch(html, /Tarea #124/);
+    const panel = html.split("<h3>Mis issues asignados</h3>")[1];
+    assert.match(textContent(panel), /En curso.*tareas internas/i);
+    assert.doesNotMatch(panel, /0 issues|No hay issues asignados|Sin coincidencias/);
+    assert.match(panel, /<button\b[^>]*>Ver todos los estados<\/button>/);
+  }
 });
 
 test("Mis tareas distingue dos títulos iguales y solo cambia el estado de la tarea elegida", async () => {
