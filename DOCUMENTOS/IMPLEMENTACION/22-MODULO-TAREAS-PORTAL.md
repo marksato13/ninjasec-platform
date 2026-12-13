@@ -42,6 +42,48 @@
 | 22-P-06 | `finding_id` / `ticket_id` en la tarea | 🟡 Media | Cierra el círculo hallazgo→remediación→evidencia descrito en la propuesta original; quedó fuera del alcance de `22-P-01` a propósito |
 | ~~22-P-07~~ | Crear tareas propias y asignar a colaboradores desde «Mis tareas» | ✅ Implementado | El administrador elige el proyecto y el responsable del equipo en «Nueva tarea». La vista inicial cuenta solo las asignadas al usuario y permite consultar todas como administrador. Usa el POST existente de `project-tasks`. |
 
+### 22-P-07 · Verificar el responsable al crear una tarea · 2026-12-13
+
+- [x] Distinguir homónimos por número de usuario, evitar filas duplicadas y mostrar una etiqueta sin correos si no hay nombre. El responsable también se distingue en «Todas las tareas internas» y al confirmar.
+- [x] Si el responsable desaparece, solicitar una elección explícita, sin asignar la tarea a otra persona. Bloquear delegaciones mientras el equipo se actualiza o hay un error. Mantener la autoasignación.
+- [x] Volver a leer el equipo antes de delegar. Enviar la membresía vigente como `expected_member_id` junto al identificador de usuario. La API valida proyecto, usuario, rol y actividad con bloqueo de fila dentro de la transacción. Un vínculo inválido devuelve 404. Se registra `project_task.created` junto con la creación.
+- [x] El campo opcional sirve como precondición para quien selecciona a un miembro. Los clientes existentes y la autoasignación conservan su contrato. No se amplían permisos.
+
+❌ Antes, el selector podía mostrar la autoasignación y enviar un identificador ya retirado. La API tampoco comprobaba la membresía esperada. Evidencia local de la regresión.
+
+```text
+390 removed fetches 2 visible ['25', 'Asignarme la tarea'] alert [] enabled True createProjectTask [[7, 42]] net 0
+FAILED tests/test_project_tasks.py::test_al_delegar_se_verifica_la_membresia_justo_al_guardar
+E   assert 201 == 404
+================ 1 failed, 6 deselected, 2 warnings in 10.80s =================
+PYTEST_EXIT=1
+```
+
+✅ En Python 3.12 con las dependencias del repositorio y SQLite temporal pasaron las pruebas de tareas, buzón y subtareas. Se probaron el envío del formulario y la comprobación del equipo en Node y en Chrome con datos ficticios. En Chrome se simularon las respuestas de la API.
+
+```text
+======================= 13 passed, 2 warnings in 13.72s =======================
+PYTEST_EXIT=0
+✔ si el responsable deja el equipo no se crea la tarea para su homónimo ni para el administrador (1456.4152ms)
+✔ si falla la verificación del equipo se conserva el diálogo sin enviar la tarea (174.0485ms)
+✔ verifica el equipo y crea una sola tarea para el colaborador seleccionado (142.6747ms)
+✔ al asignarse la tarea el administrador no necesita volver a consultar el equipo (88.9788ms)
+ℹ tests 60
+ℹ pass 60
+ℹ fail 0
+ℹ skipped 0
+SUITE_EXIT=0
+ESLINT_EXIT=0
+TSC_EXIT=0
+390 unchanged GET 2 POST [{'project_id': 7, 'assigned_user_id': 42, 'expected_member_id': 242}] has_member_id True closed 1 notice ok net 0
+1440 renewed GET 2 POST [{'project_id': 7, 'assigned_user_id': 42, 'expected_member_id': 744}] has_member_id True closed 1 notice ok net 0
+1440 conflict retained project=true title=true description=true assignee=true retry [[42, 744], [41, 241]] net 0
+PASS 10/10
+CHROME_EXIT=0
+```
+
+⏭️ Sin escrituras en entornos reales. SQLite permite verificar el rechazo de una relación que dejó de ser válida, pero no reproduce el bloqueo concurrente de PostgreSQL.
+
 ### 22-P-07 y 22-P-03 · Distinguir tareas con títulos iguales · 2026-12-13
 
 - [x] Mostrar la misma referencia «Tarea #123» del buzón junto al título en «Mis tareas», Lista y Tablero. Distinguir también por número los selectores de estado al navegar con teclado.

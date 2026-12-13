@@ -20,6 +20,8 @@ class ProjectTaskRead(ORMModel):
 class ProjectTaskCreate(ORMModel):
     project_id: int
     assigned_user_id: int
+    # Precondición de la delegación desde el selector de equipo de Mis tareas.
+    expected_member_id: int | None = None
     title: str
     description: str | None = None
     status: str = "pending"

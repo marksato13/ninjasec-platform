@@ -8,6 +8,7 @@ import { getMe, getProjectTasks, updateMyTaskStatus } from "@/lib/api";
 import { getMyGitHubTasks } from "@/lib/api/projects";
 import { CreateTaskDialog } from "./create-task-dialog";
 import { notifyError } from "@/lib/alerts";
+import { assigneeLabel } from "@/lib/task-assignees";
 import { QK } from "@/lib/query-keys";
 import { groupGitHubTasks, issueRepository, type IssueLinkFilter } from "@/lib/github-task-families";
 
@@ -164,7 +165,9 @@ export default function MisTareasPage() {
                   <strong className="font-semibold">{task.title}</strong>
                 </span>
                 <span style={{ color: "var(--muted)", fontSize: "0.82rem" }}>{task.project_name}</span>
-                <span style={{ color: "var(--muted)", fontSize: "0.82rem" }}>{task.assigned_user_name}</span>
+                <span style={{ color: "var(--muted)", fontSize: "0.82rem", overflowWrap: "anywhere" }}>
+                  {admin && showTeam ? assigneeLabel(task.assigned_user_id, task.assigned_user_name) : task.assigned_user_name}
+                </span>
                 <span>
                   <select
                     aria-label={`Estado de la tarea ${task.id}, ${task.title}`}
