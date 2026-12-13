@@ -49,6 +49,76 @@ function AssignmentField({ assignments }: { assignments: AllianceProject["assign
 const currencyLabel = (minor: number, currency: string) =>
   new Intl.NumberFormat("es-PE", { style: "currency", currency }).format(minor / 100);
 
+function AssignmentHistory({ project }: { project: AllianceProject }) {
+  const filterId = useId();
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const labels = new Map(project.assignments.map(({ id, partner_name }) => [id, `${partner_name} · #${id}`]));
+
+  // Mantener el filtro al refrescar, salvo que la asignación haya dejado de estar disponible.
+  if (selectedId !== null && !labels.has(selectedId)) setSelectedId(null);
+
+  const matches = (item: { assignment_id: number }) => selectedId === null || item.assignment_id === selectedId;
+  const deliveries = project.deliveries.filter((item) => (item.shared || labels.has(item.assignment_id)) && matches(item));
+  const settlements = project.settlements.filter((item) => labels.has(item.assignment_id) && matches(item));
+
+  return (
+    <>
+      {labels.size > 0 && (
+        <div className={styles.historyFilter}>
+          <label htmlFor={filterId}>Filtrar por asignación</label>
+          <select id={filterId} value={selectedId ?? ""} aria-describedby={`${filterId}-summary`}
+            onChange={(event) => setSelectedId(event.currentTarget.value ? Number(event.currentTarget.value) : null)}>
+            <option value="">Todas las asignaciones</option>
+            {Array.from(labels, ([id, label]) => <option key={id} value={id}>{label}</option>)}
+          </select>
+          <span id={`${filterId}-summary`} role="status">
+            {deliveries.length === 1 ? "1 entrega" : `${deliveries.length} entregas`} y{" "}
+            {settlements.length === 1 ? "1 liquidación" : `${settlements.length} liquidaciones`}
+          </span>
+        </div>
+      )}
+      <h4>Entregas</h4>
+      {deliveries.length === 0 ? (
+        <p>{selectedId === null ? "Sin entregas vinculadas." : "Esta asignación no tiene entregas."}</p>
+      ) : (
+        <ul className={styles.rows}>
+          {deliveries.map((item) => (
+            <li key={item.id}>
+              <div className={styles.entry}>
+                <strong>{item.title}</strong>
+                {labels.has(item.assignment_id) && <span>{labels.get(item.assignment_id)}</span>}
+              </div>
+              <span>{item.shared ? "Visible al cliente" : "Interna"}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <h4>Liquidaciones registradas</h4>
+      {settlements.length === 0 ? (
+        <p>{selectedId === null ? "Sin liquidaciones registradas." : "Esta asignación no tiene liquidaciones registradas."}</p>
+      ) : (
+        <ul className={styles.rows}>
+          {settlements.map((item) => (
+            <li key={item.id}>
+              <div className={styles.entry}>
+                <strong>{item.concept}</strong>
+                <span>{labels.get(item.assignment_id)}</span>
+              </div>
+              <strong className={styles.money}>{currencyLabel(item.amount_minor, item.currency)}</strong>
+            </li>
+          ))}
+        </ul>
+      )}
+      <h4>Asignaciones del proyecto</h4>
+      {labels.size === 0 ? <p>Sin asignaciones.</p> : (
+        <ul className={styles.rows}>
+          {Array.from(labels, ([id, label]) => <li key={id}>{label}</li>)}
+        </ul>
+      )}
+    </>
+  );
+}
+
 export function ProjectAlliances({ projectId, team, portalViewer }: { projectId: number; team: boolean; portalViewer?: AuthUser }) {
   const headingId = useId();
   const amountErrorId = useId();
@@ -96,29 +166,14 @@ export function ProjectAlliances({ projectId, team, portalViewer }: { projectId:
       )}
       {project && (
         <>
-          {team && <h4>Entregas</h4>}
-          {project.deliveries.length === 0 && <p>Sin entregas vinculadas.</p>}
-          <ul className={styles.rows}>
-            {project.deliveries.filter((item) => team || item.shared).map((item) => (
-              <li key={item.id}><strong>{item.title}</strong>{team && <span>{item.shared ? "Visible al cliente" : "Interna"}</span>}</li>
-            ))}
-          </ul>
-          {team && (
-            <>
-              <h4>Asignaciones</h4>
-              {project.assignments.length === 0 && <p>Sin asignaciones.</p>}
-              <ul className={styles.rows}>
-                {project.assignments.map((item) => <li key={item.id}>{item.partner_name} · #{item.id}</li>)}
-              </ul>
-              <h4>Liquidaciones registradas</h4>
-              {project.settlements.length === 0 && <p>Sin liquidaciones registradas.</p>}
-              <ul className={styles.rows}>
-                {project.settlements.map((item) => (
-                  <li key={item.id}><span>{item.concept} · asignación #{item.assignment_id}</span>
-                    <strong className={styles.money}>{currencyLabel(item.amount_minor, item.currency)}</strong></li>
-                ))}
-              </ul>
-            </>
+          {team ? (
+            <AssignmentHistory key={projectId} project={project} />
+          ) : (
+            <ul className={styles.rows}>
+              {project.deliveries.filter((item) => item.shared).map((item) => (
+                <li key={item.id}><strong>{item.title}</strong></li>
+              ))}
+            </ul>
           )}
           {canManage && (
             <>
