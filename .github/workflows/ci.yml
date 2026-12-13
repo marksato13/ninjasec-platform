@@ -80,6 +80,16 @@ jobs:
         working-directory: PY-MK/frontend
         run: npx eslint . --max-warnings 0
 
+      - name: Probar el frontend
+        working-directory: PY-MK/frontend
+        shell: bash
+        run: |
+          if ! compgen -G 'tests/*.mjs' > /dev/null; then
+            echo "::error::No se encontraron pruebas en PY-MK/frontend/tests/*.mjs"
+            exit 1
+          fi
+          npm test
+
       - name: Compilar frontend
         working-directory: PY-MK/frontend
         env:
