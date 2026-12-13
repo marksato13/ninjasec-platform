@@ -534,11 +534,57 @@ base de datos: `leer_issues` es una lectura pura contra la API.
 | `12-P-17` | Estado «en curso» para los issues de GitHub | Hoy el estado se deriva de `cerrado`: solo hay `pending` y `done`. GitHub no tiene un estado intermedio nativo; habría que leerlo del campo Status del Projects v2, que es otra API (GraphQL) y otra decisión |
 | `12-P-18` | Vista de equipo: quién lleva qué | Cada persona ve solo lo suyo. Una vista de equipo cambia quién puede ver qué, así que es una decisión de permisos, no de interfaz |
 | `12-P-19` | Pruebas de frontend | No hay vitest ni jest en el repositorio. Introducir un marco de pruebas toca dependencias y CI: es una decisión propia, no un añadido de este cambio |
-| `12-P-20` | La jerarquía en la vista de seguimiento del proyecto | `senda-ninja.tsx` ya resuelve bien las fases; conviene verla con datos reales antes de tocarla |
+| ~~`12-P-20`~~ | ~~La jerarquía en la vista de seguimiento del proyecto~~ | Implementada en la vista personal del Centro de mando. Las asignaciones del equipo completo siguen en 12-P-18. Evidencia en este módulo |
 
 El orden recomendado es `12-P-19` primero: sin pruebas de frontend, cada
 cambio de interfaz se apoya solo en que el build compile, que no comprueba
 comportamiento.
+
+### 12-P-20 · Issues personales en el Centro de mando · 2026-12-13
+
+- [x] Desplegar «Mis issues de GitHub» en el seguimiento interno de un proyecto. Al abrir se utiliza la misma consulta de «Mis tareas» por usuario. El panel plegado no la inicia. La vista de cliente y su previsualización excluyen el bloque interno.
+- [x] Filtrar por identificador de proyecto antes de agrupar por hito y ordenar cada familia por repositorio. Se conserva la referencia al padre como contexto, sin inventar enlaces a otros issues. Mostrar ramas declaradas, estado y avance de subtareas.
+- [x] Diferenciar carga, error recuperable, resultado parcial y proyecto sin asignaciones. El indicador de lectura parcial proviene de la consulta personal global. No identifica en qué proyecto falló un repositorio y se omite el total cuando la información está incompleta.
+
+✅ Pasaron las pruebas de seguimiento, sincronización y subtareas sobre SQLite temporal, la suite de Node, ESLint focalizado y TypeScript. Se usó Chromium con el componente interactivo, React Query y datos simulados. Se confirmó la navegación por teclado en ambos temas y la recuperación del panel con Enter.
+
+```text
+======================= 55 passed, 5 warnings in 56.54s =======================
+PYTEST_EXIT=0
+✔ el panel plegado no inicia consultas de perfil ni de GitHub (66.5622ms)
+✔ el proyecto filtra antes de agrupar y conserva padres repetidos y ramas por repositorio (84.0543ms)
+✔ una subtarea sin hito conserva el contexto del padre externo sin crearle un enlace (9.2183ms)
+✔ una lectura parcial no presenta como total ni como vacío el resultado de un proyecto (15.3227ms)
+✔ si falla la actualización se ocultan los enlaces en caché hasta recuperar los datos (15.2458ms)
+✔ los roles externos no muestran asignaciones aunque hubiera una consulta anterior del mismo usuario (13.4791ms)
+✔ al cambiar de usuario no se reutilizan las filas de la consulta anterior (8.015ms)
+ℹ tests 51
+ℹ pass 51
+ℹ fail 0
+ℹ skipped 0
+SUITE_EXIT=0
+ESLINT_EXIT=0
+TSC_EXIT=0
+Chrome 158.0.8127.108
+390 light | Tab diseno#10 > #11 > api#10 > #11 | Shift+Tab api#10 | ajenos 0 | desborde 0 px
+390 dark | Tab diseno#10 > #11 > api#10 > #11 | Shift+Tab api#10 | ajenos 0 | desborde 0 px
+1440 light | Tab diseno#10 > #11 > api#10 > #11 | Shift+Tab api#10 | ajenos 0 | desborde 0 px
+1440 dark | Tab diseno#10 > #11 > api#10 > #11 | Shift+Tab api#10 | ajenos 0 | desborde 0 px
+390 px | 503 simulado > Reintentar con Enter > 4 issues | consultas GitHub simuladas 2
+390 px | titulo 160, rama 188, hito 120 | desborde 0 px
+Peticiones externas 0
+CHROME_EXIT=0
+```
+
+✅ Se comprobó en memoria que las pruebas detectaran la pérdida del filtro de proyecto, el recuento definitivo en una lectura parcial y la presentación indebida a perfiles externos. Las tres alteraciones se descartaron.
+
+```text
+ℹ tests 7
+ℹ pass 4
+ℹ fail 3
+```
+
+⏭️ No se consultó una cuenta vinculada a GitHub ni se cambiaron accesos del equipo. El ejemplo con número 44 es sintético y no comprueba el estado del piloto real.
 
 ### Regresión de 12-P-16 · Familias de varios repositorios
 
