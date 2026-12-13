@@ -84,6 +84,50 @@ CHROME_EXIT=0
 
 ⏭️ Sin escrituras en entornos reales. SQLite permite verificar el rechazo de una relación que dejó de ser válida, pero no reproduce el bloqueo concurrente de PostgreSQL.
 
+### 22-P-07 · Verificación complementaria de concurrencia · 2026-12-13
+
+- [x] Reincorporación antes de enviar. El formulario conserva la identidad del usuario 38 y utiliza la nueva relación 738 en vez de la anterior 138.
+- [x] Cambio durante el envío. En PostgreSQL 16.16 temporal, una transacción trasladó la relación original a otro proyecto y añadió una relación nueva para el mismo usuario. En paralelo, la API de este borrador recibió un POST con la relación inicial. Se comprobó con `pg_blocking_pids` que la segunda sesión esperaba a la primera antes de probar la confirmación y la reversión.
+- [x] Al confirmar el cambio se rechazó la relación obsoleta y se aceptó el reintento con la nueva. En otro proyecto, al revertir el cambio siguió siendo válida la relación anterior. Los recuentos son acumulados para los dos casos.
+
+❌ El primer intento en Windows no pudo iniciar la prueba con entrada estándar. En el segundo, la espera del proceso de arranque excedió el plazo. Se cerró la instancia de prueba y se repitió con entrada en memoria y salida independiente.
+
+```text
+initdb: error: could not open file "-" for reading: No such file or directory
+PG_TEST_EXIT=1
+```
+
+✅ API real del commit 6246e30 con FastAPI TestClient, identidad de prueba y dos sesiones de base de datos independientes. Se normalizó la tilde de «auditorías» en la transcripción de consola.
+
+```text
+PostgreSQL 16.16
+COMMIT bloqueo comprobado | ID inicial HTTP 404 | tareas y auditorías (0, 0)
+ID nuevo HTTP 201 | tareas y auditorías (1, 1)
+ROLLBACK bloqueo comprobado | ID inicial HTTP 201 | tareas y auditorías (2, 2)
+PG_CONCURRENCIA_OK
+POSTGRES_DETENIDO
+PG_TEST_EXIT=0
+```
+
+✅ Node, ESLint sobre la prueba y TypeScript en la rama del formulario.
+
+```text
+✔ si el colaborador regresa al equipo se envía su nueva membresía al delegar (46.1522ms)
+ℹ tests 61
+ℹ suites 0
+ℹ pass 61
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2785.3961
+SUITE_EXIT=0
+ESLINT_EXIT=0
+TSC_EXIT=0
+```
+
+⏭️ La prueba excluye el inicio de sesión y el despliegue. Toda la información de prueba era ficticia. La base temporal solo escuchó en la interfaz local.
+
 ### 22-P-07 y 22-P-03 · Distinguir tareas con títulos iguales · 2026-12-13
 
 - [x] Mostrar la misma referencia «Tarea #123» del buzón junto al título en «Mis tareas», Lista y Tablero. Distinguir también por número los selectores de estado al navegar con teclado.

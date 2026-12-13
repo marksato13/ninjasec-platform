@@ -112,6 +112,15 @@ test("verifica el equipo y crea una sola tarea para el colaborador seleccionado"
   ]);
 });
 
+test("si el colaborador regresa al equipo se envía su nueva membresía al delegar", async () => {
+  const rejoined = { ...team[1], id: 738 };
+  const { events, error } = await submitTask(38, [team[0], rejoined]);
+  assert.equal(error, null);
+  assert.deepEqual(events, [
+    ["equipo", 9], ["crear", { project_id: 9, assigned_user_id: 38, expected_member_id: 738, title, description: null }], ["cerrar"],
+  ]);
+});
+
 test("al asignarse la tarea el administrador no necesita volver a consultar el equipo", async () => {
   const { events, error } = await submitTask(userId, []);
   assert.equal(error, null);
