@@ -59,6 +59,7 @@ export function ProjectTasks({ projectId }: { projectId: number }) {
   const tasks = useQuery({
     queryKey: QK.portalProjectTasks(projectId),
     queryFn: () => getProjectTasks(projectId),
+    refetchInterval: 15_000,
   });
 
   return (
@@ -75,7 +76,15 @@ export function ProjectTasks({ projectId }: { projectId: number }) {
         </div>
       </div>
       {tasks.isPending ? <p role="status" className={styles.muted}>Cargando tareas…</p> :
-        tasks.isError ? <p role="alert" className="form-error">No se pudieron cargar las tareas. Recarga la página para reintentar.</p> :
+        tasks.isError ? (
+          <p role="alert" className="form-error">
+            No se pudieron cargar las tareas.{" "}
+            <button type="button" className="button button-ghost" disabled={tasks.isFetching}
+              onClick={() => void tasks.refetch()}>
+              {tasks.isFetching ? "Cargando…" : "Reintentar"}
+            </button>
+          </p>
+        ) :
         tasks.data.length === 0 ? <p className={styles.muted}>Este proyecto todavía no tiene tareas.</p> :
         view === "board" ? <TaskBoard tasks={tasks.data} /> : <TaskList tasks={tasks.data} showStatus />}
     </section>
