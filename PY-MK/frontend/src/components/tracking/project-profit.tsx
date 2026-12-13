@@ -27,7 +27,7 @@ function AgreementForm({ partners, projectId, saved, close }: {
   partners: Partner[]; projectId: number; saved: () => Promise<void>; close: () => void;
 }) {
   const emptyShare = { partner_id: "", contribution_minor: "0", basis_points: "0" };
-  const { register, control, handleSubmit, setValue, formState: { errors } } = useForm<ProfitFormValues, unknown, ProfitAgreement>({
+  const { register, control, handleSubmit, formState: { errors } } = useForm<ProfitFormValues, unknown, ProfitAgreement>({
     resolver: zodResolver(profitAgreementSchema),
     defaultValues: { period: "", currency: "PEN", rule: "percent", income_minor: "", costs: [],
       shares: [{ ...emptyShare, partner_id: String(partners[0].id), basis_points: "100" }] },
@@ -54,9 +54,7 @@ function AgreementForm({ partners, projectId, saved, close }: {
           <Field title={`Ingreso del periodo (${currency})`} error={errors.income_minor?.message}>
             <input {...decimal} {...register("income_minor")} />
           </Field>
-          <Field title="Regla de reparto"><select {...register("rule", { onChange: (event) => {
-            if (event.target.value === "contributions") shares.fields.forEach((_, i) => setValue(`shares.${i}.basis_points`, "0"));
-          } })}>
+          <Field title="Regla de reparto"><select {...register("rule")}>
             <option value="percent">Por porcentaje pactado</option><option value="contributions">Proporcional a los aportes</option>
           </select></Field>
         </div>
