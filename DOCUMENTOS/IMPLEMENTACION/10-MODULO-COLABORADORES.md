@@ -264,3 +264,52 @@ PASS collaborators 1440 dark después crear, editar, Escape, cancelar borrado y 
 ```
 
 Pasaron el build (65/65 páginas) y ESLint focalizado (código 0). La prueba con servicios simulados cubre presentación e interacción; la persistencia de altas, edición y borrado en el lote real corresponde a la prueba independiente de QA. Impeccable no estaba disponible; se usó la guía de interfaz y la inspección de capturas para la crítica.
+
+### 10-P-12 · Consultar el perfil completo de un Carnalito · 2026-12-13
+
+- [x] Abrir la ficha en modo lectura desde tarjetas o tabla. La selección se hace por identificador para distinguir homónimos. Se conservan los controles de edición según el rol.
+- [x] Mostrar cargo, disponibilidad, área, experiencia, biografía y habilidades. Distinguir las aprobadas y mostrar todas las certificaciones visibles con emisor y vigencia. Diferenciar la falta de datos, la carga y el error.
+- [x] Aplicar la guía Frontend Design al diálogo existente con jerarquía de lectura, foco inicial en el nombre y retorno al botón al cerrar con Escape. No se añaden consultas ni se muestran archivos, códigos de credencial o enlaces privados.
+
+✅ Pasaron la suite Node en el frontend, ESLint de los tres archivos de código, TypeScript y por separado `pytest -q tests/test_carnalitos_ficha.py` con SQLite temporal.
+
+```text
+✔ la ficha es de lectura y distingue las habilidades aprobadas de las declaradas (21.0345ms)
+✔ muestra todas las certificaciones, con vigencia y sin datos privados (5.3359ms)
+✔ la ficha sin datos distingue el vacío de carga y error (6.6744ms)
+ℹ tests 47
+ℹ pass 47
+ℹ fail 0
+ℹ skipped 0
+SUITE_EXIT=0
+ESLINT_EXIT=0
+TSC_EXIT=0
+======================== 4 passed, 2 warnings in 5.93s ========================
+PYTEST_EXIT=0
+```
+
+✅ Chrome con dos homónimos ficticios de identificadores 27 y 8, directorio y diálogo reales y componentes auxiliares simulados. Se comprobó Tab, Escape, foco al volver, acciones por rol y ausencia de desborde.
+
+```text
+320 light collaborator tarjetas y tabla OK
+320 light admin tarjetas y tabla OK
+320 light super_admin tarjetas y tabla OK
+320 dark collaborator tarjetas y tabla OK
+320 dark admin tarjetas y tabla OK
+320 dark super_admin tarjetas y tabla OK
+390 light collaborator tarjetas y tabla OK
+390 light admin tarjetas y tabla OK
+390 light super_admin tarjetas y tabla OK
+390 dark collaborator tarjetas y tabla OK
+390 dark admin tarjetas y tabla OK
+390 dark super_admin tarjetas y tabla OK
+1440 light collaborator tarjetas y tabla OK
+1440 light admin tarjetas y tabla OK
+1440 light super_admin tarjetas y tabla OK
+1440 dark collaborator tarjetas y tabla OK
+1440 dark admin tarjetas y tabla OK
+1440 dark super_admin tarjetas y tabla OK
+Peticiones []
+```
+
+⏭️ No se usaron cuentas reales ni producción. La prueba de navegador no conecta el servicio de certificaciones.
