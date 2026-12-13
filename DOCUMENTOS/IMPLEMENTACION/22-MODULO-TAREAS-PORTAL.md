@@ -42,6 +42,92 @@
 | 22-P-06 | `finding_id` / `ticket_id` en la tarea | 🟡 Media | Cierra el círculo hallazgo→remediación→evidencia descrito en la propuesta original; quedó fuera del alcance de `22-P-01` a propósito |
 | ~~22-P-07~~ | Crear tareas propias y asignar a colaboradores desde «Mis tareas» | ✅ Implementado | El administrador elige el proyecto y el responsable del equipo en «Nueva tarea». La vista inicial cuenta solo las asignadas al usuario y permite consultar todas como administrador. Usa el POST existente de `project-tasks`. |
 
+### 22-P-07 · Verificar el responsable al crear una tarea · 2026-12-13
+
+- [x] Distinguir homónimos por número de usuario, evitar filas duplicadas y mostrar una etiqueta sin correos si no hay nombre. El responsable también se distingue en «Todas las tareas internas» y al confirmar.
+- [x] Si el responsable desaparece, solicitar una elección explícita, sin asignar la tarea a otra persona. Bloquear delegaciones mientras el equipo se actualiza o hay un error. Mantener la autoasignación.
+- [x] Volver a leer el equipo antes de delegar. Enviar la membresía vigente como `expected_member_id` junto al identificador de usuario. La API valida proyecto, usuario, rol y actividad con bloqueo de fila dentro de la transacción. Un vínculo inválido devuelve 404. Se registra `project_task.created` junto con la creación.
+- [x] El campo opcional sirve como precondición para quien selecciona a un miembro. Los clientes existentes y la autoasignación conservan su contrato. No se amplían permisos.
+
+❌ Antes, el selector podía mostrar la autoasignación y enviar un identificador ya retirado. La API tampoco comprobaba la membresía esperada. Evidencia local de la regresión.
+
+```text
+390 removed fetches 2 visible ['25', 'Asignarme la tarea'] alert [] enabled True createProjectTask [[7, 42]] net 0
+FAILED tests/test_project_tasks.py::test_al_delegar_se_verifica_la_membresia_justo_al_guardar
+E   assert 201 == 404
+================ 1 failed, 6 deselected, 2 warnings in 10.80s =================
+PYTEST_EXIT=1
+```
+
+✅ En Python 3.12 con las dependencias del repositorio y SQLite temporal pasaron las pruebas de tareas, buzón y subtareas. Se probaron el envío del formulario y la comprobación del equipo en Node y en Chrome con datos ficticios. En Chrome se simularon las respuestas de la API.
+
+```text
+======================= 13 passed, 2 warnings in 13.72s =======================
+PYTEST_EXIT=0
+✔ si el responsable deja el equipo no se crea la tarea para su homónimo ni para el administrador (1456.4152ms)
+✔ si falla la verificación del equipo se conserva el diálogo sin enviar la tarea (174.0485ms)
+✔ verifica el equipo y crea una sola tarea para el colaborador seleccionado (142.6747ms)
+✔ al asignarse la tarea el administrador no necesita volver a consultar el equipo (88.9788ms)
+ℹ tests 60
+ℹ pass 60
+ℹ fail 0
+ℹ skipped 0
+SUITE_EXIT=0
+ESLINT_EXIT=0
+TSC_EXIT=0
+390 unchanged GET 2 POST [{'project_id': 7, 'assigned_user_id': 42, 'expected_member_id': 242}] has_member_id True closed 1 notice ok net 0
+1440 renewed GET 2 POST [{'project_id': 7, 'assigned_user_id': 42, 'expected_member_id': 744}] has_member_id True closed 1 notice ok net 0
+1440 conflict retained project=true title=true description=true assignee=true retry [[42, 744], [41, 241]] net 0
+PASS 10/10
+CHROME_EXIT=0
+```
+
+⏭️ Sin escrituras en entornos reales. SQLite permite verificar el rechazo de una relación que dejó de ser válida, pero no reproduce el bloqueo concurrente de PostgreSQL.
+
+### 22-P-07 · Verificación complementaria de concurrencia · 2026-12-13
+
+- [x] Reincorporación antes de enviar. El formulario conserva la identidad del usuario 38 y utiliza la nueva relación 738 en vez de la anterior 138.
+- [x] Cambio durante el envío. En PostgreSQL 16.16 temporal, una transacción trasladó la relación original a otro proyecto y añadió una relación nueva para el mismo usuario. En paralelo, la API de este borrador recibió un POST con la relación inicial. Se comprobó con `pg_blocking_pids` que la segunda sesión esperaba a la primera antes de probar la confirmación y la reversión.
+- [x] Al confirmar el cambio se rechazó la relación obsoleta y se aceptó el reintento con la nueva. En otro proyecto, al revertir el cambio siguió siendo válida la relación anterior. Los recuentos son acumulados para los dos casos.
+
+❌ El primer intento en Windows no pudo iniciar la prueba con entrada estándar. En el segundo, la espera del proceso de arranque excedió el plazo. Se cerró la instancia de prueba y se repitió con entrada en memoria y salida independiente.
+
+```text
+initdb: error: could not open file "-" for reading: No such file or directory
+PG_TEST_EXIT=1
+```
+
+✅ API real del commit 6246e30 con FastAPI TestClient, identidad de prueba y dos sesiones de base de datos independientes. Se normalizó la tilde de «auditorías» en la transcripción de consola.
+
+```text
+PostgreSQL 16.16
+COMMIT bloqueo comprobado | ID inicial HTTP 404 | tareas y auditorías (0, 0)
+ID nuevo HTTP 201 | tareas y auditorías (1, 1)
+ROLLBACK bloqueo comprobado | ID inicial HTTP 201 | tareas y auditorías (2, 2)
+PG_CONCURRENCIA_OK
+POSTGRES_DETENIDO
+PG_TEST_EXIT=0
+```
+
+✅ Node, ESLint sobre la prueba y TypeScript en la rama del formulario.
+
+```text
+✔ si el colaborador regresa al equipo se envía su nueva membresía al delegar (46.1522ms)
+ℹ tests 61
+ℹ suites 0
+ℹ pass 61
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2785.3961
+SUITE_EXIT=0
+ESLINT_EXIT=0
+TSC_EXIT=0
+```
+
+⏭️ La prueba excluye el inicio de sesión y el despliegue. Toda la información de prueba era ficticia. La base temporal solo escuchó en la interfaz local.
+
 ### 22-P-07 y 22-P-03 · Distinguir tareas con títulos iguales · 2026-12-13
 
 - [x] Mostrar la misma referencia «Tarea #123» del buzón junto al título en «Mis tareas», Lista y Tablero. Distinguir también por número los selectores de estado al navegar con teclado.
@@ -251,6 +337,53 @@ Verificación backend en el worktree: `25 passed, 1 warning in 6.00s`
 (`tests/test_sincronizar_github.py` y `tests/test_project_tasks.py`). La advertencia
 corresponde al nombre de una constante HTTP deprecada en la sincronización de hitos.
 
+### 22-P-08 y 12-P-19 · Hitos separados por proyecto · 2026-12-13
+
+- [x] Agrupar los issues personales por identificador de proyecto y luego por hito. Dos proyectos homónimos muestran sus propios recuentos. Los repositorios de un mismo proyecto se agrupan y mantienen el orden de sus subtareas.
+- [x] Ofrecer un selector de proyecto cuando haya más de uno. Combinarlo con estado, repositorio y vínculos sin cambiar las tareas internas. Si desaparece una opción, descartar su filtro.
+- [x] Frontend Design. El nombre y número de proyecto encabezan cada recuento. Se conserva la referencia junto a la rama para listas largas y se usa el mismo singular de subtareas que en el Centro de mando.
+
+❌ Antes del cambio, dos proyectos con el mismo hito y un issue cada uno se mezclaban. Una primera versión quitaba la referencia de proyecto junto a la rama. La prueba de regresión permitió restituirla.
+
+```text
+Antes | hitos 1 [ [ 'Entrega', 1, 2, [ 9, 13 ] ] ]
+expected: /Piloto · Sin rama declarada/
+SUITE_EXIT=1
+```
+
+✅ Pruebas locales del frontend, ESLint de los archivos afectados y TypeScript.
+
+```text
+✔ los proyectos homónimos no mezclan recuentos aunque coincidan el hito y el número de issue (0.7861ms)
+✔ un hito reúne repositorios del mismo proyecto y mantiene al padre antes de su subtarea una sola vez (0.4934ms)
+✔ ordena los proyectos por nombre e identificador y deja los issues sin hito al final de cada proyecto (0.4944ms)
+✔ los filtros de proyecto, repositorio, estado y vínculos mantienen el contexto del padre oculto (0.4205ms)
+ℹ tests 77
+ℹ suites 0
+ℹ pass 77
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4727.3598
+SUITE_EXIT=0
+ESLINT_EXIT=0
+TSC_EXIT=0
+```
+
+✅ Chrome local a 320, 390 y 1050 px en claro y oscuro con datos de ejemplo. Se comprobó la navegación con teclado y la actualización del listado.
+
+```text
+320 dark | proyecto ['#9', '#13', '#13'] | por hito: ['1 de 3', '0 de 1', '0 de 1'] | desborde 0
+390 light | proyecto ['#9', '#13', '#13'] | por hito: ['1 de 3', '0 de 1', '0 de 1'] | desborde 0
+1050 dark | Tab OK | 9 + repo 1 + sin rama + pendiente: hija #3 conserva #44 | 13 + sin ambos: #45 | petición simulada 1
+Actualización | #13 desaparece y regresa | proyecto y repo sin selección | estado y vínculos conservados | desborde 0
+Peticiones externas 0
+CHROME_EXIT=0
+```
+
+⏭️ La vista con una cuenta vinculada real queda pendiente de inicio de sesión. No se cambiaron permisos, asignaciones ni datos de GitHub.
+
 ### 22-P-08 · Distinguir y filtrar issues por repositorio · 2026-12-13
 
 - [x] Si varios repositorios comparten el mismo proyecto, número y título, cada enlace indica dueño, repositorio y número. Si la URL no corresponde al issue, se usa el identificador local del repositorio.
@@ -342,6 +475,42 @@ TSC_EXIT=0
 ```
 
 ⏭️ No se consultaron issues de cuentas reales desde el portal ni se modificaron ramas, asignaciones o hitos del proyecto piloto. La prueba cubre la presentación de los datos recibidos.
+
+### 22-P-08 y 12-P-19 · Alcance del estado y recuentos incompletos · 2026-12-13
+
+- [x] Al filtrar por «En curso», se mantienen las tareas internas que cumplen el filtro. El panel de GitHub explica que la consulta solo distingue issues abiertos y cerrados. No muestra un falso cero ni declara que no hay asignaciones.
+- [x] «Ver todos los estados» restablece el estado compartido y devuelve el foco a «Actualizar issues». Se conservan los filtros de repositorio y vínculos, sin una petición adicional.
+- [x] Si faltan repositorios, cada recuento por hito se marca como parcial. Los títulos largos se ajustan al ancho disponible.
+
+❌ Antes, con un issue asignado y un hito incompleto, las pruebas de regresión devolvieron estos extractos.
+
+```text
+ℹ pass 8
+ℹ fail 2
+AssertionError [ERR_ASSERTION]: The input did not match the regular expression /Parcial/. Input: 'Entrega 1 de 2'
+0 issues Actualizar issues Todos los issues Sin rama declarada Sin hito asignado Sin hito ni rama declarada Con hito y rama No hay issues asignados para mostrar con este filtro.
+```
+
+✅ Suite de Node en una copia aislada, ESLint de los archivos modificados, TypeScript y Chrome con datos de ejemplo.
+
+```text
+✔ Mis tareas marca como parcial cada recuento por hito hasta recuperar todos los repositorios (62.6049ms)
+✔ En curso filtra las tareas internas sin mostrar un falso cero de issues (302.7373ms)
+ℹ tests 53
+ℹ pass 53
+ℹ fail 0
+ℹ skipped 0
+SUITE_EXIT=0
+ESLINT_EXIT=0
+TSC_EXIT=0
+320 dark | hito de 140 | 2 de 3 · Parcial / 0 de 2 · Parcial | desborde 0
+390 light | aviso sin falso cero | Tab + Enter | foco Actualizar issues | repo 2 + sin rama | 2 issues | GET simulado 1 | desborde 0
+1440 dark | aviso sin falso cero | Tab + Enter | foco Actualizar issues | repo 2 + sin rama | 2 issues | GET simulado 1 | desborde 0
+Peticiones externas 0
+CHROME_EXIT=0
+```
+
+⏭️ No se consultó un tablero real de GitHub Projects. El contrato actual solo expone `pending` y `done`. El mapeo del tablero y sus permisos siguen pendientes en 12-P-17.
 
 ## Propuesta para `22-P-01`
 

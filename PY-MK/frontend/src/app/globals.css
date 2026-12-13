@@ -4407,8 +4407,31 @@ video.proyecto__vista { aspect-ratio: 16 / 9; }
 --------------------------------------------------------------------------- */
 .tareas-github { display: grid; gap: 20px; }
 
+/* El número diferencia los proyectos homónimos al comparar hitos. */
+.tareas-github:has(.tarea-proyecto) { margin-top: 16px; }
+.tarea-proyecto {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0 0 5px;
+  font-size: 1rem;
+  font-weight: 650;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.tarea-proyecto span {
+  color: var(--muted);
+  font-size: .875rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.tarea-proyecto + header > p { min-width: 0; overflow-wrap: anywhere; }
+.tarea-proyecto + header > span { flex-shrink: 0; }
+
 .tareas-grupo > header {
   display: flex;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
   align-items: baseline;
   justify-content: space-between;
   gap: 12px;
