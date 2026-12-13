@@ -17,7 +17,7 @@ flowchart TD
     A[Autor abre o actualiza PR] --> B[GitHub Actions en runner hospedado]
     B --> C[Checkout de ref del PR]
     C --> D[Backend: instalar requirements y pytest]
-    C --> E[Frontend: npm ci y next build]
+    C --> E[Frontend: npm ci, auditoría, lint, pruebas y build]
     C --> F[Gitleaks: secretos nuevos]
     C --> G[Semgrep CE: reglas locales]
     C --> H[Trivy: vulnerabilidades y configuracion]
@@ -38,7 +38,7 @@ Todos quedan en la raiz del repositorio Git, no dentro de `PY-MK/`.
 
 | Archivo | Responsabilidad | Pendiente |
 |---|---|---|
-| `.github/workflows/ci.yml` | Amplia CI existente: tests backend, migraciones, auditoria npm y build frontend | `33-P-01`, `33-P-02` |
+| `.github/workflows/ci.yml` | Amplia CI existente: tests backend, migraciones, auditoría npm, lint, pruebas de Node y build del frontend | `33-P-01`, `33-P-02` |
 | `.github/workflows/security.yml` | Gitleaks, Semgrep CE y Trivy | `33-P-03`, `33-P-04` |
 | `.github/dependabot.yml` | Actualizaciones revisables de Python, npm y Actions | `33-P-05` |
 | `.semgrep/` | Reglas propias de seguridad y calidad | `33-P-04` |
@@ -69,6 +69,9 @@ Todos quedan en la raiz del repositorio Git, no dentro de `PY-MK/`.
 
    ```bash
    npm ci
+   npm audit --audit-level=critical
+   npx eslint . --max-warnings 0
+   npm test
    NEXT_PUBLIC_API_URL=/api/v1 npm run build
    ```
 
