@@ -30,7 +30,13 @@ export default function MisTareasPage() {
   const mover = useMutation({
     mutationFn: ({ id, status }: { id: number; status: "pending" | "in_progress" | "done" }) =>
       updateMyTaskStatus(id, status),
-    onSuccess: () => qc.invalidateQueries({ queryKey: QK.myTasks() }),
+    onSuccess: async (task) => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: QK.myTasks() }),
+        qc.invalidateQueries({ queryKey: QK.tracking(task.project_id) }),
+        qc.invalidateQueries({ queryKey: QK.portalProjectTasks(task.project_id) }),
+      ]);
+    },
     onError: (e: unknown) =>
       notifyError("No se pudo cambiar el estado", e instanceof Error ? e.message : undefined),
   });
