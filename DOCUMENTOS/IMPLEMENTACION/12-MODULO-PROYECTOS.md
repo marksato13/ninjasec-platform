@@ -533,6 +533,46 @@ FAILED tests/test_subtareas_de_github.py::test_un_hijo_de_otro_repositorio_no_se
 {"width":1440,"theme":"dark","filters":true}
 ```
 
+### 12-P-19 y 22-P-04 · Conservar el avance cuando falla GitHub · 2026-12-13
+
+- [x] El seguimiento y el resumen usan la misma fuente para el porcentaje de la fase, incluso cuando vale cero. Se muestra el avance total por separado. Si falla la actualización del seguimiento, la tarjeta oculta los datos anteriores hasta recuperarse.
+- [x] Solo se guardan porcentajes y fechas tras leer todos los repositorios de GitHub del proyecto. La interfaz distingue éxito, lectura parcial y fallo total. El detalle de la última lectura se puede desplegar dentro de la sesión de seguimiento del administrador.
+- [x] El lector de hitos sigue la paginación de la respuesta hasta tres páginas. Si aún hay otra página o falla la lectura del manifiesto, conserva la última sincronización completa. Un manifiesto ausente (404) permite buscar por nombre. Se mantiene la prioridad del avance manual.
+
+❌ Antes del cambio, una lectura parcial alteraba la fecha y sustituía el 50 % por 100 % en una etapa, además de eliminar el porcentaje de otra. La lectura de un archivo con 503 se trataba como ausencia. Extractos de las regresiones en SQLite y HTTP simulado.
+
+```text
+FAILED tests/test_sincronizar_github.py::test_partial_sync_preserves_last_complete_progress[sin_app]
+FAILED tests/test_sincronizar_github.py::test_partial_sync_preserves_last_complete_progress[error]
+================ 2 failed, 19 deselected, 2 warnings in 5.25s =================
+E   Failed: DID NOT RAISE ValueError
+E   Failed: DID NOT RAISE HTTPStatusError
+=========== 4 failed, 3 passed, 19 deselected, 2 warnings in 9.88s ============
+```
+
+✅ Pasaron `test_sincronizar_github.py`, `test_subtareas_de_github.py` y `test_seguimiento.py` en una base de prueba. La regresión de dos repositorios verifica 50 %, 50 % durante el fallo y 75 % tras recuperar la lectura. Pasaron la suite completa de Node, ESLint de los archivos modificados y TypeScript. Chromium comprobó el HTML del resumen y del detalle con datos simulados.
+
+```text
+======================= 64 passed, 5 warnings in 24.15s =======================
+PYTEST_EXIT=0
+✔ el resumen y el detalle respetan el avance de la fase actual incluso sin tareas (120.9464ms)
+✔ una recarga fallida no presenta porcentajes antiguos como actuales (24.9441ms)
+✔ la sincronización completa informa los hitos de cada repositorio, incluso si no hay ninguno (254.4953ms)
+✔ la sincronización parcial identifica el repositorio que necesita la aplicación (228.3845ms)
+✔ una respuesta sin repositorios leídos no anuncia éxito (388.7259ms)
+ℹ tests 49
+ℹ pass 49
+ℹ fail 0
+ℹ skipped 0
+SUITE_EXIT=0
+ESLINT_EXIT=0
+TSC_EXIT=0
+390 px | resumen = detalle 75%, 20%, 0%, 100%, 25%, 0% | desborde 0 px | solicitudes 0
+1440 px | resumen = detalle 75%, 20%, 0%, 100%, 25%, 0% | desborde 0 px | solicitudes 0
+```
+
+⏭️ No se ejecutó sincronización sobre repositorios o clientes reales. Se probaron las notificaciones en Node con TanStack Query y respuestas simuladas. El límite de tres páginas se mantiene para acotar las peticiones.
+
 ### 12-P-19 · Recuentos por hito en Mis tareas · 2026-12-12
 
 - [x] Distinguir una tarea sin hito de un hito real llamado «Sin hito asignado». La ausencia de hito conserva el valor nulo hasta el renderizado y el grupo va al final. La fase con nombre aparece como Hito «Sin hito asignado».
