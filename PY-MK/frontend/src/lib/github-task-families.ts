@@ -66,6 +66,28 @@ function matchesLinks(issue: GitHubTask, filter: IssueLinkFilter) {
   }
 }
 
+/** Dos proyectos pueden usar el mismo nombre de hito y números de issue idénticos. */
+export function groupGitHubTasksByProject(
+  tasks: GitHubTask[],
+  statusFilter = "",
+  repositoryId: number | null = null,
+  linkFilter: IssueLinkFilter = "all",
+  projectId: number | null = null,
+) {
+  const projects = new Map<number, GitHubTask[]>();
+  for (const task of tasks) {
+    if (projectId !== null && task.project_id !== projectId) continue;
+    const issues = projects.get(task.project_id);
+    if (issues) issues.push(task);
+    else projects.set(task.project_id, [task]);
+  }
+  return Array.from(projects)
+    .sort(([a, left], [b, right]) => left[0].project_name.localeCompare(right[0].project_name, "es") || a - b)
+    .flatMap(([id, issues]) =>
+      groupGitHubTasks(issues, statusFilter, repositoryId, linkFilter)
+        .map((group) => ({ projectId: id, projectName: issues[0].project_name, ...group })));
+}
+
 /** La ausencia de fase es un valor propio. Un título de GitHub puede coincidir con la etiqueta de la interfaz. */
 export function groupGitHubTasks(
   tasks: GitHubTask[],
