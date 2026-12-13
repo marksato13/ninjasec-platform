@@ -100,6 +100,47 @@ Verificación local de 22-P-07, desde `PY-MK/frontend`:
 
 ---
 
+### 22-P-04 · Refrescar el seguimiento al cambiar el estado · 2026-12-13
+
+- [x] Al completar o reabrir una tarea interna en «Mis tareas», actualizar el contador de Seguimiento y la lista y el tablero del proyecto en la misma sesión sin esperar al próximo sondeo. Usar el proyecto devuelto por la API. Conservar las consultas de otros proyectos y los issues de GitHub. Ante un rechazo, mantener el estado anterior y permitir reintentar.
+- Alcance del cambio en `dashboard/mis-tareas/page.tsx` y la regresión en `PY-MK/frontend/tests/task-status.mjs`. Se mantiene el cálculo ponderado del servidor.
+
+❌ Falló en la base `2146252` al reproducir el problema con las tres pruebas nuevas y el recorrido de cierre en Chromium.
+
+```text
+ℹ tests 3
+ℹ pass 0
+ℹ fail 3
+AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+0 !== 1
+1 !== 0
+false !== true
+BEFORE_EXIT=1
+DEFECTO 2146252 | 1440 px | éxito | 0/1 in_progress → 0/1 in_progress | GET seguimiento 1 | GitHub 1 | documentos 1 | externas 0 | 749 ms
+```
+
+✅ Pasó con el cambio. Desde `PY-MK/frontend`, `node --test tests/*.mjs`, ESLint de ambos archivos con `--max-warnings 0` y `tsc --noEmit`. Chromium usó componentes reales con navegación y respuestas HTTP simuladas en una sola sesión.
+
+```text
+ℹ tests 33
+ℹ suites 0
+ℹ pass 33
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1758.9744
+SUITE_EXIT=0
+ESLINT_EXIT=0
+TSC_EXIT=0
+PASÓ 22-P-04 | 1440 px | éxito | 0/1 in_progress → 1/1 done → 0/1 in_progress | GET seguimiento 3 | GitHub 1 | documentos 1 | externas 0 | 766 ms
+PASÓ 22-P-04 | 390 px | éxito | 0/1 in_progress → 1/1 done → 0/1 in_progress | GET seguimiento 3 | GitHub 1 | documentos 1 | externas 0 | 688 ms
+PASÓ 22-P-04 | 390 px | 503 + reintento | 0/1 in_progress → 0/1 in_progress → 1/1 done → 0/1 in_progress | GET seguimiento 3 | GitHub 1 | documentos 1 | externas 0 | 977 ms
+Servidor cerrado: True
+```
+
+⏭️ No se ejecutó este recorrido con sesiones autenticadas en un servidor real ni entre navegadores. La regresión aísla el comportamiento de la caché del cliente. Producción permanece en pausa.
+
 ## 22-P-08 · Issues propios de GitHub en «Mis tareas»
 
 La lista de GitHub es independiente de las tareas internas y de los porcentajes
