@@ -10,7 +10,7 @@ import { CreateTaskDialog } from "./create-task-dialog";
 import { notifyError } from "@/lib/alerts";
 import { assigneeLabel } from "@/lib/task-assignees";
 import { QK } from "@/lib/query-keys";
-import { groupGitHubTasksByProject, issueRepository, type IssueLinkFilter } from "@/lib/github-task-families";
+import { groupGitHubTasksByProject, issueRepository, issueRows, type IssueLinkFilter } from "@/lib/github-task-families";
 
 const SIN_HITO = "Sin hito asignado";
 
@@ -295,13 +295,13 @@ export default function MisTareasPage() {
                     <span className="muted-small">{done} de {items.length}{partial ? " · Parcial" : ""}</span>
                   </header>
                   <ul className="tareas-lista">
-                    {items.map((issue) => (
+                    {issueRows(items).map(({ issue, repository, hasVisibleParent }) => (
                       <li
-                        className={`tarea${issue.parent_number ? " tarea-sub" : ""}`}
+                        className={hasVisibleParent ? "tarea tarea-sub" : "tarea"}
                         key={`${issue.repository_id}-${issue.number}`}
                       >
                         <a className="tarea-titulo" href={issue.url} target="_blank" rel="noopener noreferrer">
-                          <span className="muted-small">{issueRepository(issue)}#{issue.number}</span> {issue.title}
+                          <span className="muted-small">{repository}#{issue.number}</span> {issue.title}
                         </a>
                         <span className={`badge ${issue.status === "done" ? "badge-approved" : "badge-pending"}`}>
                           {STATUS_LABEL[issue.status]}
@@ -309,9 +309,9 @@ export default function MisTareasPage() {
 
                         {/* El padre puede no ser tuyo: entonces esto es contexto,
                             no un enlace que invite a ir a la tarea de otra persona. */}
-                        {issue.parent_number && (
+                        {issue.parent_number != null && (
                           <p className="tarea-meta">
-                            Parte de #{issue.parent_number}
+                            Parte de {repository}#{issue.parent_number}
                             {issue.parent_title ? ` · ${issue.parent_title}` : ""}
                           </p>
                         )}

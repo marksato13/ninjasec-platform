@@ -6,7 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import { getMe } from "@/lib/api";
 import { getMyGitHubTasks } from "@/lib/api/projects";
-import { groupGitHubTasks, issueRepository } from "@/lib/github-task-families";
+import { groupGitHubTasks, issueRows } from "@/lib/github-task-families";
 import { QK } from "@/lib/query-keys";
 
 export function ProjectIssues({ projectId }: { projectId: number }) {
@@ -82,18 +82,18 @@ export function ProjectIssueList({ projectId }: { projectId: number }) {
             <span className="muted-small">{partial ? "Parcial" : `${done} de ${items.length} ${items.length === 1 ? "cerrado" : "cerrados"}`}</span>
           </header>
           <ul className="tareas-lista">
-            {items.map((issue) => (
+            {issueRows(items).map(({ issue, repository, hasVisibleParent }) => (
               <li key={`${issue.repository_id}:${issue.number}`}
-                className={issue.parent_number ? "tarea tarea-sub" : "tarea"}>
+                className={hasVisibleParent ? "tarea tarea-sub" : "tarea"}>
                 <a className="tarea-titulo" href={issue.url} target="_blank" rel="noopener noreferrer">
-                  <span className="muted-small">{issueRepository(issue)}#{issue.number}</span> {issue.title}
+                  <span className="muted-small">{repository}#{issue.number}</span> {issue.title}
                 </a>
                 <span className={issue.status === "done" ? "badge badge-approved justify-self-start" : "badge badge-pending justify-self-start"}>
                   {issue.status === "done" ? "Cerrado" : "Abierto"}
                 </span>
                 {issue.parent_number != null && (
                   <p className="tarea-meta">
-                    Parte de #{issue.parent_number}{issue.parent_title && ` · ${issue.parent_title}`}
+                    Parte de {repository}#{issue.parent_number}{issue.parent_title && ` · ${issue.parent_title}`}
                   </p>
                 )}
                 {issue.subtasks_total > 0 && (

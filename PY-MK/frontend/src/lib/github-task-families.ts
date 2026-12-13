@@ -12,6 +12,16 @@ function keyOf(task: GitHubTask, number = task.number) {
   return `${task.repository_id}:${number}`;
 }
 
+/** La sangría solo corresponde a un padre que ya se ve en el mismo hito filtrado. */
+export function issueRows(items: GitHubTask[]) {
+  const seen = new Set<string>();
+  return items.map((issue) => {
+    const hasVisibleParent = issue.parent_number != null && seen.has(keyOf(issue, issue.parent_number));
+    seen.add(keyOf(issue));
+    return { issue, repository: issueRepository(issue), hasVisibleParent };
+  });
+}
+
 /** Un hito puede incluir números repetidos en repos distintos y varios niveles. */
 export function orderIssueFamilies(tasks: GitHubTask[]): GitHubTask[] {
   const byNumber = [...tasks].sort((a, b) =>
