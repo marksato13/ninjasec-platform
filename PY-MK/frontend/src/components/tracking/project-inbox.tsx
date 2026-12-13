@@ -1,7 +1,7 @@
 "use client";
 
-import { useId, useState, type FormEvent } from "react";
-import { useInfiniteQuery, useMutation, useQueryClient, type InfiniteData } from "@tanstack/react-query";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { useInfiniteQuery, useMutation, useQueryClient, type InfiniteData, type QueryClient } from "@tanstack/react-query";
 
 import { createProjectMessageTask, getProjectMessages, sendProjectMessage, type ProjectMessage } from "@/lib/api/tracking";
 import { QK } from "@/lib/query-keys";
@@ -10,7 +10,21 @@ import styles from "./project-inbox.module.css";
 
 const formatDate = new Intl.DateTimeFormat("es-PE", { dateStyle: "medium", timeStyle: "short" });
 
-export function ProjectInbox({ projectId, team }: { projectId: number; team: boolean }) {
+function refreshTasks(cache: QueryClient, projectId: number) {
+  return Promise.all([
+    cache.invalidateQueries({ queryKey: QK.tracking(projectId) }),
+    cache.invalidateQueries({ queryKey: QK.myTasks() }),
+    cache.invalidateQueries({ queryKey: QK.portalProjectTasks(projectId) }),
+  ]);
+}
+
+type InboxProps = { projectId: number; team: boolean };
+
+export function ProjectInbox(props: InboxProps) {
+  return <Inbox key={`${props.projectId}-${props.team}`} {...props} />;
+}
+
+function Inbox({ projectId, team }: InboxProps) {
   const heading = useId();
   const field = useId();
   const cache = useQueryClient();
@@ -18,6 +32,7 @@ export function ProjectInbox({ projectId, team }: { projectId: number; team: boo
   const [body, setBody] = useState("");
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
+  const unconfirmed = useRef(new Set<number>());
 
   const query = useInfiniteQuery({
     queryKey: key,
@@ -36,7 +51,9 @@ export function ProjectInbox({ projectId, team }: { projectId: number; team: boo
     onError: () => setError("No pudimos enviar el mensaje. Vuelve a intentarlo."),
   });
   const makeTask = useMutation({
+    retry: false,
     mutationFn: (messageId: number) => createProjectMessageTask(projectId, messageId),
+    onMutate: (messageId) => { unconfirmed.current.delete(messageId); },
     onSuccess: async ({ task_id }, messageId) => {
       // Conservar el vínculo confirmado aunque falle la siguiente lectura del hilo.
       await cache.cancelQueries({ queryKey: key, exact: true });
@@ -51,13 +68,24 @@ export function ProjectInbox({ projectId, team }: { projectId: number; team: boo
       setNotice(`Tarea #${task_id} vinculada al mensaje.`);
       await Promise.all([
         cache.invalidateQueries({ queryKey: key }),
-        cache.invalidateQueries({ queryKey: QK.tracking(projectId) }),
-        cache.invalidateQueries({ queryKey: QK.myTasks() }),
-        cache.invalidateQueries({ queryKey: QK.portalProjectTasks(projectId) }),
+        refreshTasks(cache, projectId),
       ]);
     },
-    onError: () => setError("No pudimos crear la tarea. Vuelve a intentarlo."),
+    onError: (_, messageId) => { unconfirmed.current.add(messageId); },
   });
+
+  const failedId = makeTask.isError ? makeTask.variables : null;
+  useEffect(() => {
+    // El sondeo puede confirmar un POST cuya respuesta se perdió, incluso antes del error.
+    if (!team || !query.data || !unconfirmed.current.size) return;
+    let recovered = false;
+    for (const page of query.data.pages) {
+      for (const message of page) {
+        if (message.task_id != null && unconfirmed.current.delete(message.id)) recovered = true;
+      }
+    }
+    if (recovered) void refreshTasks(cache, projectId);
+  }, [cache, projectId, team, query.data, failedId]);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -73,6 +101,7 @@ export function ProjectInbox({ projectId, team }: { projectId: number; team: boo
   }
 
   const messages = query.data?.pages.slice().reverse().flat() ?? [];
+  const recoveredTask = failedId === null ? null : messages.find((message) => message.id === failedId)?.task_id;
   return (
     <section className={styles.inbox} aria-labelledby={heading}>
       <h3 id={heading}>Mensajes del proyecto</h3>
@@ -106,7 +135,7 @@ export function ProjectInbox({ projectId, team }: { projectId: number; team: boo
                 : <button type="button" className="button button-ghost"
                     aria-label={`Crear tarea para mí desde el mensaje ${message.id}`}
                     disabled={makeTask.isPending}
-                    onClick={() => { setError(""); setNotice(""); makeTask.mutate(message.id); }}>
+                    onClick={() => { setNotice(""); makeTask.mutate(message.id); }}>
                     {makeTask.isPending && makeTask.variables === message.id ? "Creando tarea…" : "Crear tarea para mí"}
                   </button>)}
             </li>
@@ -123,7 +152,10 @@ export function ProjectInbox({ projectId, team }: { projectId: number; team: boo
         </button>
       </form>
       {error && <p role="alert">{error}</p>}
-      <p className={styles.feedback} role="status">{notice}</p>
+      {failedId !== null && recoveredTask == null && <p role="alert">No pudimos crear la tarea. Vuelve a intentarlo.</p>}
+      <p className={styles.feedback} role="status">
+        {notice || (recoveredTask != null && `Tarea #${recoveredTask} vinculada al mensaje.`)}
+      </p>
     </section>
   );
 }

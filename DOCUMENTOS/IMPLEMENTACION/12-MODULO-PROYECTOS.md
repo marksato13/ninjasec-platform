@@ -216,6 +216,46 @@ mensajes. Prueba local: `56 passed in 70.27s` en los inventarios y el buzón.
 El caso HTTP específico de borrado con historial devolvió 409 y la prueba
 focalizada terminó con `1 passed in 4.18s`. Sin ejecutar un reinicio de datos real.
 
+### 12-P-14 · Confirmar la tarea al releer el mensaje · 2026-12-13
+
+- [x] Si se pierde la respuesta al crear una tarea, la siguiente lectura del hilo del equipo puede confirmar el vínculo. Se actualizan seguimiento, Mis tareas y la lista del proyecto una sola vez por recuperación. El buzón evita repetir la escritura automáticamente, conserva un error independiente de envío y descarta los avisos al cambiar de proyecto o de vista. La recuperación depende de que el hilo siga abierto y devuelva el mensaje.
+
+**Falló antes del ajuste** en la base `e28491a`. Reproducción con datos ficticios.
+
+```text
+HEAD | 15 s | Tarea #123 vinculada | No pudimos crear la tarea. Vuelve a intentarlo.
+HEAD | 30 s | {'posts': [[9, 44]], 'gets': 3, 'invalidations': []} | red 0
+```
+
+**Pasó después del ajuste** en la copia aislada del frontend con las dependencias locales.
+Se ejecutó `node --test "tests/*.mjs"`, ESLint sobre los dos archivos con
+`--max-warnings 0` y `tsc --noEmit`. La prueba de navegador usa React Query
+y datos simulados a 390 px con reloj acelerado.
+
+```text
+✔ un cambio rechazado conserva las consultas y permite reintentar (163.0669ms)
+ℹ tests 75
+ℹ suites 0
+ℹ pass 75
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5627.4411
+SUITE_EXIT=0
+ESLINT_EXIT=0
+TSC_EXIT=0
+Chromium 159.0.8154.6
+Tras error de creación y de envío ['No pudimos enviar el mensaje. Vuelve a intentarlo.', 'No pudimos crear la tarea. Vuelve a intentarlo.']
+15 s | Tarea #123 vinculada al mensaje. | No pudimos enviar el mensaje. Vuelve a intentarlo.
+30 s | {'posts': [[9, 44]], 'gets': 3, 'invalidations': [['tracking', 9], ['portal-my-tasks'], ['portal-project-tasks', 9, 22]]}
+Cambio de proyecto y vista de cliente | alertas 0 | invalidaciones adicionales 0 | red 0
+PLAYWRIGHT_EXIT=0
+```
+
+**No se ejecutó** contra datos reales. La prueba local aísla el componente.
+La integración completa se comprueba por separado en el CI del PR.
+
 ### 12-P-14 · Actualizar las listas al crear una tarea desde el buzón · 2026-12-13
 
 - [x] Al crear una tarea desde un mensaje se marcan para actualizar «Mis tareas» y la lista del proyecto, junto con el buzón y el seguimiento. Al volver a esas vistas dentro del minuto de caché se consultan los datos actualizados.
