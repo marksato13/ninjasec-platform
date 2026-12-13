@@ -1,13 +1,14 @@
 "use client";
 
 import { ListChecks } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { getMe, getProjectTasks, updateMyTaskStatus } from "@/lib/api";
 import { getMyGitHubTasks } from "@/lib/api/projects";
 import { CreateTaskDialog } from "./create-task-dialog";
 import { notifyError } from "@/lib/alerts";
+import { assigneeLabel } from "@/lib/task-assignees";
 import { QK } from "@/lib/query-keys";
 import { groupGitHubTasks, issueRepository, type IssueLinkFilter } from "@/lib/github-task-families";
 
@@ -21,6 +22,9 @@ const STATUS_LABEL: Record<string, string> = {
 
 export default function MisTareasPage() {
   const [statusFilter, setStatusFilter] = useState("");
+  const refreshIssues = useRef<HTMLButtonElement>(null);
+  // La consulta de issues solo distingue abiertos y cerrados.
+  const internalStatusOnly = statusFilter === "in_progress";
   const [linkFilter, setLinkFilter] = useState<IssueLinkFilter>("all");
   const [repositoryFilter, setRepositoryFilter] = useState<number | null>(null);
   const [showTeam, setShowTeam] = useState(false);
@@ -183,7 +187,9 @@ export default function MisTareasPage() {
                   <strong className="font-semibold">{task.title}</strong>
                 </span>
                 <span style={{ color: "var(--muted)", fontSize: "0.82rem" }}>{task.project_name}</span>
-                <span style={{ color: "var(--muted)", fontSize: "0.82rem" }}>{task.assigned_user_name}</span>
+                <span style={{ color: "var(--muted)", fontSize: "0.82rem", overflowWrap: "anywhere" }}>
+                  {admin && showTeam ? assigneeLabel(task.assigned_user_id, task.assigned_user_name) : task.assigned_user_name}
+                </span>
                 <span>
                   <select
                     aria-label={`Estado de la tarea ${task.id}, ${task.title}`}
@@ -212,17 +218,17 @@ export default function MisTareasPage() {
             <p className="eyebrow">GitHub</p>
             <h3>Mis issues asignados</h3>
           </div>
-          {github.isSuccess && (
+          {github.isSuccess && !internalStatusOnly && (
             <span className="muted-small" role="status">
               {totalIssues} {totalIssues === 1 ? "issue" : "issues"}{partial ? " · Parcial" : ""}
             </span>
           )}
-          <button type="button" className="button" disabled={github.isFetching}
+          <button ref={refreshIssues} type="button" className="button" disabled={github.isFetching}
             onClick={() => void github.refetch()}>
             Actualizar issues
           </button>
         </div>
-        {github.isSuccess && (repositories.size > 0 || linkFilter !== "all") && (
+        {github.isSuccess && !internalStatusOnly && (repositories.size > 0 || linkFilter !== "all") && (
           <div className="panel-actions">
             {repositories.size > 1 && (
               <select
@@ -259,13 +265,22 @@ export default function MisTareasPage() {
               No se pudieron consultar todos los repositorios. Los resultados pueden estar incompletos.
             </p>
           )}
-          {github.isSuccess && !github.isFetching && totalIssues === 0 && (
+          {github.isSuccess && !github.isFetching && internalStatusOnly && (
+            <div className="panel-actions">
+              <p>«En curso» solo se aplica a las tareas internas. GitHub informa si cada issue está abierto o cerrado.</p>
+              <button type="button" className="button" onClick={() => {
+                setStatusFilter("");
+                refreshIssues.current?.focus();
+              }}>Ver todos los estados</button>
+            </div>
+          )}
+          {github.isSuccess && !github.isFetching && !internalStatusOnly && totalIssues === 0 && (
             <p className="empty-state">{partial
               ? "Sin coincidencias en los datos disponibles."
               : "No hay issues asignados para mostrar con este filtro."}</p>
           )}
         </div>
-        {!github.isError && totalIssues > 0 && (
+        {!github.isError && !internalStatusOnly && totalIssues > 0 && (
           <div className="tareas-github">
             {groups.map(({ milestone, items, done }) => {
               const title = milestone === SIN_HITO ? `Hito «${milestone}»` : milestone ?? SIN_HITO;
@@ -273,7 +288,7 @@ export default function MisTareasPage() {
                 <section className="tareas-grupo" key={milestone === null ? "unassigned" : `milestone:${milestone}`}>
                   <header>
                     <p className="eyebrow" style={{ margin: 0 }}>{title}</p>
-                    <span className="muted-small">{done} de {items.length}</span>
+                    <span className="muted-small">{done} de {items.length}{partial ? " · Parcial" : ""}</span>
                   </header>
                   <ul className="tareas-lista">
                     {items.map((issue) => (

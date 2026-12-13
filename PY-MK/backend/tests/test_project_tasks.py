@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 from app.core.security import hash_password
+from app.db.models.audit_log import AuditLog
 from app.db.models.client import Client
 from app.db.models.client_profile import ClientProfile
 from app.db.models.enums import ProjectStatus, RoleCode, UserStatus
 from app.db.models.organization import Organization
 from app.db.models.project import Project
+from app.db.models.project_member import ProjectMember
 from app.db.models.project_task import ProjectTask
 from app.db.models.role import Role
 from app.db.models.user import User
@@ -89,6 +91,60 @@ def test_admin_crea_tarea_y_colaborador_asignado_la_ve(
     listed = http_client.get(f"{API}/project-tasks/", headers=_auth(own_token))
     assert listed.status_code == 200, listed.text
     assert any(t["id"] == body["id"] for t in listed.json())
+
+
+def test_al_delegar_se_verifica_la_membresia_justo_al_guardar(
+    db, http_client, admin_token, seed_data
+):
+    org_id = seed_data["org"].id
+    project = _project(db, org_id, suffix="equipo")
+    other = _project(db, org_id, suffix="otro-equipo")
+    owner = _collaborator(db, org_id, "vigente")
+    peer = _collaborator(db, org_id, "otro")
+    expected = ProjectMember(project_id=project.id, user_id=owner.id)
+    elsewhere = ProjectMember(project_id=other.id, user_id=owner.id)
+    different = ProjectMember(project_id=project.id, user_id=peer.id)
+    db.add_all([expected, elsewhere, different])
+    db.commit()
+
+    def submit(member_id):
+        return http_client.post(
+            f"{API}/project-tasks/",
+            headers=_auth(admin_token),
+            json={
+                "project_id": project.id,
+                "assigned_user_id": owner.id,
+                "expected_member_id": member_id,
+                "title": "Entrega delegada",
+            },
+        )
+
+    # Una relación ya retirada, de otro usuario o de otro proyecto no sirve.
+    for invalid in (max(expected.id, elsewhere.id, different.id) + 1, elsewhere.id, different.id):
+        assert submit(invalid).status_code == 404
+    owner.is_active = False
+    db.commit()
+    assert submit(expected.id).status_code == 404
+    owner.is_active = True
+    owner.status = UserStatus.INACTIVE
+    db.commit()
+    assert submit(expected.id).status_code == 404
+    owner.status = UserStatus.ACTIVE
+    owner.role_code = RoleCode.CLIENT
+    db.commit()
+    assert submit(expected.id).status_code == 404
+    assert db.query(ProjectTask).filter_by(project_id=project.id).count() == 0
+
+    owner.role_code = RoleCode.COLLABORATOR
+    db.commit()
+    created = submit(expected.id)
+    assert created.status_code == 201
+    assert created.json()["assigned_user_id"] == owner.id
+    assert db.query(ProjectTask).filter_by(project_id=project.id).count() == 1
+    assert db.query(AuditLog).filter_by(
+        organization_id=org_id, action="project_task.created",
+        entity_type="project_task", entity_id=str(created.json()["id"]),
+    ).count() == 1
 
 
 def test_colaborador_no_ve_tareas_de_otro_colaborador(

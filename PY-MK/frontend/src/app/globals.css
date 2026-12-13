@@ -4409,6 +4409,8 @@ video.proyecto__vista { aspect-ratio: 16 / 9; }
 
 .tareas-grupo > header {
   display: flex;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
   align-items: baseline;
   justify-content: space-between;
   gap: 12px;
