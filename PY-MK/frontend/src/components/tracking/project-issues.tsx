@@ -1,0 +1,114 @@
+"use client";
+
+import { useId, useState } from "react";
+import { ChevronDown, Github } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+
+import { getMe } from "@/lib/api";
+import { getMyGitHubTasks } from "@/lib/api/projects";
+import { groupGitHubTasks, issueRepository } from "@/lib/github-task-families";
+import { QK } from "@/lib/query-keys";
+
+export function ProjectIssues({ projectId }: { projectId: number }) {
+  const [open, setOpen] = useState(false);
+  const panel = useId();
+  return (
+    <section className="panel tracking-section min-w-0">
+      <h3>
+        <button type="button" className="button button-ghost w-full justify-between"
+          aria-expanded={open} aria-controls={panel} onClick={() => setOpen(!open)}>
+          <Github size={17} aria-hidden="true" />
+          Mis issues de GitHub
+          <ChevronDown size={16} aria-hidden="true" className={open ? "rotate-180" : undefined} />
+        </button>
+      </h3>
+      <div id={panel} hidden={!open} className="pt-3">
+        {open && <ProjectIssueList key={projectId} projectId={projectId} />}
+      </div>
+    </section>
+  );
+}
+
+export function ProjectIssueList({ projectId }: { projectId: number }) {
+  const me = useQuery({ queryKey: QK.me(), queryFn: getMe });
+  const allowed = me.isSuccess && Boolean(me.data.id)
+    && ["collaborator", "admin", "super_admin"].includes(me.data.role);
+  // Compartir la consulta de Mis tareas y filtrar antes de ordenar los parentescos.
+  const github = useQuery({
+    queryKey: QK.myGitHubTasks(me.data?.id),
+    queryFn: getMyGitHubTasks,
+    enabled: allowed,
+    staleTime: 60_000,
+    retry: false,
+  });
+
+  if (me.isError || (allowed && github.isError)) {
+    const query = me.isError ? me : github;
+    return (
+      <div role="alert" className="form-error">
+        No se pudieron actualizar los issues.{" "}
+        <button type="button" className="button button-ghost" disabled={query.isFetching}
+          onClick={() => void query.refetch()}>Reintentar</button>
+      </div>
+    );
+  }
+  if (me.isSuccess && !allowed) return null;
+  if (!allowed || !github.isSuccess) return <p role="status">Consultando tus issues…</p>;
+
+  const partial = github.data.unavailable_repositories > 0;
+  const groups = groupGitHubTasks(github.data.issues.filter((issue) => issue.project_id === projectId));
+  return (
+    <div className="tareas-github min-w-0">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="muted-small">Solo se muestran tus asignaciones en este proyecto.</p>
+        <button type="button" className="button button-ghost" disabled={github.isFetching}
+          onClick={() => void github.refetch()}>{github.isFetching ? "Actualizando…" : "Actualizar issues"}</button>
+      </div>
+      {partial && (
+        <p role="status" className="muted-small">
+          Lectura parcial. No se pudieron consultar todos tus repositorios. Los resultados pueden estar incompletos.
+        </p>
+      )}
+      {!groups.length && !github.isFetching && (
+        <p className="muted-small">{partial ? "Sin coincidencias en los datos disponibles."
+          : "No hay issues asignados a ti en este proyecto."}</p>
+      )}
+      {groups.map(({ milestone, items, done }) => (
+        <section key={milestone == null ? "none" : `milestone:${milestone}`} className="tareas-grupo min-w-0">
+          <header className="flex-wrap">
+            <h4 className="eyebrow" style={{ overflowWrap: "anywhere" }}>
+              {milestone == null ? "Sin hito asignado" : `Hito «${milestone}»`}
+            </h4>
+            <span className="muted-small">{partial ? "Parcial" : `${done} de ${items.length} ${items.length === 1 ? "cerrado" : "cerrados"}`}</span>
+          </header>
+          <ul className="tareas-lista">
+            {items.map((issue) => (
+              <li key={`${issue.repository_id}:${issue.number}`}
+                className={issue.parent_number ? "tarea tarea-sub" : "tarea"}>
+                <a className="tarea-titulo" href={issue.url} target="_blank" rel="noopener noreferrer">
+                  <span className="muted-small">{issueRepository(issue)}#{issue.number}</span> {issue.title}
+                </a>
+                <span className={issue.status === "done" ? "badge badge-approved justify-self-start" : "badge badge-pending justify-self-start"}>
+                  {issue.status === "done" ? "Cerrado" : "Abierto"}
+                </span>
+                {issue.parent_number != null && (
+                  <p className="tarea-meta">
+                    Parte de #{issue.parent_number}{issue.parent_title && ` · ${issue.parent_title}`}
+                  </p>
+                )}
+                {issue.subtasks_total > 0 && (
+                  <p className="tarea-meta">
+                    {issue.subtasks_total === 1
+                      ? (issue.subtasks_done ? "Subtarea cerrada" : "Subtarea pendiente")
+                      : `${issue.subtasks_done} de ${issue.subtasks_total} subtareas`}
+                  </p>
+                )}
+                <p className="tarea-meta">{issue.branch ? `Rama: ${issue.branch}` : "Sin rama declarada"}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </div>
+  );
+}
