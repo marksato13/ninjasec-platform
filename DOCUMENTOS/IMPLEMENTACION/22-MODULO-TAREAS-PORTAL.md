@@ -178,6 +178,54 @@ cliente | 320/390/1440 | vacío OK | Lo próximo sin ID | desborde Ahora/documen
 
 ⏭️ No se hicieron cambios de estado en el servidor. Se probaron el árbol accesible de Chromium y las respuestas simuladas para aislar el componente. No se ejecutó NVDA.
 
+### 22-P-04 y 22-P-02 · Identificar las próximas tareas · 2026-12-13
+
+- [x] «Lo próximo» y «Lo que sigue» muestran el número real de tarea incluso si los títulos coinciden. El resumen usa la primera del detalle.
+- [x] La API selecciona hasta tres pendientes de la fase actual o sin fase por ID ascendente. Deriva `next_tasks` y `next_up` de esa única selección y conserva las consultas y permisos de Seguimiento.
+- [x] Una respuesta anterior muestra los títulos disponibles. Una lista estructurada vacía prevalece aunque queden títulos antiguos. Al iniciar una tarea, su número pasa a «Ahora» y entra la siguiente pendiente.
+
+❌ Antes del ajuste, la nueva regresión de la API reprodujo el problema en SQLite desechable con Python 3.12 y las dependencias del proyecto. El Python global tenía otra versión de FastAPI y no pudo cargar la suite.
+
+```text
+E   AssertionError: Status code 204 must not have a response body
+PYTEST_EXIT=4
+E   KeyError: 'next_tasks'
+FAILED tests/test_seguimiento.py::test_proximas_distinguen_titulos_repetidos_y_conservan_la_lista_anterior
+================ 1 failed, 30 deselected, 2 warnings in 6.86s =================
+PYTEST_EXIT=1
+```
+
+✅ Después del ajuste pasaron `pytest -q tests/test_seguimiento.py`, `node --test "tests/*.mjs"`, ESLint sobre los archivos de frontend modificados y `tsc --noEmit`. Se usó una copia aislada con las dependencias locales de frontend.
+
+```text
+======================= 31 passed, 4 warnings in 44.33s =======================
+PYTEST_EXIT=0
+✔ Ahora distingue las tareas en curso con el mismo título y responsable (170.4446ms)
+✔ Lo próximo respeta el orden de títulos repetidos y el resumen muestra solo el primero (231.3461ms)
+✔ una lista de próximas tareas vacía descarta los títulos anteriores en ambas vistas (121.5646ms)
+ℹ tests 39
+ℹ pass 39
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+SUITE_EXIT=0
+ESLINT_EXIT=0
+TSC_EXIT=0
+```
+
+✅ Chromium con los componentes reales, datos sintéticos, un enlace HTML para simular Next y 84 combinaciones de rol, longitud, respuesta y ancho.
+
+```text
+Chromium 159.0.8154.6
+Resumen: - term: Lo que sigue - definition: "Tarea #721 · Entrega del buzón"
+cliente | 17 caracteres | 320/390/1440 | anterior sin ID → #721,#43 → #43,#721 → #721 → vacío → anterior sin ID | resumen + detalle OK | desborde px [0, 0, 0] | lecturas 7 | red 0
+cliente | 160 caracteres | 320/390/1440 | anterior sin ID → #721,#43 → #43,#721 → #721 → vacío → anterior sin ID | resumen + detalle OK | desborde px [0, 0, 0] | lecturas 7 | red 0
+equipo | 17 caracteres | 320/390/1440 | anterior sin ID → #721,#43 → #43,#721 → #721 → vacío → anterior sin ID | detalle OK | desborde px [0, 0, 0] | lecturas 7 | red 0
+equipo | 160 caracteres | 320/390/1440 | anterior sin ID → #721,#43 → #43,#721 → #721 → vacío → anterior sin ID | detalle OK | desborde px [0, 0, 0] | lecturas 7 | red 0
+```
+
+⏭️ No se ejecutó el flujo local contra una cuenta real ni se desplegó. Las pruebas locales aíslan la API y la interfaz. El control del conjunto completo corresponde al CI del PR.
+
 ## 22-P-08 · Issues propios de GitHub en «Mis tareas»
 
 La lista de GitHub es independiente de las tareas internas y de los porcentajes

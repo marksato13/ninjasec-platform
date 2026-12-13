@@ -23,6 +23,7 @@ import {
 import { getStoredUser, isAdminRole } from "@/lib/auth";
 import { QK } from "@/lib/query-keys";
 import { ApiError } from "@/lib/session-expired";
+import { upcomingTasks } from "@/lib/upcoming-tasks";
 import { phaseSettingsSchema } from "@/lib/validation";
 
 const POLL_MS = 15_000;
@@ -681,6 +682,7 @@ export function SeguimientoVista({
   }
 
   const view = query.data;
+  const upcoming = upcomingTasks(view);
   const canManage = modo === "equipo" && view.can_manage;
   const showActions = canManage && !preview;
   const hasDevices = view.devices.length > 0;
@@ -758,12 +760,20 @@ export function SeguimientoVista({
           </section>
           <section className="tracking-section">
             <h3>Lo próximo</h3>
-            {view.next_up.length === 0 ? (
+            {upcoming.length === 0 ? (
               <p className="muted-small">No hay próximas tareas programadas.</p>
             ) : (
               <ol className="tracking-list" role="list">
-                {view.next_up.map((task, index) => (
-                  <li key={`${index}-${task}`}><Circle size={14} aria-hidden="true" /> {task}</li>
+                {upcoming.map((task, index) => (
+                  <li key={task.task_id ?? `legacy-${index}`}>
+                    <Circle size={14} aria-hidden="true" />
+                    <div>
+                      {task.task_id !== null && (
+                        <small className="block tabular-nums text-[var(--muted)]">Tarea #{task.task_id}</small>
+                      )}
+                      <strong>{task.title}</strong>
+                    </div>
+                  </li>
                 ))}
               </ol>
             )}
