@@ -43,3 +43,25 @@ export function orderIssueFamilies(tasks: GitHubTask[]): GitHubTask[] {
   byNumber.forEach(visit);
   return result;
 }
+
+/** La ausencia de fase es un valor propio. Un título de GitHub puede coincidir con la etiqueta de la interfaz. */
+export function groupGitHubTasks(tasks: GitHubTask[], statusFilter = "") {
+  const groups = new Map<string | null, GitHubTask[]>();
+  for (const issue of tasks) {
+    if (statusFilter && issue.status !== statusFilter) continue;
+    const milestone = issue.milestone ?? null;
+    const group = groups.get(milestone);
+    if (group) group.push(issue);
+    else groups.set(milestone, [issue]);
+  }
+
+  return Array.from(groups, ([milestone, tasks]) => {
+    const items = orderIssueFamilies(tasks);
+    return { milestone, items, done: items.filter((item) => item.status === "done").length };
+  }).sort(({ milestone: a }, { milestone: b }) => {
+    if (a === b) return 0;
+    if (a === null) return 1;
+    if (b === null) return -1;
+    return a.localeCompare(b, "es");
+  });
+}

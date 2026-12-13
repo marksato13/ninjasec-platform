@@ -5,11 +5,11 @@ import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { getMe, getProjectTasks, updateMyTaskStatus } from "@/lib/api";
-import { getMyGitHubTasks, type GitHubTask } from "@/lib/api/projects";
+import { getMyGitHubTasks } from "@/lib/api/projects";
 import { CreateTaskDialog } from "./create-task-dialog";
 import { notifyError } from "@/lib/alerts";
 import { QK } from "@/lib/query-keys";
-import { orderIssueFamilies } from "@/lib/github-task-families";
+import { groupGitHubTasks } from "@/lib/github-task-families";
 
 const SIN_HITO = "Sin hito asignado";
 
@@ -47,25 +47,11 @@ export default function MisTareasPage() {
     staleTime: 60_000,
     retry: false,
   });
-  // Agrupadas por hito, que es la fase del proyecto. Antes el hito iba suelto
-  // en una linea de metadatos: para saber de que fase era una tarea habia que
-  // leerla entera.
-  const grupos = useMemo(() => {
-    const lista = (github.data?.issues ?? [])
-      .filter((issue) => !statusFilter || issue.status === statusFilter);
-    const mapa = new Map<string, GitHubTask[]>();
-    for (const issue of lista) {
-      const clave = issue.milestone ?? SIN_HITO;
-      const actual = mapa.get(clave);
-      if (actual) actual.push(issue);
-      else mapa.set(clave, [issue]);
-    }
-    for (const [hito, items] of mapa) mapa.set(hito, orderIssueFamilies(items));
-    // «Sin hito» al final: lo que no esta en ninguna fase estorba arriba.
-    return [...mapa.entries()].sort(([a], [b]) =>
-      a === SIN_HITO ? 1 : b === SIN_HITO ? -1 : a.localeCompare(b, "es"));
-  }, [github.data, statusFilter]);
-  const totalIssues = grupos.reduce((n, [, items]) => n + items.length, 0);
+  const groups = useMemo(
+    () => groupGitHubTasks(github.data?.issues ?? [], statusFilter),
+    [github.data, statusFilter],
+  );
+  const totalIssues = groups.reduce((count, group) => count + group.items.length, 0);
 
   const tasks = admin && showTeam ? assignments : assignments.filter((task) => task.assigned_user_id === me.data?.id);
   const filtered = tasks.filter((t) =>
@@ -201,13 +187,13 @@ export default function MisTareasPage() {
         </div>
         {!github.isError && totalIssues > 0 && (
           <div className="tareas-github">
-            {grupos.map(([hito, items]) => {
-              const hechas = items.filter((x) => x.status === "done").length;
+            {groups.map(({ milestone, items, done }) => {
+              const title = milestone === SIN_HITO ? `Hito «${milestone}»` : milestone ?? SIN_HITO;
               return (
-                <section className="tareas-grupo" key={hito}>
+                <section className="tareas-grupo" key={milestone === null ? "unassigned" : `milestone:${milestone}`}>
                   <header>
-                    <p className="eyebrow" style={{ margin: 0 }}>{hito}</p>
-                    <span className="muted-small">{hechas} de {items.length}</span>
+                    <p className="eyebrow" style={{ margin: 0 }}>{title}</p>
+                    <span className="muted-small">{done} de {items.length}</span>
                   </header>
                   <ul className="tareas-lista">
                     {items.map((issue) => (

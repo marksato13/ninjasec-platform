@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { orderIssueFamilies } from "../src/lib/github-task-families.ts";
+import { groupGitHubTasks, orderIssueFamilies } from "../src/lib/github-task-families.ts";
 
 const issue = (repository_id, number, parent_number = null) =>
   ({ repository_id, number, parent_number });
@@ -28,4 +28,30 @@ test("si el padre queda fuera del filtro conserva el contexto y no lo toma de ot
 test("un ciclo o registros repetidos no ocultan tareas ni duplican el foco", () => {
   assert.deepEqual(order([issue(1, 9, 8), issue(1, 8, 9), issue(1, 8, 9)]), ["1:8", "1:9"]);
   assert.deepEqual(order([]), []);
+});
+
+test("un hito llamado «Sin hito asignado» queda separado de las tareas sin hito, que van al final", () => {
+  const unassigned = { ...issue(1, 1), milestone: null, status: "pending" };
+  const named = { ...issue(1, 2), milestone: "Sin hito asignado", status: "done" };
+  assert.deepEqual(groupGitHubTasks([unassigned, named]), [
+    { milestone: "Sin hito asignado", items: [named], done: 1 },
+    { milestone: null, items: [unassigned], done: 0 },
+  ]);
+});
+
+test("el filtro de estado elimina los grupos vacíos y cuenta solo las tareas visibles", () => {
+  const pending = { ...issue(1, 3), milestone: null, status: "pending" };
+  const done = { ...issue(1, 4), milestone: null, status: "done" };
+  const named = { ...issue(1, 5), milestone: "Sin hito asignado", status: "done" };
+  assert.deepEqual(groupGitHubTasks([named, done, pending], "pending"), [
+    { milestone: null, items: [pending], done: 0 },
+  ]);
+});
+
+test("una tarea hecha duplicada cuenta una sola vez y conserva la del mismo número en otro repositorio", () => {
+  const done = { ...issue(1, 10), milestone: "Entrega", status: "done" };
+  const pending = { ...issue(2, 10), milestone: "Entrega", status: "pending" };
+  assert.deepEqual(groupGitHubTasks([pending, done, { ...done }]), [
+    { milestone: "Entrega", items: [done, pending], done: 1 },
+  ]);
 });

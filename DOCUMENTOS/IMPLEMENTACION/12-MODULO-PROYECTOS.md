@@ -418,3 +418,58 @@ FAILED tests/test_subtareas_de_github.py::test_un_hijo_de_otro_repositorio_no_se
 {"width":1440,"theme":"dark","pageOverflow":0,"overlap":false,"indent":16}
 {"width":1440,"theme":"dark","filters":true}
 ```
+
+### 12-P-19 · Recuentos por hito en Mis tareas · 2026-12-12
+
+- [x] Distinguir una tarea sin hito de un hito real llamado «Sin hito asignado». La ausencia de hito conserva el valor nulo hasta el renderizado y el grupo va al final. La fase con nombre aparece como Hito «Sin hito asignado».
+- [x] Contar solo las tareas visibles tras filtrar y eliminar duplicados dentro del hito. Se conserva el orden de las familias y se mantienen separadas las tareas del mismo número en distintos repositorios.
+- Evidencia en `PY-MK/frontend/src/lib/github-task-families.ts` (groupGitHubTasks), `src/app/(admin)/dashboard/mis-tareas/page.tsx` y `tests/github-task-families.mjs:33`.
+
+❌ Antes del ajuste, con dos tareas ficticias se esperaba un grupo por cada caso. La vista los mezclaba.
+
+```text
+Grupos antes del ajuste: 1
+```
+
+✅ Pasaron las siete pruebas de `node --test --test-isolation=none tests/github-task-families.mjs`, la suite del frontend, ESLint sobre el cambio, TypeScript sin emisión y `git diff --check`. Node emitió la advertencia MODULE_TYPELESS_PACKAGE_JSON. Extracto de la ejecución.
+
+```text
+ℹ tests 7
+ℹ suites 0
+ℹ pass 7
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 132.6322
+....................
+...
+Suite de Node OK
+ESLint OK
+TypeScript OK
+```
+
+⏭️ No se ejecutó una consulta contra una cuenta real, ni se alteraron datos. Esta corrección solo modifica la presentación y agrupación de las tareas que ya devuelve la API.
+
+❌ La primera copia de prueba no compiló al omitir el adaptador de sesión.
+
+```text
+Module not found: Can't resolve '@/lib/auth'
+```
+
+✅ Pasó la verificación en Edge con Playwright tras simular la fábrica de claves de consulta. La copia temporal usó la página, la agrupación y el CSS del cambio, con un diseño contenedor mínimo y tres rutas simuladas.
+
+```text
+390 px | Todos | 2 issues | Hito «Sin hito asignado» = 1 de 1 / Sin hito asignado = 0 de 1
+390 px | Pendientes | 1 issue | Sin hito asignado = 0 de 1
+390 px | Hechas | 1 issue | Hito «Sin hito asignado» = 1 de 1
+390 px | En curso | 0 issues |
+390 px | Restablecido | 2 issues | Hito «Sin hito asignado» = 1 de 1 / Sin hito asignado = 0 de 1
+390 px | desborde de grupos = 0 px | 3 rutas simuladas | 0 llamadas externas o mutaciones
+1440 px | Todos | 2 issues | Hito «Sin hito asignado» = 1 de 1 / Sin hito asignado = 0 de 1
+1440 px | Pendientes | 1 issue | Sin hito asignado = 0 de 1
+1440 px | Hechas | 1 issue | Hito «Sin hito asignado» = 1 de 1
+1440 px | En curso | 0 issues |
+1440 px | Restablecido | 2 issues | Hito «Sin hito asignado» = 1 de 1 / Sin hito asignado = 0 de 1
+1440 px | desborde de grupos = 0 px | 3 rutas simuladas | 0 llamadas externas o mutaciones
+```
