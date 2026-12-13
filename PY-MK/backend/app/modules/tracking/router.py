@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import json
 from datetime import datetime
+from heapq import nsmallest
 
 import httpx
 from typing import Literal
@@ -101,9 +102,12 @@ class EtapaIn(BaseModel):
     percent: int | None = Field(default=None, ge=0, le=100)
 
 
-class AhoraOut(BaseModel):
+class NextTaskOut(BaseModel):
     task_id: int
     title: str
+
+
+class AhoraOut(NextTaskOut):
     person: str
     phase: str | None
 
@@ -157,6 +161,7 @@ class VistaOut(BaseModel):
     phases: list[FaseOut]
     now: list[AhoraOut]
     next_up: list[str]
+    next_tasks: list[NextTaskOut] = Field(default_factory=list)
     team: list[PersonaOut]
     devices: list[EquipoOut]
     updates: list[AvanceOut]
@@ -275,8 +280,10 @@ def construir_vista(db: Session, p: Project, puede_gestionar: bool) -> VistaOut:
                       person=nombres[t.assigned_user_id].full_name if t.assigned_user_id in nombres else "—",
                       phase=t.phase)
              for t in tareas if t.status == ProjectTaskStatus.IN_PROGRESS]
-    proximas = [t.title for t in tareas
-                if t.status == ProjectTaskStatus.PENDING and (t.phase in (None, p.phase))][:3]
+    # Orden estable aunque dos tareas tengan el mismo título.
+    pending = (t for t in tareas if t.status == ProjectTaskStatus.PENDING and t.phase in (None, p.phase))
+    proximas = [NextTaskOut(task_id=t.id, title=t.title)
+                for t in nsmallest(3, pending, key=lambda task: task.id)]
 
     en_curso = {t.assigned_user_id for t in tareas if t.status == ProjectTaskStatus.IN_PROGRESS}
     equipo = []
@@ -322,7 +329,8 @@ def construir_vista(db: Session, p: Project, puede_gestionar: bool) -> VistaOut:
         end_date=p.end_date.isoformat() if p.end_date else None,
         progress_percent=avance_total,
         tasks_total=len(tareas), tasks_done=len(hechas),
-        phases=lista_fases, now=ahora, next_up=proximas, team=equipo, devices=equipos,
+        phases=lista_fases, now=ahora, next_tasks=proximas,
+        next_up=[task.title for task in proximas], team=equipo, devices=equipos,
         updates=[AvanceOut(id=a.id, kind=a.kind, phase=a.phase, title=a.title, body=a.body,
                            link_url=a.link_url, author=autores.get(a.author_user_id),
                            created_at=a.created_at, visible_to_client=a.visible_to_client)

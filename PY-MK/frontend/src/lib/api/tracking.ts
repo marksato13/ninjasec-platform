@@ -46,6 +46,7 @@ export type VistaSeguimiento = {
   status: string; phase: FaseClave; paused: boolean; start_date: string | null; end_date: string | null;
   progress_percent: number; tasks_total: number; tasks_done: number;
   phases: FaseSeguimiento[]; now: Ahora[]; next_up: string[];
+  next_tasks?: Pick<Ahora, "task_id" | "title">[];
   team: Persona[]; devices: EquipoProyecto[]; updates: Avance[];
   last_activity_at: string | null; can_manage: boolean; candidate_devices: Candidato[] | null;
 };

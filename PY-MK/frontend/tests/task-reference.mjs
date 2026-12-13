@@ -84,24 +84,73 @@ test("la lista del portal muestra la referencia junto a cada título repetido", 
   checkReferences(client, ProjectTasks, { projectId: 9 });
 });
 
-test("Ahora distingue las tareas en curso con el mismo título y responsable", () => {
+const trackingModules = {
+  "@/lib/query-keys": { QK },
+  "@/lib/upcoming-tasks": load("../src/lib/upcoming-tasks.ts", {}),
+};
+const { SeguimientoVista } = load("../src/components/tracking/seguimiento-vista.tsx", {
+  ...trackingModules,
+  "./project-alliances": { ProjectAlliances: () => null },
+  "./project-inbox": { ProjectInbox: () => null },
+  "@/components/ui/modal": {}, "@/lib/alerts": {}, "@/lib/api/project-plan": {},
+  "@/lib/api/tracking": {}, "@/lib/auth": {}, "@/lib/session-expired": {}, "@/lib/validation": {},
+});
+const { ProyectoResumen } = load("../src/components/portal/proyecto-resumen.tsx", {
+  ...trackingModules,
+  "@/lib/api": {}, "@/lib/labels": load("../src/lib/labels.ts", {}),
+  "./etiquetas": {}, "./portal.module.css": {},
+});
+
+function trackingClient(data) {
   const client = new QueryClient();
-  const person = "Ana Pérez";
   client.setQueryData(QK.tracking(9), {
-    id: 9, progress_percent: 0, tasks_done: 0, tasks_total: tasks.length,
-    phases: [], next_up: [], team: [], devices: [], updates: [],
+    id: 9, name: "Proyecto de prueba", status: "in_progress", progress_percent: 0,
+    tasks_done: 0, tasks_total: tasks.length, phases: [], now: [], next_up: [],
+    team: [], devices: [], updates: [], ...data,
+  });
+  return client;
+}
+
+function trackingSection(client, heading) {
+  const html = render(client, SeguimientoVista, { proyectoId: 9, modo: "cliente" });
+  const section = html.split(`<h3>${heading}</h3>`)[1]?.split("</section>")[0];
+  assert.ok(section, `Falta la sección ${heading}`);
+  return section;
+}
+
+function rows(section) {
+  return [...section.matchAll(/<li\b[^>]*>(.*?)<\/li>/gs)].map(([, row]) => textContent(row));
+}
+
+test("Ahora distingue las tareas en curso con el mismo título y responsable", () => {
+  const person = "Ana Pérez";
+  const client = trackingClient({
     now: tasks.map(({ id, title }) => ({ task_id: id, title, person, phase: null })),
   });
-  const { SeguimientoVista } = load("../src/components/tracking/seguimiento-vista.tsx", {
-    "@/lib/query-keys": { QK },
-    "./project-alliances": { ProjectAlliances: () => null },
-    "./project-inbox": { ProjectInbox: () => null },
-    "@/components/ui/modal": {}, "@/lib/alerts": {}, "@/lib/api/project-plan": {},
-    "@/lib/api/tracking": {}, "@/lib/auth": {}, "@/lib/session-expired": {}, "@/lib/validation": {},
-  });
-  const html = render(client, SeguimientoVista, { proyectoId: 9, modo: "cliente" });
-  const now = html.match(/<h3>Ahora<\/h3>(.*?)<\/section>/s)?.[1];
-  assert.ok(now, "Falta la sección Ahora");
-  const rows = [...now.matchAll(/<li\b[^>]*>(.*?)<\/li>/gs)].map(([, row]) => textContent(row));
-  assert.deepEqual(rows, tasks.map(({ id }) => `Tarea #${id} ${title} ${person}`));
+  assert.deepEqual(rows(trackingSection(client, "Ahora")), tasks.map(({ id }) => `Tarea #${id} ${title} ${person}`));
+});
+
+function checkUpcoming(data, expected, first = expected[0]) {
+  const client = trackingClient(data);
+  const detail = trackingSection(client, "Lo próximo");
+  assert.deepEqual(rows(detail), expected);
+  if (!expected.length) assert.equal(textContent(detail), "No hay próximas tareas programadas.");
+  const summary = render(client, ProyectoResumen, { proyecto: { id: 9 } });
+  const next = [...summary.matchAll(/<dt>Lo que sigue<\/dt><dd\b[^>]*>(.*?)<\/dd>/gs)];
+  assert.deepEqual(next.map(([, value]) => textContent(value)), first ? [first] : []);
+}
+
+test("Lo próximo respeta el orden de títulos repetidos y el resumen muestra solo el primero", () => {
+  checkUpcoming({
+    next_tasks: [{ task_id: 124, title }, { task_id: 123, title }],
+    next_up: ["Tarea anterior"],
+  }, ["Tarea #124 " + title, "Tarea #123 " + title], "Tarea #124 · " + title);
+});
+
+test("una lista de próximas tareas vacía descarta los títulos anteriores en ambas vistas", () => {
+  checkUpcoming({ next_tasks: [], next_up: ["Tarea anterior"] }, []);
+});
+
+test("sin next_tasks ambas vistas conservan los títulos antiguos sin inventar números", () => {
+  checkUpcoming({ next_up: [title, "Revisar el informe"] }, [title, "Revisar el informe"]);
 });

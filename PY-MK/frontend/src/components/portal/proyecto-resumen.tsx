@@ -6,6 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { getSeguimiento, type ProjectItem, type VistaSeguimiento } from "@/lib/api";
 import { getProjectStatusLabel } from "@/lib/labels";
 import { QK } from "@/lib/query-keys";
+import { upcomingTasks } from "@/lib/upcoming-tasks";
 
 import { fecha, hace } from "./etiquetas";
 import s from "./portal.module.css";
@@ -45,10 +46,11 @@ export function ProyectoResumen({ proyecto }: { proyecto: ProjectItem }) {
   const actual = v.phases.find((f) => f.state === "current");
   const avanceFase = actual && actual.tasks_total > 0 ? Math.round((actual.tasks_done / actual.tasks_total) * 100) : 0;
   const ultimo = v.updates[0];
-  const siguiente = v.next_up[0];
+  const siguiente = upcomingTasks(v)[0];
+  const referencia = siguiente?.task_id != null ? `Tarea #${siguiente.task_id}` : "";
 
   return (
-    <Link className={s.proyecto} href={href} aria-label={`${v.name}: ver seguimiento`}>
+    <Link className={s.proyecto} href={href} aria-label={`${v.name}: ver seguimiento${referencia ? `, ${referencia}` : ""}`}>
       <div className={s.proyectoCabeza}>
         <div style={{ display: "grid", gap: 2, minWidth: 0 }}>
           <strong>{v.name}</strong>
@@ -86,7 +88,10 @@ export function ProyectoResumen({ proyecto }: { proyecto: ProjectItem }) {
         {siguiente ? (
           <div>
             <dt>Lo que sigue</dt>
-            <dd>{siguiente}</dd>
+            <dd style={{ overflowWrap: "anywhere" }}>
+              {referencia && <span className="tabular-nums">{referencia} · </span>}
+              {siguiente.title}
+            </dd>
           </div>
         ) : null}
         {v.end_date ? (
