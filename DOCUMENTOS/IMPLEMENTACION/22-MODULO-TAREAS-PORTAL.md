@@ -251,6 +251,53 @@ Verificación backend en el worktree: `25 passed, 1 warning in 6.00s`
 (`tests/test_sincronizar_github.py` y `tests/test_project_tasks.py`). La advertencia
 corresponde al nombre de una constante HTTP deprecada en la sincronización de hitos.
 
+### 22-P-08 y 12-P-19 · Hitos separados por proyecto · 2026-12-13
+
+- [x] Agrupar los issues personales por identificador de proyecto y luego por hito. Dos proyectos homónimos muestran sus propios recuentos. Los repositorios de un mismo proyecto se agrupan y mantienen el orden de sus subtareas.
+- [x] Ofrecer un selector de proyecto cuando haya más de uno. Combinarlo con estado, repositorio y vínculos sin cambiar las tareas internas. Si desaparece una opción, descartar su filtro.
+- [x] Frontend Design. El nombre y número de proyecto encabezan cada recuento. Se conserva la referencia junto a la rama para listas largas y se usa el mismo singular de subtareas que en el Centro de mando.
+
+❌ Antes del cambio, dos proyectos con el mismo hito y un issue cada uno se mezclaban. Una primera versión quitaba la referencia de proyecto junto a la rama. La prueba de regresión permitió restituirla.
+
+```text
+Antes | hitos 1 [ [ 'Entrega', 1, 2, [ 9, 13 ] ] ]
+expected: /Piloto · Sin rama declarada/
+SUITE_EXIT=1
+```
+
+✅ Pruebas locales del frontend, ESLint de los archivos afectados y TypeScript.
+
+```text
+✔ los proyectos homónimos no mezclan recuentos aunque coincidan el hito y el número de issue (0.7861ms)
+✔ un hito reúne repositorios del mismo proyecto y mantiene al padre antes de su subtarea una sola vez (0.4934ms)
+✔ ordena los proyectos por nombre e identificador y deja los issues sin hito al final de cada proyecto (0.4944ms)
+✔ los filtros de proyecto, repositorio, estado y vínculos mantienen el contexto del padre oculto (0.4205ms)
+ℹ tests 77
+ℹ suites 0
+ℹ pass 77
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4727.3598
+SUITE_EXIT=0
+ESLINT_EXIT=0
+TSC_EXIT=0
+```
+
+✅ Chrome local a 320, 390 y 1050 px en claro y oscuro con datos de ejemplo. Se comprobó la navegación con teclado y la actualización del listado.
+
+```text
+320 dark | proyecto ['#9', '#13', '#13'] | por hito: ['1 de 3', '0 de 1', '0 de 1'] | desborde 0
+390 light | proyecto ['#9', '#13', '#13'] | por hito: ['1 de 3', '0 de 1', '0 de 1'] | desborde 0
+1050 dark | Tab OK | 9 + repo 1 + sin rama + pendiente: hija #3 conserva #44 | 13 + sin ambos: #45 | petición simulada 1
+Actualización | #13 desaparece y regresa | proyecto y repo sin selección | estado y vínculos conservados | desborde 0
+Peticiones externas 0
+CHROME_EXIT=0
+```
+
+⏭️ La vista con una cuenta vinculada real queda pendiente de inicio de sesión. No se cambiaron permisos, asignaciones ni datos de GitHub.
+
 ### 22-P-08 · Distinguir y filtrar issues por repositorio · 2026-12-13
 
 - [x] Si varios repositorios comparten el mismo proyecto, número y título, cada enlace indica dueño, repositorio y número. Si la URL no corresponde al issue, se usa el identificador local del repositorio.
