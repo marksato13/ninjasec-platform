@@ -298,6 +298,53 @@ PYTEST_EXIT=0
 
 ## 12-P-15 · Alianzas por proyecto
 
+### 12-P-15 · Confirmar el destino de cada registro · 2026-12-13
+
+- [x] Los formularios conservan la elección por identificador. Si desaparece un destino, el formulario exige que se vuelva a elegir. Las entregas y liquidaciones conservan sus borradores cuando la lista queda vacía. Guardar una reinicia únicamente su formulario.
+
+**Falló antes del ajuste** en la base `e28491a`. Reproducción con datos ficticios.
+
+```text
+390 px | #9 Mallas retirada → selecciones ['8', '8'] | envíos simulados [('deliveries', 8), ('settlements', 8)] | red 0
+1440 px | vacía → formularios visibles [False, False] | al volver título='' importe='' selecciones=['', '']
+```
+
+**Pasó después del ajuste** en la copia aislada del frontend con las dependencias locales.
+Se ejecutó `node --test "tests/*.mjs"`, ESLint sobre los dos archivos con
+`--max-warnings 0` y `tsc --noEmit`. La prueba de navegador usa React Query
+y datos simulados.
+
+```text
+✔ un cambio rechazado conserva las consultas y permite reintentar (103.0518ms)
+ℹ tests 75
+ℹ suites 0
+ℹ pass 75
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3242.5274
+SUITE_EXIT=0
+ESLINT_EXIT=0
+TSC_EXIT=0
+Chrome 158.0.8127.108
+390 px | #9 retirada → selecciones ['', ''], desborde [0, 0]
+390 px | reordenar conserva #9 | retirada y retorno sin asignar, 0 envíos | #8 explícita, fallo conserva borrador, reintento y liquidación USD 12550 céntimos, reinicios independientes
+390 px | vacía, formularios visibles [True, True], botones bloqueados
+390 px | al volver título='Informe de avance' importe='125,50' selecciones=['', ''] | red 0 | errores 0
+390 px | destinos distintos [8,9] y [9,8] → solo se borra #9 y se mantienen los otros campos
+1440 px | #9 retirada → selecciones ['', ''], desborde [0, 0]
+1440 px | reordenar conserva #9 | retirada y retorno sin asignar, 0 envíos | #8 explícita, fallo conserva borrador, reintento y liquidación USD 12550 céntimos, reinicios independientes
+1440 px | vacía, formularios visibles [True, True], botones bloqueados
+1440 px | al volver título='Informe de avance' importe='125,50' selecciones=['', ''] | red 0 | errores 0
+1440 px | destinos distintos [8,9] y [9,8] → solo se borra #9 y se mantienen los otros campos
+1440 px | Asignar persona: retiro individual y doble sin envío ni reactivación, elección explícita {'partner_id': 2, 'user_id': 4} | red 0, errores 0
+CHROME_EXIT=0
+```
+
+**No se ejecutó** contra datos reales. La prueba local aísla el componente.
+La integración completa se comprueba por separado en el CI del PR.
+
 ### 12-P-15 · Comprobación del importe de liquidación · 2026-12-12
 
 - [x] Validar en pantalla el mismo intervalo que acepta el servidor, de 1 a 1 000 000 000 céntimos. Aceptar coma o punto decimal, sin separadores de miles. Mantener el concepto, el aliado y la moneda cuando hay un error y devolver el foco al importe.
