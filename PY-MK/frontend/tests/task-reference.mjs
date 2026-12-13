@@ -8,7 +8,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
 
 const require = createRequire(import.meta.url);
-const { MutationCache, QueryClient, QueryClientProvider } = require("@tanstack/react-query");
+const { MutationCache, QueryClient, QueryClientProvider, QueryObserver } = require("@tanstack/react-query");
 const title = "Entrega del buzón";
 const tasks = [123, 124].map((id) => ({ id, title, project_id: 9, assigned_user_id: 22, status: "pending" }));
 
@@ -44,12 +44,22 @@ function checkReferences(client, component, props) {
 
 // Las consultas de esta vista se satisfacen desde la caché de cada caso.
 const unexpectedQuery = () => assert.fail("La prueba de renderizado no debe hacer consultas");
-const { default: GitHubTasksPage } = load("../src/app/(admin)/dashboard/mis-tareas/page.tsx", {
+const tasksPage = "../src/app/(admin)/dashboard/mis-tareas/page.tsx";
+const tasksFixtures = {
   "@/lib/query-keys": { QK }, "@/lib/alerts": {}, "./create-task-dialog": {},
   "@/lib/api": { getMe: unexpectedQuery, getProjectTasks: unexpectedQuery },
   "@/lib/api/projects": { getMyGitHubTasks: unexpectedQuery },
+  "@/lib/task-assignees": require("../src/lib/task-assignees.ts"),
   "@/lib/github-task-families": require("../src/lib/github-task-families.ts"),
-});
+};
+const { default: GitHubTasksPage } = load(tasksPage, tasksFixtures);
+
+function githubIssue(number, milestone, status = "pending") {
+  return {
+    repository_id: 9, number, title, project_id: 9, project_name: "Piloto",
+    status, milestone, branch: null, url: `https://github.com/acme/web/issues/${number}`,
+  };
+}
 
 test("Mis tareas identifica el repositorio en cada enlace aunque los issues coincidan", () => {
   const client = new QueryClient();
@@ -80,10 +90,7 @@ test("GitHub distingue resultados parciales de un fallo al actualizar y oculta e
   const client = new QueryClient();
   const me = { id: 22, role: "collaborator" };
   const key = QK.myGitHubTasks(me.id);
-  const item = {
-    repository_id: 9, number: 44, title, project_id: 9, project_name: "Piloto",
-    status: "pending", milestone: "Entrega", branch: null, url: "https://github.com/acme/web/issues/44",
-  };
+  const item = githubIssue(44, "Entrega");
   client.setQueryData(QK.me(), me);
   client.setQueryData(QK.myTasks(), []);
   const panel = () => render(client, GitHubTasksPage).split("<h3>Mis issues asignados</h3>")[1];
@@ -115,6 +122,52 @@ test("GitHub distingue resultados parciales de un fallo al actualizar y oculta e
   assert.doesNotMatch(restored, /Parcial|No se pudieron/);
 });
 
+test("Mis tareas marca como parcial cada recuento por hito hasta recuperar todos los repositorios", () => {
+  const client = new QueryClient();
+  const me = { id: 22, role: "collaborator" };
+  client.setQueryData(QK.me(), me);
+  client.setQueryData(QK.myTasks(), []);
+  const issues = [githubIssue(44, "Entrega", "done"), githubIssue(45, "Entrega"), githubIssue(46, null)];
+  for (const unavailable of [1, 0]) {
+    client.setQueryData(QK.myGitHubTasks(me.id), { issues, unavailable_repositories: unavailable });
+    const panel = render(client, GitHubTasksPage).split("<h3>Mis issues asignados</h3>")[1];
+    const headers = [...panel.matchAll(/<header\b[^>]*>(.*?)<\/header>/gs)].map(([, html]) => textContent(html));
+    assert.equal(headers.length, 2);
+    assert.match(headers[0], /Entrega.*1 de 2/);
+    assert.match(headers[1], /Sin hito asignado.*0 de 1/);
+    for (const header of headers) {
+      if (unavailable) assert.match(header, /Parcial/);
+      else assert.doesNotMatch(header, /Parcial/);
+    }
+  }
+});
+
+test("En curso filtra las tareas internas sin mostrar un falso cero de issues", () => {
+  const client = new QueryClient();
+  const me = { id: 22, role: "collaborator" };
+  client.setQueryData(QK.me(), me);
+  client.setQueryData(QK.myTasks(), [{ ...tasks[0], status: "in_progress" }, tasks[1]]);
+  // El render estático selecciona el estado mediante el control real de la página.
+  const { default: FilteredTasks } = load(tasksPage, tasksFixtures, (type, props, ...children) => {
+    if (type === "select" && props["aria-label"] === "Filtrar por estado" && props.value === "") {
+      props.onChange({ target: { value: "in_progress" } });
+    }
+    return React.createElement(type, props, ...children);
+  });
+  for (const unavailable of [0, 1]) {
+    client.setQueryData(QK.myGitHubTasks(me.id), {
+      issues: [githubIssue(44, "Entrega")], unavailable_repositories: unavailable,
+    });
+    const html = render(client, FilteredTasks);
+    assert.match(html, /Tarea #123/);
+    assert.doesNotMatch(html, /Tarea #124/);
+    const panel = html.split("<h3>Mis issues asignados</h3>")[1];
+    assert.match(textContent(panel), /En curso.*tareas internas/i);
+    assert.doesNotMatch(panel, /0 issues|No hay issues asignados|Sin coincidencias/);
+    assert.match(panel, /<button\b[^>]*>Ver todos los estados<\/button>/);
+  }
+});
+
 test("Mis tareas distingue dos títulos iguales y solo cambia el estado de la tarea elegida", async () => {
   const settled = Promise.withResolvers();
   const client = new QueryClient({
@@ -132,6 +185,7 @@ test("Mis tareas distingue dos títulos iguales y solo cambia el estado de la ta
     "@/lib/api": { getMe: async () => me, updateMyTaskStatus: async (id, status) => changes.push([id, status]) },
     "@/lib/github-task-families": require("../src/lib/github-task-families.ts"),
     "@/lib/api/projects": { getMyGitHubTasks: async () => github },
+    "@/lib/task-assignees": require("../src/lib/task-assignees.ts"),
     "@/lib/alerts": {},
     "./create-task-dialog": {},
   }, (type, props, ...children) => {
@@ -235,11 +289,12 @@ test("una recarga fallida no presenta porcentajes antiguos como actuales", async
   assert.doesNotMatch(summary(), /75%|no está disponible/);
 });
 
-async function syncRepositories(repositories) {
+async function syncRepositories(repositories, prepare, duringSync) {
   const settled = Promise.withResolvers();
   const client = trackingClient({ can_manage: true, candidate_devices: null }, {
     mutationCache: new MutationCache({ onSettled: (_, error) => settled.resolve(error) }),
   });
+  prepare?.(client);
   const phases = [{ key: "diagnostico", repo_percent: 75 }];
   const notices = [];
   const capture = (level) => (title, text) => notices.push({ level, title, text });
@@ -247,10 +302,13 @@ async function syncRepositories(repositories) {
   const { SeguimientoVista } = load("../src/components/tracking/seguimiento-vista.tsx", {
     ...trackingViewModules,
     "@/components/ui/modal": { Modal: () => null },
+    "@/lib/session-expired": { ApiError: Error },
     "@/lib/auth": { getStoredUser: () => ({ role: "admin" }), isAdminRole: (role) => role === "admin" },
     "@/lib/alerts": { notifySuccess: capture("success"), notifyWarning: capture("warning"), notifyError: capture("error") },
     "@/lib/api/tracking": { syncPhaseSettings: async (id) => {
       assert.equal(id, 9);
+      duringSync?.(client);
+      if (repositories instanceof Error) throw repositories;
       return { repositories, phases };
     } },
   }, (type, props, ...children) => {
@@ -261,7 +319,7 @@ async function syncRepositories(repositories) {
   });
   render(client, SeguimientoVista, { proyectoId: 9, modo: "equipo" });
   sync();
-  assert.equal(await settled.promise, null);
+  assert.equal(await settled.promise, repositories instanceof Error ? repositories : null);
   assert.equal(notices.length, 1);
   if (repositories.length > 0 && repositories.every((repo) => repo.status === "ok")) {
     assert.deepEqual(client.getQueryData(QK.trackingPhases(9)), phases);
@@ -276,6 +334,55 @@ async function syncRepositories(repositories) {
 const web = { name: "web", status: "ok", milestones: 1, manifest: true };
 const api = { name: "api", status: "sin_app", milestones: 0, manifest: false };
 const docs = { name: "docs", status: "error", milestones: 0, manifest: false };
+
+async function syncWithIssues(repositories, { active = false, profile = true, duringSync } = {}) {
+  const key = QK.myGitHubTasks(37);
+  const untouched = [QK.myGitHubTasks(22), QK.myGitHubTasks(), [...key, "detalle"]];
+  let client, unsubscribe, reads = 0;
+  try {
+    await syncRepositories(repositories, (cache) => {
+      client = cache;
+      if (profile) client.setQueryData(QK.me(), { id: 37, role: "admin" });
+      for (const queryKey of [key, ...untouched]) client.setQueryData(queryKey, { issues: [] });
+      const observer = new QueryObserver(client, {
+        queryKey: key, staleTime: Infinity,
+        queryFn: async () => { reads++; return { issues: [{ number: 44 }] }; },
+      });
+      // Al plegar el panel se conserva la consulta, pero sin suscriptores.
+      unsubscribe = observer.subscribe(() => {});
+      if (!active) unsubscribe();
+    }, duringSync);
+    for (const queryKey of untouched) assert.equal(client.getQueryState(queryKey).isInvalidated, false);
+    return { reads, stale: client.getQueryState(key).isInvalidated, issues: client.getQueryData(key).issues };
+  } finally {
+    if (active) unsubscribe?.();
+  }
+}
+
+test("sincronizar con el panel abierto actualiza solo los issues del perfil cargado", async () => {
+  assert.deepEqual(await syncWithIssues([web], { active: true }), {
+    reads: 1, stale: false, issues: [{ number: 44 }],
+  });
+});
+
+test("sincronizar con el panel plegado invalida solo la consulta personal sin volver a pedirla", async () => {
+  assert.deepEqual(await syncWithIssues([web]), { reads: 0, stale: true, issues: [] });
+});
+
+test("si cambia el perfil durante la sincronización no se refrescan los issues de ninguna de las dos cuentas", async () => {
+  const duringSync = (client) => client.setQueryData(QK.me(), { id: 22, role: "admin" });
+  assert.deepEqual(await syncWithIssues([web], { active: true, duringSync }), {
+    reads: 0, stale: false, issues: [],
+  });
+});
+
+test("sin perfil o con sincronización parcial o fallida se conservan las consultas de issues", async () => {
+  const unchanged = { reads: 0, stale: false, issues: [] };
+  assert.deepEqual(await syncWithIssues([web], { profile: false }), unchanged);
+  for (const result of [[web, api], [docs], [], new Error("Sin conexión")]) {
+    assert.deepEqual(await syncWithIssues(result, { active: true }), unchanged);
+  }
+});
 
 test("la sincronización completa informa los hitos de cada repositorio, incluso si no hay ninguno", async () => {
   const notice = await syncRepositories([web, { ...docs, status: "ok" }]);
