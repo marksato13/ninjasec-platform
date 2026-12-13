@@ -1,11 +1,12 @@
 "use client";
 
-import { useId, type FormEvent, type ReactNode } from "react";
+import { useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { getAllianceProject, saveAllianceData, type AllianceProject } from "@/lib/api/alliances";
 import { getUsers } from "@/lib/api/users";
 import { QK } from "@/lib/query-keys";
+import { parseSettlementAmount } from "@/lib/settlement-amount";
 import { ApiError } from "@/lib/session-expired";
 import { type AuthUser, getStoredUser } from "@/lib/auth";
 import { ProjectProfit } from "./project-profit";
@@ -50,6 +51,9 @@ const currencyLabel = (minor: number, currency: string) =>
 
 export function ProjectAlliances({ projectId, team, portalViewer }: { projectId: number; team: boolean; portalViewer?: AuthUser }) {
   const headingId = useId();
+  const amountErrorId = useId();
+  const amountInput = useRef<HTMLInputElement>(null);
+  const [amountError, setAmountError] = useState<string | null>(null);
   const client = useQueryClient();
   const viewer = portalViewer ?? getStoredUser();
   const queryKey = QK.projectAlliances(projectId, team, viewer?.id);
@@ -155,16 +159,27 @@ export function ProjectAlliances({ projectId, team, portalViewer }: { projectId:
                       <label className={styles.toggle}><input name="shared" type="checkbox" /> Visible al cliente</label>
                     </ActionForm>
                     <ActionForm name="Registrar liquidación" busy={mutation.isPending} action={(data, form) => {
-                      const [units, fraction = ""] = String(data.get("amount")).replace(",", ".").split(".");
-                      const amount = Number(units) * 100 + Number(fraction.padEnd(2, "0"));
-                      save(`${path}/settlements`, { assignment_id: Number(data.get("assignment")), concept: String(data.get("concept")).trim(), amount_minor: amount, currency: String(data.get("currency")) }, form);
+                      const amount = parseSettlementAmount(String(data.get("amount") ?? ""));
+                      if ("error" in amount) {
+                        setAmountError(amount.error);
+                        amountInput.current?.focus();
+                        return;
+                      }
+                      setAmountError(null);
+                      save(`${path}/settlements`, { assignment_id: Number(data.get("assignment")), concept: String(data.get("concept")).trim(), amount_minor: amount.amountMinor, currency: String(data.get("currency")) }, form);
                     }}>
                       <AssignmentField assignments={project.assignments} />
                       <label>Concepto<input name="concept" required maxLength={160} /></label>
                       <label>Moneda
                         <select name="currency" required><option value="PEN">PEN</option><option value="USD">USD</option></select>
                       </label>
-                      <label>Importe <input name="amount" inputMode="decimal" required pattern="[0-9]{1,9}([.,][0-9]{1,2})?" placeholder="0,00" /></label>
+                      <label>Importe
+                        <input ref={amountInput} name="amount" inputMode="decimal" required placeholder="0,01"
+                          aria-invalid={Boolean(amountError)} aria-describedby={amountError ? amountErrorId : undefined}
+                          onInvalid={() => setAmountError("Ingresa el importe.")}
+                          onChange={() => setAmountError(null)} />
+                      </label>
+                      {amountError && <p id={amountErrorId} role="alert" className="form-error">{amountError}</p>}
                     </ActionForm>
                   </>
                 )}
