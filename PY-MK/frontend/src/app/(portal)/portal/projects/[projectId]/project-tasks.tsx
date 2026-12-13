@@ -22,6 +22,7 @@ function TaskList({ tasks, showStatus = false }: { tasks: ProjectTaskItem[]; sho
     <ul className={styles.cards} role="list">
       {tasks.map((task) => (
         <li key={task.id} className={styles.card}>
+          <small className="tabular-nums text-[var(--muted)]">Tarea #{task.id}</small>
           <strong>{task.title}</strong>
           {showStatus ? <span className={styles.muted}>Estado: {STATUS_LABELS.get(task.status) ?? task.status}</span> : null}
         </li>

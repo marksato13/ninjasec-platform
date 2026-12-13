@@ -138,12 +138,15 @@ export default function MisTareasPage() {
                 className="table-row items-center !grid-cols-[minmax(0,2fr)_minmax(0,1.4fr)_minmax(0,1fr)_160px_minmax(0,2fr)] max-[900px]:!grid-cols-1"
                 key={task.id}
               >
-                <span style={{ fontWeight: 600 }}>{task.title}</span>
+                <span>
+                  <small className="block tabular-nums text-[var(--muted)]">Tarea #{task.id}</small>
+                  <strong className="font-semibold">{task.title}</strong>
+                </span>
                 <span style={{ color: "var(--muted)", fontSize: "0.82rem" }}>{task.project_name}</span>
                 <span style={{ color: "var(--muted)", fontSize: "0.82rem" }}>{task.assigned_user_name}</span>
                 <span>
                   <select
-                    aria-label={`Estado de la tarea ${task.title}`}
+                    aria-label={`Estado de la tarea ${task.id}, ${task.title}`}
                     value={task.status}
                     disabled={mover.isPending}
                     onChange={(e) =>
