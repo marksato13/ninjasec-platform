@@ -102,3 +102,41 @@ test("combinar repositorio y estado conserva el contexto del padre oculto y desc
   ]);
   assert.deepEqual(groupGitHubTasks(tasks, "done", 7), []);
 });
+
+const linkedIssues = [
+  { ...issue(1, 44), milestone: "Entrega", branch: "feature/44", status: "pending" },
+  { ...issue(1, 12, 44), parent_title: "Entrega", milestone: "Entrega", branch: null, status: "pending" },
+  { ...issue(1, 13), milestone: null, branch: "feature/13", status: "done" },
+  { ...issue(1, 14), milestone: undefined, branch: "   ", status: "pending" },
+  { ...issue(1, 15), milestone: "Sin hito asignado", branch: "", status: "done" },
+  { ...issue(2, 44), milestone: "Entrega", branch: null, status: "done" },
+];
+
+for (const [filter, expected] of [
+  ["all", ["1:44", "1:12", "2:44", "1:15", "1:13", "1:14"]],
+  ["missing-branch", ["1:12", "2:44", "1:15", "1:14"]],
+  ["missing-milestone", ["1:13", "1:14"]],
+  ["missing-both", ["1:14"]],
+  ["complete", ["1:44"]],
+]) {
+  test(`el filtro de vínculos ${filter} distingue hitos reales y ramas sin declarar`, () => {
+    const groups = groupGitHubTasks(linkedIssues, "", null, filter);
+    const keys = groups.flatMap(({ items }) => items.map((item) => `${item.repository_id}:${item.number}`));
+    assert.deepEqual(keys, expected);
+    if (filter === "all") assert.deepEqual(groups, groupGitHubTasks(linkedIssues));
+  });
+}
+
+test("al combinar vínculos, estado y repositorio se cuentan solo los issues visibles, con su contexto", () => {
+  const original = structuredClone(linkedIssues);
+  const tasks = [...linkedIssues, { ...linkedIssues[4] }];
+  assert.deepEqual(groupGitHubTasks(tasks, "pending", 1, "missing-branch"), [
+    { milestone: "Entrega", items: [linkedIssues[1]], done: 0 },
+    { milestone: null, items: [linkedIssues[3]], done: 0 },
+  ]);
+  assert.deepEqual(groupGitHubTasks(tasks, "done", 1, "missing-branch"), [
+    { milestone: "Sin hito asignado", items: [linkedIssues[4]], done: 1 },
+  ]);
+  assert.deepEqual(groupGitHubTasks(tasks, "done", 1, "missing-both"), []);
+  assert.deepEqual(linkedIssues, original);
+});

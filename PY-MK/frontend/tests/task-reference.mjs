@@ -21,8 +21,8 @@ function load(file, fixtures, createElement = React.createElement) {
     },
   });
   const exports = {};
-  compileFunction(outputText, ["exports", "require", "createElement"])(
-    exports, (name) => fixtures[name] ?? require(name), createElement);
+  compileFunction(outputText, ["exports", "require", "createElement", "React"])(
+    exports, (name) => fixtures[name] ?? require(name), createElement, React);
   return exports;
 }
 
@@ -42,6 +42,15 @@ function checkReferences(client, component, props) {
   assert.deepEqual(text.match(/Tarea #\d+ Entrega del buzón/g), ["Tarea #123 " + title, "Tarea #124 " + title]);
 }
 
+// Las consultas de esta vista se satisfacen desde la caché de cada caso.
+const unexpectedQuery = () => assert.fail("La prueba de renderizado no debe hacer consultas");
+const { default: GitHubTasksPage } = load("../src/app/(admin)/dashboard/mis-tareas/page.tsx", {
+  "@/lib/query-keys": { QK }, "@/lib/alerts": {}, "./create-task-dialog": {},
+  "@/lib/api": { getMe: unexpectedQuery, getProjectTasks: unexpectedQuery },
+  "@/lib/api/projects": { getMyGitHubTasks: unexpectedQuery },
+  "@/lib/github-task-families": require("../src/lib/github-task-families.ts"),
+});
+
 test("Mis tareas identifica el repositorio en cada enlace aunque los issues coincidan", () => {
   const client = new QueryClient();
   const me = { id: 22, role: "collaborator" };
@@ -53,12 +62,7 @@ test("Mis tareas identifica el repositorio en cada enlace aunque los issues coin
   client.setQueryData(QK.me(), me);
   client.setQueryData(QK.myTasks(), []);
   client.setQueryData(QK.myGitHubTasks(me.id), { issues, unavailable_repositories: 0 });
-  const { default: MyTasks } = load("../src/app/(admin)/dashboard/mis-tareas/page.tsx", {
-    "@/lib/query-keys": { QK }, "@/lib/api": {}, "@/lib/alerts": {},
-    "@/lib/github-task-families": require("../src/lib/github-task-families.ts"),
-    "@/lib/api/projects": {}, "./create-task-dialog": {},
-  });
-  const html = render(client, MyTasks);
+  const html = render(client, GitHubTasksPage);
   const links = [...html.matchAll(/<a\b[^>]*href="([^"]+)"[^>]*>(.*?)<\/a>/gs)];
   assert.deepEqual(links.map(([, href, label]) => [href, textContent(label)]), [
     [issues[0].url, "acme/web#44 " + title],
@@ -69,7 +73,46 @@ test("Mis tareas identifica el repositorio en cada enlace aunque los issues coin
   assert.ok(selector);
   assert.equal(textContent(selector), "Todos los repositorios acme/web otro/web acme/api");
   client.setQueryData(QK.myGitHubTasks(me.id), { issues: issues.slice(0, 1), unavailable_repositories: 0 });
-  assert.doesNotMatch(render(client, MyTasks), /aria-label="Repositorio de GitHub"/);
+  assert.doesNotMatch(render(client, GitHubTasksPage), /aria-label="Repositorio de GitHub"/);
+});
+
+test("GitHub distingue resultados parciales de un fallo al actualizar y oculta el total anterior", async () => {
+  const client = new QueryClient();
+  const me = { id: 22, role: "collaborator" };
+  const key = QK.myGitHubTasks(me.id);
+  const item = {
+    repository_id: 9, number: 44, title, project_id: 9, project_name: "Piloto",
+    status: "pending", milestone: "Entrega", branch: null, url: "https://github.com/acme/web/issues/44",
+  };
+  client.setQueryData(QK.me(), me);
+  client.setQueryData(QK.myTasks(), []);
+  const panel = () => render(client, GitHubTasksPage).split("<h3>Mis issues asignados</h3>")[1];
+
+  client.setQueryData(key, { issues: [], unavailable_repositories: 1 });
+  assert.match(panel(), /Sin coincidencias en los datos disponibles/);
+  assert.doesNotMatch(panel(), /No hay issues asignados/);
+
+  client.setQueryData(key, { issues: [item], unavailable_repositories: 1 });
+  const partial = panel();
+  assert.match(partial, /aria-label="Vínculos de GitHub"/);
+  assert.match(partial, /1 issue · Parcial/);
+  assert.match(partial, /Piloto · Sin rama declarada/);
+  assert.match(partial, /Los resultados pueden estar incompletos/);
+
+  await assert.rejects(client.fetchQuery({
+    queryKey: key, retry: false, queryFn: async () => { throw new Error("Sin respuesta"); },
+  }), /Sin respuesta/);
+  // Cada render estático vuelve a montar la página. Inspecciona el fallo
+  // ya resuelto sin que el montaje inicie otra consulta automáticamente.
+  client.setQueryDefaults(key, { refetchOnMount: false });
+  const error = panel();
+  assert.doesNotMatch(error, /acme\/web#44|\d+ issues?\b/);
+  assert.match(error, /No se pudieron actualizar los issues/);
+
+  client.setQueryData(key, { issues: [item], unavailable_repositories: 0 });
+  const restored = panel();
+  assert.match(restored, /acme\/web#44/);
+  assert.doesNotMatch(restored, /Parcial|No se pudieron/);
 });
 
 test("Mis tareas distingue dos títulos iguales y solo cambia el estado de la tarea elegida", async () => {
@@ -116,23 +159,25 @@ test("la lista del portal muestra la referencia junto a cada título repetido", 
 
 const trackingModules = {
   "@/lib/query-keys": { QK },
+  "@/lib/phase-progress": load("../src/lib/phase-progress.ts", {}),
   "@/lib/upcoming-tasks": load("../src/lib/upcoming-tasks.ts", {}),
 };
-const { SeguimientoVista } = load("../src/components/tracking/seguimiento-vista.tsx", {
+const trackingViewModules = {
   ...trackingModules,
   "./project-alliances": { ProjectAlliances: () => null },
   "./project-inbox": { ProjectInbox: () => null },
   "@/components/ui/modal": {}, "@/lib/alerts": {}, "@/lib/api/project-plan": {},
   "@/lib/api/tracking": {}, "@/lib/auth": {}, "@/lib/session-expired": {}, "@/lib/validation": {},
-});
+};
+const { SeguimientoVista } = load("../src/components/tracking/seguimiento-vista.tsx", trackingViewModules);
 const { ProyectoResumen } = load("../src/components/portal/proyecto-resumen.tsx", {
   ...trackingModules,
   "@/lib/api": {}, "@/lib/labels": load("../src/lib/labels.ts", {}),
   "./etiquetas": {}, "./portal.module.css": {},
 });
 
-function trackingClient(data) {
-  const client = new QueryClient();
+function trackingClient(data, options) {
+  const client = new QueryClient(options);
   client.setQueryData(QK.tracking(9), {
     id: 9, name: "Proyecto de prueba", status: "in_progress", progress_percent: 0,
     tasks_done: 0, tasks_total: tasks.length, phases: [], now: [], next_up: [],
@@ -151,6 +196,111 @@ function trackingSection(client, heading) {
 function rows(section) {
   return [...section.matchAll(/<li\b[^>]*>(.*?)<\/li>/gs)].map(([, row]) => textContent(row));
 }
+
+test("el resumen y el detalle respetan el avance de la fase actual incluso sin tareas", () => {
+  for (const [source, percent, tasks_done, tasks_total, expected] of [
+    ["repo", 75, 1, 4, "75%"], ["manual", 20, 3, 4, "20%"], ["repo", 0, 3, 4, "0%"],
+    ["repo", 100, 0, 0, "100%"], ["linea", undefined, 1, 4, "25%"], ["linea", undefined, 0, 0, "Sin tareas"],
+  ]) {
+    const phase = { key: "diagnostico", label: "Diagnóstico", state: "current", source, percent, tasks_done, tasks_total };
+    const client = trackingClient({ phases: [phase], tasks_done, tasks_total, progress_percent: 33 });
+    const detail = trackingSection(client, "Recorrido de etapas");
+    const summary = render(client, ProyectoResumen, { proyecto: { id: 9 } });
+    assert.equal(textContent(detail).includes("Desde GitHub"), source === "repo");
+    assert.equal(textContent(summary).includes("Desde GitHub"), source === "repo");
+    assert.ok(textContent(detail).includes(expected));
+    assert.equal(summary.match(/--avance:(\d+%)/)?.[1], expected === "Sin tareas" ? "0%" : expected);
+    assert.ok(textContent(summary).includes(expected));
+    assert.ok(textContent(summary).includes("33%"));
+  }
+});
+
+test("una recarga fallida no presenta porcentajes antiguos como actuales", async () => {
+  const phase = { key: "diagnostico", label: "Diagnóstico", state: "current", source: "repo", percent: 75,
+    tasks_done: 1, tasks_total: 4 };
+  const client = trackingClient({ phases: [phase], progress_percent: 33 });
+  const key = QK.tracking(9);
+  const summary = () => textContent(render(client, ProyectoResumen, {
+    proyecto: { id: 9, name: "Piloto", status: "active" },
+  }));
+  assert.match(summary(), /75%/);
+  await assert.rejects(client.fetchQuery({
+    queryKey: key, retry: false, queryFn: async () => { throw new Error("503"); },
+  }), /503/);
+  client.setQueryDefaults(key, { refetchOnMount: false });
+  assert.doesNotMatch(summary(), /75%|33%|Desde GitHub/);
+  assert.match(summary(), /no está disponible/);
+  client.setQueryData(key, (data) => ({ ...data, phases: [{ ...phase, percent: 40 }] }));
+  assert.match(summary(), /40%/);
+  assert.doesNotMatch(summary(), /75%|no está disponible/);
+});
+
+async function syncRepositories(repositories) {
+  const settled = Promise.withResolvers();
+  const client = trackingClient({ can_manage: true, candidate_devices: null }, {
+    mutationCache: new MutationCache({ onSettled: (_, error) => settled.resolve(error) }),
+  });
+  const phases = [{ key: "diagnostico", repo_percent: 75 }];
+  const notices = [];
+  const capture = (level) => (title, text) => notices.push({ level, title, text });
+  let sync;
+  const { SeguimientoVista } = load("../src/components/tracking/seguimiento-vista.tsx", {
+    ...trackingViewModules,
+    "@/components/ui/modal": { Modal: () => null },
+    "@/lib/auth": { getStoredUser: () => ({ role: "admin" }), isAdminRole: (role) => role === "admin" },
+    "@/lib/alerts": { notifySuccess: capture("success"), notifyWarning: capture("warning"), notifyError: capture("error") },
+    "@/lib/api/tracking": { syncPhaseSettings: async (id) => {
+      assert.equal(id, 9);
+      return { repositories, phases };
+    } },
+  }, (type, props, ...children) => {
+    if (type === "button" && children.some((child) => child?.props?.children === "Sincronizar con GitHub")) {
+      sync = props.onClick;
+    }
+    return React.createElement(type, props, ...children);
+  });
+  render(client, SeguimientoVista, { proyectoId: 9, modo: "equipo" });
+  sync();
+  assert.equal(await settled.promise, null);
+  assert.equal(notices.length, 1);
+  if (repositories.length > 0 && repositories.every((repo) => repo.status === "ok")) {
+    assert.deepEqual(client.getQueryData(QK.trackingPhases(9)), phases);
+    assert.equal(client.getQueryState(QK.tracking(9)).isInvalidated, true);
+  } else {
+    assert.equal(client.getQueryData(QK.trackingPhases(9)), undefined);
+    assert.equal(client.getQueryState(QK.tracking(9)).isInvalidated, false);
+  }
+  return notices[0];
+}
+
+const web = { name: "web", status: "ok", milestones: 1, manifest: true };
+const api = { name: "api", status: "sin_app", milestones: 0, manifest: false };
+const docs = { name: "docs", status: "error", milestones: 0, manifest: false };
+
+test("la sincronización completa informa los hitos de cada repositorio, incluso si no hay ninguno", async () => {
+  const notice = await syncRepositories([web, { ...docs, status: "ok" }]);
+  assert.equal(notice.level, "success");
+  assert.match(notice.text, /web.*1 hito leído\b/);
+  assert.match(notice.text, /docs.*0 hitos leídos/);
+});
+
+test("la sincronización parcial identifica el repositorio que necesita la aplicación", async () => {
+  const notice = await syncRepositories([web, api]);
+  assert.equal(notice.level, "warning");
+  assert.match(notice.title, /parcial/i);
+  assert.match(notice.text, /Se conserva el avance anterior/);
+  assert.match(notice.text, /con ninjatech\.json/);
+  assert.match(notice.text, /web.*1 hito leído\b/);
+  assert.match(notice.text, /api.*instálala/i);
+});
+
+test("una respuesta sin repositorios leídos no anuncia éxito", async () => {
+  const notice = await syncRepositories([api, docs]);
+  assert.equal(notice.level, "error");
+  assert.match(notice.text, /api.*instálala/i);
+  assert.match(notice.text, /docs.*intenta/i);
+  assert.equal((await syncRepositories([])).level, "error");
+});
 
 test("Ahora distingue las tareas en curso con el mismo título y responsable", () => {
   const person = "Ana Pérez";

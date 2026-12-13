@@ -254,6 +254,48 @@ El lint se limitó a `src/components/tracking/project-inbox.tsx` y `tests/projec
 
 ⏭️ No se ejecutó el backend en esta prueba local de caché. El usuario y la respuesta HTTP son sintéticos. La prueba no crea datos ni verifica por sí sola la idempotencia del servidor.
 
+### 12-P-14 · Conservar el vínculo y actualizar la sesión del cliente · 2026-12-13
+
+- [x] Actualizar el mensaje del equipo con el identificador que devolvió el servidor. Mantener la paginación y las demás conversaciones incluso si falla la recarga del hilo. Un error al crear no modifica el vínculo.
+- [x] Actualizar cada 15 segundos la lista o el tablero del proyecto mientras la pestaña está activa. Recuperar la lista con teclado sin recargar la página.
+
+❌ Antes, la prueba con dos páginas encontraba el mensaje antiguo sin vínculo tras una creación exitosa.
+
+```text
+AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
++         task_id: null
+-         task_id: 123
+TEST_EXIT=1
+```
+
+✅ Pasó la comprobación con Chromium y dos contextos independientes a 390 px. Las respuestas fueron sintéticas y los intervalos reales.
+
+```text
+Chromium 159.0.8154.6
+Equipo | POST → #123 | GET hilo → 503 | mensaje: Cliente / 12 dic. 2026, 10:03 a. m. /  / Entrega /  / Tarea #123 vinculada | botón habilitado: False
+Cliente | seguimiento 0/1 | Lo próximo #123 | Tareas del proyecto / Lista / Tablero / Pendientes / 1 / Tarea #123 / Entrega / En curso / 0 /  / Sin tareas /  / Hechas / 0 /  / Sin tareas | GET seguimiento 2 | GET lista 2 | red 0
+Cliente | seguimiento 1/1 | Lista y Tablero: una tarea #123 hecha | vínculo en el hilo de cliente: 0 | POST: 1 | red 0
+Cliente | GET tareas 503 → Reintentar + Enter → Lista y Tablero #123 hecha | recargas 0 | red 0
+```
+
+✅ Pasaron por separado la suite del frontend con Node, ESLint de los archivos modificados, TypeScript y `pytest -q tests/test_project_inbox.py` con SQLite temporal. El primer montaje de la prueba de reintento iniciaba otra petición al renderizar (`TypeError [Error]: retry is not a function`). Se ajustó el montaje para reproducir el panel ya abierto.
+
+```text
+✔ la respuesta vincula solo el mensaje antiguo elegido antes de volver a consultar el hilo (100.4721ms)
+✔ el portal vuelve a consultar las tareas activas y permite reintentar tras un error (78.6501ms)
+ℹ tests 46
+ℹ pass 46
+ℹ fail 0
+ℹ skipped 0
+SUITE_EXIT=0
+ESLINT_EXIT=0
+TSC_EXIT=0
+======================== 1 passed, 2 warnings in 6.53s ========================
+PYTEST_EXIT=0
+```
+
+⏭️ No se probó en producción ni con clientes reales. Los duplicados del servidor se comprueban en la prueba de API separada.
+
 ## 12-P-15 · Alianzas por proyecto
 
 ### 12-P-15 · Comprobación del importe de liquidación · 2026-12-12
@@ -286,6 +328,67 @@ El lint se limitó a `src/components/tracking/project-inbox.tsx` y `tests/projec
 0,01 => 1 PEN concepto conservado, 1 envío simulado, 0 solicitudes de red
 10000000.00 => 1000000000 USD concepto conservado, 1 envío simulado, 0 solicitudes de red
 12,29 => 1229 PEN concepto conservado, 1 envío simulado, 0 solicitudes de red
+```
+
+### 12-P-15 · Entregas y liquidaciones por asignación · 2026-12-13
+
+- [x] El aliado y el equipo pueden distinguir entregas del mismo nombre y dos asignaciones de una empresa. El filtro y sus recuentos abarcan entregas y liquidaciones. Deja intactos los formularios y el cálculo del reparto.
+- [x] El selector conserva la asignación al reordenar la lista y vuelve a todas las disponibles si desaparece la elegida. Una entrega compartida de un tercero no revela el nombre ni el número de su contrato. El cliente solo ve títulos compartidos.
+- [x] Comprobar teclado, retirada de la asignación, nombres largos y error de actualización. La vista se limita a los datos que ya devuelve el servidor.
+
+❌ Al invertir las asignaciones en los datos de ejemplo, la vista anterior no distinguía a qué contrato pertenecía cada entrega.
+
+```text
+partner · HTML idéntico al invertir 8 y 9 aun con títulos distintos: true
+admin · HTML idéntico al invertir 8 y 9 aun con títulos distintos: true
+ℹ tests 5
+ℹ pass 2
+ℹ fail 3
+```
+
+✅ Pasaron por separado las pruebas de backend `test_alliances.py`, `test_alliance_portal.py` y `test_alliance_profit.py` en SQLite temporal, las pruebas de Node, ESLint focalizado y TypeScript. Se probaron la interacción con React y la presentación en Chrome con Playwright, respuestas simuladas y temas claro y oscuro.
+
+```text
+======================= 7 passed, 2 warnings in 23.53s ========================
+PYTEST_EXIT=0
+✔ las entregas y liquidaciones identifican al aliado por asignación, sin atribuir la entrega ajena (181.4467ms)
+✔ el filtro separa contratos de una empresa y mantiene la correspondencia entre entrega y liquidación (26.3958ms)
+✔ una selección que ya no existe vuelve a todas las asignaciones disponibles (12.6485ms)
+ℹ tests 49
+ℹ pass 49
+ℹ fail 0
+ℹ skipped 0
+SUITE_EXIT=0
+ESLINT_EXIT=0
+TSC_EXIT=0
+Chrome 158.0.8127.108
+390 px | aliado: teclado #8, reordenar, #12 sin filas, #9 retirada → todas, 503 sin filas | cliente: 2 títulos | admin: formulario intacto | desborde 0 px | red 0
+1440 px | aliado: teclado #8, reordenar, #12 sin filas, #9 retirada → todas, 503 sin filas | cliente: 2 títulos | admin: formulario intacto | desborde 0 px | red 0
+CHROME_EXIT=0
+320 light aliado/cliente | nombres 120, textos 160 | desborde 0 | privacidad OK
+320 dark aliado/cliente | nombres 120, textos 160 | desborde 0 | privacidad OK
+390 light aliado/cliente | nombres 120, textos 160 | desborde 0 | privacidad OK
+390 dark aliado/cliente | nombres 120, textos 160 | desborde 0 | privacidad OK
+1440 light aliado/cliente | nombres 120, textos 160 | desborde 0 | privacidad OK
+1440 dark aliado/cliente | nombres 120, textos 160 | desborde 0 | privacidad OK
+Peticiones 0
+CHROME_EXIT=0
+```
+
+⏭️ No se conectó el navegador a un cliente real ni se registraron liquidaciones reales. El cambio se limita a la presentación y filtrado.
+
+### 12-P-15 · Revisión visual del filtro y los selectores · 2026-12-13
+
+- [x] Preservar la flecha de selección de la interfaz en ambos temas. Reservar espacio para la flecha y alinear las filas con los encabezados del panel.
+- [x] Comprobar con teclado el paso de todas las asignaciones a una sola y la vuelta a todas.
+
+✅ Pasó en Chrome con los estilos globales, los componentes reales y datos ficticios. No se realizaron solicitudes externas.
+
+```text
+Chrome 158.0.8127.108
+1056 px light | teclado Tab, ↓ #8, ↑ todas | backgroundImage SVG True, margen derecho 32px, alto 44 px | títulos y filas x=[49] px | desborde documento y panel [0, 0] px | red 0
+390 px dark | teclado Tab, ↓ #8, ↑ todas | backgroundImage SVG True, margen derecho 32px, alto 44 px | títulos y filas x=[25] px | desborde documento y panel [0, 0] px | red 0
+CHROME_EXIT=0
 ```
 
 ### Entregas y acuerdos
@@ -536,6 +639,46 @@ FAILED tests/test_subtareas_de_github.py::test_un_hijo_de_otro_repositorio_no_se
 {"width":1440,"theme":"dark","pageOverflow":0,"overlap":false,"indent":16}
 {"width":1440,"theme":"dark","filters":true}
 ```
+
+### 12-P-19 y 22-P-04 · Conservar el avance cuando falla GitHub · 2026-12-13
+
+- [x] El seguimiento y el resumen usan la misma fuente para el porcentaje de la fase, incluso cuando vale cero. Se muestra el avance total por separado. Si falla la actualización del seguimiento, la tarjeta oculta los datos anteriores hasta recuperarse.
+- [x] Solo se guardan porcentajes y fechas tras leer todos los repositorios de GitHub del proyecto. La interfaz distingue éxito, lectura parcial y fallo total. El detalle de la última lectura se puede desplegar dentro de la sesión de seguimiento del administrador.
+- [x] El lector de hitos sigue la paginación de la respuesta hasta tres páginas. Si aún hay otra página o falla la lectura del manifiesto, conserva la última sincronización completa. Un manifiesto ausente (404) permite buscar por nombre. Se mantiene la prioridad del avance manual.
+
+❌ Antes del cambio, una lectura parcial alteraba la fecha y sustituía el 50 % por 100 % en una etapa, además de eliminar el porcentaje de otra. La lectura de un archivo con 503 se trataba como ausencia. Extractos de las regresiones en SQLite y HTTP simulado.
+
+```text
+FAILED tests/test_sincronizar_github.py::test_partial_sync_preserves_last_complete_progress[sin_app]
+FAILED tests/test_sincronizar_github.py::test_partial_sync_preserves_last_complete_progress[error]
+================ 2 failed, 19 deselected, 2 warnings in 5.25s =================
+E   Failed: DID NOT RAISE ValueError
+E   Failed: DID NOT RAISE HTTPStatusError
+=========== 4 failed, 3 passed, 19 deselected, 2 warnings in 9.88s ============
+```
+
+✅ Pasaron `test_sincronizar_github.py`, `test_subtareas_de_github.py` y `test_seguimiento.py` en una base de prueba. La regresión de dos repositorios verifica 50 %, 50 % durante el fallo y 75 % tras recuperar la lectura. Pasaron la suite completa de Node, ESLint de los archivos modificados y TypeScript. Chromium comprobó el HTML del resumen y del detalle con datos simulados.
+
+```text
+======================= 64 passed, 5 warnings in 24.15s =======================
+PYTEST_EXIT=0
+✔ el resumen y el detalle respetan el avance de la fase actual incluso sin tareas (120.9464ms)
+✔ una recarga fallida no presenta porcentajes antiguos como actuales (24.9441ms)
+✔ la sincronización completa informa los hitos de cada repositorio, incluso si no hay ninguno (254.4953ms)
+✔ la sincronización parcial identifica el repositorio que necesita la aplicación (228.3845ms)
+✔ una respuesta sin repositorios leídos no anuncia éxito (388.7259ms)
+ℹ tests 49
+ℹ pass 49
+ℹ fail 0
+ℹ skipped 0
+SUITE_EXIT=0
+ESLINT_EXIT=0
+TSC_EXIT=0
+390 px | resumen = detalle 75%, 20%, 0%, 100%, 25%, 0% | desborde 0 px | solicitudes 0
+1440 px | resumen = detalle 75%, 20%, 0%, 100%, 25%, 0% | desborde 0 px | solicitudes 0
+```
+
+⏭️ No se ejecutó sincronización sobre repositorios o clientes reales. Se probaron las notificaciones en Node con TanStack Query y respuestas simuladas. El límite de tres páginas se mantiene para acotar las peticiones.
 
 ### 12-P-19 · Recuentos por hito en Mis tareas · 2026-12-12
 
