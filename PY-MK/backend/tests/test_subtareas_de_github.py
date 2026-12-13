@@ -32,15 +32,15 @@ def _repo_con_subtareas(llamadas, *, falla_el_padre=False):
         if request.url.path.endswith("/sub_issues"):
             if falla_el_padre:
                 return httpx.Response(500, json={})
-            return httpx.Response(200, json=[{"number": 21}, {"number": 22}])
+            return httpx.Response(200, json=[{"id": 121, "number": 21}, {"id": 122, "number": 22}])
         return httpx.Response(200, json=[
-            {"number": 20, "title": "API sobre el motor", "state": "open",
+            {"id": 120, "number": 20, "title": "API sobre el motor", "state": "open",
              "assignees": [{"login": "otra"}], "milestone": {"title": "Desarrollo"},
              "sub_issues_summary": {"completed": 1, "total": 2}},
-            {"number": 21, "title": "API: pedidos", "state": "closed",
+            {"id": 121, "number": 21, "title": "API: pedidos", "state": "closed",
              "assignees": [{"login": "otra"}], "milestone": {"title": "Desarrollo"},
              "sub_issues_summary": {"completed": 0, "total": 0}},
-            {"number": 22, "title": "API: programar", "state": "open",
+            {"id": 122, "number": 22, "title": "API: programar", "state": "open",
              "assignees": [{"login": "yo"}], "milestone": {"title": "Desarrollo"},
              "sub_issues_summary": {"completed": 0, "total": 0}},
         ])
@@ -74,6 +74,23 @@ def test_una_subtarea_conserva_su_padre_aunque_el_padre_sea_de_otra_persona(monk
     # una hoja suelta sin indicar de que arbol es.
     assert [i.numero for i in mios] == [22]
     assert (mios[0].padre_numero, mios[0].padre_titulo) == (20, "API sobre el motor")
+
+
+def test_un_hijo_de_otro_repositorio_no_se_asocia_por_numero(monkeypatch):
+    responder = _repo_con_subtareas([])
+
+    def respuesta(request):
+        if request.url.path.endswith("/sub_issues"):
+            # El #22 de otro repo comparte número con el issue local, pero no su id.
+            return httpx.Response(200, json=[{"id": 121, "number": 21}, {"id": 922, "number": 22}])
+        return responder(request)
+
+    _preparar(monkeypatch, respuesta)
+    issues = {i.numero: i for i in github_sync.leer_issues("acme", "app")}
+    assert issues[21].padre_numero == 20
+    assert issues[22].padre_numero is None
+    assert issues[22].padre_titulo is None
+    assert issues[20].subtareas_total == 2
 
 
 def test_un_padre_que_falla_no_tumba_la_lectura(monkeypatch):

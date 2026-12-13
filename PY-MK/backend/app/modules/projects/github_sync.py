@@ -137,10 +137,11 @@ def _padres(c: httpx.Client, h: dict[str, str], owner: str, repo: str,
             crudos: list[dict]) -> dict[int, int]:
     """Devuelve {numero de hijo: numero de padre}.
 
-    GitHub no dice en ningun endpoint de que tarea cuelga un issue: solo dice,
-    gratis y en el listado, cuantas subtareas tiene cada padre. Asi que se
-    pregunta por los padres, y solo por ellos.
+    Un padre puede incluir hijos de otros repositorios. Solo se vinculan
+    los issues presentes en el listado local, comparando el id de GitHub.
+    Los números por sí solos se repiten entre repositorios.
     """
+    locales = {x["id"]: x["number"] for x in crudos if x.get("id") is not None}
     padres = [x["number"] for x in crudos if (x.get("sub_issues_summary") or {}).get("total")]
     de_quien: dict[int, int] = {}
     for numero in padres[:_MAX_PADRES]:
@@ -151,7 +152,9 @@ def _padres(c: httpx.Client, h: dict[str, str], owner: str, repo: str,
         if r.status_code != 200:
             continue
         for hijo in r.json():
-            de_quien[hijo["number"]] = numero
+            local = locales.get(hijo.get("id"))
+            if local is not None:
+                de_quien[local] = numero
     return de_quien
 
 

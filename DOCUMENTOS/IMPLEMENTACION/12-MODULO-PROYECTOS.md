@@ -368,3 +368,53 @@ comportamiento.
 ### Regresión de 12-P-16 · Familias de varios repositorios
 
 Chromium con dos repositorios del mismo hito que repiten los números 10 y 11. A 390 y 1440 px, en claro y oscuro, el orden DOM fue padre A, hijas A, padre B e hija B. Se conservaron la hija con padre externo y la tarea sin metadatos de jerarquía ni hito. En cada combinación Tab recorrió los siete enlaces en ese orden con foco visible y Shift+Tab regresó al anterior. La API se simuló para reproducir las colisiones de números.
+
+### 12-P-16 · Subtareas anidadas y coincidencia entre repositorios · 2026-12-12
+
+- [x] Asociar únicamente issues del listado del repositorio consultado, cotejando el identificador de GitHub. La API admite [hijos de otros repositorios](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/adding-sub-issues). No se busca ni se revela información adicional del repositorio externo. El recuento sigue siendo el del resumen del padre en GitHub.
+- [x] Dentro del mismo hito, recorrer cada familia en profundidad. Se preservan el padre visible, sus subtareas y sus descendientes en el orden de lectura y teclado. El filtro conserva el contexto de los padres ausentes.
+- [x] Cubrir cuatro casos del frontend con el ejecutor de Node existente, primer avance de 12-P-19. Sin nuevas dependencias.
+
+❌ Falló antes del arreglo de backend, con un #22 externo y otro local.
+
+```text
+E       AssertionError: assert 20 is None
+FAILED tests/test_subtareas_de_github.py::test_un_hijo_de_otro_repositorio_no_se_asocia_por_numero
+1 failed, 4 passed in 2.75s
+```
+
+✅ Pasó después del arreglo. Se simularon las respuestas de GitHub sin base de datos, con `python -B -m pytest --noconftest -q -o addopts="" -p no:cacheprovider tests/test_subtareas_de_github.py`.
+
+```text
+.....                                                                    [100%]
+5 passed in 3.03s
+```
+
+✅ Pasó `node --test --test-isolation=none tests/github-task-families.mjs`. Node emitió el aviso `MODULE_TYPELESS_PACKAGE_JSON`.
+
+```text
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 188.2886
+```
+
+✅ Pasaron TypeScript sin emisión y ESLint sobre los archivos cambiados, ambos con código 0.
+
+⏭️ No se ejecutó una lectura de la cuenta real en producción. Estos casos usan datos ficticios para reproducir colisiones de números.
+
+✅ Pasó Chromium con API simulada, dos repositorios, dos anchos y temas claro y oscuro. Se probaron tanto la lista de siete enlaces como la de nueve con una nieta, filtros de estado y recorrido completo en ambos sentidos. Extracto de la salida multinivel.
+
+```text
+{"width":390,"theme":"light","ids":["1:10","1:11","1:15","1:12","1:13","2:10","2:11","1:40","1:50"],"keyboard":true,"reverse":true,"outline":"1px auto rgb(16, 16, 16)"}
+{"width":390,"theme":"light","pageOverflow":0,"overlap":false,"indent":10}
+{"width":390,"theme":"dark","filters":true}
+{"width":1440,"theme":"light","filters":true}
+{"width":1440,"theme":"dark","ids":["1:10","1:11","1:15","1:12","1:13","2:10","2:11","1:40","1:50"],"keyboard":true,"reverse":true,"outline":"1px auto rgb(238, 238, 238)"}
+{"width":1440,"theme":"dark","pageOverflow":0,"overlap":false,"indent":16}
+{"width":1440,"theme":"dark","filters":true}
+```

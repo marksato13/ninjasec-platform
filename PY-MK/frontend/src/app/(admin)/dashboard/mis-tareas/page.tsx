@@ -9,6 +9,7 @@ import { getMyGitHubTasks, type GitHubTask } from "@/lib/api/projects";
 import { CreateTaskDialog } from "./create-task-dialog";
 import { notifyError } from "@/lib/alerts";
 import { QK } from "@/lib/query-keys";
+import { orderIssueFamilies } from "@/lib/github-task-families";
 
 const SIN_HITO = "Sin hito asignado";
 
@@ -59,14 +60,7 @@ export default function MisTareasPage() {
       if (actual) actual.push(issue);
       else mapa.set(clave, [issue]);
     }
-    for (const items of mapa.values()) {
-      // Los números de issue son locales a cada repositorio.
-      items.sort((a, b) =>
-        a.repository_id - b.repository_id
-        || (a.parent_number ?? a.number) - (b.parent_number ?? b.number)
-        || (a.parent_number ? 1 : 0) - (b.parent_number ? 1 : 0)
-        || a.number - b.number);
-    }
+    for (const [hito, items] of mapa) mapa.set(hito, orderIssueFamilies(items));
     // «Sin hito» al final: lo que no esta en ninguna fase estorba arriba.
     return [...mapa.entries()].sort(([a], [b]) =>
       a === SIN_HITO ? 1 : b === SIN_HITO ? -1 : a.localeCompare(b, "es"));
