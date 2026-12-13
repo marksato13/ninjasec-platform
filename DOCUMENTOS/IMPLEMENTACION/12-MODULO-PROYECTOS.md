@@ -335,6 +335,20 @@ CHROME_EXIT=0
 
 ⏭️ No se conectó el navegador a un cliente real ni se registraron liquidaciones reales. El cambio se limita a la presentación y filtrado.
 
+### 12-P-15 · Revisión visual del filtro y los selectores · 2026-12-13
+
+- [x] Preservar la flecha de selección de la interfaz en ambos temas. Reservar espacio para la flecha y alinear las filas con los encabezados del panel.
+- [x] Comprobar con teclado el paso de todas las asignaciones a una sola y la vuelta a todas.
+
+✅ Pasó en Chrome con los estilos globales, los componentes reales y datos ficticios. No se realizaron solicitudes externas.
+
+```text
+Chrome 158.0.8127.108
+1056 px light | teclado Tab, ↓ #8, ↑ todas | backgroundImage SVG True, margen derecho 32px, alto 44 px | títulos y filas x=[49] px | desborde documento y panel [0, 0] px | red 0
+390 px dark | teclado Tab, ↓ #8, ↑ todas | backgroundImage SVG True, margen derecho 32px, alto 44 px | títulos y filas x=[25] px | desborde documento y panel [0, 0] px | red 0
+CHROME_EXIT=0
+```
+
 ### Entregas y acuerdos
 
 Primera vertical: empresas, asignaciones, entregas y liquidaciones
