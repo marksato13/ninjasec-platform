@@ -216,6 +216,44 @@ mensajes. Prueba local: `56 passed in 70.27s` en los inventarios y el buzón.
 El caso HTTP específico de borrado con historial devolvió 409 y la prueba
 focalizada terminó con `1 passed in 4.18s`. Sin ejecutar un reinicio de datos real.
 
+### 12-P-14 · Actualizar las listas al crear una tarea desde el buzón · 2026-12-13
+
+- [x] Al crear una tarea desde un mensaje se marcan para actualizar «Mis tareas» y la lista del proyecto, junto con el buzón y el seguimiento. Al volver a esas vistas dentro del minuto de caché se consultan los datos actualizados.
+- [x] Verificar con las claves reales de TanStack Query y una respuesta simulada que un reintento muestra una sola tarea, que otro proyecto y las tareas de GitHub conservan sus datos y que un error de creación deja intactas las consultas.
+
+❌ Antes de la corrección, con la lista personal cargada, se devolvía el resultado anterior. Extracto de la prueba de regresión.
+
+```text
+AssertionError [ERR_ASSERTION]: ["portal-my-tasks"]
++ []
+- [
+-   {
+-     id: 123
+-   }
+- ]
+```
+
+✅ Tras la corrección, desde `PY-MK/frontend`, con Node 24.22.1 y `node --test tests/project-inbox.mjs`.
+
+```text
+✔ tras convertir y reintentar, Mis tareas y el proyecto muestran la tarea una sola vez sin esperar un minuto (130.1432ms)
+✔ una conversión fallida conserva las consultas previas (37.7145ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1076.4251
+ESLINT_EXIT=0
+TSC_EXIT=0
+```
+
+El lint se limitó a `src/components/tracking/project-inbox.tsx` y `tests/project-inbox.mjs` con `--max-warnings 0`. El tipado se verificó con `tsc --noEmit`.
+
+⏭️ No se ejecutó el backend en esta prueba local de caché. El usuario y la respuesta HTTP son sintéticos. La prueba no crea datos ni verifica por sí sola la idempotencia del servidor.
+
 ## 12-P-15 · Alianzas por proyecto
 
 ### 12-P-15 · Comprobación del importe de liquidación · 2026-12-12

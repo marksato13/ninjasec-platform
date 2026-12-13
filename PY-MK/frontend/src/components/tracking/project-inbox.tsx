@@ -42,6 +42,8 @@ export function ProjectInbox({ projectId, team }: { projectId: number; team: boo
       await Promise.all([
         cache.invalidateQueries({ queryKey: key }),
         cache.invalidateQueries({ queryKey: QK.tracking(projectId) }),
+        cache.invalidateQueries({ queryKey: QK.myTasks() }),
+        cache.invalidateQueries({ queryKey: QK.portalProjectTasks(projectId) }),
       ]);
     },
     onError: () => setError("No pudimos crear la tarea. Vuelve a intentarlo."),
