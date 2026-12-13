@@ -1,5 +1,13 @@
 import type { GitHubTask } from "./api/projects";
 
+/** El servidor ya construye el enlace al issue. Nunca deducir el repositorio del título. */
+export function issueRepository(issue: GitHubTask) {
+  const match = /^https:\/\/github\.com\/([a-z0-9-]+\/[a-z0-9._-]+)\/issues\/(\d+)$/i.exec(issue.url);
+  return match && match[2] === String(issue.number)
+    ? match[1]
+    : `Repositorio ${issue.repository_id}`;
+}
+
 function keyOf(task: GitHubTask, number = task.number) {
   return `${task.repository_id}:${number}`;
 }
@@ -45,9 +53,10 @@ export function orderIssueFamilies(tasks: GitHubTask[]): GitHubTask[] {
 }
 
 /** La ausencia de fase es un valor propio. Un título de GitHub puede coincidir con la etiqueta de la interfaz. */
-export function groupGitHubTasks(tasks: GitHubTask[], statusFilter = "") {
+export function groupGitHubTasks(tasks: GitHubTask[], statusFilter = "", repositoryId: number | null = null) {
   const groups = new Map<string | null, GitHubTask[]>();
   for (const issue of tasks) {
+    if (repositoryId !== null && issue.repository_id !== repositoryId) continue;
     if (statusFilter && issue.status !== statusFilter) continue;
     const milestone = issue.milestone ?? null;
     const group = groups.get(milestone);

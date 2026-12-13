@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { groupGitHubTasks, orderIssueFamilies } from "../src/lib/github-task-families.ts";
+import { groupGitHubTasks, issueRepository, orderIssueFamilies } from "../src/lib/github-task-families.ts";
 
 const issue = (repository_id, number, parent_number = null) =>
   ({ repository_id, number, parent_number });
@@ -54,4 +54,51 @@ test("una tarea hecha duplicada cuenta una sola vez y conserva la del mismo núm
   assert.deepEqual(groupGitHubTasks([pending, done, { ...done }]), [
     { milestone: "Entrega", items: [done, pending], done: 1 },
   ]);
+});
+
+test("la referencia mantiene dueño y repositorio aunque se repitan nombre y número", () => {
+  for (const slug of ["acme/web", "acme/api", "otro/web"]) {
+    const task = { ...issue(9, 44), url: `https://github.com/${slug}/issues/44` };
+    assert.equal(issueRepository(task), slug);
+  }
+});
+
+test("una URL ajena al issue usa la referencia local del repositorio", () => {
+  for (const url of [
+    "https://github.com/acme/web/issues/45",
+    "https://github.com/acme/web/pull/44",
+    "https://github.com.example.org/acme/web/issues/44",
+    "sin enlace",
+  ]) {
+    assert.equal(issueRepository({ ...issue(9, 44), url }), "Repositorio 9", url);
+  }
+});
+
+test("filtrar por repositorio conserva la familia y recalcula los hitos sin alterar la lista original", () => {
+  const parent = { ...issue(9, 44), milestone: "Entrega", status: "done" };
+  const child = { ...issue(9, 12, 44), milestone: "Entrega", status: "pending" };
+  const other = { ...parent, repository_id: 7 };
+  const unassigned = { ...issue(9, 22), milestone: null, status: "done" };
+  const tasks = [child, other, unassigned, parent];
+  const original = structuredClone(tasks);
+  assert.deepEqual(groupGitHubTasks(tasks, "", 9), [
+    { milestone: "Entrega", items: [parent, child], done: 1 },
+    { milestone: null, items: [unassigned], done: 1 },
+  ]);
+  assert.deepEqual(groupGitHubTasks(tasks, "", null), [
+    { milestone: "Entrega", items: [other, parent, child], done: 2 },
+    { milestone: null, items: [unassigned], done: 1 },
+  ]);
+  assert.deepEqual(tasks, original);
+});
+
+test("combinar repositorio y estado conserva el contexto del padre oculto y descarta hitos vacíos", () => {
+  const parent = { ...issue(9, 44), milestone: "Entrega", status: "done" };
+  const child = { ...issue(9, 12, 44), parent_title: "Despliegue", milestone: "Entrega", status: "pending" };
+  const other = { ...child, repository_id: 7, milestone: "Revisión" };
+  const tasks = [parent, child, other];
+  assert.deepEqual(groupGitHubTasks(tasks, "pending", 9), [
+    { milestone: "Entrega", items: [child], done: 0 },
+  ]);
+  assert.deepEqual(groupGitHubTasks(tasks, "done", 7), []);
 });
