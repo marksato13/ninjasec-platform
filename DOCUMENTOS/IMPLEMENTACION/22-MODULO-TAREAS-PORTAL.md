@@ -42,6 +42,54 @@
 | 22-P-06 | `finding_id` / `ticket_id` en la tarea | 🟡 Media | Cierra el círculo hallazgo→remediación→evidencia descrito en la propuesta original; quedó fuera del alcance de `22-P-01` a propósito |
 | ~~22-P-07~~ | Crear tareas propias y asignar a colaboradores desde «Mis tareas» | ✅ Implementado | El administrador elige el proyecto y el responsable del equipo en «Nueva tarea». La vista inicial cuenta solo las asignadas al usuario y permite consultar todas como administrador. Usa el POST existente de `project-tasks`. |
 
+### 22-P-07 y 22-P-03 · Distinguir tareas con títulos iguales · 2026-12-13
+
+- [x] Mostrar la misma referencia «Tarea #123» del buzón junto al título en «Mis tareas», Lista y Tablero. Distinguir también por número los selectores de estado al navegar con teclado.
+- [x] Comprobar con dos tareas del mismo proyecto, título, estado y responsable que solo se modifica la segunda. Se usa el identificador que ya viene en cada tarea. El portal conserva el modo de solo lectura.
+
+❌ Falló la reproducción sobre `2146252` cargando las vistas anteriores en memoria. Extracto de `tests/task-reference.mjs`.
+
+```text
+ℹ tests 2
+ℹ suites 0
+ℹ pass 0
+ℹ fail 2
+
+AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
++ actual - expected
+
++ null
+- [
+-   'Tarea #123 Entrega del buzón',
+-   'Tarea #124 Entrega del buzón'
+- ]
+```
+
+✅ Pasaron las pruebas de esta rama desde `PY-MK/frontend` con `node --test tests/*.mjs`, ESLint de los tres archivos modificados en el frontend y `tsc --noEmit`. En Chromium 159 se revisó el árbol de accesibilidad de los componentes reales y se hizo el recorrido con datos sintéticos sin red. Extractos de los resultados con títulos de 17 y 160 caracteres.
+
+```text
+ℹ tests 32
+ℹ suites 0
+ℹ pass 32
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3227.9324
+SUITE_EXIT=0
+ESLINT_EXIT=0
+TSC_EXIT=0
+Accesibilidad de los selectores: ['- combobox "Estado de la tarea 123, Entrega del buzón":', '- combobox "Estado de la tarea 124, Entrega del buzón":']
+Lista accesible: - listitem:   - text: "Tarea #123"   - strong: Entrega del buzón   - text: "Estado: Pendientes"
+Tablero accesible: - listitem:   - text: "Tarea #124"   - strong: Entrega del buzón
+390 px | 160 caracteres | Tab, Mayús+Tab, Fin y Enter | #123 pending | #124 done | PATCH [['/project-tasks/124/status', 'done']] | Lista y Tablero OK | desborde [{'document': 0, 'items': 0}, {'document': 0, 'items': 0}, {'document': 0, 'items': 0}] | red 0
+1440 px | 17 caracteres | Tab, Mayús+Tab, Fin y Enter | #123 pending | #124 done | PATCH [['/project-tasks/124/status', 'done']] | Lista y Tablero OK | desborde [{'document': 0, 'items': 0}, {'document': 0, 'items': 0}, {'document': 0, 'items': 0}] | red 0
+```
+
+⏭️ No se ejecutaron NVDA ni este recorrido en una sesión real. La validación local se limitó a los componentes y a la accesibilidad expuesta al navegador.
+
+### Evidencia histórica de la creación y asignación
+
 Verificación local de 22-P-07, desde `PY-MK/frontend`:
 
 | Puerta | Resultado |
