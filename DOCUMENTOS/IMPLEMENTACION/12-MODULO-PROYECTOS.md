@@ -218,6 +218,40 @@ focalizada terminó con `1 passed in 4.18s`. Sin ejecutar un reinicio de datos r
 
 ## 12-P-15 · Alianzas por proyecto
 
+### 12-P-15 · Comprobación del importe de liquidación · 2026-12-12
+
+- [x] Validar en pantalla el mismo intervalo que acepta el servidor, de 1 a 1 000 000 000 céntimos. Aceptar coma o punto decimal, sin separadores de miles. Mantener el concepto, el aliado y la moneda cuando hay un error y devolver el foco al importe.
+- [x] Añadir pruebas de conversión sin redondeo, importes extremos y formatos inválidos. Sin cambios de contrato, permisos ni operaciones sobre pagos reales.
+
+✅ Pasó `node --test tests/settlement-amount.mjs` en el frontend. Node avisó de la detección del tipo de módulo TypeScript (`MODULE_TYPELESS_PACKAGE_JSON`).
+
+```text
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 290.2373
+```
+
+✅ Pasaron TypeScript sin emisión, ESLint sin advertencias y `git diff --check`. Código 0, sin errores.
+
+⏭️ No se ejecutó ninguna transferencia ni se escribió en una base real. El cambio está limitado al formulario.
+
+✅ Pasó Playwright con el formulario real, datos sintéticos y guardado simulado en Edge a 390 y 1440 px. Se comprobó la descripción del error, el foco y el envío único tras corregir con Enter.
+
+```text
+0 El importe mínimo es 0,01. foco y descripción correctos, 0 envíos
+10000000.01 El importe máximo es 10 000 000,00. foco y descripción correctos, 0 envíos
+0,01 => 1 PEN concepto conservado, 1 envío simulado, 0 solicitudes de red
+10000000.00 => 1000000000 USD concepto conservado, 1 envío simulado, 0 solicitudes de red
+12,29 => 1229 PEN concepto conservado, 1 envío simulado, 0 solicitudes de red
+```
+
+### Entregas y acuerdos
+
 Primera vertical: empresas, asignaciones, entregas y liquidaciones
 persistentes. Rol externo contractual, organización y proyecto comprobados
 en servidor. La ruta propia consulta contratos vigentes de la identidad
