@@ -52,12 +52,32 @@ export function orderIssueFamilies(tasks: GitHubTask[]): GitHubTask[] {
   return result;
 }
 
+export type IssueLinkFilter = "all" | "missing-branch" | "missing-milestone" | "missing-both" | "complete";
+
+function matchesLinks(issue: GitHubTask, filter: IssueLinkFilter) {
+  const hasBranch = Boolean(issue.branch?.trim());
+  const hasMilestone = issue.milestone != null;
+  switch (filter) {
+    case "missing-branch": return !hasBranch;
+    case "missing-milestone": return !hasMilestone;
+    case "missing-both": return !hasBranch && !hasMilestone;
+    case "complete": return hasBranch && hasMilestone;
+    case "all": return true;
+  }
+}
+
 /** La ausencia de fase es un valor propio. Un título de GitHub puede coincidir con la etiqueta de la interfaz. */
-export function groupGitHubTasks(tasks: GitHubTask[], statusFilter = "", repositoryId: number | null = null) {
+export function groupGitHubTasks(
+  tasks: GitHubTask[],
+  statusFilter = "",
+  repositoryId: number | null = null,
+  linkFilter: IssueLinkFilter = "all",
+) {
   const groups = new Map<string | null, GitHubTask[]>();
   for (const issue of tasks) {
     if (repositoryId !== null && issue.repository_id !== repositoryId) continue;
     if (statusFilter && issue.status !== statusFilter) continue;
+    if (!matchesLinks(issue, linkFilter)) continue;
     const milestone = issue.milestone ?? null;
     const group = groups.get(milestone);
     if (group) group.push(issue);

@@ -42,6 +42,15 @@ function checkReferences(client, component, props) {
   assert.deepEqual(text.match(/Tarea #\d+ Entrega del buzón/g), ["Tarea #123 " + title, "Tarea #124 " + title]);
 }
 
+// Las consultas de esta vista se satisfacen desde la caché de cada caso.
+const unexpectedQuery = () => assert.fail("La prueba de renderizado no debe hacer consultas");
+const { default: GitHubTasksPage } = load("../src/app/(admin)/dashboard/mis-tareas/page.tsx", {
+  "@/lib/query-keys": { QK }, "@/lib/alerts": {}, "./create-task-dialog": {},
+  "@/lib/api": { getMe: unexpectedQuery, getProjectTasks: unexpectedQuery },
+  "@/lib/api/projects": { getMyGitHubTasks: unexpectedQuery },
+  "@/lib/github-task-families": require("../src/lib/github-task-families.ts"),
+});
+
 test("Mis tareas identifica el repositorio en cada enlace aunque los issues coincidan", () => {
   const client = new QueryClient();
   const me = { id: 22, role: "collaborator" };
@@ -53,12 +62,7 @@ test("Mis tareas identifica el repositorio en cada enlace aunque los issues coin
   client.setQueryData(QK.me(), me);
   client.setQueryData(QK.myTasks(), []);
   client.setQueryData(QK.myGitHubTasks(me.id), { issues, unavailable_repositories: 0 });
-  const { default: MyTasks } = load("../src/app/(admin)/dashboard/mis-tareas/page.tsx", {
-    "@/lib/query-keys": { QK }, "@/lib/api": {}, "@/lib/alerts": {},
-    "@/lib/github-task-families": require("../src/lib/github-task-families.ts"),
-    "@/lib/api/projects": {}, "./create-task-dialog": {},
-  });
-  const html = render(client, MyTasks);
+  const html = render(client, GitHubTasksPage);
   const links = [...html.matchAll(/<a\b[^>]*href="([^"]+)"[^>]*>(.*?)<\/a>/gs)];
   assert.deepEqual(links.map(([, href, label]) => [href, textContent(label)]), [
     [issues[0].url, "acme/web#44 " + title],
@@ -69,7 +73,46 @@ test("Mis tareas identifica el repositorio en cada enlace aunque los issues coin
   assert.ok(selector);
   assert.equal(textContent(selector), "Todos los repositorios acme/web otro/web acme/api");
   client.setQueryData(QK.myGitHubTasks(me.id), { issues: issues.slice(0, 1), unavailable_repositories: 0 });
-  assert.doesNotMatch(render(client, MyTasks), /aria-label="Repositorio de GitHub"/);
+  assert.doesNotMatch(render(client, GitHubTasksPage), /aria-label="Repositorio de GitHub"/);
+});
+
+test("GitHub distingue resultados parciales de un fallo al actualizar y oculta el total anterior", async () => {
+  const client = new QueryClient();
+  const me = { id: 22, role: "collaborator" };
+  const key = QK.myGitHubTasks(me.id);
+  const item = {
+    repository_id: 9, number: 44, title, project_id: 9, project_name: "Piloto",
+    status: "pending", milestone: "Entrega", branch: null, url: "https://github.com/acme/web/issues/44",
+  };
+  client.setQueryData(QK.me(), me);
+  client.setQueryData(QK.myTasks(), []);
+  const panel = () => render(client, GitHubTasksPage).split("<h3>Mis issues asignados</h3>")[1];
+
+  client.setQueryData(key, { issues: [], unavailable_repositories: 1 });
+  assert.match(panel(), /Sin coincidencias en los datos disponibles/);
+  assert.doesNotMatch(panel(), /No hay issues asignados/);
+
+  client.setQueryData(key, { issues: [item], unavailable_repositories: 1 });
+  const partial = panel();
+  assert.match(partial, /aria-label="Vínculos de GitHub"/);
+  assert.match(partial, /1 issue · Parcial/);
+  assert.match(partial, /Piloto · Sin rama declarada/);
+  assert.match(partial, /Los resultados pueden estar incompletos/);
+
+  await assert.rejects(client.fetchQuery({
+    queryKey: key, retry: false, queryFn: async () => { throw new Error("Sin respuesta"); },
+  }), /Sin respuesta/);
+  // Cada render estático vuelve a montar la página. Inspecciona el fallo
+  // ya resuelto sin que el montaje inicie otra consulta automáticamente.
+  client.setQueryDefaults(key, { refetchOnMount: false });
+  const error = panel();
+  assert.doesNotMatch(error, /acme\/web#44|\d+ issues?\b/);
+  assert.match(error, /No se pudieron actualizar los issues/);
+
+  client.setQueryData(key, { issues: [item], unavailable_repositories: 0 });
+  const restored = panel();
+  assert.match(restored, /acme\/web#44/);
+  assert.doesNotMatch(restored, /Parcial|No se pudieron/);
 });
 
 test("Mis tareas distingue dos títulos iguales y solo cambia el estado de la tarea elegida", async () => {
