@@ -533,6 +533,64 @@ FAILED tests/test_subtareas_de_github.py::test_un_hijo_de_otro_repositorio_no_se
 {"width":1440,"theme":"dark","filters":true}
 ```
 
+### 12-P-20, 12-P-19 y 22-P-08 · Actualizar los issues propios al sincronizar · 2026-12-13
+
+- [x] Al completar la lectura de todos los repositorios, actualizar la consulta de issues que comparten Mis tareas y el Centro de mando. Si el panel está cerrado y la consulta inactiva, marcarla para su próxima lectura.
+- [x] Si la lectura es parcial o falla, si falta el perfil o si la sesión cambia mientras se sincroniza, conservar las consultas personales. El alcance se limita a la clave exacta de la persona que inició la operación.
+
+❌ Antes de la corrección, Node detectó que el panel abierto no volvía a consultar y que el panel cerrado conservaba datos obsoletos como vigentes.
+
+```text
+✖ sincronizar con el panel abierto actualiza solo los issues del perfil cargado (197.8414ms)
++ reads: 0
+- reads: 1
+✖ sincronizar con el panel plegado invalida solo la consulta personal sin volver a pedirla (145.4501ms)
++ stale: false
+- stale: true
+ℹ tests 16
+ℹ pass 14
+ℹ fail 2
+ℹ skipped 0
+```
+
+✅ Después de la corrección, pruebas del frontend sobre la base 996d1da, ESLint de los dos archivos modificados con cero advertencias permitidas y TypeScript sin emitir archivos.
+
+```text
+✔ sincronizar con el panel abierto actualiza solo los issues del perfil cargado (264.8871ms)
+✔ sincronizar con el panel plegado invalida solo la consulta personal sin volver a pedirla (211.512ms)
+✔ si cambia el perfil durante la sincronización no se refrescan los issues de ninguna de las dos cuentas (210.0479ms)
+✔ sin perfil o con sincronización parcial o fallida se conservan las consultas de issues (859.2171ms)
+ℹ tests 65
+ℹ suites 0
+ℹ pass 65
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 9120.5599
+SUITE_EXIT=0
+ESLINT_EXIT=0
+TSC_EXIT=0
+```
+
+✅ Prueba local de integración con el panel de f9f3f0b (#398) y respuestas simuladas. La primera sincronización cambia el estado de prueba sin pulsar Actualizar issues. Se verificó la recuperación de una lectura fallida con teclado.
+
+```text
+Chromium 159.0.8154.6
+390 antes | etapa 0% | issue #44 ABIERTO | GET seguimiento 1 | GET issues 1 | red 0
+390 Sincronización con GitHub completada | etapa 100% | issue #44 CERRADO | GET seguimiento 2 | GET issues 2 | red 0
+390 GET issues 503 sin estado anterior, Reintentar + Enter | etapa 100% | issue #44 CERRADO | GET seguimiento 4 | GET issues 5 | red 0
+390 sin lectura adicional en fallo, lectura parcial y panel plegado | caché ajena intacta | errores de página 0
+390 cambio de usuario durante sincronización 22 → 93 | GET issues adicionales 0 | invalidaciones personales 0 | red 0
+1440 antes | etapa 0% | issue #44 ABIERTO | GET seguimiento 1 | GET issues 1 | red 0
+1440 Sincronización con GitHub completada | etapa 100% | issue #44 CERRADO | GET seguimiento 2 | GET issues 2 | red 0
+1440 GET issues 503 sin estado anterior, Reintentar + Enter | etapa 100% | issue #44 CERRADO | GET seguimiento 4 | GET issues 5 | red 0
+1440 sin lectura adicional en fallo, lectura parcial y panel plegado | caché ajena intacta | errores de página 0
+1440 cambio de usuario durante sincronización 22 → 93 | GET issues adicionales 0 | invalidaciones personales 0 | red 0
+```
+
+⏭️ No se comprobó la vista con una cuenta real vinculada. El portal solicitó inicio de sesión. Esta prueba no modificó el issue real ni sus asignaciones. El despliegue sigue en pausa.
+
 ### 12-P-19 y 22-P-04 · Conservar el avance cuando falla GitHub · 2026-12-13
 
 - [x] El seguimiento y el resumen usan la misma fuente para el porcentaje de la fase, incluso cuando vale cero. Se muestra el avance total por separado. Si falla la actualización del seguimiento, la tarjeta oculta los datos anteriores hasta recuperarse.

@@ -8,7 +8,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
 
 const require = createRequire(import.meta.url);
-const { MutationCache, QueryClient, QueryClientProvider } = require("@tanstack/react-query");
+const { MutationCache, QueryClient, QueryClientProvider, QueryObserver } = require("@tanstack/react-query");
 const title = "Entrega del buzón";
 const tasks = [123, 124].map((id) => ({ id, title, project_id: 9, assigned_user_id: 22, status: "pending" }));
 
@@ -235,11 +235,12 @@ test("una recarga fallida no presenta porcentajes antiguos como actuales", async
   assert.doesNotMatch(summary(), /75%|no está disponible/);
 });
 
-async function syncRepositories(repositories) {
+async function syncRepositories(repositories, prepare, duringSync) {
   const settled = Promise.withResolvers();
   const client = trackingClient({ can_manage: true, candidate_devices: null }, {
     mutationCache: new MutationCache({ onSettled: (_, error) => settled.resolve(error) }),
   });
+  prepare?.(client);
   const phases = [{ key: "diagnostico", repo_percent: 75 }];
   const notices = [];
   const capture = (level) => (title, text) => notices.push({ level, title, text });
@@ -247,10 +248,13 @@ async function syncRepositories(repositories) {
   const { SeguimientoVista } = load("../src/components/tracking/seguimiento-vista.tsx", {
     ...trackingViewModules,
     "@/components/ui/modal": { Modal: () => null },
+    "@/lib/session-expired": { ApiError: Error },
     "@/lib/auth": { getStoredUser: () => ({ role: "admin" }), isAdminRole: (role) => role === "admin" },
     "@/lib/alerts": { notifySuccess: capture("success"), notifyWarning: capture("warning"), notifyError: capture("error") },
     "@/lib/api/tracking": { syncPhaseSettings: async (id) => {
       assert.equal(id, 9);
+      duringSync?.(client);
+      if (repositories instanceof Error) throw repositories;
       return { repositories, phases };
     } },
   }, (type, props, ...children) => {
@@ -261,7 +265,7 @@ async function syncRepositories(repositories) {
   });
   render(client, SeguimientoVista, { proyectoId: 9, modo: "equipo" });
   sync();
-  assert.equal(await settled.promise, null);
+  assert.equal(await settled.promise, repositories instanceof Error ? repositories : null);
   assert.equal(notices.length, 1);
   if (repositories.length > 0 && repositories.every((repo) => repo.status === "ok")) {
     assert.deepEqual(client.getQueryData(QK.trackingPhases(9)), phases);
@@ -276,6 +280,55 @@ async function syncRepositories(repositories) {
 const web = { name: "web", status: "ok", milestones: 1, manifest: true };
 const api = { name: "api", status: "sin_app", milestones: 0, manifest: false };
 const docs = { name: "docs", status: "error", milestones: 0, manifest: false };
+
+async function syncWithIssues(repositories, { active = false, profile = true, duringSync } = {}) {
+  const key = QK.myGitHubTasks(37);
+  const untouched = [QK.myGitHubTasks(22), QK.myGitHubTasks(), [...key, "detalle"]];
+  let client, unsubscribe, reads = 0;
+  try {
+    await syncRepositories(repositories, (cache) => {
+      client = cache;
+      if (profile) client.setQueryData(QK.me(), { id: 37, role: "admin" });
+      for (const queryKey of [key, ...untouched]) client.setQueryData(queryKey, { issues: [] });
+      const observer = new QueryObserver(client, {
+        queryKey: key, staleTime: Infinity,
+        queryFn: async () => { reads++; return { issues: [{ number: 44 }] }; },
+      });
+      // Al plegar el panel se conserva la consulta, pero sin suscriptores.
+      unsubscribe = observer.subscribe(() => {});
+      if (!active) unsubscribe();
+    }, duringSync);
+    for (const queryKey of untouched) assert.equal(client.getQueryState(queryKey).isInvalidated, false);
+    return { reads, stale: client.getQueryState(key).isInvalidated, issues: client.getQueryData(key).issues };
+  } finally {
+    if (active) unsubscribe?.();
+  }
+}
+
+test("sincronizar con el panel abierto actualiza solo los issues del perfil cargado", async () => {
+  assert.deepEqual(await syncWithIssues([web], { active: true }), {
+    reads: 1, stale: false, issues: [{ number: 44 }],
+  });
+});
+
+test("sincronizar con el panel plegado invalida solo la consulta personal sin volver a pedirla", async () => {
+  assert.deepEqual(await syncWithIssues([web]), { reads: 0, stale: true, issues: [] });
+});
+
+test("si cambia el perfil durante la sincronización no se refrescan los issues de ninguna de las dos cuentas", async () => {
+  const duringSync = (client) => client.setQueryData(QK.me(), { id: 22, role: "admin" });
+  assert.deepEqual(await syncWithIssues([web], { active: true, duringSync }), {
+    reads: 0, stale: false, issues: [],
+  });
+});
+
+test("sin perfil o con sincronización parcial o fallida se conservan las consultas de issues", async () => {
+  const unchanged = { reads: 0, stale: false, issues: [] };
+  assert.deepEqual(await syncWithIssues([web], { profile: false }), unchanged);
+  for (const result of [[web, api], [docs], [], new Error("Sin conexión")]) {
+    assert.deepEqual(await syncWithIssues(result, { active: true }), unchanged);
+  }
+});
 
 test("la sincronización completa informa los hitos de cada repositorio, incluso si no hay ninguno", async () => {
   const notice = await syncRepositories([web, { ...docs, status: "ok" }]);
