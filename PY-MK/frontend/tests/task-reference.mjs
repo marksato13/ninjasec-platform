@@ -42,6 +42,36 @@ function checkReferences(client, component, props) {
   assert.deepEqual(text.match(/Tarea #\d+ Entrega del buzón/g), ["Tarea #123 " + title, "Tarea #124 " + title]);
 }
 
+test("Mis tareas identifica el repositorio en cada enlace aunque los issues coincidan", () => {
+  const client = new QueryClient();
+  const me = { id: 22, role: "collaborator" };
+  const issues = ["acme/web", "otro/web", "acme/api"].map((name, index) => ({
+    repository_id: index + 1, number: 44, title, project_id: 9, project_name: "Piloto",
+    status: "pending", milestone: "Entrega", branch: "feature/44-entrega",
+    url: `https://github.com/${name}/issues/44`,
+  }));
+  client.setQueryData(QK.me(), me);
+  client.setQueryData(QK.myTasks(), []);
+  client.setQueryData(QK.myGitHubTasks(me.id), { issues, unavailable_repositories: 0 });
+  const { default: MyTasks } = load("../src/app/(admin)/dashboard/mis-tareas/page.tsx", {
+    "@/lib/query-keys": { QK }, "@/lib/api": {}, "@/lib/alerts": {},
+    "@/lib/github-task-families": require("../src/lib/github-task-families.ts"),
+    "@/lib/api/projects": {}, "./create-task-dialog": {},
+  });
+  const html = render(client, MyTasks);
+  const links = [...html.matchAll(/<a\b[^>]*href="([^"]+)"[^>]*>(.*?)<\/a>/gs)];
+  assert.deepEqual(links.map(([, href, label]) => [href, textContent(label)]), [
+    [issues[0].url, "acme/web#44 " + title],
+    [issues[1].url, "otro/web#44 " + title],
+    [issues[2].url, "acme/api#44 " + title],
+  ]);
+  const selector = html.match(/<select aria-label="Repositorio de GitHub"[^>]*>(.*?)<\/select>/s)?.[1];
+  assert.ok(selector);
+  assert.equal(textContent(selector), "Todos los repositorios acme/web otro/web acme/api");
+  client.setQueryData(QK.myGitHubTasks(me.id), { issues: issues.slice(0, 1), unavailable_repositories: 0 });
+  assert.doesNotMatch(render(client, MyTasks), /aria-label="Repositorio de GitHub"/);
+});
+
 test("Mis tareas distingue dos títulos iguales y solo cambia el estado de la tarea elegida", async () => {
   const settled = Promise.withResolvers();
   const client = new QueryClient({

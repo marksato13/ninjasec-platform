@@ -9,7 +9,7 @@ import { getMyGitHubTasks } from "@/lib/api/projects";
 import { CreateTaskDialog } from "./create-task-dialog";
 import { notifyError } from "@/lib/alerts";
 import { QK } from "@/lib/query-keys";
-import { groupGitHubTasks } from "@/lib/github-task-families";
+import { groupGitHubTasks, issueRepository } from "@/lib/github-task-families";
 
 const SIN_HITO = "Sin hito asignado";
 
@@ -21,6 +21,7 @@ const STATUS_LABEL: Record<string, string> = {
 
 export default function MisTareasPage() {
   const [statusFilter, setStatusFilter] = useState("");
+  const [repositoryFilter, setRepositoryFilter] = useState<number | null>(null);
   const [showTeam, setShowTeam] = useState(false);
   const [creating, setCreating] = useState(false);
   const me = useQuery({ queryKey: QK.me(), queryFn: getMe });
@@ -53,9 +54,21 @@ export default function MisTareasPage() {
     staleTime: 60_000,
     retry: false,
   });
+  // Mantén todas las opciones al cambiar de estado, incluso con cero coincidencias.
+  const repositories = useMemo(() => {
+    const names = new Map<number, string>();
+    for (const issue of github.data?.issues ?? []) {
+      if (!names.has(issue.repository_id)) names.set(issue.repository_id, issueRepository(issue));
+    }
+    return names;
+  }, [github.data]);
+  // Si el repositorio deja de estar disponible, evita reactivar el filtro al reaparecer.
+  if (github.isSuccess && repositoryFilter !== null && !repositories.has(repositoryFilter)) {
+    setRepositoryFilter(null);
+  }
   const groups = useMemo(
-    () => groupGitHubTasks(github.data?.issues ?? [], statusFilter),
-    [github.data, statusFilter],
+    () => groupGitHubTasks(github.data?.issues ?? [], statusFilter, repositoryFilter),
+    [github.data, statusFilter, repositoryFilter],
   );
   const totalIssues = groups.reduce((count, group) => count + group.items.length, 0);
 
@@ -186,6 +199,20 @@ export default function MisTareasPage() {
             Actualizar issues
           </button>
         </div>
+        {!github.isError && repositories.size > 1 && (
+          <div className="panel-actions">
+            <select
+              aria-label="Repositorio de GitHub"
+              value={repositoryFilter ?? ""}
+              onChange={(e) => setRepositoryFilter(e.target.value ? Number(e.target.value) : null)}
+            >
+              <option value="">Todos los repositorios</option>
+              {Array.from(repositories, ([id, name]) => (
+                <option key={id} value={id}>{name}</option>
+              ))}
+            </select>
+          </div>
+        )}
         <div aria-live="polite">
           {github.isFetching && <p>Cargando issues de GitHub…</p>}
           {github.isError || Boolean(github.data?.unavailable_repositories)
@@ -211,7 +238,7 @@ export default function MisTareasPage() {
                         key={`${issue.repository_id}-${issue.number}`}
                       >
                         <a className="tarea-titulo" href={issue.url} target="_blank" rel="noopener noreferrer">
-                          <span className="muted-small">#{issue.number}</span> {issue.title}
+                          <span className="muted-small">{issueRepository(issue)}#{issue.number}</span> {issue.title}
                         </a>
                         <span className={`badge ${issue.status === "done" ? "badge-approved" : "badge-pending"}`}>
                           {STATUS_LABEL[issue.status]}

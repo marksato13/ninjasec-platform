@@ -251,6 +251,48 @@ Verificación backend en el worktree: `25 passed, 1 warning in 6.00s`
 (`tests/test_sincronizar_github.py` y `tests/test_project_tasks.py`). La advertencia
 corresponde al nombre de una constante HTTP deprecada en la sincronización de hitos.
 
+### 22-P-08 · Distinguir y filtrar issues por repositorio · 2026-12-13
+
+- [x] Si varios repositorios comparten el mismo proyecto, número y título, cada enlace indica dueño, repositorio y número. Si la URL no corresponde al issue, se usa el identificador local del repositorio.
+- [x] Con varios repositorios, el selector acota solo la lista GitHub. Se combina con el estado, conserva la familia del issue y recalcula los totales de cada hito. Al desaparecer el repositorio seleccionado, se vuelve a «Todos los repositorios» hasta una nueva elección.
+- [x] Las ramas y nombres largos se parten en varias líneas sin ocultar datos. Se mantienen destinos, permisos y consultas.
+
+❌ Reproducción previa en Chromium con respuestas simuladas de tres repositorios de un mismo proyecto.
+
+```text
+Árbol: ['- link "#44 Entrega":', '- link "#44 Entrega":', '- link "#44 Entrega":']
+320 px | rama 158 caracteres | destinos 3 | textos distintos 1 | nombres accesibles distintos 1 | desborde documento/metadatos [0, 703] | red 0
+```
+
+✅ Pruebas del frontend con dependencias locales, ESLint sobre los TS, TSX y MJS modificados y TypeScript.
+
+```text
+✔ la referencia mantiene dueño y repositorio aunque se repitan nombre y número (2.1782ms)
+✔ una URL ajena al issue usa la referencia local del repositorio (1.4275ms)
+✔ filtrar por repositorio conserva la familia y recalcula los hitos sin alterar la lista original (3.4829ms)
+✔ combinar repositorio y estado conserva el contexto del padre oculto y descarta hitos vacíos (1.4524ms)
+✔ Mis tareas identifica el repositorio en cada enlace aunque los issues coincidan (491.5372ms)
+ℹ tests 44
+ℹ pass 44
+ℹ fail 0
+ℹ skipped 0
+SUITE_EXIT=0
+ESLINT_EXIT=0
+TSC_EXIT=0
+```
+
+✅ Prueba del componente con CSS real en Chromium. Las cuatro lecturas corresponden a la inicial y tres actualizaciones simuladas. Se probó retirar y restablecer el repositorio.
+
+```text
+Chromium 159.0.8154.6
+320px | rama 158 | Tab + Mayús+Tab 6/6 | 3 de 6 → 1 de 2 → 1 de 1 → vacío → 0 de 1 | opciones 4 → 3 → oculto → 4 | al volver Todos los repositorios (6) → elección manual acme/api (2) | desborde [0, 0] | lecturas 4 | escrituras 0 | red 0
+390px | rama 158 | Tab + Mayús+Tab 6/6 | 3 de 6 → 1 de 2 → 1 de 1 → vacío → 0 de 1 | opciones 4 → 3 → oculto → 4 | al volver Todos los repositorios (6) → elección manual acme/api (2) | desborde [0, 0] | lecturas 4 | escrituras 0 | red 0
+Orden de foco: ['acme/web#44 Entrega', 'acme/web#12 Subtarea', 'acme/api#44 Entrega', 'acme/api#12 Subtarea', 'otro/web#44 Entrega', 'otro/web#12 Subtarea']
+1440px | rama 18 | Tab + Mayús+Tab 6/6 | 3 de 6 → 1 de 2 → 1 de 1 → vacío → 0 de 1 | opciones 4 → 3 → oculto → 4 | al volver Todos los repositorios (6) → elección manual acme/api (2) | desborde [0, 0] | lecturas 4 | escrituras 0 | red 0
+```
+
+⏭️ No se consultó la cuenta real del piloto ni se hicieron cambios en GitHub desde la interfaz. La prueba valida la presentación con datos sintéticos.
+
 ## Propuesta para `22-P-01`
 
 Si se decide implementar tareas reales, el diseño mínimo viable:
