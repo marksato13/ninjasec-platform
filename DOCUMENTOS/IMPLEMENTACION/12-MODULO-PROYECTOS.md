@@ -288,6 +288,53 @@ El lint se limitó a `src/components/tracking/project-inbox.tsx` y `tests/projec
 12,29 => 1229 PEN concepto conservado, 1 envío simulado, 0 solicitudes de red
 ```
 
+### 12-P-15 · Entregas y liquidaciones por asignación · 2026-12-13
+
+- [x] El aliado y el equipo pueden distinguir entregas del mismo nombre y dos asignaciones de una empresa. El filtro y sus recuentos abarcan entregas y liquidaciones. Deja intactos los formularios y el cálculo del reparto.
+- [x] El selector conserva la asignación al reordenar la lista y vuelve a todas las disponibles si desaparece la elegida. Una entrega compartida de un tercero no revela el nombre ni el número de su contrato. El cliente solo ve títulos compartidos.
+- [x] Comprobar teclado, retirada de la asignación, nombres largos y error de actualización. La vista se limita a los datos que ya devuelve el servidor.
+
+❌ Al invertir las asignaciones en los datos de ejemplo, la vista anterior no distinguía a qué contrato pertenecía cada entrega.
+
+```text
+partner · HTML idéntico al invertir 8 y 9 aun con títulos distintos: true
+admin · HTML idéntico al invertir 8 y 9 aun con títulos distintos: true
+ℹ tests 5
+ℹ pass 2
+ℹ fail 3
+```
+
+✅ Pasaron por separado las pruebas de backend `test_alliances.py`, `test_alliance_portal.py` y `test_alliance_profit.py` en SQLite temporal, las pruebas de Node, ESLint focalizado y TypeScript. Se probaron la interacción con React y la presentación en Chrome con Playwright, respuestas simuladas y temas claro y oscuro.
+
+```text
+======================= 7 passed, 2 warnings in 23.53s ========================
+PYTEST_EXIT=0
+✔ las entregas y liquidaciones identifican al aliado por asignación, sin atribuir la entrega ajena (181.4467ms)
+✔ el filtro separa contratos de una empresa y mantiene la correspondencia entre entrega y liquidación (26.3958ms)
+✔ una selección que ya no existe vuelve a todas las asignaciones disponibles (12.6485ms)
+ℹ tests 49
+ℹ pass 49
+ℹ fail 0
+ℹ skipped 0
+SUITE_EXIT=0
+ESLINT_EXIT=0
+TSC_EXIT=0
+Chrome 158.0.8127.108
+390 px | aliado: teclado #8, reordenar, #12 sin filas, #9 retirada → todas, 503 sin filas | cliente: 2 títulos | admin: formulario intacto | desborde 0 px | red 0
+1440 px | aliado: teclado #8, reordenar, #12 sin filas, #9 retirada → todas, 503 sin filas | cliente: 2 títulos | admin: formulario intacto | desborde 0 px | red 0
+CHROME_EXIT=0
+320 light aliado/cliente | nombres 120, textos 160 | desborde 0 | privacidad OK
+320 dark aliado/cliente | nombres 120, textos 160 | desborde 0 | privacidad OK
+390 light aliado/cliente | nombres 120, textos 160 | desborde 0 | privacidad OK
+390 dark aliado/cliente | nombres 120, textos 160 | desborde 0 | privacidad OK
+1440 light aliado/cliente | nombres 120, textos 160 | desborde 0 | privacidad OK
+1440 dark aliado/cliente | nombres 120, textos 160 | desborde 0 | privacidad OK
+Peticiones 0
+CHROME_EXIT=0
+```
+
+⏭️ No se conectó el navegador a un cliente real ni se registraron liquidaciones reales. El cambio se limita a la presentación y filtrado.
+
 ### Entregas y acuerdos
 
 Primera vertical: empresas, asignaciones, entregas y liquidaciones
