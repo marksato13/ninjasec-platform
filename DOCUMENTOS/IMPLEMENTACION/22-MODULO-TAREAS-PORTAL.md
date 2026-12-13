@@ -293,6 +293,56 @@ Orden de foco: ['acme/web#44 Entrega', 'acme/web#12 Subtarea', 'acme/api#44 Entr
 
 ⏭️ No se consultó la cuenta real del piloto ni se hicieron cambios en GitHub desde la interfaz. La prueba valida la presentación con datos sintéticos.
 
+### 22-P-08 · Vínculos y disponibilidad de los issues · 13 de diciembre de 2026
+
+- [x] Filtrar por falta de hito, rama declarada o ambos, y consultar issues con los dos vínculos. La rama puede existir en GitHub sin haberse declarado en el proyecto.
+- [x] Combinar los vínculos con estado y repositorio, mantener los totales por hito sobre la selección y conservar el contexto de la tarea padre. Un hito titulado «Sin hito asignado» cuenta como hito.
+- [x] Distinguir una consulta incompleta de una fallida. Los datos disponibles se marcan como parciales. Al fallar toda la actualización se ocultan el total y las filas anteriores. Las asignaciones internas se mantienen independientes.
+
+❌ Reproducción con datos simulados y pruebas de 12-P-19 antes de incorporar el filtro.
+
+```text
+Parcial sin coincidencias | 0 issues | vacíos 0 | avisos 1
+Error tras actualizar | 5 issues | filas 0 | No se pudo consultar GitHub en todos los repositorios.
+ℹ tests 17
+ℹ pass 12
+ℹ fail 5
+AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+TEST_EXIT=1
+```
+
+Al probar el fallo de actualización, el montaje estático iniciaba otra consulta y mostraba «Cargando». El caso de prueba ahora inspecciona la caché tras el fallo con `refetchOnMount: false` solo en esa consulta de prueba. En navegador se corrigió una expectativa sobre el repositorio elegido, que seguía disponible y debía conservarse.
+
+✅ Componente en Chromium, red simulada, teclado y actualización. Los recuentos corresponden a todos, sin rama, sin hito, sin ambos y con ambos. Las lecturas se limitan a la carga, la respuesta parcial, el error y la recuperación.
+
+```text
+Chromium 159.0.8154.6
+320px | teclado Tab/↓/Mayús+Tab OK | filtros [6, 4, 2, 1, 1] | web + pendientes sin rama #12 y #14 | parcial 0 issues · Parcial / Sin coincidencias en los datos disponibles. | error conteos 0, filas 0 | recuperación web 5 → 6 issues | desborde [0, 0] | lecturas 4 | escrituras 0 | red 0
+390px | teclado Tab/↓/Mayús+Tab OK | filtros [6, 4, 2, 1, 1] | web + pendientes sin rama #12 y #14 | parcial 0 issues · Parcial / Sin coincidencias en los datos disponibles. | error conteos 0, filas 0 | recuperación web 5 → 6 issues | desborde [0, 0] | lecturas 4 | escrituras 0 | red 0
+1440px | teclado Tab/↓/Mayús+Tab OK | filtros [6, 4, 2, 1, 1] | web + pendientes sin rama #12 y #14 | parcial 0 issues · Parcial / Sin coincidencias en los datos disponibles. | error conteos 0, filas 0 | recuperación web 5 → 6 issues | desborde [0, 0] | lecturas 4 | escrituras 0 | red 0
+```
+
+✅ Suite de Node del frontend sobre una copia aislada, comprobación de tipos y ESLint sin advertencias en los archivos modificados.
+
+```text
+✔ al combinar vínculos, estado y repositorio se cuentan solo los issues visibles, con su contexto (1.1903ms)
+✔ GitHub distingue resultados parciales de un fallo al actualizar y oculta el total anterior (69.8537ms)
+ℹ tests 51
+ℹ suites 0
+ℹ pass 51
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4945.2358
+SUITE_EXIT=0
+AVISOS_QUERYFN=0
+ESLINT_EXIT=0
+TSC_EXIT=0
+```
+
+⏭️ No se consultaron issues de cuentas reales desde el portal ni se modificaron ramas, asignaciones o hitos del proyecto piloto. La prueba cubre la presentación de los datos recibidos.
+
 ## Propuesta para `22-P-01`
 
 Si se decide implementar tareas reales, el diseño mínimo viable:
