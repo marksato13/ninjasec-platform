@@ -19,6 +19,48 @@
 | `33-P-10` | Piloto PR-Agent | Pendiente | Bitacora de dos semanas y decision de adopcion |
 | `33-P-11` | Pilotos de agentes locales | Pendiente | ⏭️ El 2026-12-08 los pilotos no se ejecutaron en el equipo de verificación. Docker devolvió `failed to connect to the docker API at npipe:////./pipe/dockerDesktopLinuxEngine` y `Get-Command` no encontró `cn` ni `openhands` en PATH. |
 
+## 33-P-02 · Pruebas del frontend en integración continua · 2026-12-13
+
+- [x] Ejecutar `npm test` en `PY-MK/frontend` después de ESLint y antes de compilar. El paso **Probar el frontend** usa las dependencias del mismo job y Node 24. El patrón explícito `tests/*.mjs` incluye las pruebas de tareas, documentos, GitHub, buzón, liquidaciones y portada.
+- [x] Detener el job si no hay archivos de prueba o si falla una prueba. Playwright conserva su job separado en `qa`. No cambian los permisos, los eventos ni los despliegues.
+
+❌ Antes del cambio, la configuración de frontend pasaba de lint a build. Se reprodujo el riesgo de usar la detección implícita de Node sin indicar el patrón de los archivos.
+
+```text
+ℹ tests 0
+ℹ pass 0
+ℹ fail 0
+ℹ duration_ms 309.6335
+AUTODISCOVERY_EXIT=0
+```
+
+✅ Se extrajo el paso del YAML y se ejecutó en Git Bash con Node 24 sobre copias aisladas. El directorio sin archivos y la prueba fallida se rechazaron como se esperaba. La copia que incluye los cambios de #387 y #388 pasó las 35 pruebas sin desactivar el aislamiento. Extracto de la ejecución.
+
+```text
+FLUJO=lint -> npm test -> build
+SCRIPT=node --test "tests/*.mjs"
+SIN ARCHIVOS
+::error::No se encontraron pruebas en PY-MK/frontend/tests/*.mjs
+EXIT=1
+PRUEBA FALLIDA
+    code: 'ERR_ASSERTION',
+EXIT=1
+FALLO_SIMULADO_DETECTADO=1
+ARBOL=36964b4ae2407cc217e01e4a41792e20d79dbf7f
+ℹ tests 35
+ℹ suites 0
+ℹ pass 35
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3130.3528
+EXIT=0
+PUERTA_CI_EXIT=0
+```
+
+⏭️ Sin ejecución local en Linux. La ejecución de Ubuntu se comprueba en el paso **Probar el frontend** de GitHub Actions del PR. Los controles negativos se hicieron solo en copias locales para no introducir fallos deliberados en GitHub.
+
 ## Evidencia parcial de 33-P-05 · 2026-12-08
 
 La [configuración de Dependabot](../../.github/dependabot.yml) incluye los tres ecosistemas con destino a `develop`. La consulta de PR de `app/dependabot` en todos los estados devolvió los dos siguientes.
