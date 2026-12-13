@@ -5,6 +5,7 @@ import { useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, Search, SearchX, SlidersHorizontal, Trash2, Users, X } from "lucide-react";
 import { ConMarca } from "@/components/ui/marca-icono";
+import { CollaboratorProfileDialog } from "@/components/directorio/collaborator-profile";
 import d from "@/components/directorio/directorio.module.css";
 import { NOMBRE_MODO, useModo } from "@/lib/modo";
 
@@ -108,6 +109,7 @@ export default function DashboardCollaboratorsPage() {
 
   // Modals
   const [createOpen, setCreateOpen] = useState(false);
+  const [viewProfileId, setViewProfileId] = useState<number | null>(null);
   const [editProfile, setEditProfile] = useState<CollaboratorProfile | null>(null);
   const [editForm, setEditForm] = useState({ position_title: "", bio: "", seniority: "", availability_status: "", area: "", photo_url: "", skills_json: "" });
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
@@ -124,7 +126,7 @@ export default function DashboardCollaboratorsPage() {
   });
 
   // P-02: certificaciones por colaborador
-  const { data: certifications = [] } = useQuery<UserCertificationItem[]>({
+  const { data: certifications = [], status: certificationStatus } = useQuery<UserCertificationItem[]>({
     queryKey: QK.userCertificationsAll(),
     queryFn: () => getUserCertifications(),
   });
@@ -192,6 +194,21 @@ export default function DashboardCollaboratorsPage() {
   [profiles, usersById, texto, filterAvail, filterSeniority, filterArea, filterSkills]);
 
   const bulk = useBulkSelection(filtered.map((p) => p.id));
+  const viewedProfile = filtered.find((profile) => profile.id === viewProfileId);
+
+  function viewProfileButton(profile: CollaboratorProfile, name: string) {
+    return (
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        aria-label={`Ver perfil completo de ${name}, ficha ${profile.id}`}
+        className={d.viewProfile}
+        onClick={() => setViewProfileId(profile.id)}
+      >
+        Ver perfil completo
+      </button>
+    );
+  }
 
   // KPIs
   const availableCount = profiles.filter((p) => (p.availability_status ?? "").toLowerCase() === "available").length;
@@ -605,6 +622,7 @@ export default function DashboardCollaboratorsPage() {
                 )}
 
                 <div className="card-actions">
+                  {viewProfileButton(profile, name)}
                   {(isAdmin || (isCollaborator && profile.user_id === currentUser?.id)) && (
                     <button className="button button-secondary" type="button" onClick={() => openEdit(profile)}>
                       Editar
@@ -660,6 +678,7 @@ export default function DashboardCollaboratorsPage() {
                   <span>
                     <div style={{ fontWeight: 600, fontSize: "0.85rem" }}>{name}</div>
                     <div style={{ color: "var(--muted)", fontSize: "0.73rem" }}>{user?.email}</div>
+                    {viewProfileButton(profile, name)}
                   </span>
                   <span style={{ fontSize: "0.82rem" }}>{profile.position_title || "—"}</span>
                   <span className="muted-small">{profile.seniority || "—"}</span>
@@ -679,6 +698,18 @@ export default function DashboardCollaboratorsPage() {
             })}
           </div>
         </article>
+      )}
+
+      {listo && viewedProfile && (
+        <CollaboratorProfileDialog
+          profile={viewedProfile}
+          name={usersById[viewedProfile.user_id]?.full_name || viewedProfile.full_name || `Usuario #${viewedProfile.user_id}`}
+          availability={availLabel(viewedProfile.availability_status)}
+          skills={parseSkills(viewedProfile.skills_json)}
+          certificates={certsByUser[viewedProfile.user_id] ?? []}
+          certificationStatus={certificationStatus}
+          onClose={() => setViewProfileId(null)}
+        />
       )}
 
       {/* ── CREATE MODAL ── */}

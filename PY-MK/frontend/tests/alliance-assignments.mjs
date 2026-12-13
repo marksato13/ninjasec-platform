@@ -1,0 +1,124 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { test } from "node:test";
+import { compileFunction } from "node:vm";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import ts from "typescript";
+
+const require = createRequire(import.meta.url);
+const { QueryClient, QueryClientProvider } = require("@tanstack/react-query");
+const file = "../src/components/tracking/project-alliances.tsx";
+const { outputText } = ts.transpileModule(readFileSync(new URL(file, import.meta.url), "utf8"), {
+  fileName: file,
+  compilerOptions: {
+    target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS,
+    jsx: ts.JsxEmit.React, jsxFactory: "createElement", esModuleInterop: true,
+  },
+});
+
+const project = {
+  can_manage: false,
+  partners: [],
+  assignments: [
+    { id: 8, partner_id: 2, partner_name: "Textil" },
+    { id: 9, partner_id: 1, partner_name: "Mallas" },
+    { id: 12, partner_id: 2, partner_name: "Textil" },
+  ],
+  deliveries: [
+    { id: 1, title: "Entrega piloto", assignment_id: 9, shared: false },
+    { id: 2, title: "Entrega piloto", assignment_id: 8, shared: true },
+    { id: 3, title: "Entrega externa", assignment_id: 77, shared: true },
+    { id: 4, title: "Entrega restringida", assignment_id: 77, shared: false },
+  ],
+  settlements: [
+    { id: 3, concept: "Importe de otro contrato", amount_minor: 500, currency: "PEN", assignment_id: 77 },
+    { id: 1, concept: "Primer abono", amount_minor: 700, currency: "PEN", assignment_id: 8 },
+    { id: 2, concept: "Segundo abono", amount_minor: 800, currency: "USD", assignment_id: 9 },
+  ],
+};
+
+function render({ role = "partner", data = project, selected = "", error = false } = {}) {
+  const key = ["project-alliances", 7, role !== "client", 25];
+  const client = new QueryClient();
+  client.setQueryData(key, data);
+  if (error) client.getQueryCache().find({ queryKey: key }).setState({ status: "error", error: new Error("503") });
+  const unexpectedQuery = () => assert.fail("No se esperaban consultas");
+  const fixtures = {
+    "@/lib/query-keys": { QK: { projectAlliances: (...args) => ["project-alliances", ...args], users: () => ["users"] } },
+    "@/lib/api/alliances": { getAllianceProject: unexpectedQuery },
+    "@/lib/api/users": { getUsers: unexpectedQuery },
+    "@/lib/auth": {},
+    "@/lib/session-expired": { ApiError: class extends Error {} },
+    "@/lib/settlement-amount": {},
+    "./project-alliances.module.css": {},
+    "./project-profit": { ProjectProfit: () => null },
+  };
+  // Ejercitar el onChange del filtro durante el render estático, sin tocar los formularios.
+  let changed = false;
+  function createElement(type, props, ...children) {
+    if (type === "select" && selected && !changed && props?.onChange) {
+      changed = true;
+      props.onChange({ currentTarget: { value: selected }, target: { value: selected } });
+    }
+    return React.createElement(type, props, ...children);
+  }
+  const exports = {};
+  compileFunction(outputText, ["exports", "require", "createElement", "React"])(
+    exports, (name) => fixtures[name] ?? require(name), createElement, React);
+  const html = renderToStaticMarkup(React.createElement(QueryClientProvider, { client },
+    React.createElement(exports.ProjectAlliances, { projectId: 7, team: role !== "client", portalViewer: { id: 25, role } })));
+  if (selected) assert.ok(changed);
+  const rows = [...html.matchAll(/<li\b[^>]*>(.*?)<\/li>/gs)].map(([, row]) =>
+    row.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim());
+  return { html, rows };
+}
+
+test("las entregas y liquidaciones identifican al aliado por asignación, sin atribuir la entrega ajena", () => {
+  for (const role of ["partner", "admin"]) {
+    const { html, rows } = render({ role, data: { ...project, can_manage: role === "admin" } });
+    assert.match(html, /Filtrar por asignación/);
+    assert.doesNotMatch(html, /#77|Importe de otro contrato|Entrega restringida/);
+    const deliveries = rows.filter((row) => row.includes("Entrega piloto"));
+    assert.equal(deliveries.length, 2);
+    assert.ok(deliveries.some((row) => row.includes("Mallas · #9") && row.includes("Interna")));
+    assert.ok(deliveries.some((row) => row.includes("Textil · #8") && row.includes("Visible al cliente")));
+    assert.ok(rows.some((row) => row.includes("Primer abono") && row.includes("Textil · #8")));
+    assert.ok(rows.some((row) => row.includes("Segundo abono") && row.includes("Mallas · #9")));
+    assert.ok(rows.some((row) => row.includes("Entrega externa") && !/Textil|Mallas/.test(row)));
+  }
+});
+
+test("el filtro separa contratos de una empresa y mantiene la correspondencia entre entrega y liquidación", () => {
+  const { rows, html } = render({ selected: "8" });
+  assert.equal(rows.filter((row) => row.includes("Entrega piloto")).length, 1);
+  assert.match(html, /Primer abono/);
+  assert.doesNotMatch(html, /Interna|Entrega externa|Segundo abono/);
+  const empty = render({ selected: "12" }).html;
+  assert.match(empty, /Esta asignación no tiene entregas/);
+  assert.match(empty, /Esta asignación no tiene liquidaciones registradas/);
+  assert.doesNotMatch(empty, /Entrega piloto|Entrega externa|abono/);
+});
+
+test("una selección que ya no existe vuelve a todas las asignaciones disponibles", () => {
+  const data = { ...project, assignments: [project.assignments[1]], deliveries: project.deliveries.slice(0, 1) };
+  const { html } = render({ data, selected: "8" });
+  assert.match(html, /Entrega piloto/);
+  assert.match(html, /Segundo abono/);
+  assert.doesNotMatch(html, /#8|Textil|Primer abono|Importe de otro contrato/);
+});
+
+test("el cliente recibe únicamente los títulos compartidos sin filtro ni importes", () => {
+  const { html, rows } = render({ role: "client" });
+  assert.deepEqual(rows, ["Entrega piloto", "Entrega externa"]);
+  assert.doesNotMatch(html, /<select|Textil|Mallas|#\d|abono|Liquidaciones|Interna/);
+  assert.equal(render({ role: "client", data: { ...project, deliveries: [project.deliveries[0]] } }).html, "");
+});
+
+test("si falla la revalidación se ocultan las filas previas y el filtro", () => {
+  const { html, rows } = render({ error: true });
+  assert.match(html, /Reintentar/);
+  assert.deepEqual(rows, []);
+  assert.doesNotMatch(html, /<select|Textil|Mallas|#\d|abono/);
+});

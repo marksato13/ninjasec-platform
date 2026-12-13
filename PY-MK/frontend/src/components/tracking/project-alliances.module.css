@@ -9,6 +9,11 @@
   overflow-wrap: anywhere;
 }
 
+.panel > :is(h3, h4, p),
+.rows { margin: 0; }
+
+.rows { padding: 0; list-style: none; }
+
 .rows li {
   display: flex;
   justify-content: space-between;
@@ -16,6 +21,43 @@
   gap: .35rem 1rem;
   border-top: 1px solid var(--line);
   padding-block: .65rem;
+}
+
+.historyFilter {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .5rem 1rem;
+  min-width: 0;
+}
+
+.historyFilter label { font-weight: 600; }
+
+.historyFilter select {
+  flex: 1 1 16rem;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 44px;
+  padding-inline: .65rem 2rem;
+  background-color: var(--panel);
+  color: inherit;
+  border: 1px solid var(--muted);
+  border-radius: .35rem;
+  text-overflow: ellipsis;
+}
+
+.entry {
+  display: grid;
+  gap: .2rem;
+  min-width: 0;
+  flex: 1 1 14rem;
+}
+
+.entry span,
+.historyFilter [role="status"] {
+  color: var(--muted);
+  font-size: .875rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .money { font-variant-numeric: tabular-nums; }
@@ -42,12 +84,13 @@
   width: 100%;
   min-height: 44px;
   color: inherit;
-  background: var(--panel);
+  background-color: var(--panel);
   border: 1px solid var(--line);
   border-radius: .35rem;
   padding-inline: .6rem;
 }
 
+.forms select { padding-inline-end: 2rem; }
 .forms .toggle { display: flex; align-items: center; min-height: 44px; }
 .panel button { min-height: 44px; }
 .profit, .period { display: grid; gap: .8rem; min-width: 0; }
