@@ -141,6 +141,43 @@ Servidor cerrado: True
 
 ⏭️ No se ejecutó este recorrido con sesiones autenticadas en un servidor real ni entre navegadores. La regresión aísla el comportamiento de la caché del cliente. Producción permanece en pausa.
 
+### 22-P-04 · Identificar las tareas en curso en «Ahora» · 2026-12-13
+
+- [x] Mantener la misma referencia de «Mis tareas», Lista y Tablero en las vistas de cliente y equipo de Seguimiento. Usar el identificador de la tarea en curso que ya se recibe en `now[].task_id`.
+- [x] Verificar que dos tareas del mismo título y responsable conserven su número al reordenar la lista o cambiar el estado de una. La API solo proporciona títulos en `next_up`. «Lo próximo» los sigue mostrando sin inferir identificadores.
+
+❌ La regresión nueva falló con el componente de `24183d5` al renderizar la sección con dos tareas del mismo título y responsable.
+
+```text
+✖ Ahora distingue las tareas en curso con el mismo título y responsable (282.7989ms)
+ℹ pass 2
+ℹ fail 1
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+ANTES_EXIT=1
+```
+
+✅ Con el ajuste pasaron `node --test "tests/*.mjs"`, ESLint con `--max-warnings 0` sobre los dos archivos y `tsc --noEmit`. Se usó una copia temporal del frontend con las dependencias instaladas de la misma versión. Chromium comprobó los dos modos, los casos de título repetido de 17 o 160 caracteres y la lista vacía a 320, 390 y 1440 px. Extracto de la ejecución.
+
+```text
+✔ Ahora distingue las tareas en curso con el mismo título y responsable (208.3082ms)
+ℹ tests 36
+ℹ suites 0
+ℹ pass 36
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3151.8537
+SUITE_EXIT=0
+ESLINT_EXIT=0
+TSC_EXIT=0
+cliente | 320/390/1440 | 17 caracteres | #123 y #124 → #124 y #123 → #123 → #123 y #124 | Lo próximo sin ID | desborde Ahora/documento [[0, 0], [0, 0], [0, 0]] | red 0
+equipo | 320/390/1440 | 160 caracteres | #123 y #124 → #124 y #123 → #123 → #123 y #124 | Lo próximo sin ID | desborde Ahora/documento [[0, 0], [0, 0], [0, 0]] | red 0
+cliente | 320/390/1440 | vacío OK | Lo próximo sin ID | desborde Ahora/documento [[0, 0], [0, 0], [0, 0]] | red 0
+```
+
+⏭️ No se hicieron cambios de estado en el servidor. Se probaron el árbol accesible de Chromium y las respuestas simuladas para aislar el componente. No se ejecutó NVDA.
+
 ## 22-P-08 · Issues propios de GitHub en «Mis tareas»
 
 La lista de GitHub es independiente de las tareas internas y de los porcentajes

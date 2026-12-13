@@ -28,10 +28,17 @@ function load(file, fixtures, createElement = React.createElement) {
 
 const { QK } = load("../src/lib/query-keys.ts", { "@/lib/auth": { getStoredUser: () => ({ id: 22 }) } });
 
-function checkReferences(client, component, props) {
-  const html = renderToStaticMarkup(React.createElement(QueryClientProvider, { client },
+function render(client, component, props) {
+  return renderToStaticMarkup(React.createElement(QueryClientProvider, { client },
     React.createElement(component, props)));
-  const text = html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+}
+
+function textContent(html) {
+  return html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+}
+
+function checkReferences(client, component, props) {
+  const text = textContent(render(client, component, props));
   assert.deepEqual(text.match(/Tarea #\d+ Entrega del buzón/g), ["Tarea #123 " + title, "Tarea #124 " + title]);
 }
 
@@ -75,4 +82,26 @@ test("la lista del portal muestra la referencia junto a cada título repetido", 
     "./project-tasks.module.css": {},
   });
   checkReferences(client, ProjectTasks, { projectId: 9 });
+});
+
+test("Ahora distingue las tareas en curso con el mismo título y responsable", () => {
+  const client = new QueryClient();
+  const person = "Ana Pérez";
+  client.setQueryData(QK.tracking(9), {
+    id: 9, progress_percent: 0, tasks_done: 0, tasks_total: tasks.length,
+    phases: [], next_up: [], team: [], devices: [], updates: [],
+    now: tasks.map(({ id, title }) => ({ task_id: id, title, person, phase: null })),
+  });
+  const { SeguimientoVista } = load("../src/components/tracking/seguimiento-vista.tsx", {
+    "@/lib/query-keys": { QK },
+    "./project-alliances": { ProjectAlliances: () => null },
+    "./project-inbox": { ProjectInbox: () => null },
+    "@/components/ui/modal": {}, "@/lib/alerts": {}, "@/lib/api/project-plan": {},
+    "@/lib/api/tracking": {}, "@/lib/auth": {}, "@/lib/session-expired": {}, "@/lib/validation": {},
+  });
+  const html = render(client, SeguimientoVista, { proyectoId: 9, modo: "cliente" });
+  const now = html.match(/<h3>Ahora<\/h3>(.*?)<\/section>/s)?.[1];
+  assert.ok(now, "Falta la sección Ahora");
+  const rows = [...now.matchAll(/<li\b[^>]*>(.*?)<\/li>/gs)].map(([, row]) => textContent(row));
+  assert.deepEqual(rows, tasks.map(({ id }) => `Tarea #${id} ${title} ${person}`));
 });

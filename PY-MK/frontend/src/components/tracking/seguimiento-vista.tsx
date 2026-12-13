@@ -746,7 +746,11 @@ export function SeguimientoVista({
                 {view.now.map((task) => (
                   <li key={task.task_id}>
                     <Activity size={17} aria-hidden="true" />
-                    <div><strong>{task.title}</strong><p className="muted-small">{task.person}</p></div>
+                    <div>
+                      <small className="block tabular-nums text-[var(--muted)]">Tarea #{task.task_id}</small>
+                      <strong>{task.title}</strong>
+                      <p className="muted-small">{task.person}</p>
+                    </div>
                   </li>
                 ))}
               </ul>
