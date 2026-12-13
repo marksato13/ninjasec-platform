@@ -429,6 +429,42 @@ TSC_EXIT=0
 
 ⏭️ No se consultaron issues de cuentas reales desde el portal ni se modificaron ramas, asignaciones o hitos del proyecto piloto. La prueba cubre la presentación de los datos recibidos.
 
+### 22-P-08 y 12-P-19 · Alcance del estado y recuentos incompletos · 2026-12-13
+
+- [x] Al filtrar por «En curso», se mantienen las tareas internas que cumplen el filtro. El panel de GitHub explica que la consulta solo distingue issues abiertos y cerrados. No muestra un falso cero ni declara que no hay asignaciones.
+- [x] «Ver todos los estados» restablece el estado compartido y devuelve el foco a «Actualizar issues». Se conservan los filtros de repositorio y vínculos, sin una petición adicional.
+- [x] Si faltan repositorios, cada recuento por hito se marca como parcial. Los títulos largos se ajustan al ancho disponible.
+
+❌ Antes, con un issue asignado y un hito incompleto, las pruebas de regresión devolvieron estos extractos.
+
+```text
+ℹ pass 8
+ℹ fail 2
+AssertionError [ERR_ASSERTION]: The input did not match the regular expression /Parcial/. Input: 'Entrega 1 de 2'
+0 issues Actualizar issues Todos los issues Sin rama declarada Sin hito asignado Sin hito ni rama declarada Con hito y rama No hay issues asignados para mostrar con este filtro.
+```
+
+✅ Suite de Node en una copia aislada, ESLint de los archivos modificados, TypeScript y Chrome con datos de ejemplo.
+
+```text
+✔ Mis tareas marca como parcial cada recuento por hito hasta recuperar todos los repositorios (62.6049ms)
+✔ En curso filtra las tareas internas sin mostrar un falso cero de issues (302.7373ms)
+ℹ tests 53
+ℹ pass 53
+ℹ fail 0
+ℹ skipped 0
+SUITE_EXIT=0
+ESLINT_EXIT=0
+TSC_EXIT=0
+320 dark | hito de 140 | 2 de 3 · Parcial / 0 de 2 · Parcial | desborde 0
+390 light | aviso sin falso cero | Tab + Enter | foco Actualizar issues | repo 2 + sin rama | 2 issues | GET simulado 1 | desborde 0
+1440 dark | aviso sin falso cero | Tab + Enter | foco Actualizar issues | repo 2 + sin rama | 2 issues | GET simulado 1 | desborde 0
+Peticiones externas 0
+CHROME_EXIT=0
+```
+
+⏭️ No se consultó un tablero real de GitHub Projects. El contrato actual solo expone `pending` y `done`. El mapeo del tablero y sus permisos siguen pendientes en 12-P-17.
+
 ## Propuesta para `22-P-01`
 
 Si se decide implementar tareas reales, el diseño mínimo viable:
