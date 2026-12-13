@@ -343,6 +343,48 @@ TSC_EXIT=0
 
 ⏭️ No se consultaron issues de cuentas reales desde el portal ni se modificaron ramas, asignaciones o hitos del proyecto piloto. La prueba cubre la presentación de los datos recibidos.
 
+### 22-P-08 y 12-P-19 · Recuperar el perfil antes de mostrar asignaciones · 2026-12-13
+
+- [x] La sección espera el perfil vigente antes de consultar o mostrar tareas internas e issues. Si falla la lectura, incluso al refrescar una sesión con datos en caché, ofrece **Reintentar**. Las cuentas externas no reciben controles de equipo. No se modifican los permisos de la API ni las credenciales.
+
+**Falló antes del ajuste** en la base `e28491a`. Reproducción con datos ficticios.
+
+```text
+✖ mientras carga el perfil se omiten métricas, asignaciones y acciones de Mis tareas (7.6646ms)
+✖ si falla la segunda lectura del perfil se oculta la caché hasta recuperar el perfil (17.1777ms)
+✖ los roles externos no ven las asignaciones anteriores aunque se conserve el mismo identificador (9.6186ms)
+```
+
+**Pasó después del ajuste** en la copia aislada del frontend con las dependencias locales.
+Se ejecutó `node --test "tests/*.mjs"`, ESLint sobre los dos archivos con
+`--max-warnings 0` y `tsc --noEmit`. La prueba de navegador usa React Query
+y datos simulados.
+
+```text
+✔ un cambio rechazado conserva las consultas y permite reintentar (113.8066ms)
+ℹ tests 76
+ℹ suites 0
+ℹ pass 76
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 6822.938
+SUITE_EXIT=0
+ESLINT_EXIT=0
+TSC_EXIT=0
+Chrome 158.0.8127.108
+PASÓ 390 dark recarga | alertas=1 KPI=0 enlaces=0 selectores=0 | Tab+Enter | recuperado KPI=4 tarea=#123 issue=#44 | desborde=0 red=0 errores=0
+PASÓ 390 dark | mismo ID client/partner sin datos ni consultas de tareas | collaborator sin Nueva tarea | super_admin con Nueva tarea
+PASÓ 390 dark inicial | alertas=1 KPI=0 enlaces=0 selectores=0 | Tab+Enter | recuperado KPI=4 tarea=#123 issue=#44 | desborde=0 red=0 errores=0
+PASÓ 1050 light recarga | alertas=1 KPI=0 enlaces=0 selectores=0 | Tab+Enter | recuperado KPI=4 tarea=#123 issue=#44 | desborde=0 red=0 errores=0
+PASÓ 1050 light | mismo ID client/partner sin datos ni consultas de tareas | collaborator sin Nueva tarea | super_admin con Nueva tarea
+PASÓ 1050 light inicial | alertas=1 KPI=0 enlaces=0 selectores=0 | Tab+Enter | recuperado KPI=4 tarea=#123 issue=#44 | desborde=0 red=0 errores=0
+```
+
+**No se ejecutó** contra datos reales. La prueba local aísla el componente.
+La integración completa se comprueba por separado en el CI del PR.
+
 ## Propuesta para `22-P-01`
 
 Si se decide implementar tareas reales, el diseño mínimo viable:

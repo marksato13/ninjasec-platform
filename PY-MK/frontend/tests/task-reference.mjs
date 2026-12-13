@@ -334,3 +334,57 @@ test("una lista de próximas tareas vacía descarta los títulos anteriores en a
 test("sin next_tasks ambas vistas conservan los títulos antiguos sin inventar números", () => {
   checkUpcoming({ next_up: [title, "Revisar el informe"] }, [title, "Revisar el informe"]);
 });
+
+function cachedAssignments() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnMount: false } } });
+  client.setQueryData(QK.myTasks(), tasks);
+  client.setQueryData(QK.myGitHubTasks(22), {
+    issues: [{
+      repository_id: 1, project_id: 9, project_name: "Piloto", number: 44, title: "Revisar el portal",
+      url: "https://github.com/acme/web/issues/44", status: "pending", branch: "feature/44", milestone: "Entrega",
+    }],
+    unavailable_repositories: 0,
+  });
+  return client;
+}
+
+function checkAssignmentsHidden(html) {
+  const text = textContent(html);
+  assert.doesNotMatch(text, /Tarea #123|Entrega del buzón|Total interno|\d+ tareas? internas?/);
+  assert.doesNotMatch(text, /Nueva tarea|Actualizar issues|acme\/web#44|Revisar el portal|\d+ issues?\b/);
+  assert.doesNotMatch(html, /<select\b|github\.com\/acme\/web\/issues\/44/);
+}
+
+test("mientras carga el perfil se omiten métricas, asignaciones y acciones de Mis tareas", () => {
+  const html = render(cachedAssignments(), GitHubTasksPage);
+  checkAssignmentsHidden(html);
+  assert.match(textContent(html), /cargando|consultando|verificando/i);
+});
+
+test("si falla la segunda lectura del perfil se oculta la caché hasta recuperar el perfil", async () => {
+  const client = cachedAssignments();
+  const profile = { id: 22, role: "admin" };
+  client.setQueryData(QK.me(), profile);
+  const initial = textContent(render(client, GitHubTasksPage));
+  for (const value of ["Nueva tarea", "Total interno", "Tarea #123", "acme/web#44"]) assert.ok(initial.includes(value));
+
+  await assert.rejects(client.fetchQuery({
+    queryKey: QK.me(), queryFn: async () => { throw new Error("503"); },
+  }), /503/);
+  assert.deepEqual(client.getQueryData(QK.me()), profile);
+  const failed = render(client, GitHubTasksPage);
+  checkAssignmentsHidden(failed);
+  assert.match(failed, /role="alert"/);
+  assert.match(failed, /<button\b[^>]*>Reintentar<\/button>/);
+
+  client.setQueryData(QK.me(), profile);
+  assert.equal(textContent(render(client, GitHubTasksPage)), initial);
+});
+
+test("los roles externos no ven las asignaciones anteriores aunque se conserve el mismo identificador", () => {
+  const client = cachedAssignments();
+  for (const role of ["client", "partner"]) {
+    client.setQueryData(QK.me(), { id: 22, role });
+    checkAssignmentsHidden(render(client, GitHubTasksPage));
+  }
+});
