@@ -311,3 +311,199 @@ el alcance de organización, proyecto y aliado. /alianzas redirige a
   redirige a Proyectos con las tres cuentas. Preview http://127.0.0.1:8997/login.
 - Pasó Edge con sesión abierta: la revocación sintética devolvió HTTP 404 y ocultó el reparto al revalidar. Se restituyó la asignación del fixture.
 - Flujos aplicó Frontend Design al portal compartido, UI UX Pro Max a navegación y estados accesibles, y Vercel React Best Practices a consultas separadas por identidad. ESLint y diff --check salieron con código 0.
+
+## 12-P-16 · Subtareas de GitHub en «Mis tareas»
+
+**Qué faltaba.** La sincronización leía los issues en plano. GitHub ya
+modela subtareas, pero la plataforma no las veía: una tarea padre y sus
+cuatro hijas aparecían como cinco líneas sueltas, sin decir que una colgaba
+de otra. El hito iba escondido en una línea de metadatos separada por
+puntos, así que para saber de qué fase era una tarea había que leerla
+entera.
+
+**Lo que decide el diseño.** Se comprobó contra la API real antes de
+escribir nada:
+
+| Dato | ¿De dónde sale? | Coste |
+|---|---|---|
+| Cuántas subtareas tiene un padre y cuántas van hechas | `sub_issues_summary`, ya viene en el listado | **Ninguno** |
+| De qué padre cuelga un hijo | No existe. Ni en el listado ni en el issue individual | Una llamada **por padre**, a `/issues/{n}/sub_issues` |
+
+Por eso solo se pregunta por los issues cuyo resumen dice que tienen
+subtareas, y con el tope `_MAX_PADRES = 60`: sin él, un repositorio con
+cientos de tareas padre convertiría una lectura en una tormenta de
+peticiones.
+
+**El caso que obligó a reestructurar.** El filtro por persona estaba antes
+de construir el issue. Si se filtra ahí, una subtarea mía cuyo padre es de
+otra persona queda huérfana: se ve la hoja sin saber de qué árbol cuelga.
+Ahora se recogen todos, se arma la jerarquía y se filtra al final. Cuando el
+padre no es tuyo, su título se muestra como contexto («Parte de #71 · …»),
+no como un enlace que invite a entrar en la tarea de otra persona.
+
+**Interfaz.** Las tareas se agrupan por hito, que es la fase del proyecto,
+con su recuento por grupo; «Sin hito asignado» va al final. Una subtarea va
+justo detrás de la suya, sangrada y con una línea lateral que lo dice sin
+texto. El estado pasó de texto suelto a los `badge` que ya usa el resto de
+la plataforma. Un padre muestra su avance como barra más cifra.
+
+Reutiliza lo que ya existía en vez de inventarlo: los `badge`, y la curva
+`--ease-out` del propio sistema. El `:hover` va tras
+`@media (hover: hover) and (pointer: fine)` porque en táctil se dispara al
+tocar y se queda pegado; el `:active` baja a `scale(0.995)`, deliberadamente
+leve porque esta lista se ve muchas veces al día.
+
+### Evidencia de 12-P-16
+
+| Puerta | Estado | Salida |
+|---|---|---|
+| `npx tsc --noEmit` | ✅ Pasó | Sin salida: sin errores de tipos |
+| `npx eslint . --max-warnings 0` | ✅ Pasó | Sin avisos |
+| `npm run build` | ✅ Pasó | Compiló y emitió la tabla de rutas completa |
+| `pytest tests/test_subtareas_de_github.py` | ✅ Pasó | `4 passed` |
+| Suite completa del backend | ✅ Pasó | `1485 passed, 1 skipped, 61 warnings in 548.62s` |
+| La misma suite en `develop` sin el cambio | ✅ Pasó | `1481 passed, 1 skipped, 61 warnings in 701.85s` |
+
+La diferencia entre las dos corridas es **exactamente +4**: las cuatro
+pruebas nuevas, y ninguna regresión. Se midió contra `develop` porque un
+número de pruebas a secas no distingue «mi cambio no rompe nada» de «aquí ya
+había algo roto».
+
+Una corrida anterior dio `35 failed, 140 errors`. No fue el cambio: lancé un
+subconjunto **en paralelo** con la suite completa y ambas compitieron por la
+misma base. Repetida sola, salió limpia. Queda anotado porque el número
+engañoso llegó a escribirse.
+
+Las pruebas corren en un entorno aparte con las versiones fijadas: el sistema
+tiene FastAPI 0.116.1 y Python 3.14, y el proyecto fija `fastapi==0.165.0`.
+Sin aislarlo, la suite ni siquiera llega a importar `app.main`.
+
+Las cuatro pruebas nuevas se comprobaron **rompiendo la implementación a
+propósito** (anulando el mapa de padres y el conteo de subtareas): 3 de 4
+fallaron, y las 4 volvieron a pasar al restaurarla. Una prueba que no falla
+cuando el código está mal no prueba nada.
+
+Viven en `tests/test_subtareas_de_github.py`, aparte, porque no tocan la
+base de datos: `leer_issues` es una lectura pura contra la API.
+
+### Pendientes que deja 12-P-16
+
+| Id | Pendiente | Por qué no entró aquí |
+|---|---|---|
+| `12-P-17` | Estado «en curso» para los issues de GitHub | Hoy el estado se deriva de `cerrado`: solo hay `pending` y `done`. GitHub no tiene un estado intermedio nativo; habría que leerlo del campo Status del Projects v2, que es otra API (GraphQL) y otra decisión |
+| `12-P-18` | Vista de equipo: quién lleva qué | Cada persona ve solo lo suyo. Una vista de equipo cambia quién puede ver qué, así que es una decisión de permisos, no de interfaz |
+| `12-P-19` | Pruebas de frontend | No hay vitest ni jest en el repositorio. Introducir un marco de pruebas toca dependencias y CI: es una decisión propia, no un añadido de este cambio |
+| `12-P-20` | La jerarquía en la vista de seguimiento del proyecto | `senda-ninja.tsx` ya resuelve bien las fases; conviene verla con datos reales antes de tocarla |
+
+El orden recomendado es `12-P-19` primero: sin pruebas de frontend, cada
+cambio de interfaz se apoya solo en que el build compile, que no comprueba
+comportamiento.
+
+### Regresión de 12-P-16 · Familias de varios repositorios
+
+Chromium con dos repositorios del mismo hito que repiten los números 10 y 11. A 390 y 1440 px, en claro y oscuro, el orden DOM fue padre A, hijas A, padre B e hija B. Se conservaron la hija con padre externo y la tarea sin metadatos de jerarquía ni hito. En cada combinación Tab recorrió los siete enlaces en ese orden con foco visible y Shift+Tab regresó al anterior. La API se simuló para reproducir las colisiones de números.
+
+### 12-P-16 · Subtareas anidadas y coincidencia entre repositorios · 2026-12-12
+
+- [x] Asociar únicamente issues del listado del repositorio consultado, cotejando el identificador de GitHub. La API admite [hijos de otros repositorios](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/adding-sub-issues). No se busca ni se revela información adicional del repositorio externo. El recuento sigue siendo el del resumen del padre en GitHub.
+- [x] Dentro del mismo hito, recorrer cada familia en profundidad. Se preservan el padre visible, sus subtareas y sus descendientes en el orden de lectura y teclado. El filtro conserva el contexto de los padres ausentes.
+- [x] Cubrir cuatro casos del frontend con el ejecutor de Node existente, primer avance de 12-P-19. Sin nuevas dependencias.
+
+❌ Falló antes del arreglo de backend, con un #22 externo y otro local.
+
+```text
+E       AssertionError: assert 20 is None
+FAILED tests/test_subtareas_de_github.py::test_un_hijo_de_otro_repositorio_no_se_asocia_por_numero
+1 failed, 4 passed in 2.75s
+```
+
+✅ Pasó después del arreglo. Se simularon las respuestas de GitHub sin base de datos, con `python -B -m pytest --noconftest -q -o addopts="" -p no:cacheprovider tests/test_subtareas_de_github.py`.
+
+```text
+.....                                                                    [100%]
+5 passed in 3.03s
+```
+
+✅ Pasó `node --test --test-isolation=none tests/github-task-families.mjs`. Node emitió el aviso `MODULE_TYPELESS_PACKAGE_JSON`.
+
+```text
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 188.2886
+```
+
+✅ Pasaron TypeScript sin emisión y ESLint sobre los archivos cambiados, ambos con código 0.
+
+⏭️ No se ejecutó una lectura de la cuenta real en producción. Estos casos usan datos ficticios para reproducir colisiones de números.
+
+✅ Pasó Chromium con API simulada, dos repositorios, dos anchos y temas claro y oscuro. Se probaron tanto la lista de siete enlaces como la de nueve con una nieta, filtros de estado y recorrido completo en ambos sentidos. Extracto de la salida multinivel.
+
+```text
+{"width":390,"theme":"light","ids":["1:10","1:11","1:15","1:12","1:13","2:10","2:11","1:40","1:50"],"keyboard":true,"reverse":true,"outline":"1px auto rgb(16, 16, 16)"}
+{"width":390,"theme":"light","pageOverflow":0,"overlap":false,"indent":10}
+{"width":390,"theme":"dark","filters":true}
+{"width":1440,"theme":"light","filters":true}
+{"width":1440,"theme":"dark","ids":["1:10","1:11","1:15","1:12","1:13","2:10","2:11","1:40","1:50"],"keyboard":true,"reverse":true,"outline":"1px auto rgb(238, 238, 238)"}
+{"width":1440,"theme":"dark","pageOverflow":0,"overlap":false,"indent":16}
+{"width":1440,"theme":"dark","filters":true}
+```
+
+### 12-P-19 · Recuentos por hito en Mis tareas · 2026-12-12
+
+- [x] Distinguir una tarea sin hito de un hito real llamado «Sin hito asignado». La ausencia de hito conserva el valor nulo hasta el renderizado y el grupo va al final. La fase con nombre aparece como Hito «Sin hito asignado».
+- [x] Contar solo las tareas visibles tras filtrar y eliminar duplicados dentro del hito. Se conserva el orden de las familias y se mantienen separadas las tareas del mismo número en distintos repositorios.
+- Evidencia en `PY-MK/frontend/src/lib/github-task-families.ts` (groupGitHubTasks), `src/app/(admin)/dashboard/mis-tareas/page.tsx` y `tests/github-task-families.mjs:33`.
+
+❌ Antes del ajuste, con dos tareas ficticias se esperaba un grupo por cada caso. La vista los mezclaba.
+
+```text
+Grupos antes del ajuste: 1
+```
+
+✅ Pasaron las siete pruebas de `node --test --test-isolation=none tests/github-task-families.mjs`, la suite del frontend, ESLint sobre el cambio, TypeScript sin emisión y `git diff --check`. Node emitió la advertencia MODULE_TYPELESS_PACKAGE_JSON. Extracto de la ejecución.
+
+```text
+ℹ tests 7
+ℹ suites 0
+ℹ pass 7
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 132.6322
+....................
+...
+Suite de Node OK
+ESLint OK
+TypeScript OK
+```
+
+⏭️ No se ejecutó una consulta contra una cuenta real, ni se alteraron datos. Esta corrección solo modifica la presentación y agrupación de las tareas que ya devuelve la API.
+
+❌ La primera copia de prueba no compiló al omitir el adaptador de sesión.
+
+```text
+Module not found: Can't resolve '@/lib/auth'
+```
+
+✅ Pasó la verificación en Edge con Playwright tras simular la fábrica de claves de consulta. La copia temporal usó la página, la agrupación y el CSS del cambio, con un diseño contenedor mínimo y tres rutas simuladas.
+
+```text
+390 px | Todos | 2 issues | Hito «Sin hito asignado» = 1 de 1 / Sin hito asignado = 0 de 1
+390 px | Pendientes | 1 issue | Sin hito asignado = 0 de 1
+390 px | Hechas | 1 issue | Hito «Sin hito asignado» = 1 de 1
+390 px | En curso | 0 issues |
+390 px | Restablecido | 2 issues | Hito «Sin hito asignado» = 1 de 1 / Sin hito asignado = 0 de 1
+390 px | desborde de grupos = 0 px | 3 rutas simuladas | 0 llamadas externas o mutaciones
+1440 px | Todos | 2 issues | Hito «Sin hito asignado» = 1 de 1 / Sin hito asignado = 0 de 1
+1440 px | Pendientes | 1 issue | Sin hito asignado = 0 de 1
+1440 px | Hechas | 1 issue | Hito «Sin hito asignado» = 1 de 1
+1440 px | En curso | 0 issues |
+1440 px | Restablecido | 2 issues | Hito «Sin hito asignado» = 1 de 1 / Sin hito asignado = 0 de 1
+1440 px | desborde de grupos = 0 px | 3 rutas simuladas | 0 llamadas externas o mutaciones
+```

@@ -37,6 +37,14 @@ class GitHubAssignment(BaseModel):
     url: str
     milestone: str | None
     branch: str | None
+    # Cuantas subtareas tiene y cuantas estan hechas; 0 de 0 significa que no
+    # es una tarea con subtareas, no que las tenga todas sin hacer.
+    subtasks_done: int = 0
+    subtasks_total: int = 0
+    # De que tarea cuelga, si cuelga de alguna. Puede venir aunque el padre no
+    # este asignado a quien consulta: entonces es contexto, no navegacion.
+    parent_number: int | None = None
+    parent_title: str | None = None
 
 
 class GitHubAssignments(BaseModel):
@@ -92,6 +100,8 @@ def list_github_assignments(
                 title=item.titulo, status="done" if item.cerrado else "pending",
                 url=f"https://github.com/{owner}/{name_on_github}/issues/{item.numero}",
                 milestone=item.hito, branch=item.rama,
+                subtasks_done=item.subtareas_hechas, subtasks_total=item.subtareas_total,
+                parent_number=item.padre_numero, parent_title=item.padre_titulo,
             )
             for item in remote_issues
         )
