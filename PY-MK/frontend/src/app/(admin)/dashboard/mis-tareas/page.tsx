@@ -10,7 +10,7 @@ import { CreateTaskDialog } from "./create-task-dialog";
 import { notifyError } from "@/lib/alerts";
 import { assigneeLabel } from "@/lib/task-assignees";
 import { QK } from "@/lib/query-keys";
-import { groupGitHubTasks, issueRepository, type IssueLinkFilter } from "@/lib/github-task-families";
+import { groupGitHubTasksByProject, issueRepository, type IssueLinkFilter } from "@/lib/github-task-families";
 
 const SIN_HITO = "Sin hito asignado";
 
@@ -26,6 +26,7 @@ export default function MisTareasPage() {
   // La consulta de issues solo distingue abiertos y cerrados.
   const internalStatusOnly = statusFilter === "in_progress";
   const [linkFilter, setLinkFilter] = useState<IssueLinkFilter>("all");
+  const [projectFilter, setProjectFilter] = useState<number | null>(null);
   const [repositoryFilter, setRepositoryFilter] = useState<number | null>(null);
   const [showTeam, setShowTeam] = useState(false);
   const [creating, setCreating] = useState(false);
@@ -62,20 +63,29 @@ export default function MisTareasPage() {
     retry: false,
   });
   // Mantén todas las opciones al cambiar de estado, incluso con cero coincidencias.
+  const projects = useMemo(() => {
+    const names = new Map<number, string>();
+    for (const issue of github.data?.issues ?? []) names.set(issue.project_id, issue.project_name);
+    return new Map([...names].sort(([a, left], [b, right]) => left.localeCompare(right, "es") || a - b));
+  }, [github.data]);
   const repositories = useMemo(() => {
     const names = new Map<number, string>();
     for (const issue of github.data?.issues ?? []) {
+      if (projectFilter !== null && issue.project_id !== projectFilter) continue;
       if (!names.has(issue.repository_id)) names.set(issue.repository_id, issueRepository(issue));
     }
     return names;
-  }, [github.data]);
-  // Si el repositorio deja de estar disponible, evita reactivar el filtro al reaparecer.
+  }, [github.data, projectFilter]);
+  // Al actualizar, descarta filtros que ya no tienen opciones disponibles.
+  if (github.isSuccess && projectFilter !== null && !projects.has(projectFilter)) {
+    setProjectFilter(null);
+  }
   if (github.isSuccess && repositoryFilter !== null && !repositories.has(repositoryFilter)) {
     setRepositoryFilter(null);
   }
   const groups = useMemo(
-    () => groupGitHubTasks(github.data?.issues ?? [], statusFilter, repositoryFilter, linkFilter),
-    [github.data, statusFilter, repositoryFilter, linkFilter],
+    () => groupGitHubTasksByProject(github.data?.issues ?? [], statusFilter, repositoryFilter, linkFilter, projectFilter),
+    [github.data, statusFilter, repositoryFilter, linkFilter, projectFilter],
   );
   const partial = Boolean(github.data?.unavailable_repositories);
   const totalIssues = groups.reduce((count, group) => count + group.items.length, 0);
@@ -230,6 +240,18 @@ export default function MisTareasPage() {
         </div>
         {github.isSuccess && !internalStatusOnly && (repositories.size > 0 || linkFilter !== "all") && (
           <div className="panel-actions">
+            {projects.size > 1 && (
+              <select
+                aria-label="Proyecto de GitHub"
+                value={projectFilter ?? ""}
+                onChange={(e) => setProjectFilter(e.target.value ? Number(e.target.value) : null)}
+              >
+                <option value="">Todos los proyectos</option>
+                {Array.from(projects, ([id, name]) => (
+                  <option key={id} value={id}>#{id} · {name}</option>
+                ))}
+              </select>
+            )}
             {repositories.size > 1 && (
               <select
                 aria-label="Repositorio de GitHub"
@@ -282,10 +304,11 @@ export default function MisTareasPage() {
         </div>
         {!github.isError && !internalStatusOnly && totalIssues > 0 && (
           <div className="tareas-github">
-            {groups.map(({ milestone, items, done }) => {
+            {groups.map(({ projectId, projectName, milestone, items, done }) => {
               const title = milestone === SIN_HITO ? `Hito «${milestone}»` : milestone ?? SIN_HITO;
               return (
-                <section className="tareas-grupo" key={milestone === null ? "unassigned" : `milestone:${milestone}`}>
+                <section className="tareas-grupo" key={JSON.stringify([projectId, milestone])}>
+                  <h4 className="tarea-proyecto"><span>#{projectId}</span> {projectName}</h4>
                   <header>
                     <p className="eyebrow" style={{ margin: 0 }}>{title}</p>
                     <span className="muted-small">{done} de {items.length}{partial ? " · Parcial" : ""}</span>
@@ -317,7 +340,9 @@ export default function MisTareasPage() {
                             <span className="tarea-barra" aria-hidden="true">
                               <i style={{ width: `${Math.round((issue.subtasks_done / issue.subtasks_total) * 100)}%` }} />
                             </span>
-                            {issue.subtasks_done} de {issue.subtasks_total} subtareas
+                            {issue.subtasks_total === 1
+                              ? (issue.subtasks_done ? "Subtarea cerrada" : "Subtarea pendiente")
+                              : `${issue.subtasks_done} de ${issue.subtasks_total} subtareas`}
                           </p>
                         )}
 
