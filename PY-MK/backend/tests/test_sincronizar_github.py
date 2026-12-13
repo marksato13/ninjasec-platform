@@ -63,6 +63,63 @@ def test_sin_manifiesto_se_busca_por_nombre_o_clave():
     assert c == {"diagnostico": (2, 2)}
 
 
+@pytest.mark.parametrize("pages", [1, 2, 3, 4])
+def test_milestone_read_requires_all_pages(monkeypatch, pages):
+    calls = []
+
+    def respond(request):
+        if request.url.path.endswith("/contents/ninjatech.json"):
+            return httpx.Response(404)
+        page = int(request.url.params["page"])
+        calls.append(page)
+        headers = {}
+        if page < pages:
+            headers["Link"] = f'<https://api.github.com/repos/acme/app/milestones?page={page+1}>; rel="next"'
+        return httpx.Response(200, json=[{"title": f"Etapa {page}", "closed_issues": 1, "open_issues": 1}],
+                              headers=headers)
+
+    client = httpx.Client(transport=httpx.MockTransport(respond))
+    monkeypatch.setattr(github_sync.httpx, "Client", lambda **_: client)
+    monkeypatch.setattr(github_sync, "_token", lambda *_: "prueba")
+    if pages > 3:
+        with pytest.raises(ValueError, match="hitos"):
+            github_sync.leer_repo("acme", "app")
+    else:
+        manifest, milestones = github_sync.leer_repo("acme", "app")
+        assert manifest is None
+        assert milestones == [Hito(f"Etapa {i}", 1, 1) for i in range(1, pages + 1)]
+    assert calls == list(range(1, min(pages, 3) + 1))
+
+
+def test_failed_manifest_read_is_not_a_missing_file(monkeypatch):
+    def respond(request):
+        if request.url.path.endswith("/contents/ninjatech.json"):
+            return httpx.Response(503)
+        return httpx.Response(200, json=[])
+
+    client = httpx.Client(transport=httpx.MockTransport(respond))
+    monkeypatch.setattr(github_sync.httpx, "Client", lambda **_: client)
+    monkeypatch.setattr(github_sync, "_token", lambda *_: "prueba")
+    with pytest.raises(httpx.HTTPStatusError):
+        github_sync.leer_repo("acme", "app")
+
+
+@pytest.mark.parametrize("invalid", ["manifest", "milestone"])
+def test_incomplete_data_cannot_replace_progress(monkeypatch, invalid):
+    def respond(request):
+        if request.url.path.endswith("/contents/ninjatech.json"):
+            if invalid == "manifest":
+                return httpx.Response(200, json={"content": "eA==", "encoding": "base64"})
+            return httpx.Response(404)
+        return httpx.Response(200, json=[{"title": "Diagnóstico", "open_issues": 3}])
+
+    client = httpx.Client(transport=httpx.MockTransport(respond))
+    monkeypatch.setattr(github_sync.httpx, "Client", lambda **_: client)
+    monkeypatch.setattr(github_sync, "_token", lambda *_: "prueba")
+    with pytest.raises(ValueError):
+        github_sync.leer_repo("acme", "app")
+
+
 def test_leer_issues_pagina_y_excluye_pull_requests(monkeypatch):
     paginas = []
 
@@ -158,6 +215,42 @@ def test_sincronizar_llena_el_porcentaje_desde_github(db, http_client, mundo, or
     assert r.json()["repositories"] == [{"name": "app", "status": "ok", "milestones": 1, "manifest": True}]
     diag = next(f for f in ver(http_client, mundo["t_a"], pid).json()["phases"] if f["key"] == "diagnostico")
     assert (diag["percent"], diag["source"]) == (75, "repo")
+
+
+@pytest.mark.parametrize("failure", ["sin_app", "error"])
+def test_partial_sync_preserves_last_complete_progress(db, http_client, mundo, org, monkeypatch, failure):
+    pid, headers = mundo["p_infra"], mundo["h"]
+    _repo(db, org, pid)
+    _repo(db, org, pid, "https://github.com/acme/docs")
+    available = True
+    done = 1
+
+    def read_repo(owner, repo):
+        if repo == "docs" and not available:
+            if failure == "sin_app":
+                raise github_sync.NoInstalada
+            raise httpx.ReadTimeout("Sin respuesta")
+        if repo == "docs":
+            return None, [Hito("Diagnóstico", 1, 1), Hito("Planificación", 0, 2)]
+        return None, [Hito("Diagnóstico", 2 - done, done)]
+
+    def by_phase(response):
+        assert response.status_code == 200
+        return {item["key"]: (item["repo_percent"], item["repo_synced_at"])
+                for item in response.json()["phases"]}
+
+    monkeypatch.setattr(github_sync, "leer_repo", read_repo)
+    initial = by_phase(sync(http_client, headers, pid))
+    assert initial["diagnostico"][0] == 50
+    assert initial["planificacion"][0] == 100
+    done, available = 2, False
+    partial = sync(http_client, headers, pid)
+    assert {item["status"] for item in partial.json()["repositories"]} == {"ok", failure}
+    assert by_phase(partial) == initial
+    available = True
+    recovered = by_phase(sync(http_client, headers, pid))
+    assert recovered["diagnostico"][0] == 75
+    assert recovered["planificacion"][0] == 100
 
 
 def test_lo_puesto_a_mano_gana_a_github(db, http_client, mundo, org, monkeypatch):

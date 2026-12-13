@@ -9,7 +9,7 @@ import { getMyGitHubTasks } from "@/lib/api/projects";
 import { CreateTaskDialog } from "./create-task-dialog";
 import { notifyError } from "@/lib/alerts";
 import { QK } from "@/lib/query-keys";
-import { groupGitHubTasks, issueRepository } from "@/lib/github-task-families";
+import { groupGitHubTasks, issueRepository, type IssueLinkFilter } from "@/lib/github-task-families";
 
 const SIN_HITO = "Sin hito asignado";
 
@@ -21,6 +21,7 @@ const STATUS_LABEL: Record<string, string> = {
 
 export default function MisTareasPage() {
   const [statusFilter, setStatusFilter] = useState("");
+  const [linkFilter, setLinkFilter] = useState<IssueLinkFilter>("all");
   const [repositoryFilter, setRepositoryFilter] = useState<number | null>(null);
   const [showTeam, setShowTeam] = useState(false);
   const [creating, setCreating] = useState(false);
@@ -67,9 +68,10 @@ export default function MisTareasPage() {
     setRepositoryFilter(null);
   }
   const groups = useMemo(
-    () => groupGitHubTasks(github.data?.issues ?? [], statusFilter, repositoryFilter),
-    [github.data, statusFilter, repositoryFilter],
+    () => groupGitHubTasks(github.data?.issues ?? [], statusFilter, repositoryFilter, linkFilter),
+    [github.data, statusFilter, repositoryFilter, linkFilter],
   );
+  const partial = Boolean(github.data?.unavailable_repositories);
   const totalIssues = groups.reduce((count, group) => count + group.items.length, 0);
 
   const tasks = admin && showTeam ? assignments : assignments.filter((task) => task.assigned_user_id === me.data?.id);
@@ -191,35 +193,58 @@ export default function MisTareasPage() {
             <p className="eyebrow">GitHub</p>
             <h3>Mis issues asignados</h3>
           </div>
-          <span className="muted-small">
-            {totalIssues} {totalIssues === 1 ? "issue" : "issues"}
-          </span>
+          {github.isSuccess && (
+            <span className="muted-small" role="status">
+              {totalIssues} {totalIssues === 1 ? "issue" : "issues"}{partial ? " · Parcial" : ""}
+            </span>
+          )}
           <button type="button" className="button" disabled={!me.data || github.isFetching}
             onClick={() => void github.refetch()}>
             Actualizar issues
           </button>
         </div>
-        {!github.isError && repositories.size > 1 && (
+        {github.isSuccess && (repositories.size > 0 || linkFilter !== "all") && (
           <div className="panel-actions">
+            {repositories.size > 1 && (
+              <select
+                aria-label="Repositorio de GitHub"
+                value={repositoryFilter ?? ""}
+                onChange={(e) => setRepositoryFilter(e.target.value ? Number(e.target.value) : null)}
+              >
+                <option value="">Todos los repositorios</option>
+                {Array.from(repositories, ([id, name]) => (
+                  <option key={id} value={id}>{name}</option>
+                ))}
+              </select>
+            )}
             <select
-              aria-label="Repositorio de GitHub"
-              value={repositoryFilter ?? ""}
-              onChange={(e) => setRepositoryFilter(e.target.value ? Number(e.target.value) : null)}
+              aria-label="Vínculos de GitHub"
+              value={linkFilter}
+              onChange={(e) => setLinkFilter(e.target.value as IssueLinkFilter)}
             >
-              <option value="">Todos los repositorios</option>
-              {Array.from(repositories, ([id, name]) => (
-                <option key={id} value={id}>{name}</option>
-              ))}
+              <option value="all">Todos los issues</option>
+              <option value="missing-branch">Sin rama declarada</option>
+              <option value="missing-milestone">Sin hito asignado</option>
+              <option value="missing-both">Sin hito ni rama declarada</option>
+              <option value="complete">Con hito y rama</option>
             </select>
           </div>
         )}
         <div aria-live="polite">
           {github.isFetching && <p>Cargando issues de GitHub…</p>}
-          {github.isError || Boolean(github.data?.unavailable_repositories)
-            ? <p className="form-error">No se pudo consultar GitHub en todos los repositorios.</p>
-            : null}
-          {github.isSuccess && !github.isFetching && github.data.unavailable_repositories === 0 && totalIssues === 0 &&
-            <p className="empty-state">No hay issues asignados para mostrar con este filtro.</p>}
+          {github.isError && !github.isFetching && (
+            <p className="form-error">No se pudieron actualizar los issues de GitHub. Vuelve a intentarlo.</p>
+          )}
+          {github.isSuccess && !github.isFetching && partial && (
+            <p className="form-error">
+              No se pudieron consultar todos los repositorios. Los resultados pueden estar incompletos.
+            </p>
+          )}
+          {github.isSuccess && !github.isFetching && totalIssues === 0 && (
+            <p className="empty-state">{partial
+              ? "Sin coincidencias en los datos disponibles."
+              : "No hay issues asignados para mostrar con este filtro."}</p>
+          )}
         </div>
         {!github.isError && totalIssues > 0 && (
           <div className="tareas-github">
@@ -264,7 +289,7 @@ export default function MisTareasPage() {
 
                         <p className="tarea-meta">
                           {issue.project_name}
-                          {issue.branch ? ` · Rama: ${issue.branch}` : ""}
+                          {issue.branch?.trim() ? ` · Rama: ${issue.branch}` : " · Sin rama declarada"}
                         </p>
                       </li>
                     ))}

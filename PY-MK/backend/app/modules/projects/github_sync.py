@@ -102,29 +102,39 @@ def _token(c: httpx.Client, owner: str, repo: str) -> str:
 
 
 def leer_repo(owner: str, repo: str) -> tuple[dict | None, list[Hito]]:
-    """(manifiesto o None, hitos). Lanza SinConfigurar, NoInstalada o httpx.HTTPError."""
+    """Lee los hitos completos o señala un error. Un 404 del manifiesto permite omitirlo."""
     with httpx.Client(timeout=15) as c:
         h = _cabeceras(_token(c, owner, repo))
         manifiesto = None
         r = c.get(f"{API}/repos/{owner}/{repo}/contents/ninjatech.json", headers=h)
-        if r.status_code == 200:
+        if r.status_code != 404:
+            # Solo la ausencia del archivo permite buscar los hitos por nombre.
+            r.raise_for_status()
             datos = r.json()
-            if isinstance(datos, dict) and datos.get("size", 0) <= _MANIFIESTO_MAX and datos.get("encoding") == "base64":
-                try:
-                    manifiesto = json.loads(base64.b64decode(datos["content"]))
-                except (ValueError, KeyError):
-                    manifiesto = None
+            if (not isinstance(datos, dict) or datos.get("encoding") != "base64"
+                    or not isinstance(datos.get("content"), str)
+                    or not isinstance(datos.get("size", 0), int) or datos.get("size", 0) > _MANIFIESTO_MAX):
+                raise ValueError("No se puede leer el manifiesto de etapas")
+            manifiesto = json.loads(base64.b64decode(datos["content"]))
+            if not isinstance(manifiesto, dict):
+                raise ValueError("Formato de manifiesto no válido")
         hitos: list[Hito] = []
         for pagina in (1, 2, 3):
             r = c.get(f"{API}/repos/{owner}/{repo}/milestones", headers=h,
                       params={"state": "all", "per_page": 100, "page": pagina})
             r.raise_for_status()
             lote = r.json()
-            hitos += [Hito(str(x.get("title") or ""), int(x.get("open_issues") or 0), int(x.get("closed_issues") or 0))
-                      for x in lote]
-            if len(lote) < 100:
-                break
-    return (manifiesto if isinstance(manifiesto, dict) else None), hitos
+            if not isinstance(lote, list):
+                raise ValueError("Listado de hitos no válido")
+            for item in lote:
+                if (not isinstance(item, dict) or not isinstance(item.get("title"), str)
+                        or not isinstance(item.get("open_issues"), int) or not isinstance(item.get("closed_issues"), int)):
+                    raise ValueError("Hito incompleto")
+                hitos.append(Hito(item["title"], item["open_issues"], item["closed_issues"]))
+            if "next" not in r.links:
+                return manifiesto, hitos
+        # Mantener el límite de tres llamadas sin tomar una muestra por el total.
+        raise ValueError("La lista de hitos supera el límite de lectura")
 
 
 # Cuantos padres se consultan como maximo para armar la jerarquia. Cada uno

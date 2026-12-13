@@ -1,9 +1,9 @@
 "use client";
 
 import { useId, useState, type FormEvent } from "react";
-import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQueryClient, type InfiniteData } from "@tanstack/react-query";
 
-import { createProjectMessageTask, getProjectMessages, sendProjectMessage } from "@/lib/api/tracking";
+import { createProjectMessageTask, getProjectMessages, sendProjectMessage, type ProjectMessage } from "@/lib/api/tracking";
 import { QK } from "@/lib/query-keys";
 
 import styles from "./project-inbox.module.css";
@@ -37,7 +37,17 @@ export function ProjectInbox({ projectId, team }: { projectId: number; team: boo
   });
   const makeTask = useMutation({
     mutationFn: (messageId: number) => createProjectMessageTask(projectId, messageId),
-    onSuccess: async ({ task_id }) => {
+    onSuccess: async ({ task_id }, messageId) => {
+      // Conservar el vínculo confirmado aunque falle la siguiente lectura del hilo.
+      await cache.cancelQueries({ queryKey: key, exact: true });
+      cache.setQueryData<InfiniteData<ProjectMessage[], number | null>>(key, (current) =>
+        current && {
+          ...current,
+          pages: current.pages.map((page) => page.map((message) =>
+            message.id === messageId ? { ...message, task_id } : message,
+          )),
+        },
+      );
       setNotice(`Tarea #${task_id} vinculada al mensaje.`);
       await Promise.all([
         cache.invalidateQueries({ queryKey: key }),

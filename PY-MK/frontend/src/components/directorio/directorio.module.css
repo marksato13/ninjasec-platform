@@ -298,6 +298,58 @@ select.control:disabled {
   background: var(--estado, var(--muted));
 }
 
+.viewProfile {
+  min-height: var(--dir-control);
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  color: var(--button-secondary-text);
+  font: inherit;
+  font-size: .84rem;
+  font-weight: 600;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: .22em;
+  cursor: pointer;
+}
+
+.viewProfile:hover { text-decoration-thickness: 2px; }
+.viewProfile:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
+.profileBackdrop { grid-template-columns: minmax(0, 1fr); padding: clamp(10px, 3vw, 24px); }
+.profileBackdrop :global(.modal) { grid-template-columns: minmax(0, 1fr); }
+.profile { display: grid; gap: 18px; color: var(--text); line-height: 1.45; font-size: .9rem; }
+.profile :is(h4, p, ul, dl, dd) { margin: 0; }
+.profile h4 { font-size: 1rem; margin-bottom: 8px; }
+.profile section { border-top: 1px solid var(--line); padding-top: 14px; }
+.profile p, .profile dt { color: var(--muted); }
+.profile .bio { color: var(--text); white-space: pre-line; }
+.profileFacts {
+  display: grid;
+  gap: 12px 18px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.profileFacts dt { font-size: .8rem; }
+.profileFacts dd { font-weight: 600; }
+.profile ul { list-style: none; padding: 0; }
+.skillList { display: flex; flex-wrap: wrap; gap: 6px; }
+.skillList li { padding: 5px 9px; border-radius: 8px; background: var(--primary-soft); font-size: .84rem; }
+.skillList span, .certificates [data-status="ok"] { color: var(--success); }
+.certificates li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 5px 14px;
+  padding: 10px 0;
+}
+.certificates li:first-child { padding-top: 0; }
+.certificates li + li { border-top: 1px solid var(--line); }
+.certificates li > div { flex: 1 1 14rem; }
+.certificates span { display: block; font-size: .83rem; color: var(--muted); }
+.certificates [data-status] { font-weight: 600; }
+.certificates :is([data-status="aviso"], [data-status="pendiente"]) { color: var(--warning); }
+.certificates :is([data-status="vencida"], [data-status="rechazada"]) { color: var(--danger); }
+
 /* Esqueleto de carga: mismo tamaño que una tarjeta para que no salte nada. */
 .esqueleto {
   height: 196px;
