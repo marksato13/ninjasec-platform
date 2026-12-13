@@ -44,6 +44,7 @@ function renderTasks(from) {
   const { default: Page } = load("../src/app/(admin)/dashboard/mis-tareas/page.tsx", {
     "@/lib/query-keys": { QK },
     "@/lib/github-task-families": load("../src/lib/github-task-families.ts"),
+    "@/lib/task-assignees": load("../src/lib/task-assignees.ts"),
     "@/lib/api/projects": { getMyGitHubTasks: async () => ({ issues: [], unavailable_repositories: 0 }) },
     "@/lib/api": {
       getMe: async () => me,

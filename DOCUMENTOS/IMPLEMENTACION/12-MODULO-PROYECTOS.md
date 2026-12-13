@@ -330,6 +330,67 @@ PYTEST_EXIT=0
 12,29 => 1229 PEN concepto conservado, 1 envío simulado, 0 solicitudes de red
 ```
 
+### 12-P-15 · Entregas y liquidaciones por asignación · 2026-12-13
+
+- [x] El aliado y el equipo pueden distinguir entregas del mismo nombre y dos asignaciones de una empresa. El filtro y sus recuentos abarcan entregas y liquidaciones. Deja intactos los formularios y el cálculo del reparto.
+- [x] El selector conserva la asignación al reordenar la lista y vuelve a todas las disponibles si desaparece la elegida. Una entrega compartida de un tercero no revela el nombre ni el número de su contrato. El cliente solo ve títulos compartidos.
+- [x] Comprobar teclado, retirada de la asignación, nombres largos y error de actualización. La vista se limita a los datos que ya devuelve el servidor.
+
+❌ Al invertir las asignaciones en los datos de ejemplo, la vista anterior no distinguía a qué contrato pertenecía cada entrega.
+
+```text
+partner · HTML idéntico al invertir 8 y 9 aun con títulos distintos: true
+admin · HTML idéntico al invertir 8 y 9 aun con títulos distintos: true
+ℹ tests 5
+ℹ pass 2
+ℹ fail 3
+```
+
+✅ Pasaron por separado las pruebas de backend `test_alliances.py`, `test_alliance_portal.py` y `test_alliance_profit.py` en SQLite temporal, las pruebas de Node, ESLint focalizado y TypeScript. Se probaron la interacción con React y la presentación en Chrome con Playwright, respuestas simuladas y temas claro y oscuro.
+
+```text
+======================= 7 passed, 2 warnings in 23.53s ========================
+PYTEST_EXIT=0
+✔ las entregas y liquidaciones identifican al aliado por asignación, sin atribuir la entrega ajena (181.4467ms)
+✔ el filtro separa contratos de una empresa y mantiene la correspondencia entre entrega y liquidación (26.3958ms)
+✔ una selección que ya no existe vuelve a todas las asignaciones disponibles (12.6485ms)
+ℹ tests 49
+ℹ pass 49
+ℹ fail 0
+ℹ skipped 0
+SUITE_EXIT=0
+ESLINT_EXIT=0
+TSC_EXIT=0
+Chrome 158.0.8127.108
+390 px | aliado: teclado #8, reordenar, #12 sin filas, #9 retirada → todas, 503 sin filas | cliente: 2 títulos | admin: formulario intacto | desborde 0 px | red 0
+1440 px | aliado: teclado #8, reordenar, #12 sin filas, #9 retirada → todas, 503 sin filas | cliente: 2 títulos | admin: formulario intacto | desborde 0 px | red 0
+CHROME_EXIT=0
+320 light aliado/cliente | nombres 120, textos 160 | desborde 0 | privacidad OK
+320 dark aliado/cliente | nombres 120, textos 160 | desborde 0 | privacidad OK
+390 light aliado/cliente | nombres 120, textos 160 | desborde 0 | privacidad OK
+390 dark aliado/cliente | nombres 120, textos 160 | desborde 0 | privacidad OK
+1440 light aliado/cliente | nombres 120, textos 160 | desborde 0 | privacidad OK
+1440 dark aliado/cliente | nombres 120, textos 160 | desborde 0 | privacidad OK
+Peticiones 0
+CHROME_EXIT=0
+```
+
+⏭️ No se conectó el navegador a un cliente real ni se registraron liquidaciones reales. El cambio se limita a la presentación y filtrado.
+
+### 12-P-15 · Revisión visual del filtro y los selectores · 2026-12-13
+
+- [x] Preservar la flecha de selección de la interfaz en ambos temas. Reservar espacio para la flecha y alinear las filas con los encabezados del panel.
+- [x] Comprobar con teclado el paso de todas las asignaciones a una sola y la vuelta a todas.
+
+✅ Pasó en Chrome con los estilos globales, los componentes reales y datos ficticios. No se realizaron solicitudes externas.
+
+```text
+Chrome 158.0.8127.108
+1056 px light | teclado Tab, ↓ #8, ↑ todas | backgroundImage SVG True, margen derecho 32px, alto 44 px | títulos y filas x=[49] px | desborde documento y panel [0, 0] px | red 0
+390 px dark | teclado Tab, ↓ #8, ↑ todas | backgroundImage SVG True, margen derecho 32px, alto 44 px | títulos y filas x=[25] px | desborde documento y panel [0, 0] px | red 0
+CHROME_EXIT=0
+```
+
 ### Entregas y acuerdos
 
 Primera vertical: empresas, asignaciones, entregas y liquidaciones
@@ -473,11 +534,57 @@ base de datos: `leer_issues` es una lectura pura contra la API.
 | `12-P-17` | Estado «en curso» para los issues de GitHub | Hoy el estado se deriva de `cerrado`: solo hay `pending` y `done`. GitHub no tiene un estado intermedio nativo; habría que leerlo del campo Status del Projects v2, que es otra API (GraphQL) y otra decisión |
 | `12-P-18` | Vista de equipo: quién lleva qué | Cada persona ve solo lo suyo. Una vista de equipo cambia quién puede ver qué, así que es una decisión de permisos, no de interfaz |
 | `12-P-19` | Pruebas de frontend | No hay vitest ni jest en el repositorio. Introducir un marco de pruebas toca dependencias y CI: es una decisión propia, no un añadido de este cambio |
-| `12-P-20` | La jerarquía en la vista de seguimiento del proyecto | `senda-ninja.tsx` ya resuelve bien las fases; conviene verla con datos reales antes de tocarla |
+| ~~`12-P-20`~~ | ~~La jerarquía en la vista de seguimiento del proyecto~~ | Implementada en la vista personal del Centro de mando. Las asignaciones del equipo completo siguen en 12-P-18. Evidencia en este módulo |
 
 El orden recomendado es `12-P-19` primero: sin pruebas de frontend, cada
 cambio de interfaz se apoya solo en que el build compile, que no comprueba
 comportamiento.
+
+### 12-P-20 · Issues personales en el Centro de mando · 2026-12-13
+
+- [x] Desplegar «Mis issues de GitHub» en el seguimiento interno de un proyecto. Al abrir se utiliza la misma consulta de «Mis tareas» por usuario. El panel plegado no la inicia. La vista de cliente y su previsualización excluyen el bloque interno.
+- [x] Filtrar por identificador de proyecto antes de agrupar por hito y ordenar cada familia por repositorio. Se conserva la referencia al padre como contexto, sin inventar enlaces a otros issues. Mostrar ramas declaradas, estado y avance de subtareas.
+- [x] Diferenciar carga, error recuperable, resultado parcial y proyecto sin asignaciones. El indicador de lectura parcial proviene de la consulta personal global. No identifica en qué proyecto falló un repositorio y se omite el total cuando la información está incompleta.
+
+✅ Pasaron las pruebas de seguimiento, sincronización y subtareas sobre SQLite temporal, la suite de Node, ESLint focalizado y TypeScript. Se usó Chromium con el componente interactivo, React Query y datos simulados. Se confirmó la navegación por teclado en ambos temas y la recuperación del panel con Enter.
+
+```text
+======================= 55 passed, 5 warnings in 56.54s =======================
+PYTEST_EXIT=0
+✔ el panel plegado no inicia consultas de perfil ni de GitHub (66.5622ms)
+✔ el proyecto filtra antes de agrupar y conserva padres repetidos y ramas por repositorio (84.0543ms)
+✔ una subtarea sin hito conserva el contexto del padre externo sin crearle un enlace (9.2183ms)
+✔ una lectura parcial no presenta como total ni como vacío el resultado de un proyecto (15.3227ms)
+✔ si falla la actualización se ocultan los enlaces en caché hasta recuperar los datos (15.2458ms)
+✔ los roles externos no muestran asignaciones aunque hubiera una consulta anterior del mismo usuario (13.4791ms)
+✔ al cambiar de usuario no se reutilizan las filas de la consulta anterior (8.015ms)
+ℹ tests 51
+ℹ pass 51
+ℹ fail 0
+ℹ skipped 0
+SUITE_EXIT=0
+ESLINT_EXIT=0
+TSC_EXIT=0
+Chrome 158.0.8127.108
+390 light | Tab diseno#10 > #11 > api#10 > #11 | Shift+Tab api#10 | ajenos 0 | desborde 0 px
+390 dark | Tab diseno#10 > #11 > api#10 > #11 | Shift+Tab api#10 | ajenos 0 | desborde 0 px
+1440 light | Tab diseno#10 > #11 > api#10 > #11 | Shift+Tab api#10 | ajenos 0 | desborde 0 px
+1440 dark | Tab diseno#10 > #11 > api#10 > #11 | Shift+Tab api#10 | ajenos 0 | desborde 0 px
+390 px | 503 simulado > Reintentar con Enter > 4 issues | consultas GitHub simuladas 2
+390 px | titulo 160, rama 188, hito 120 | desborde 0 px
+Peticiones externas 0
+CHROME_EXIT=0
+```
+
+✅ Se comprobó en memoria que las pruebas detectaran la pérdida del filtro de proyecto, el recuento definitivo en una lectura parcial y la presentación indebida a perfiles externos. Las tres alteraciones se descartaron.
+
+```text
+ℹ tests 7
+ℹ pass 4
+ℹ fail 3
+```
+
+⏭️ No se consultó una cuenta vinculada a GitHub ni se cambiaron accesos del equipo. El ejemplo con número 44 es sintético y no comprueba el estado del piloto real.
 
 ### Regresión de 12-P-16 · Familias de varios repositorios
 

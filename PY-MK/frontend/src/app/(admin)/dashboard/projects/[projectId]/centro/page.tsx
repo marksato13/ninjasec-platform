@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 
+import { ProjectIssues } from "@/components/tracking/project-issues";
 import { HitosDePago } from "@/components/tracking/hitos-de-pago";
 import { SeguimientoVista } from "@/components/tracking/seguimiento-vista";
 import { getRequisitos, type EstadoVersion } from "@/lib/api/requisitos";
@@ -71,7 +72,12 @@ export default function CentroDelProyectoPage() {
           <Link className="button button-ghost" href="/dashboard/projects">Volver a proyectos</Link>
         </nav>
       </header>
-      <SeguimientoVista proyectoId={id} modo="equipo" teamSummary={<EstadoRequisitos projectId={id} />} />
+      <SeguimientoVista proyectoId={id} modo="equipo" teamSummary={(
+        <>
+          <EstadoRequisitos projectId={id} />
+          <ProjectIssues key={id} projectId={id} />
+        </>
+      )} />
       <HitosDePago projectId={id} />
     </section>
   );
