@@ -254,6 +254,48 @@ El lint se limitó a `src/components/tracking/project-inbox.tsx` y `tests/projec
 
 ⏭️ No se ejecutó el backend en esta prueba local de caché. El usuario y la respuesta HTTP son sintéticos. La prueba no crea datos ni verifica por sí sola la idempotencia del servidor.
 
+### 12-P-14 · Conservar el vínculo y actualizar la sesión del cliente · 2026-12-13
+
+- [x] Actualizar el mensaje del equipo con el identificador que devolvió el servidor. Mantener la paginación y las demás conversaciones incluso si falla la recarga del hilo. Un error al crear no modifica el vínculo.
+- [x] Actualizar cada 15 segundos la lista o el tablero del proyecto mientras la pestaña está activa. Recuperar la lista con teclado sin recargar la página.
+
+❌ Antes, la prueba con dos páginas encontraba el mensaje antiguo sin vínculo tras una creación exitosa.
+
+```text
+AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
++         task_id: null
+-         task_id: 123
+TEST_EXIT=1
+```
+
+✅ Pasó la comprobación con Chromium y dos contextos independientes a 390 px. Las respuestas fueron sintéticas y los intervalos reales.
+
+```text
+Chromium 159.0.8154.6
+Equipo | POST → #123 | GET hilo → 503 | mensaje: Cliente / 12 dic. 2026, 10:03 a. m. /  / Entrega /  / Tarea #123 vinculada | botón habilitado: False
+Cliente | seguimiento 0/1 | Lo próximo #123 | Tareas del proyecto / Lista / Tablero / Pendientes / 1 / Tarea #123 / Entrega / En curso / 0 /  / Sin tareas /  / Hechas / 0 /  / Sin tareas | GET seguimiento 2 | GET lista 2 | red 0
+Cliente | seguimiento 1/1 | Lista y Tablero: una tarea #123 hecha | vínculo en el hilo de cliente: 0 | POST: 1 | red 0
+Cliente | GET tareas 503 → Reintentar + Enter → Lista y Tablero #123 hecha | recargas 0 | red 0
+```
+
+✅ Pasaron por separado la suite del frontend con Node, ESLint de los archivos modificados, TypeScript y `pytest -q tests/test_project_inbox.py` con SQLite temporal. El primer montaje de la prueba de reintento iniciaba otra petición al renderizar (`TypeError [Error]: retry is not a function`). Se ajustó el montaje para reproducir el panel ya abierto.
+
+```text
+✔ la respuesta vincula solo el mensaje antiguo elegido antes de volver a consultar el hilo (100.4721ms)
+✔ el portal vuelve a consultar las tareas activas y permite reintentar tras un error (78.6501ms)
+ℹ tests 46
+ℹ pass 46
+ℹ fail 0
+ℹ skipped 0
+SUITE_EXIT=0
+ESLINT_EXIT=0
+TSC_EXIT=0
+======================== 1 passed, 2 warnings in 6.53s ========================
+PYTEST_EXIT=0
+```
+
+⏭️ No se probó en producción ni con clientes reales. Los duplicados del servidor se comprueban en la prueba de API separada.
+
 ## 12-P-15 · Alianzas por proyecto
 
 ### 12-P-15 · Comprobación del importe de liquidación · 2026-12-12

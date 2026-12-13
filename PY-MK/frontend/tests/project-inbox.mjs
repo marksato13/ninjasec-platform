@@ -36,8 +36,15 @@ function inbox(createProjectMessageTask) {
     mutationCache: new MutationCache({ onSettled: (_, error) => settled(error) }),
   });
   for (const key of [...lists, ...other, QK.tracking(9)]) cache.setQueryData(key, []);
-  const message = { id: 44, body: "Entrega", task_id: null, created_at: "2026-12-12T15:03:00Z" };
-  cache.setQueryData(QK.projectInbox(9, true), { pages: [[message]], pageParams: [null] });
+  const message = { body: "Entrega", task_id: null, created_at: "2026-12-12T15:03:00Z" };
+  const recent = Array.from({ length: 50 }, (_, index) => ({ ...message, id: 46 + index }));
+  const older = [{ ...message, id: 43, task_id: 71 }, { ...message, id: 44 }, { ...message, id: 45 }];
+  const thread = { pages: [recent, older], pageParams: [null, 46] };
+  for (const key of [QK.projectInbox(9, true), QK.projectInbox(9, false), QK.projectInbox(8, true)]) {
+    const data = structuredClone(thread);
+    if (key[2] === false) data.pages[1][0].task_id = null;
+    cache.setQueryData(key, data);
+  }
 
   // Ejecutar el botón del buzón con la mutación y la caché reales, sin un navegador.
   const { ProjectInbox } = load("../src/components/tracking/project-inbox.tsx", {
@@ -47,7 +54,7 @@ function inbox(createProjectMessageTask) {
     "react/jsx-runtime": {
       ...runtime,
       jsx(type, props, key) {
-        if (type === "button" && props.children === "Crear tarea para mí") click = props.onClick;
+        if (type === "button" && props["aria-label"] === "Crear tarea para mí desde el mensaje 44") click = props.onClick;
         return runtime.jsx(type, props, key);
       },
     },
@@ -75,9 +82,77 @@ test("tras convertir y reintentar, Mis tareas y el proyecto muestran la tarea un
   }
 });
 
+test("la respuesta vincula solo el mensaje antiguo elegido antes de volver a consultar el hilo", async () => {
+  const { cache, convert } = inbox(async (project, message) => {
+    assert.deepEqual([project, message], [9, 44]);
+    return { task_id: 123 };
+  });
+  const team = QK.projectInbox(9, true);
+  const original = structuredClone(cache.getQueryData(team));
+  const client = structuredClone(cache.getQueryData(QK.projectInbox(9, false)));
+  const expected = structuredClone(original);
+  expected.pages[1][1].task_id = 123;
+
+  // Sin una respuesta posterior del servidor, la asociación confirmada debe quedar visible.
+  let atInvalidation;
+  const thread = cache.getQueryCache().find({ queryKey: team, exact: true });
+  const unsubscribe = cache.getQueryCache().subscribe((event) => {
+    if (event.type === "updated" && event.query === thread && event.action.type === "invalidate") {
+      atInvalidation = structuredClone(thread.state.data);
+    }
+  });
+  assert.equal(await convert(), null);
+  unsubscribe();
+  assert.deepEqual(atInvalidation, expected);
+  assert.deepEqual(cache.getQueryData(team), expected);
+  for (const key of [QK.projectInbox(9, false), QK.projectInbox(8, true)]) {
+    assert.deepEqual(cache.getQueryData(key), key[2] === false ? client : original);
+    assert.equal(cache.getQueryState(key).isInvalidated, false);
+  }
+});
+
 test("una conversión fallida conserva las consultas previas", async () => {
   const failure = new Error("Fallo simulado");
   const { cache, convert } = inbox(async () => { throw failure; });
+  const team = QK.projectInbox(9, true);
+  const original = structuredClone(cache.getQueryData(team));
   assert.equal(await convert(), failure);
+  assert.deepEqual(cache.getQueryData(team), original);
   for (const query of cache.getQueryCache().getAll()) assert.equal(query.state.isInvalidated, false);
+});
+
+test("el portal vuelve a consultar las tareas activas y permite reintentar tras un error", async () => {
+  // El panel ya estaba abierto cuando falló la actualización periódica.
+  const cache = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnMount: false } } });
+  const queryKey = QK.portalProjectTasks(9);
+  cache.setQueryData(queryKey, []);
+  await assert.rejects(cache.fetchQuery({ queryKey, queryFn: async () => { throw new Error("503"); } }), /503/);
+
+  let retry;
+  const tasks = [{ id: 123, title: "Entrega", status: "pending" }];
+  const { ProjectTasks } = load("../src/app/(portal)/portal/projects/[projectId]/project-tasks.tsx", {
+    "@/lib/query-keys": { QK },
+    "@/lib/api/projects": { getProjectTasks: async (id) => {
+      assert.equal(id, 9);
+      return tasks;
+    } },
+    "./project-tasks.module.css": {},
+    "react/jsx-runtime": {
+      ...runtime,
+      jsx(type, props, key) {
+        if (type === "button" && props.children === "Reintentar") retry = props.onClick;
+        return runtime.jsx(type, props, key);
+      },
+    },
+  });
+  const render = () => renderToStaticMarkup(React.createElement(QueryClientProvider, { client: cache },
+    React.createElement(ProjectTasks, { projectId: 9 })));
+  assert.match(render(), /No se pudieron cargar las tareas/);
+  const { options } = cache.getQueryCache().find({ queryKey, exact: true });
+  assert.equal(options.refetchInterval, 15_000);
+  assert.ok(!options.refetchIntervalInBackground);
+  retry();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(cache.getQueryData(queryKey), tasks);
+  assert.match(render(), /Tarea #123/);
 });
