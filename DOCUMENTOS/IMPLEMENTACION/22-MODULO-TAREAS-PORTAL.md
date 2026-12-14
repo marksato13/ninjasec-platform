@@ -542,6 +542,10 @@ PASÓ 1050 light inicial | alertas=1 KPI=0 enlaces=0 selectores=0 | Tab+Enter | 
 **No se ejecutó** contra datos reales. La prueba local aísla el componente.
 La integración completa se comprueba por separado en el CI del PR.
 
+## Propuesta para `22-P-01`
+
+✅ Cerrada con la tabla `project_tasks`. El contrato vigente se describe en la ficha de planificación 22. Se retiró el esquema tentativo para evitar mantener dos versiones.
+
 ## 22-P-06 · Criterio de cierre
 
 Vincular la tarea con un hallazgo o ticket del mismo proyecto y organización. Probar navegación en ambos sentidos, visibilidad por rol y rechazo de referencias fuera del alcance del usuario. Mantener operativas las tareas sin vínculo.
