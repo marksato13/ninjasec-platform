@@ -1,8 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
-import { useState } from "react";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useRef, useState } from "react";
+import { LinkedTasks } from "@/components/tasks/linked-tasks";
+import { positiveId } from "@/lib/task-evidence";
 import { AlertTriangle, CheckCircle, Plus, XCircle } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 
@@ -54,13 +56,23 @@ const TAB_LABEL: Record<TabKey, string> = {
 };
 
 export default function SecurityReviewDetailPage() {
+  return <Suspense fallback={<p role="status">Cargando revisión…</p>}><ReviewRoute /></Suspense>;
+}
+
+function ReviewRoute() {
+  const finding = positiveId(useSearchParams().get("hallazgo"));
+  return <ReviewDetail key={finding} requested={finding} />;
+}
+
+function ReviewDetail({ requested }: { requested: number | null }) {
+  const selectedFinding = useRef<HTMLDivElement>(null);
   const params = useParams();
   const router = useRouter();
   const reviewId = Number(params?.id);
   const currentUser  = getStoredUser();
   const isSuperAdmin = currentUser?.role === "super_admin";
   const [reviewOverride, setReviewOverride] = useState<SecurityReviewDetail | null>(null);
-  const [activeTab, setActiveTab] = useState<TabKey>("info");
+  const [activeTab, setActiveTab] = useState<TabKey>(requested ? "findings" : "info");
   const [savingInfo, setSavingInfo] = useState(false);
   // New finding form
   const [newFinding, setNewFinding] = useState({ severity: "medium", title: "", description: "", evidence_url: "" });
@@ -237,6 +249,13 @@ export default function SecurityReviewDetailPage() {
     }
   }
 
+  const destination = activeReview?.findings.find(item => item.id === requested);
+  useEffect(() => {
+    if (activeTab !== "findings" || !selectedFinding.current) return;
+    selectedFinding.current.focus({ preventScroll: true });
+    selectedFinding.current.scrollIntoView({ block: "center" });
+  }, [activeTab, destination?.id]);
+
   if (loading) return <div className="state-panel">Cargando revisión...</div>;
   if (!activeReview) return <div className="state-panel state-error" role="alert">{reviewError ? `No se pudo cargar la revisión: ${reviewError.message}` : "Revisión no encontrada"}</div>;
 
@@ -398,6 +417,7 @@ export default function SecurityReviewDetailPage() {
             <span style={{ color: "var(--muted)", fontSize: "0.8rem" }}>{review.findings.length} total</span>
           </div>
 
+          {requested && !destination && <p role="alert">El hallazgo solicitado ya no está disponible.</p>}
           {/* Add finding form */}
           <div className="campos-linea">
             <select aria-label="Severidad" value={newFinding.severity} onChange={(e) => setNewFinding((f) => ({ ...f, severity: e.target.value }))} style={{ minWidth: 110 }}>
@@ -418,10 +438,13 @@ export default function SecurityReviewDetailPage() {
                 <span>Severidad</span><span>Título</span><span>Estado</span><span>Ticket</span><span>Acción</span>
               </div>
               {review.findings.map((finding) => (
-                <div key={finding.id} style={{ display: "flex", flexDirection: "column", borderBottom: "1px solid var(--line)", padding: "8px 0" }}>
+                <div key={finding.id} ref={requested === finding.id ? selectedFinding : null}
+                  tabIndex={requested === finding.id ? -1 : undefined}
+                  className={requested === finding.id ? "rounded-lg ring-2 ring-[var(--primary)]" : undefined}
+                  style={{ display: "flex", flexDirection: "column", borderBottom: "1px solid var(--line)", padding: "8px 0" }}>
                   <div className="table-row items-center !grid-cols-[110px_minmax(0,1fr)_170px_130px_110px] max-[1200px]:!grid-cols-[minmax(0,1fr)]">
                     <span><span className={`badge ${SEVERITY_BADGE[finding.severity] ?? "badge-draft"}`}>{getSeverityLabel(finding.severity)}</span></span>
-                    <span style={{ fontWeight: 500, fontSize: "0.88rem" }}>{finding.title}</span>
+                    <span style={{ fontWeight: 500, fontSize: "0.88rem" }}>#{finding.id} · {finding.title}</span>
                     <span>
                       <select aria-label={`Estado de ${finding.title}`} value={finding.status} onChange={(e) => {
                         const updated = { ...finding, status: e.target.value };
@@ -443,6 +466,7 @@ export default function SecurityReviewDetailPage() {
                       {finding.evidence_url && <a className="button button-ghost button-sm" href={finding.evidence_url} target="_blank" rel="noreferrer">Evidencia</a>}
                     </span>
                   </div>
+                  <LinkedTasks kind="finding" id={finding.id} expanded={requested === finding.id} />
                   {finding.description && (
                     <p style={{ color: "var(--muted)", fontSize: "0.8rem", margin: "4px 0 0 0", paddingLeft: 8 }}>{finding.description}</p>
                   )}

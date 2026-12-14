@@ -1,13 +1,17 @@
 "use client";
 
-import { ListChecks } from "lucide-react";
-import { useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { ListChecks, Pencil, Ticket, ClipboardCheck } from "lucide-react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { getMe, getProjectTasks, updateMyTaskStatus } from "@/lib/api";
+import { getMe, getProjectTasks, updateMyTaskStatus, type ProjectTaskItem } from "@/lib/api";
 import { getMyGitHubTasks } from "@/lib/api/projects";
 import { CreateTaskDialog } from "./create-task-dialog";
 import { notifyError } from "@/lib/alerts";
+import { evidenceLabel, evidenceUrl, positiveId } from "@/lib/task-evidence";
+import { useMiAcceso } from "@/lib/hooks/use-mi-acceso";
 import { assigneeLabel } from "@/lib/task-assignees";
 import { QK } from "@/lib/query-keys";
 import { groupGitHubTasksByProject, ISSUE_STATUS_HELP, issueRepository, issueRows, type IssueLinkFilter } from "@/lib/github-task-families";
@@ -21,6 +25,15 @@ const STATUS_LABEL: Record<string, string> = {
 };
 
 export default function MisTareasPage() {
+  return <Suspense fallback={<p role="status">Cargando tareas…</p>}><TaskList /></Suspense>;
+}
+
+function TaskList() {
+  const selectedId = positiveId(useSearchParams().get("tarea"));
+  const { nivelDeRuta } = useMiAcceso();
+  const writable = nivelDeRuta("/dashboard/mis-tareas") === "write";
+  const [editing, setEditing] = useState<ProjectTaskItem | null>(null);
+  const selectedRow = useRef<HTMLDivElement>(null);
   const [statusFilter, setStatusFilter] = useState("");
   const refreshIssues = useRef<HTMLButtonElement>(null);
   const [linkFilter, setLinkFilter] = useState<IssueLinkFilter>("all");
@@ -53,6 +66,12 @@ export default function MisTareasPage() {
     enabled: canReadTasks,
   });
 
+  const selected = selectedId && !error ? assignments.find(task => task.id === selectedId) : null;
+  useEffect(() => {
+    if (!selectedRow.current) return;
+    selectedRow.current?.focus({ preventScroll: true });
+    selectedRow.current?.scrollIntoView({ block: "center" });
+  }, [selected?.id]);
   const github = useQuery({
     queryKey: QK.myGitHubTasks(me.data?.id),
     queryFn: getMyGitHubTasks,
@@ -105,9 +124,10 @@ export default function MisTareasPage() {
   }
   if (!canReadTasks) return null;
 
-  const tasks = admin && showTeam ? assignments : assignments.filter((task) => task.assigned_user_id === me.data?.id);
+  const tasks = selectedId ? (selected ? [selected] : []) :
+    admin && showTeam ? assignments : assignments.filter((task) => task.assigned_user_id === me.data?.id);
   const filtered = tasks.filter((t) =>
-    statusFilter ? t.status === statusFilter : true
+    !selectedId && statusFilter ? t.status === statusFilter : true
   );
 
   const pendingCount    = tasks.filter((t) => t.status === "pending").length;
@@ -121,12 +141,16 @@ export default function MisTareasPage() {
         <div>
           <h2>Mis tareas</h2>
         </div>
-        {admin && <button className="button button-primary" onClick={() => setCreating(true)}>Nueva tarea</button>}
+        {admin && writable && !selectedId && <button className="button button-primary" onClick={() => setCreating(true)}>Nueva tarea</button>}
         <span style={{ fontSize: "0.8rem", color: "var(--muted)" }}>
           {tasks.length} {tasks.length === 1 ? "tarea interna" : "tareas internas"}
         </span>
       </div>
 
+      {selectedId ? <div className="panel-actions">
+        <Link className="button button-secondary" href="/dashboard/mis-tareas">Ver todas mis tareas</Link>
+        {!isLoading && !error && !selected && <p role="status">Esta tarea ya no está disponible para ti.</p>}
+      </div> : <>
       {/* KPIs */}
       <div className="metrics-grid">
         {[
@@ -158,6 +182,7 @@ export default function MisTareasPage() {
         </select>
       </div>
 
+      </>}
       {/* Lista */}
       <article className="panel">
         <div className="panel-head">
@@ -171,7 +196,7 @@ export default function MisTareasPage() {
 
         {isLoading ? (
           <div className="empty-state">Cargando tareas…</div>
-        ) : error ? null : filtered.length === 0 ? (
+        ) : error || (selectedId && !selected) ? null : filtered.length === 0 ? (
           <div className="empty-state">
             <ListChecks size={28} style={{ opacity: 0.35, margin: "0 auto 8px", display: "block" }} />
             No tienes tareas{statusFilter ? " con ese estado" : ""} todavía.
@@ -189,10 +214,18 @@ export default function MisTareasPage() {
               <div
                 className="table-row items-center !grid-cols-[minmax(0,2fr)_minmax(0,1.4fr)_minmax(0,1fr)_160px_minmax(0,2fr)] max-[900px]:!grid-cols-1"
                 key={task.id}
+                ref={selectedId === task.id ? selectedRow : null}
+                tabIndex={selectedId === task.id ? -1 : undefined}
               >
                 <span>
                   <small className="block tabular-nums text-[var(--muted)]">Tarea #{task.id}</small>
                   <strong className="font-semibold">{task.title}</strong>
+                  {admin && writable && (
+                    <button type="button" className="button button-ghost button-sm mt-1 flex gap-1"
+                      aria-label={`Editar tarea ${task.id}, ${task.title}`} onClick={() => setEditing(task)}>
+                      <Pencil size={14} aria-hidden="true" /> Editar
+                    </button>
+                  )}
                 </span>
                 <span style={{ color: "var(--muted)", fontSize: "0.82rem" }}>{task.project_name}</span>
                 <span style={{ color: "var(--muted)", fontSize: "0.82rem", overflowWrap: "anywhere" }}>
@@ -202,7 +235,7 @@ export default function MisTareasPage() {
                   <select
                     aria-label={`Estado de la tarea ${task.id}, ${task.title}`}
                     value={task.status}
-                    disabled={mover.isPending}
+                    disabled={!writable || mover.isPending}
                     onChange={(e) =>
                       mover.mutate({ id: task.id, status: e.target.value as "pending" | "in_progress" | "done" })
                     }
@@ -213,7 +246,8 @@ export default function MisTareasPage() {
                   </select>
                 </span>
                 <span style={{ color: "var(--muted)", fontSize: "0.82rem" }}>
-                  {task.description || "—"}
+                  {task.description || (!task.evidence && "—")}
+                  {task.evidence && <EvidenceLink evidence={task.evidence} />}
                 </span>
               </div>
             ))}
@@ -357,7 +391,21 @@ export default function MisTareasPage() {
           </div>
         )}
       </article>
-      {creating && admin && me.data && <CreateTaskDialog userId={me.data.id} onClose={() => setCreating(false)} />}
+      {(creating || editing) && admin && writable && !error && <CreateTaskDialog userId={me.data.id} task={editing ?? undefined}
+        onClose={() => { setEditing(null); setCreating(false); }} />}
     </section>
+  );
+}
+
+function EvidenceLink({ evidence }: { evidence: NonNullable<ProjectTaskItem["evidence"]> }) {
+  const href = evidenceUrl(evidence);
+  if (!href) return null;
+  const Icon = evidence.kind === "ticket" ? Ticket : ClipboardCheck;
+  return (
+    <Link href={href} prefetch={false}
+      className="flex items-start gap-2 py-2 font-semibold text-[var(--primary)] hover:underline">
+      <Icon size={16} aria-hidden="true" className="mt-0.5 shrink-0" />
+      <span className="min-w-0 [overflow-wrap:anywhere]">{evidenceLabel(evidence)}</span>
+    </Link>
   );
 }

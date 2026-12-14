@@ -1,6 +1,6 @@
 # Módulo: Documentos y Recursos
 
-[Implementación y evidencia](../IMPLEMENTACION/19-MODULO-DOCUMENTOS.md) · Revisado el 2026-12-14 en `5ec0a0f`. Siguen pendientes el historial de versiones (19-P-02) y la caducidad documental (19-P-06).
+[Implementación y evidencia](../IMPLEMENTACION/19-MODULO-DOCUMENTOS.md) · Revisado el 2026-12-14.
 
 **Rutas** · `/dashboard/projects/[projectId]` → Documentos y `/portal/documents`.
 **Acceso:** `super_admin`, `admin`, `collaborator` (internos) · `client` (solo visibilidad `client`)
@@ -56,7 +56,7 @@ La antigua ruta `/portal/resources` [redirige a Proyectos](../../PY-MK/frontend/
 
 - El dossier reúne los documentos visibles con los filtros elegidos. Admite hasta 30 documentos y 50 MB de adjuntos. El índice incluye los enlaces externos.
 - El cliente debe indicar un motivo de al menos cinco caracteres al solicitar cambios.
-- Un archivo nuevo o un cambio de contenido vuelve a abrir la decisión del cliente. El registro conserva el estado actual. Recuperar una versión anterior sigue pendiente en 19-P-02.
+- Un archivo nuevo o un cambio de contenido reabre la decisión y conserva la versión previa.
 - La API permite consultar por proyecto, estado y visibilidad. También dispone de operaciones para verificar un documento y cambiar `enabled`.
 
 ---
@@ -96,3 +96,9 @@ La antigua ruta `/portal/resources` [redirige a Proyectos](../../PY-MK/frontend/
 - **35 — Operación de Ninja Dev:** preparación de documentos desde plantillas y acta de conformidad
 - **14 — Portal Cliente:** consumo final por el cliente
 - **20 — Configuración:** administración del catálogo `doc_types`
+
+## 19-P-02 y 19-P-06 · Versiones y vigencia · 2026-12-14
+
+Cada cambio de contenido, archivo o fecha de caducidad conserva el contenido anterior y reinicia la decisión y verificación. La administración puede consultar el historial y restaurar una copia como nueva versión en borrador interno. El equipo puede revisarla antes de volver a publicarla. La fecha incluye todo el día en Lima. El cliente consulta la versión pública y no decide sobre documentos vencidos. Si el documento cambió desde la lectura, se solicita recargar.
+
+La migración `20261221_10` conserva los registros previos como versión 1, sin vencimiento. El historial comienza con la primera modificación posterior. Recuperar archivos anteriores depende de que sus originales permanezcan en el almacenamiento.

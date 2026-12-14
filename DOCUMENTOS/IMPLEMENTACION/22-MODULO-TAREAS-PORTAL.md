@@ -26,7 +26,7 @@ Consultar la [matriz de acceso y los criterios](../PLANIFICACION/22-MODULO-TAREA
 | ~~22-P-02~~ | ~~Detalle del proyecto desde el portal~~ | ✅ **Implementado** | El listado renderiza tarjetas que enlazan a `/portal/projects/[projectId]`, incluso si el resumen no carga (`PY-MK/frontend/src/app/(portal)/portal/projects/page.tsx:53-61`; `PY-MK/frontend/src/components/portal/proyecto-resumen.tsx:19-51`). La ficha monta el seguimiento en modo cliente (`PY-MK/frontend/src/app/(portal)/portal/projects/[projectId]/page.tsx:15-35`). Commit `58a50c7`; pruebas de alcance de la API en `PY-MK/backend/tests/test_seguimiento.py:189-193` y build en `.github/workflows/ci.yml:57-88`. |
 | ~~22-P-03~~ | ~~Vista Kanban~~ | — | ✅ En `/portal/projects/[projectId]`, `project-tasks.tsx` ofrece Lista / Tablero de solo lectura con `GET /project-tasks/?project_id=…`. El tablero imita las columnas con contador del backoffice y `project-tasks.module.css` las apila en espacios estrechos. Verificación desde `PY-MK/frontend`: `tsc --noEmit` y ESLint sobre `src/app/(portal)/portal/projects` y `src/lib/query-keys.ts` con `--max-warnings=0`, ambos con salida vacía y código 0. |
 | ~~22-P-04~~ | ~~Indicador de progreso~~ | ✅ **Implementado** | `GET /tracking/projects/{id}` devuelve `progress_percent` (`PY-MK/backend/app/modules/tracking/router.py:265-269`). **Decisión (Mark, 2026-12-02):** si el proyecto tiene etapas propias, el avance pondera cada etapa por su peso; si no, cuenta tareas hechas sobre el total. Se mantiene la ponderación de `7b8c73c` (#271) porque una etapa larga con pocas tareas no debe contar igual que una corta |
-| 22-P-06 | Vincular un hallazgo o ticket a la tarea | 🟡 Media | Pendiente la trazabilidad hasta la evidencia de remediación. |
+| ~~22-P-06~~ | Vincular un hallazgo o ticket a la tarea | ✅ | Navegación de ida y vuelta por referencia autorizada. |
 | ~~22-P-07~~ | Crear tareas propias y asignar a colaboradores desde «Mis tareas» | ✅ Implementado | El administrador elige el proyecto y el responsable del equipo en «Nueva tarea». La vista inicial cuenta solo las asignadas al usuario y permite consultar todas como administrador. Usa el POST existente de `project-tasks`. |
 | ~~22-P-08~~ | ~~Issues propios de GitHub en Mis tareas~~ | ✅ Implementado | Véanse las pruebas por proyecto, hito, repositorio y cuenta más abajo. |
 
@@ -592,3 +592,23 @@ NAVEGADOR_DESARROLLO 1
 ## 22-P-06 · Criterio de cierre
 
 Vincular la tarea con un hallazgo o ticket del mismo proyecto y organización. Probar navegación en ambos sentidos, visibilidad por rol y rechazo de referencias fuera del alcance del usuario. Mantener operativas las tareas sin vínculo.
+
+## 22-P-06 · Tarea y evidencia · 2026-12-14
+
+Se puede relacionar una incidencia al proyecto de su mismo cliente desde Tickets. Los cambios aprobados conservan el proyecto de la conversión y las nuevas tareas generadas enlazan su ticket. Desde Mis tareas, administración puede crear o editar una tarea, asignarla y elegir un ticket o su hallazgo del proyecto, o dejarla sin vínculo. En el sentido inverso, el ticket o hallazgo permite abrir la tarea. Cada lectura vuelve a comprobar proyecto, organización, cliente y permisos del módulo de origen. La consulta de tareas del cliente no muestra el vínculo interno.
+
+La revisión `20261221_11` agrega referencias opcionales, sin inventar asociaciones históricas. Se mantiene el acceso personal del colaborador y la comprobación de membresía al cambiar la asignación desde el selector.
+
+✅ Verificación local del cambio con datos ficticios
+
+```text
+26 passed, 2 warnings in 11.38s
+ℹ tests 40
+ℹ pass 40
+ℹ fail 0
+ℹ skipped 0
+LINT=0
+TS=0
+```
+
+⏭️ Sin escrituras de prueba sobre producción. [Pruebas del candidato integrado](33-PLATAFORMA-ENTREGA-Y-AUTOMATIZACION.md#pruebas-de-equipo-documentos-y-trazabilidad).

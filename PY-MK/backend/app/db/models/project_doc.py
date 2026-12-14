@@ -1,6 +1,6 @@
-from datetime import datetime
+from datetime import date, datetime
 
-from sqlalchemy import CheckConstraint, DateTime, Enum, ForeignKey, Index, String
+from sqlalchemy import CheckConstraint, Date, DateTime, Enum, ForeignKey, Index, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.time_utils import utcnow
@@ -63,8 +63,35 @@ class ProjectDoc(Base):
         DateTime, default=utcnow, onupdate=utcnow
     )
 
+    version: Mapped[int] = mapped_column(default=1, server_default="1")
+    expires_on: Mapped[date | None] = mapped_column(Date)
+
     project = relationship("Project", back_populates="docs")
     doc_type = relationship("DocType", back_populates="docs")
     created_by_user = relationship("User", foreign_keys=[created_by])
     updated_by_user = relationship("User", foreign_keys=[updated_by])
     verified_by_user = relationship("User", foreign_keys=[verified_by])
+
+
+class ProjectDocVersion(Base):
+    """Contenido de una versión sustituida, incluido su archivo original de almacenamiento."""
+    __tablename__ = "project_doc_versions"
+    __table_args__ = (
+        UniqueConstraint("organization_id", "document_id", "version", name="uq_document_history"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    organization_id: Mapped[int] = mapped_column(ForeignKey("organizations.id"))
+    document_id: Mapped[int] = mapped_column(ForeignKey("project_docs.id", ondelete="CASCADE"))
+    version: Mapped[int]
+    title: Mapped[str] = mapped_column(String(160))
+    summary: Mapped[str | None] = mapped_column(String(400))
+    preview_md: Mapped[str | None] = mapped_column(String(4000))
+    github_url: Mapped[str | None] = mapped_column(String(255))
+    file_url: Mapped[str | None] = mapped_column(String(500))
+    file_key: Mapped[str | None] = mapped_column(String(500))
+    file_name: Mapped[str | None] = mapped_column(String(255))
+    file_type: Mapped[str | None] = mapped_column(String(120))
+    file_size: Mapped[int | None]
+    expires_on: Mapped[date | None]
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
