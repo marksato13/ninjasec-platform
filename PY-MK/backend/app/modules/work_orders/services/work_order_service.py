@@ -594,4 +594,5 @@ class WorkOrderService:
         tecnico = self.db.get(User, o.assigned_to) if o.assigned_to else None
         return sc.WorkOrderTeamOut(
             **base, line_id=solicitud.line_id, assigned_to=o.assigned_to, assignee_name=tecnico.full_name if tecnico else None,
+            external_number=o.external_number if self.admin else None,
             contact_name=contacto.name if contacto else None, contact_phone=contacto.phone if contacto else None)

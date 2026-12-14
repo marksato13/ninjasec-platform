@@ -7,7 +7,7 @@
 
 ## ¿Qué es?
 
-Gestión de todas las cuentas de acceso al sistema — tanto del equipo interno (admin, collaborator) como de los clientes (client). Es el módulo de control de identidades y roles.
+El directorio reúne al equipo interno, clientes y aliados de la organización. Desde Usuarios se puede ubicar una cuenta sin asignarla a un proyecto ni concederle acceso a sus datos.
 
 ---
 
@@ -17,7 +17,7 @@ Gestión de todas las cuentas de acceso al sistema — tanto del equipo interno 
 |-------|-------------|
 | Nombre completo | Nombre y apellidos |
 | Email | Identificador único / login |
-| Rol | super_admin / admin / collaborator / client |
+| Rol | super_admin / admin / collaborator / client / partner |
 | Cargo | Función o puesto (ej: "Pen Tester Sr.") |
 | Estado | Activo / Inactivo |
 | Acceso | Área de acceso derivada del rol |
@@ -34,6 +34,7 @@ Los usuarios se agrupan por rol con encabezado de sección:
 - **Administradores** (badge azul)
 - **Colaboradores** (badge verde)
 - **Clientes** (badge ámbar)
+- **Aliados** (cuentas externas)
 
 Cada card muestra: avatar, nombre, email, badge de estado (Activo/Inactivo), cargo, área de acceso, último acceso y fecha de creación.
 
@@ -51,6 +52,13 @@ Filas compactas con avatar, nombre/email, cargo, rol, estado, último acceso y a
 - Rango de fechas de actualización
 
 ---
+
+## 13-P-05 · Encontrar aliados en Usuarios
+
+1. En **Equipo → Usuarios**, los perfiles con acceso al directorio ven el filtro **Aliado** con la cantidad de cuentas de ese rol. Los filtros por rol y estado se combinan con el texto de búsqueda.
+2. Buscar por `aliado`, `aliados` o el código `partner`. La misma persona debe aparecer una sola vez en el grupo **Aliados** y en la tabla, también al limpiar filtros.
+3. El filtro solo modifica la vista. Dar de alta una cuenta de aliado externo sigue reservado al superadministrador. No se incorpora un rol nuevo al selector de cambio de rol ni se da acceso a pagos.
+4. La cuenta aliada continúa fuera del selector de personal interno de Carnalitos. La participación de un aliado en un proyecto se gestiona desde Alianzas.
 
 ## Acciones disponibles
 
@@ -83,6 +91,6 @@ El interruptor en el modal de edición permite activar o desactivar una cuenta s
 ## Datos técnicos
 
 - Endpoint: `GET /api/v1/users`
-- Crear: `POST /api/v1/auth/register`
-- Editar: `PATCH /api/v1/users/{id}`
+- Crear desde el panel con `POST /api/v1/users/`
+- Editar en el panel con `PUT /api/v1/users/{id}`
 - Eliminar: `DELETE /api/v1/users/{id}` (solo super_admin)

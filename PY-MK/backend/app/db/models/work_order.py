@@ -162,6 +162,7 @@ class WorkOrder(Base):
             name="assignee",
         ),
         UniqueConstraint("organization_id", "number", name="uq_work_orders_org_number"),
+        Index("uq_work_orders_org_external", "organization_id", "external_number", unique=True),
         # R-01: «mis órdenes» del técnico.
         Index("ix_work_orders_org_assignee", "organization_id", "assigned_to", "status"),
     )
@@ -174,6 +175,7 @@ class WorkOrder(Base):
         ForeignKey("client_sites.id", ondelete="SET NULL"), nullable=True
     )
     number: Mapped[str] = mapped_column(String(20), nullable=False)
+    external_number: Mapped[str | None] = mapped_column(String(20))
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="pending_assignment")
     assigned_to: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
     scheduled_for: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
