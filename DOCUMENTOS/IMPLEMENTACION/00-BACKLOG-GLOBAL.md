@@ -4,11 +4,11 @@
 
 <!-- avance:inicio -->
 
-**Falta el 23,1 %** · 63 de 273 compromisos abiertos. Hay 210 cerrados (76,9 %).
+**Falta el 22,7 %** · 62 de 273 compromisos abiertos. Hay 211 cerrados (77,3 %).
 
 | Bloque | Total | Cerrados | Abiertos | Falta |
 | --- | ---: | ---: | ---: | ---: |
-| 01–22 · Operación y portal | 183 | 169 | 14 | 7,7 % |
+| 01–22 · Operación y portal | 183 | 170 | 13 | 7,1 % |
 | 23–32 · Módulos por fases | 46 | 10 | 36 | 78,3 % |
 | 33 · Entrega y automatización | 11 | 5 | 6 | 54,5 % |
 | 34–37 · Líneas de negocio, órdenes y permisos | 33 | 26 | 7 | 21,2 % |
@@ -27,7 +27,7 @@ El nombre abre el checklist y la última columna abre los requisitos. La columna
 | [06 · Revisiones de Seguridad](06-MODULO-REVISIONES.md) | 5/5 | 0,0 % | — | [Plan 06](../PLANIFICACION/06-MODULO-REVISIONES.md) |
 | [07 · Tickets de Soporte](07-MODULO-TICKETS.md) | 5/5 | 0,0 % | — | [Plan 07](../PLANIFICACION/07-MODULO-TICKETS.md) |
 | [08 · Leads / CRM Pipeline](08-MODULO-LEADS.md) | 8/8 | 0,0 % | — | [Plan 08](../PLANIFICACION/08-MODULO-LEADS.md) |
-| [09 · Reportes](09-MODULO-REPORTES.md) | 4/5 | 20,0 % | 05 | [Plan 09](../PLANIFICACION/09-MODULO-REPORTES.md) |
+| [09 · Reportes](09-MODULO-REPORTES.md) | 5/5 | 0,0 % | — | [Plan 09](../PLANIFICACION/09-MODULO-REPORTES.md) |
 | [10 · Colaboradores](10-MODULO-COLABORADORES.md) | 11/12 | 8,3 % | 09 | [Plan 10](../PLANIFICACION/10-MODULO-COLABORADORES.md) |
 | [11 · Servicios](11-MODULO-SERVICIOS.md) | 10/10 | 0,0 % | — | [Plan 11](../PLANIFICACION/11-MODULO-SERVICIOS.md) |
 | [12 · Proyectos](12-MODULO-PROYECTOS.md) | 22/22 | 0,0 % | — | [Plan 12](../PLANIFICACION/12-MODULO-PROYECTOS.md) |

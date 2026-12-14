@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.common.deps.auth import CurrentUser, require_roles
 from app.common.deps.database import get_db
+from app.modules.reports.services.exports import record_export
 from app.db.models.enums import RoleCode, TicketPriority, TicketStatus
 from app.db.models.support_ticket import SupportTicket
 from app.modules.audit.services.audit_service import AuditService
@@ -89,13 +90,7 @@ def export_tickets_xlsx(
     buffer.seek(0)
 
     filename = f"tickets_{utcnow().strftime('%Y%m%d_%H%M%S')}.xlsx"
-    AuditService(db).record(
-        current_user.organization_id,
-        "support_ticket.export",
-        "support_tickets",
-        f"count:{len(tickets)}",
-        current_user.id,
-    )
+    record_export(db, current_user, "support_ticket.export", client_id, f"count:{len(tickets)}")
     return StreamingResponse(
         buffer,
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
