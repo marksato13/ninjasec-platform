@@ -23,3 +23,23 @@ Tres de los seis pasos originales tienen alcance parcial. Los identificadores si
 | ~~34-P-06~~ | Guía Ninja Dev | #43 y #307. La [página de la guía](../../PY-MK/frontend/src/app/%28admin%29/dashboard/ninja-dev/page.tsx#L5) usa `GuiaNinjaDev`. [Las pruebas de menús](../../PY-MK/backend/tests/test_modos_backend.py#L13) cubren la opción de la guía, el grupo Dev y el área de cada servicio. |
 
 Consultar [02-P-08](02-MODULO-DASHBOARD.md) para la validación de esta rama y [Cloud e Infra](../PLANIFICACION/LINEAS-CLOUD-INFRA.md) para la ampliación futura.
+
+## Validación de 34-P-03 en el menú
+
+Al salir de un panel con selector, la vista vuelve a «Todo». Así un carnalito que usa el mismo navegador que un administrador con Ninja Sec puede ver sus proyectos Ninja Dev asignados. La preferencia del administrador se conserva. Un filtro de enlace se puede retirar en la lista. Los permisos del servidor siguen siendo los mismos.
+
+✅ Pasó en los [casos del menú](../../PY-MK/frontend/tests/sidebar.mjs) junto con Inicio, Comercial, avisos de órdenes y filtros del panel. El recorrido de alternancia de perfiles usa almacenamiento simulado y contempla un navegador que impide guardar preferencias.
+
+```text
+ℹ tests 64
+ℹ pass 64
+ℹ fail 0
+ℹ skipped 0
+ℹ duration_ms 4873.001
+TS archivos=3 errores=0
+ESLINT_EXIT=0
+```
+
+✅ El [primer CI del menú](https://github.com/marksato13/ninjasec-platform/actions/runs/49372698422) pasó en el commit `1b23b42`. Verificar de nuevo los controles sobre la última revisión del [#425](https://github.com/marksato13/ninjasec-platform/pull/425).
+
+⏭️ No se ejecutó la prueba con usuarios de producción. La validación está limitada a perfiles de laboratorio.
