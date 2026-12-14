@@ -143,6 +143,13 @@ test("al asignarse la tarea el administrador no necesita volver a consultar el e
   ]);
 });
 
+test("al editar, el gestor puede asumir una tarea sin presentar una membresía de colaborador", async () => {
+  const { events, error } = await submitTask(userId, team, { task: existing });
+  assert.equal(error, null);
+  // El cliente HTTP omite claves sin valor al serializar el cuerpo de la petición.
+  assert.deepEqual(JSON.parse(JSON.stringify(events)), [["editar", 8, { assigned_user_id: userId }], ["cerrar"]]);
+});
+
 test("al crear puede vincular un hallazgo del proyecto sin confundirlo con un ticket del mismo número", async () => {
   const { events, error } = await submitTask(userId, team, { selection: "finding:7" });
   assert.equal(error, null);

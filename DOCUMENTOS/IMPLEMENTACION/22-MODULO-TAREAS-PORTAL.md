@@ -611,4 +611,4 @@ LINT=0
 TS=0
 ```
 
-⏭️ Sin escrituras de prueba sobre producción. La comprobación conjunta de navegador y CI se realiza sobre el candidato integrado.
+⏭️ Sin escrituras de prueba sobre producción. [Pruebas del candidato integrado](33-PLATAFORMA-ENTREGA-Y-AUTOMATIZACION.md#pruebas-de-equipo-documentos-y-trazabilidad).

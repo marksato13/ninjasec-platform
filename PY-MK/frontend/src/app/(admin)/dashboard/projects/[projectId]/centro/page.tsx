@@ -70,6 +70,8 @@ export default function CentroDelProyectoPage() {
 function ProjectCenter() {
   const params = useParams();
   const { nivelDeRuta } = useMiAcceso();
+  const taskAccess = nivelDeRuta("/dashboard/mis-tareas");
+  const canReadTasks = taskAccess === "read" || taskAccess === "write";
   const section = useSearchParams().get("seccion");
   const id = Number(params?.projectId);
 
@@ -91,8 +93,8 @@ function ProjectCenter() {
         teamSummary={({ canManageTeam, hasRepository }) => (
           <>
             <EstadoRequisitos projectId={id} />
-            <ProjectIssues key={id} projectId={id} />
-            {canManageTeam && <TeamProjectIssues projectId={id} hasRepository={hasRepository} />}
+            {canReadTasks && <ProjectIssues key={id} projectId={id} />}
+            {canReadTasks && canManageTeam && <TeamProjectIssues projectId={id} hasRepository={hasRepository} />}
           </>
         )} />
       <HitosDePago projectId={id} />

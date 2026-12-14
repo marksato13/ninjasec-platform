@@ -2,7 +2,7 @@
 
 [Avance y pendientes por módulo](IMPLEMENTACION/00-BACKLOG-GLOBAL.md) · [Requisitos](PLANIFICACION/README.md) · [Entrega segura](FLUJOS/FLUJO-ENTREGA-SEGURA.md)
 
-Entrega del 14 de diciembre de 2026. Punto de partida en [develop en 5ec0a0f](https://github.com/marksato13/ninjasec-platform/commit/5ec0a0f998774c65513c969b4104c3bcd751c1af). Prioridad sugerida por impacto en el trabajo diario. El estado actual de cada cambio se consulta en su PR. Un borrador no acredita publicación.
+Entrega del 14 de diciembre de 2026. Punto de partida en [la entrega anterior](https://github.com/marksato13/ninjasec-platform/pull/416). Prioridad sugerida por impacto en el trabajo diario. El estado actual de cada cambio se consulta en su PR. Un borrador no acredita publicación.
 
 ## 1. Verificar el recorrido de proyecto a entrega
 
@@ -13,16 +13,19 @@ Entrega del 14 de diciembre de 2026. Punto de partida en [develop en 5ec0a0f](ht
 | [20-P-05 · Umbrales de alertas](https://github.com/marksato13/ninjasec-platform/pull/412) | Mostrar los valores de la organización, validar el intervalo, guardar, recargar y permitir reintentar si falla la lectura. |
 | [12-P-22 · Alianzas e Inbox](IMPLEMENTACION/12-MODULO-PROYECTOS.md) | Entrar desde la ficha, comprobar el destinatario y el modo de lectura. Verificar que solo el equipo autorizado tenga acceso al detalle. |
 
-### Pendientes siguientes
+### Verificación conjunta del equipo y sus entregas
 
 | Trabajo | Prueba para aceptarlo |
 | --- | --- |
+| [12-P-18 · GitHub del equipo](IMPLEMENTACION/12-MODULO-PROYECTOS.md) | Filtrar por responsable, repositorio, estado e hito. Si falta permiso de tareas, el Centro no consulta GitHub. |
 | [22-P-06 · Tareas y evidencia](IMPLEMENTACION/22-MODULO-TAREAS-PORTAL.md) | Ir de una tarea a su ticket o hallazgo sin cruzar proyectos ni organizaciones. |
 | [19-P-02 y 19-P-06 · Documentos](IMPLEMENTACION/19-MODULO-DOCUMENTOS.md) | Conservar versiones y distinguir documentos vigentes de los vencidos en el portal. |
 
+[Pruebas conjuntas y preparación del despliegue](IMPLEMENTACION/33-PLATAFORMA-ENTREGA-Y-AUTOMATIZACION.md#pruebas-de-equipo-documentos-y-trazabilidad)
+
 ## 2. Hacer más predecible la operación
 
-- **Equipo y permisos.** Definir el alcance de `12-P-18` antes de exponer asignaciones ajenas. Completar caducidad de capacidades individuales (`37-P-09`), separar líneas en Clientes y resolver pendientes de Inicio (`34-P-02` a `34-P-05`).
+- **Equipo y permisos.** Completar caducidad de capacidades individuales (`37-P-09`), separar líneas en Clientes y resolver pendientes de Inicio (`34-P-02` a `34-P-05`).
 - **Órdenes y costos.** Validar importación sin duplicados y topes de revisión (`36-P-07` y `36-P-08`). El estimador `35-P-04` depende de tarifas autorizadas. El mantenimiento `35-P-07` requiere condiciones de servicio acordadas.
 - **Seguimiento.** Priorizar avisos de vencimiento, aprobación en lote, notificaciones y trazabilidad de reportes. Evitar avisos duplicados y comprobar la respuesta ante errores de entrega. Consultar módulos 09, 15–18 y 21.
 - **Configuración.** Completar alta y edición de productos (`20-P-03`). Decidir el tratamiento de registros globales (`20-P-10`) antes de cambiar el esquema.

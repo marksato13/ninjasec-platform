@@ -14,7 +14,7 @@
 | `33-P-05` | Gestión de dependencias | 🟡 Parcial · npm pendiente | Dependabot abrió PR para Python y GitHub Actions. Falta acreditar un PR de npm para el frontend. |
 | `33-P-06` | Versión y staging | 🟡 Staging privado validado parcialmente | SHA `714a2b265d7a9e95f45dbc40f5f67177637a32fb`; Caddy, frontend, backend y PostgreSQL sanos; falta validar rollback sin reconstruir otra rama |
 | `33-P-07` | Producción protegida | Pendiente | Entorno GitHub, aprobacion, deploy runner y health check |
-| `33-P-08` | Recuperación | 🟡 Parcial | Restauración aislada del 13 de diciembre comprobada más abajo. Falta acreditar el respaldo automático exigido por el plan. |
+| ~~33-P-08~~ | Recuperación | ✅ Cerrado | Programación cada 24 horas, respaldo comprobado y restauración de ensayo del 14 de diciembre. |
 | `33-P-09` | Observabilidad de entrega | Pendiente | Evidencia de fallo y alerta sin datos sensibles |
 | `33-P-10` | Piloto PR-Agent | Pendiente | Bitacora de dos semanas y decision de adopcion |
 | `33-P-11` | Pilotos de agentes locales | Pendiente | ⏭️ El 2026-12-08 los pilotos no se ejecutaron en el equipo de verificación. Docker devolvió `failed to connect to the docker API at npipe:////./pipe/dockerDesktopLinuxEngine` y `Get-Command` no encontró `cn` ni `openhands` en PATH. |
@@ -167,3 +167,81 @@ ROLLBACK
 ```
 
 ⏭️ El ensayo manual no certifica la programación de copias automáticas. La comprobación de la versión desplegada es posterior a la promoción a `main`.
+
+## Pruebas de equipo, documentos y trazabilidad
+
+14 de diciembre de 2026. [GitHub del equipo](https://github.com/marksato13/ninjasec-platform/pull/417) · [Versiones](https://github.com/marksato13/ninjasec-platform/pull/418) · [Tareas y evidencia](https://github.com/marksato13/ninjasec-platform/pull/419). Los controles de GitHub en cada PR muestran el resultado de cada revisión.
+
+### Recuperación y compatibilidad de datos
+
+✅ `33-P-08`. Salida del programador y del ensayo sobre una copia nueva restaurada en PostgreSQL aislado. Se probaron las revisiones 10 y 11 dentro de una transacción revertida. El ensayo comprobó los valores iniciales y la conservación de las tareas previas.
+
+```text
+intervalo: 24 horas
+verificado: ninjasec-20261214-034001.sql.gz
+RESTAURACION_OK 20261221_09 TABLAS=true
+RED=none
+ESQUEMA=20261221_11
+VERSION_INICIAL=true
+TAREAS_INTACTAS=true
+ROLLBACK
+```
+
+### Verificación del candidato
+
+❌ Primer CI de Documentos y de Trazabilidad. La tabla de historial faltaba en dos inventarios. La revisión `04604ce` incorpora la herencia de visibilidad desde el documento y la clasificación de los datos del proyecto.
+
+```text
+FAILED tests/test_empezar_de_cero.py::test_toda_tabla_esta_clasificada - AssertionError
+FAILED tests/test_filtro_por_linea.py::test_toda_tabla_tiene_exactamente_una_regla - AssertionError
+2 failed, 1513 passed, 62 warnings in 234.87s
+2 failed, 1514 passed, 62 warnings in 287.47s
+```
+
+✅ Repetición local en SQLite temporal. Se probó además que cerrar y reasignar simultáneamente deje al responsable final en la bitácora.
+
+```text
+56 passed, 3 warnings in 40.99s
+95 passed, 5 warnings in 80.23s (0:01:20)
+```
+
+✅ Pruebas de frontend, ESLint y compilación local con webpack.
+
+```text
+ℹ tests 158
+ℹ pass 158
+ℹ fail 0
+ℹ skipped 0
+TEST=0 LINT=0
+✓ Generating static pages using 13 workers (65/65) in 2.9s
+```
+
+❌ Primer recorrido de Documentos en Chrome. Faltaban relaciones en el proyecto ficticio. Se corrigió la preparación de la prueba.
+
+```text
+playwright._impl._errors.TimeoutError: Locator.click: Timeout 6500ms exceeded.
+- waiting for locator(".tab-list").get_by_role("button", name="Documentos", exact=True)
+```
+
+✅ Chrome con Playwright y respuestas de API simuladas. Centro de mando, Documentos y navegación entre tareas y evidencia, en ese orden.
+
+```text
+390 gestión | dos padres #44 + subtareas | Tab=5 | filtros=4 | sin asignar OK | parcial, 403 y reintento OK | desborde=0 | escrituras=0
+390 sin gestión | solo personal | llamadas al equipo=0
+390 gestión sin permiso de tareas | ambos paneles ocultos | llamadas=0
+1440 gestión | dos padres #44 + subtareas | Tab=5 | filtros=4 | sin asignar OK | parcial, 403 y reintento OK | desborde=0 | escrituras=0
+1440 sin gestión | solo personal | llamadas al equipo=0
+1440 gestión sin permiso de tareas | ambos paneles ocultos | llamadas=0
+OK 390 client/read historial=0 cambios_simulados=0 desborde=0
+OK 390 admin/read historial=1 cambios_simulados=0 desborde=0
+OK 390 admin/write historial=1 cambios_simulados=2 desborde=0
+OK 1440 client/read historial=0 cambios_simulados=0 desborde=0
+OK 1440 admin/read historial=1 cambios_simulados=0 desborde=0
+OK 1440 admin/write historial=1 cambios_simulados=2 desborde=0
+OK 1440 write mocked PUT 3 errors 0
+OK 1440 read mocked PUT 0 errors 0
+OK 390 write mocked PUT 3 errors 0
+OK 390 read mocked PUT 0 errors 0
+```
+
+⏭️ No se crearon tareas de prueba, aprobaciones ni documentos en producción. Las operaciones de escritura se prueban con datos sintéticos. La integración con GitHub de un usuario depende de su cuenta, cada concesión y el estado del repositorio.

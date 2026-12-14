@@ -25,6 +25,36 @@ function load(file, fixtures) {
 
 const { QK } = load("../src/lib/query-keys.ts", { "@/lib/auth": {} });
 const unexpectedQuery = () => assert.fail("La prueba solo debe leer la caché del usuario");
+test("el Centro exige lectura de Mis tareas y reserva GitHub del equipo para gestores", () => {
+  let access, manager;
+  const { default: Center } = load("../src/app/(admin)/dashboard/projects/[projectId]/centro/page.tsx", {
+    "next/link": { default: "a", __esModule: true },
+    "next/navigation": { useParams: () => ({ projectId: "7" }), useSearchParams: () => new URLSearchParams() },
+    "@/lib/hooks/use-mi-acceso": { useMiAcceso: () => ({
+      nivelDeRuta: (path) => path === "/dashboard/mis-tareas" ? access : "write",
+    }) },
+    "@/lib/query-keys": { QK },
+    "@/lib/api/requisitos": { getRequisitos: unexpectedQuery },
+    "@/components/tracking/hitos-de-pago": { HitosDePago: () => null },
+    "@/components/tracking/seguimiento-vista": {
+      SeguimientoVista: ({ teamSummary }) => teamSummary({ canManageTeam: manager, hasRepository: true }),
+    },
+    "@/components/tracking/project-issues": { ProjectIssues: () => "GitHub personal" },
+    "@/components/tracking/team-project-issues": { TeamProjectIssues: () => "GitHub del equipo" },
+  });
+  const client = new QueryClient();
+  client.setQueryData(QK.levantamiento(7), { versions: [] });
+  for (access of [undefined, "none", "read", "write"]) {
+    for (manager of [false, true]) {
+      const html = render(client, Center);
+      const canRead = access === "read" || access === "write";
+      assert.match(html, /Estado de requisitos/);
+      assert.equal(html.includes("GitHub personal"), canRead);
+      assert.equal(html.includes("GitHub del equipo"), canRead && manager);
+    }
+  }
+});
+
 const { ProjectIssues, ProjectIssueList, IssueGroups } = load("../src/components/tracking/project-issues.tsx", {
   "@/lib/query-keys": { QK },
   "@/lib/api": { getMe: unexpectedQuery },
