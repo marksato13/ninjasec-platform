@@ -210,6 +210,7 @@ class WorkOrderOut(BaseModel):
 
 
 class WorkOrderTeamOut(WorkOrderOut):
+    external_number: str | None = None
     line_id: int | None
     assigned_to: int | None
     assignee_name: str | None
@@ -225,3 +226,21 @@ class WorkOrderDetailOut(WorkOrderOut):
 class WorkOrderTeamDetailOut(WorkOrderTeamOut):
     items: list[WorkOrderItemOut]
     events: list[WorkEventOut]
+
+
+class OrderImportRow(BaseModel):
+    row: int
+    number: str
+    quote: str
+    tax_id: str
+    currency: str
+    amount: Decimal | None
+    status: Literal["invalid", "duplicate", "conflict", "ready", "imported"]
+    reason: str
+
+
+class OrderImportReport(BaseModel):
+    digest: str
+    rows: list[OrderImportRow]
+    ready: int
+    imported: int

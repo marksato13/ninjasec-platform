@@ -6,13 +6,14 @@ técnico, que solo ve las suyas y nunca recibe montos.
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Form, HTTPException, Response, UploadFile, status
 from sqlalchemy.orm import Session
 
 from app.common.deps.auth import CurrentUser, get_current_user, require_roles
 from app.common.deps.database import get_db
 from app.db.models.enums import RoleCode
 from app.modules.work_orders.schemas import work_order as sc
+from app.modules.work_orders.services import order_import
 from app.modules.work_orders.services.work_order_service import WorkOrderService
 
 work_requests_router = APIRouter(prefix="/work-requests", tags=["work-orders"])
@@ -107,6 +108,34 @@ def new_quote_version(quote_id: int, srv: WorkOrderService = Depends(_srv)):
 def list_work_orders(status: str | None = None, assigned_to: int | None = None, project_id: int | None = None,
                      srv: WorkOrderService = Depends(_srv)):
     return srv.list_orders(status, assigned_to, project_id)
+
+
+@work_orders_router.get("/import/template", dependencies=[Depends(_admin)])
+def download_order_template(srv: WorkOrderService = Depends(_srv)):
+    order_import.check_access(srv)
+    return Response(content=order_import.template(),
+                    media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": 'attachment; filename="ordenes.xlsx"'})
+
+
+def _order_file(file: UploadFile) -> bytes:
+    if not (file.filename or "").lower().endswith(".xlsx"):
+        raise HTTPException(422, "Elige un archivo .xlsx.")
+    data = file.file.read(order_import.MAX_BYTES + 1)
+    if len(data) > order_import.MAX_BYTES:
+        raise HTTPException(413, "El archivo supera los 2 MB.")
+    return data
+
+
+@work_orders_router.post("/import/preview", response_model=sc.OrderImportReport, dependencies=[Depends(_admin)])
+def preview_orders(file: UploadFile, srv: WorkOrderService = Depends(_srv)):
+    return order_import.reconcile(srv, _order_file(file))
+
+
+@work_orders_router.post("/import/confirm", response_model=sc.OrderImportReport, dependencies=[Depends(_admin)])
+def confirm_orders(file: UploadFile, digest: str = Form(pattern=r"^[0-9a-f]{64}$"),
+                   srv: WorkOrderService = Depends(_srv)):
+    return order_import.reconcile(srv, _order_file(file), digest)
 
 
 @work_orders_router.get("/{order_id}", response_model=sc.WorkOrderTeamDetailOut | sc.WorkOrderDetailOut)
