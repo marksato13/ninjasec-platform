@@ -15,6 +15,7 @@
 | 2 | Alerta `license_expired` (integración con licencia vencida) | ✅ | `router.py:_license_expired_alerts` |
 | 3 | Alerta `critical_finding_open` | ✅ | `router.py:_critical_finding_alerts` |
 | 3b | Alerta `critical_device_offline` | ✅ | `router.py:_critical_device_offline_alerts` |
+| 3c | Alerta `certification_expiring` | ✅ | `router.py:_certificate_alerts` |
 | 4 | Alerta `ticket_overdue` al superar `overdue_days` (7 días por defecto) | ✅ | `router.py:_ticket_overdue_alerts` |
 | 5 | Supresión: hallazgo con ticket **o** recomendación no alerta | ✅ | `router.py` → sets `ticketed` / `recommended` |
 | 6 | Orden critical → warning → info impuesto por el backend | ✅ | `router.py:53-55` |
@@ -49,7 +50,7 @@
 |---|-----------|-----------|---------|
 | ~~18-P-01~~ | ~~**WebSocket en lugar de polling**~~ | — | ✅ **Resuelto 2026-12-02**: `alerts-widget.tsx` consulta cada 60 s solo como respaldo. `use-alerts-socket.ts` actualiza la caché de React Query desde la primera lista válida y reintenta con espera creciente de 1 a 30 s. Al salir de la página o desmontar la campana, cierra el socket y cancela sus temporizadores. Ver evidencia abajo. |
 | ~~18-P-02~~ | ~~**Umbrales configurables por organización**~~ | — | ✅ **Resuelto 2026-08-09**: el motor lee `organization_alert_thresholds` mediante `get_alert_thresholds()`. Si no hay fila para la organización, usa defaults `overdue_days = 7` y `no_review_days = 30`. Validado con `tests/test_alert_thresholds.py`: defaults, update por admin, 403 para colaborador, validación positiva, aplicación sin reinicio y aislamiento multi-tenant |
-| 18-P-03 | Alerta de certificación por vencer | 🟡 Media | `17-P-05` ya calcula `days_until_expiry` y `effective_status`. Falta incluir el aviso anticipado en `compute_active_alerts`. |
+| ~~18-P-03~~ | ~~Aviso de certificación por vencer~~ | — | ✅ 2026-12-14 · La campana y el panel de Inicio avisan de certificaciones aprobadas vigentes con 0 a 60 días completos restantes. El colaborador ve las suyas y los administradores las de su equipo visible. El aviso lleva a la pestaña correspondiente de Formación. Ver evidencia al final. |
 | ~~18-P-04~~ | ~~**Alerta de dispositivo crítico caído**~~ | — | ✅ **Resuelto 2026-08-09**: nuevo helper derivado `_critical_device_offline_alerts()` (mismo patrón sin tabla `alerts` que el resto del motor) — dispositivos con `criticality == "critical"` y `status == "offline"` aparecen en `GET /alerts/active` con `severity: "critical"` en la siguiente lectura, sin esperar `/alerts/refresh`. No se toca `_INACTIVE_DEVICE` ni el mecanismo de refresh en batch. Validado con `tests/test_critical_device_alerts.py`: dispositivo crítico offline dispara la alerta, no crítico offline no la dispara, crítico pero online tampoco |
 | 18-P-05 | Alerta de garantía vencida | 🟢 Baja | Requiere el campo `warranty_expires_at`, aún no implementado |
 | 18-P-06 | Notificación por correo de alertas críticas | 🟡 Media | Hoy solo se ven entrando al dashboard. Conecta con la idea "SOC as a report" |
@@ -100,3 +101,40 @@ docker run --rm -v /home/m4rk/workspace/worktrees/issue-8-backend/PY-MK/backend:
 ```
 
 **Resultado:** `6 passed, 28 warnings`.
+
+## 18-P-03 · Aviso de certificación por vencer · 2026-12-14
+
+La campana y el panel de Inicio avisan de certificaciones aprobadas vigentes con 0 a 60 días completos restantes. El colaborador ve las suyas y los administradores las de su equipo visible. El aviso lleva a la pestaña correspondiente de Formación.
+
+El motor compartido por HTTP y WebSocket exige lectura de Formación. Filtra por organización, línea y persona activa. Una renovación aprobada de la misma persona, nombre y emisor sustituye al registro anterior. Las consultas por cliente omiten certificaciones. No se genera correo ni se copian adjuntos. El plazo coincide con `AVISO_DIAS` de Formación.
+
+### Evidencia de la rama
+
+- ❌ Primera comprobación. El caso de acceso solo a Inicio y Formación mostró `Aún no tienes módulos visibles en esta vista.` (`BEFORE_EXIT=1`). Se habilitó Operaciones como vista de respaldo para los avisos sin pedir métricas ajenas. Pasó la prueba de regresión.
+- ✅ Backend con organizaciones ficticias y SQLite temporal. Archivos de prueba en `PY-MK/backend/tests` (`test_certification_alerts.py`, `test_alerts_websocket.py`, `test_certifications_expiry.py`, `test_alert_thresholds.py`, `test_critical_device_alerts.py`, `test_modulos_por_persona.py`).
+- ✅ Frontend con `node --test --test-concurrency=2 "tests/*.mjs"`, `tsc --noEmit --incremental false` y `eslint . --max-warnings 0`.
+
+```text
+85 passed, 8 warnings in 98.69s (0:01:38)
+ℹ tests 270
+ℹ suites 0
+ℹ pass 270
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 29240.2297
+TSC_EXIT=0
+ESLINT_EXIT=0
+```
+
+✅ Navegador aislado con componentes reales, transporte simulado y red bloqueada.
+
+```text
+Edge 159.0.4402.55
+390px light | Enter > Tab > Escape | Equipo y Mis certificaciones | rol admin sin permiso: 0 enlaces | desborde 0px | red 0 | errores 0
+1440px dark | Enter > Tab > Escape | Equipo y Mis certificaciones | rol admin sin permiso: 0 enlaces | desborde 0px | red 0 | errores 0
+FORMACION_NAV_EXIT=0
+```
+
+⏭️ Sin ejecución local de la compilación completa, los escáneres del repositorio y el recorrido de extremo a extremo contra un servidor real. Esas puertas corren en el CI del PR. El entorno de producción queda en pausa.

@@ -44,6 +44,7 @@ export function useManagement(viewer: number, access: Access, view: View, mode: 
   const feed = useQuery({ queryKey: QK.alerts(), queryFn: () => getAlerts(), enabled: false });
 
   const notices = {
+    training: access.training,
     quotes: sales && access.quotes,
     orders: operations && access.orders,
     telemetry: sec && capsulaActiva("telemetria") && access.integrations && access.tickets && access.reviews,
@@ -69,7 +70,7 @@ export function useManagement(viewer: number, access: Access, view: View, mode: 
   const audit = useSource(viewer, view === "direction" && mode === "todo" && access.audit, QK.auditLogs(8), () => getAuditLogs(8));
   const areaMap = mapaDeAreas(areas?.data);
   const inScope = lineInMode(lines?.data, scope);
-  const alerts = notices.quotes || notices.orders || notices.telemetry ? derive(
+  const alerts = notices.quotes || notices.orders || notices.telemetry || notices.training ? derive(
     { data: feed.isSuccess ? feed.data : undefined, error: feed.isError },
     (list) => list.filter((alert) => visibleNotice(alert, notices, inScope)),
     scopedNotices ? lines : null,
@@ -109,7 +110,7 @@ export function useManagement(viewer: number, access: Access, view: View, mode: 
       deployments: derive(deployments, (list) => list.deployments),
     } : null,
     setup: setup ? { areas, services, collaborators, clients: allClients, projects: allProjects } : null,
-    alerts, audit,
+    alerts, audit, training: notices.training,
   };
 }
 
