@@ -422,6 +422,8 @@ def test_quitar_un_equipo_lo_desenlaza(http_client, mundo):
 
 def test_el_cliente_no_ve_la_lista_de_candidatos_ni_los_controles(http_client, mundo):
     v = ver(http_client, mundo["t_a"], mundo["p_infra"]).json()
+    assert v["has_client"] is True
+    assert v["can_manage_team"] is False
     assert v["can_manage"] is False and v["candidate_devices"] is None
     assert ver(http_client, mundo["t_miembro"], mundo["p_infra"]).json()["can_manage"] is True
 

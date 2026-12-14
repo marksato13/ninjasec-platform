@@ -4,7 +4,8 @@ import {
   Activity, CheckCircle2, Circle, ExternalLink, Eye, EyeOff, Flag, Github,
   MessageSquare, Network, Pencil, Radio, Server, ShieldCheck, Users,
 } from "lucide-react";
-import { useEffect, useId, useState, type FormEvent, type ReactNode } from "react";
+import Link from "next/link";
+import { Fragment, useEffect, useId, useState, type FormEvent, type ReactNode } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
@@ -748,14 +749,24 @@ function UpdateTimeline({ updates, now }: { updates: Avance[]; now: number }) {
   );
 }
 
+const centerLinks = [
+  { value: "resumen", label: "Resumen", icon: Activity },
+  { value: "alianzas", label: "Alianzas", icon: Users },
+  { value: "inbox", label: "Inbox", icon: MessageSquare },
+] as const;
+
 export function SeguimientoVista({
   proyectoId,
   modo,
   teamSummary,
+  readOnly = false,
+  section,
 }: {
   proyectoId: number;
   modo: "cliente" | "equipo";
   teamSummary?: ReactNode;
+  readOnly?: boolean;
+  section?: typeof centerLinks[number]["value"];
 }) {
   const cache = useQueryClient();
   const [now, setNow] = useState(() => Date.now());
@@ -784,6 +795,18 @@ export function SeguimientoVista({
     return () => clearInterval(timer);
   }, []);
 
+  const teamView = modo === "equipo" && !preview && query.isSuccess && query.data.can_manage;
+  const admin = teamView && !readOnly && query.data.can_manage_team === true
+    && isAdminRole(getStoredUser()?.role ?? "");
+  const active = teamView && (section !== "alianzas" || admin) ? section : undefined;
+
+  useEffect(() => {
+    if (!active) return;
+    const target = document.getElementById(`centro-${active}`);
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: "start" });
+  }, [active, proyectoId]);
+
   if (query.isLoading) return <div className="state-panel">Preparando el recorrido…</div>;
   if (query.error || !query.data) {
     return <div className="state-panel" role="alert">No pudimos cargar este proyecto. Puede que ya no exista o que no tengas acceso.</div>;
@@ -801,10 +824,9 @@ export function SeguimientoVista({
   const currentPhase = view.phases.find((phase) => phase.state === "current")
     ?? view.phases.find((phase) => phase.key === view.phase);
 
-  return (
-    <div className="tracking-view">
-      <style>{STYLES}</style>
-      <section className="tracking-summary">
+  const overview = (
+    <Fragment key="resumen">
+      <section id="centro-resumen" tabIndex={-1} className="tracking-summary scroll-mt-24">
         <div className="tracking-summary-text">
           <div className="tracking-inline">
             <span>{view.line === "dev" ? "Desarrollo" : "Infraestructura"}</span>
@@ -855,8 +877,42 @@ export function SeguimientoVista({
       )}
 
       {showActions && teamSummary}
-      {!preview && <ProjectAlliances key={`alliances-${view.id}`} projectId={view.id} team={modo === "equipo"} />}
-      {!preview && <ProjectInbox key={view.id} projectId={view.id} team={showActions} />}
+    </Fragment>
+  );
+  const alliances = !preview && (
+    <div key={`alianzas-${view.id}`} id="centro-alianzas" tabIndex={-1}
+      className="min-w-0 scroll-mt-24 empty:hidden" role="group" aria-label="Alianzas">
+      <ProjectAlliances projectId={view.id} team={modo === "equipo"} readOnly={!admin} />
+    </div>
+  );
+  const inbox = !preview && (
+    <div key={`inbox-${view.id}`} id="centro-inbox" tabIndex={-1}
+      className="min-w-0 scroll-mt-24" role="group" aria-label="Inbox">
+      <ProjectInbox projectId={view.id} team={showActions} hasClient={view.has_client} readOnly={readOnly} />
+    </div>
+  );
+  // Una sección por encima de las otras evita saltos mientras llegan los datos.
+  // Las claves estables mantienen el borrador al cambiar de sección.
+  const sections = active === "inbox" ? [inbox, overview, alliances]
+    : active === "alianzas" ? [alliances, overview, inbox] : [overview, alliances, inbox];
+  return (
+    <div className="tracking-view">
+      <style>{STYLES}</style>
+      {showActions && (
+        <nav aria-label="Secciones del centro de mando" className="flex flex-wrap gap-2">
+          {centerLinks.map(({ value, label, icon: Icon }) => (
+            (value !== "alianzas" || admin) && (
+              <Link key={value} href={`/dashboard/projects/${view.id}/centro?seccion=${value}`}
+                scroll={false} prefetch={false}
+                aria-current={(active ?? "resumen") === value ? "location" : undefined}
+                className="button button-ghost gap-2 aria-[current=location]:border-[var(--primary)]">
+                <Icon size={16} aria-hidden="true" />{label}
+              </Link>
+            )
+          ))}
+        </nav>
+      )}
+      {sections}
 
       <div className={`tracking-columns${showActions || hasDevices ? " tracking-columns--split" : ""}`}>
         <div className="tracking-work">
@@ -922,7 +978,7 @@ export function SeguimientoVista({
 
         {(showActions || hasDevices) && (
           <div className="tracking-work">
-            {showActions && <TeamActions key={view.id} view={view} now={now} onChange={(updated) => cache.setQueryData(trackingKey, updated)} />}
+            {showActions && !readOnly && <TeamActions key={view.id} view={view} now={now} onChange={(updated) => cache.setQueryData(trackingKey, updated)} />}
             {hasDevices && (
               <section className="tracking-section">
                 <h3>Equipos del proyecto</h3>

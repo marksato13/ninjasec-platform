@@ -27,6 +27,9 @@ def test_restricted_conversion_and_access(db, http_client):
     assert c.post(convert, headers=me, json=data).status_code == 409
     url = f"{API}/projects/{pid}"
     tracking = f"{API}/tracking/projects/{pid}"
+    view = c.get(tracking, headers=me).json()
+    assert view["has_client"] is False
+    assert view["can_manage_team"] is True
     assert c.get(url, headers=me).json()["description"] == "Detalle de uso interno"
     assert [r["url"] for r in c.get(f"{url}/repositories", headers=me).json()] == ["https://github.com/demo/validacion"]
     assert c.get(summary_path, headers=me).json() == []

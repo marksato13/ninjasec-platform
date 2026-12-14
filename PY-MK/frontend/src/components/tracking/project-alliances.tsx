@@ -140,7 +140,9 @@ function AssignmentHistory({ project }: { project: AllianceProject }) {
   );
 }
 
-export function ProjectAlliances({ projectId, team, portalViewer }: { projectId: number; team: boolean; portalViewer?: AuthUser }) {
+export function ProjectAlliances({ projectId, team, portalViewer, readOnly = false }: {
+  projectId: number; team: boolean; portalViewer?: AuthUser; readOnly?: boolean;
+}) {
   const headingId = useId();
   const amountErrorId = useId();
   const amountInput = useRef<HTMLInputElement>(null);
@@ -157,7 +159,7 @@ export function ProjectAlliances({ projectId, team, portalViewer }: { projectId:
     gcTime: 0,
     refetchInterval: 15_000,
   });
-  const canManage = team && viewer?.role !== "partner" && !query.isError && query.data?.can_manage === true;
+  const canManage = team && !readOnly && viewer?.role !== "partner" && !query.isError && query.data?.can_manage === true;
   const users = useQuery({ queryKey: QK.users(), queryFn: getUsers, enabled: canManage });
   const mutation = useMutation({
     mutationFn: ({ path, data }: { path: string; data: Record<string, string | number | boolean> }) =>
@@ -173,6 +175,9 @@ export function ProjectAlliances({ projectId, team, portalViewer }: { projectId:
   if (portalViewer && query.error instanceof ApiError && [403, 404].includes(query.error.status)) {
     return <p className="state-panel" role="status">Este proyecto ya no está disponible.</p>;
   }
+  // Un miembro del equipo puede tener acceso al proyecto sin una asignación de alianza.
+  if (team && !portalViewer && query.error instanceof ApiError && query.error.status === 404 &&
+      (viewer?.role === "collaborator" || (viewer?.role === "admin" && readOnly))) return null;
 
   if (!team && project && !project.deliveries.some((item) => item.shared)) return null;
 
