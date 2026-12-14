@@ -38,7 +38,13 @@ export async function getProducts(): Promise<ProductItem[]> { return request<Pro
 export async function getProductsForManagement(): Promise<ProductItem[]> {
   return request<ProductItem[]>("/products/manage");
 }
-export async function updateProduct(id: number, payload: { is_active: boolean; confirm_deactivation?: boolean }): Promise<ProductItem> {
+export type ProductInput = { name: string; area_id: number | null; summary: string | null };
+export async function createProduct(payload: ProductInput): Promise<ProductItem> {
+  return request<ProductItem>("/products", { method: "POST", body: JSON.stringify(payload) });
+}
+export async function updateProduct(id: number, payload: Partial<ProductInput> & {
+  is_active?: boolean; confirm_deactivation?: boolean;
+}): Promise<ProductItem> {
   return request<ProductItem>(`/products/${id}`, { method: "PUT", body: JSON.stringify(payload) });
 }
 export async function getProductUsage(id: number): Promise<{ in_use_by: number }> {

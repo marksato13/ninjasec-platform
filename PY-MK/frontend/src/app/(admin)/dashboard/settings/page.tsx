@@ -23,12 +23,13 @@ import {
   updateArea,
   updateProjectType,
 } from "@/lib/api";
-import { getProductsForManagement, getProductUsage, updateProduct } from "@/lib/api/projects";
+import { getProductUsage, updateProduct } from "@/lib/api/projects";
 import { confirmDelete, notifyError, notifySuccess } from "@/lib/alerts";
 import { getStoredUser } from "@/lib/auth";
 import { getDocScopeLabel } from "@/lib/role-utils";
 import { QK } from "@/lib/query-keys";
 import { AlertThresholdSettings } from "./alert-threshold-settings";
+import { ProductSettings } from "./product-settings";
 
 type CatalogTab = "project-types" | "areas";
 type ToggleTab = CatalogTab | "products";
@@ -99,12 +100,6 @@ export default function DashboardSettingsPage() {
     queryFn:  () => getAreas(),
   });
 
-  const { data: products = [], isLoading: productsLoading, error: productsError } = useQuery({
-    queryKey: QK.productsManagement(),
-    queryFn: getProductsForManagement,
-    enabled: isAdmin && tab === "products",
-  });
-
   const { data: docTypes = [], isLoading: dtLoading, error: dtError } = useQuery<DocTypeItem[]>({
     queryKey: QK.docTypes(),
     queryFn:  () => getDocTypes(),
@@ -167,7 +162,13 @@ export default function DashboardSettingsPage() {
         queryKey: variables.catalogTab === "products" ? QK.products() : TAB_KEY[variables.catalogTab],
       });
     },
-    onError: (err) => notifyError("Error", err instanceof Error ? err.message : undefined),
+    onError: (err, { catalogTab, isActive }) => {
+      if (catalogTab === "products" && !isActive && "status" in err && err.status === 409) {
+        notifyError("Cambió el uso del producto", "Vuelve a desactivarlo para revisar los proyectos que lo usan.");
+        return;
+      }
+      notifyError("Error", err.message);
+    },
   });
 
   async function handleDeactivate(catalogTab: ToggleTab, id: number, name: string) {
@@ -211,8 +212,8 @@ export default function DashboardSettingsPage() {
     thresholds:      "Umbrales de alerta",
   };
 
-  const isLoading = { "project-types": ptLoading, areas: arLoading, products: productsLoading, "doc-types": dtLoading, thresholds: false }[tab];
-  const error = { "project-types": ptError, areas: arError, products: productsError, "doc-types": dtError, thresholds: null }[tab];
+  const isLoading = { "project-types": ptLoading, areas: arLoading, products: false, "doc-types": dtLoading, thresholds: false }[tab];
+  const error = { "project-types": ptError, areas: arError, products: null, "doc-types": dtError, thresholds: null }[tab];
 
   if (!isAdmin) {
     return (
@@ -247,12 +248,12 @@ export default function DashboardSettingsPage() {
       </div>
 
       <article className="panel">
-        <div className="panel-head">
+        {tab !== "products" && <div className="panel-head">
           <div>
             {tab !== "thresholds" && <p className="eyebrow">Catálogo</p>}
             <h3>{TAB_LABELS[tab]}</h3>
           </div>
-          {tab !== "products" && tab !== "thresholds" && (
+          {tab !== "thresholds" && (
             <button
               className="button button-primary button-sm"
               type="button"
@@ -261,7 +262,7 @@ export default function DashboardSettingsPage() {
               <Plus size={14} /> Nuevo
             </button>
           )}
-        </div>
+        </div>}
 
         {showCreate && (tab === "areas" || tab === "project-types") && (
           <form
@@ -318,7 +319,14 @@ export default function DashboardSettingsPage() {
           </form>
         )}
 
-        {tab === "thresholds" ? (
+        {tab === "products" ? (
+          <ProductSettings
+            key={user.id}
+            role={user.role}
+            toggling={checkingProductUsage || toggleActiveMutation.isPending}
+            onToggle={handleProductToggle}
+          />
+        ) : tab === "thresholds" ? (
           <AlertThresholdSettings key={user.id} userId={user.id} />
         ) : isLoading ? (
           <div className="empty-state">Cargando…</div>
@@ -386,32 +394,6 @@ export default function DashboardSettingsPage() {
                   />
                 ))}
                 {areas.length === 0 && <div className="empty-state">Sin registros.</div>}
-              </>
-            )}
-
-            {tab === "products" && (
-              <>
-                <div className={`table-row table-head max-[640px]:!hidden ${FILA}`}>
-                  <span>Nombre</span><span>Estado</span><span>Acciones</span>
-                </div>
-                {products.map((item) => (
-                  <div className={`table-row items-center ${FILA}`} key={item.id}>
-                    <span className="[overflow-wrap:anywhere]">{item.name}</span>
-                    <span className={`badge justify-self-start ${item.is_active ? "badge-active" : "badge-archived"}`}>
-                      {item.is_active ? "Activo" : "Inactivo"}
-                    </span>
-                    <button
-                      className={`button button-sm justify-self-start focus-visible:ring-2 ${item.is_active ? "button-ghost" : "button-success"}`}
-                      type="button"
-                      aria-label={`${item.is_active ? "Desactivar" : "Activar"} ${item.name}`}
-                      disabled={checkingProductUsage || toggleActiveMutation.isPending}
-                      onClick={() => handleProductToggle(item.id, item.name, item.is_active)}
-                    >
-                      {item.is_active ? "Desactivar" : "Activar"}
-                    </button>
-                  </div>
-                ))}
-                {products.length === 0 && <div className="empty-state">Sin productos.</div>}
               </>
             )}
 

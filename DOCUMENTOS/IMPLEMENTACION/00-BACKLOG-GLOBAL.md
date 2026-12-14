@@ -4,11 +4,11 @@
 
 <!-- avance:inicio -->
 
-**Falta el 23,0 %** · 63 de 274 compromisos abiertos. Hay 211 cerrados (77,0 %).
+**Falta el 22,6 %** · 62 de 274 compromisos abiertos. Hay 212 cerrados (77,4 %).
 
 | Bloque | Total | Cerrados | Abiertos | Falta |
 | --- | ---: | ---: | ---: | ---: |
-| 01–22 · Operación y portal | 184 | 170 | 14 | 7,6 % |
+| 01–22 · Operación y portal | 184 | 171 | 13 | 7,1 % |
 | 23–32 · Módulos por fases | 46 | 10 | 36 | 78,3 % |
 | 33 · Entrega y automatización | 11 | 5 | 6 | 54,5 % |
 | 34–37 · Líneas de negocio, órdenes y permisos | 33 | 26 | 7 | 21,2 % |
@@ -38,7 +38,7 @@ El nombre abre el checklist y la última columna abre los requisitos. La columna
 | [17 · Aprobaciones](17-MODULO-APROBACIONES.md) | 4/6 | 33,3 % | 03, 06 | [Plan 17](../PLANIFICACION/17-MODULO-APROBACIONES.md) |
 | [18 · Alertas y Notificaciones](18-MODULO-ALERTAS.md) | 3/7 | 57,1 % | 03, 05, 06, 07 | [Plan 18](../PLANIFICACION/18-MODULO-ALERTAS.md) |
 | [19 · Documentos y Recursos](19-MODULO-DOCUMENTOS.md) | 6/6 | 0,0 % | — | [Plan 19](../PLANIFICACION/19-MODULO-DOCUMENTOS.md) |
-| [20 · Configuración del sistema](20-MODULO-CONFIGURACION.md) | 9/11 | 18,2 % | 03, 10 | [Plan 20](../PLANIFICACION/20-MODULO-CONFIGURACION.md) |
+| [20 · Configuración del sistema](20-MODULO-CONFIGURACION.md) | 10/11 | 9,1 % | 10 | [Plan 20](../PLANIFICACION/20-MODULO-CONFIGURACION.md) |
 | [21 · Habilidades y Certificaciones](21-MODULO-SKILLS-CERTIFICACIONES.md) | 9/10 | 10,0 % | 06 | [Plan 21](../PLANIFICACION/21-MODULO-SKILLS-CERTIFICACIONES.md) |
 | [22 · Tareas del equipo y del cliente](22-MODULO-TAREAS-PORTAL.md) | 7/7 | 0,0 % | — | [Plan 22](../PLANIFICACION/22-MODULO-TAREAS-PORTAL.md) |
 | [23 · Topología de Red y Config Visualizer](23-MODULO-TOPOLOGIA.md) | 4/4 | 0,0 % | — | [Plan 23](../PLANIFICACION/23-MODULO-TOPOLOGIA.md) |

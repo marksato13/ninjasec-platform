@@ -1,6 +1,6 @@
 # Módulo 20 · Configuración del sistema
 
-[Implementación y evidencia](../IMPLEMENTACION/20-MODULO-CONFIGURACION.md) · Revisión del 2026-12-14. Quedan el alta y la edición de productos (20-P-03) y la decisión de catálogo global (20-P-10).
+[Implementación y evidencia](../IMPLEMENTACION/20-MODULO-CONFIGURACION.md) · Revisión del 2026-12-14. Queda la decisión de catálogo global (20-P-10).
 
 **Ruta:** `/dashboard/settings`
 **Acceso:** Administración gestiona sus catálogos. Solo `super_admin` mantiene tipos de documento.
@@ -20,7 +20,7 @@ El panel reúne los catálogos que alimentan los selectores de proyectos y servi
 |---|---|---|
 | **Tipos de proyecto** | `project_types` | Listar, crear, renombrar, desactivar y reactivar. |
 | **Áreas** | `areas` | Las mismas acciones y selección de Ninja Sec, Ninja Dev o ambas líneas. |
-| **Productos** | `products` | Consultar estado y uso, desactivar y reactivar. Crear productos o editar sus datos sigue pendiente. |
+| **Productos** | `products` | Crear, editar, consultar uso, desactivar y reactivar. |
 | **Tipos de documento** | `doc_types` | Listar nombre, alcance y estado. El formulario de alta admite un nombre de 2 a 100 caracteres y los alcances público, privado o ambos. La actualización de tipos se ofrece por API. |
 
 ---
@@ -58,7 +58,7 @@ Los campos se distribuyen entre cuatro catálogos. El modelo de [tipos de docume
 | Consultar áreas, tipos de proyecto y productos por API | ✅ | ✅ | ✅ | ❌ |
 | Crear o editar tipos de documento | ✅ | ❌ | ❌ | ❌ |
 | Crear o editar áreas y tipos de proyecto propios | ✅ | ✅ | ❌ | ❌ |
-| Activar o desactivar productos | ✅ | ✅ | ❌ | ❌ |
+| Crear, editar, activar o desactivar productos | ✅ | ✅ | ❌ | ❌ |
 | Consultar o cambiar umbrales por API | ✅ | ✅ | ❌ | ❌ |
 
 ## Reglas de negocio
@@ -78,3 +78,9 @@ La configuración de infraestructura sigue fuera del panel y se gestiona mediant
 - Credenciales y `JWT_SECRET_KEY`
 - `CORS_ORIGINS`
 - `DATABASE_URL`
+
+## Alta y edición de productos · 20-P-03
+
+Configuración → Productos admite alta, edición y desactivación reversible. El nombre genera un identificador estable. Se permite retirar área o resumen de forma explícita. Se valida el área activa y visible, se rechazan duplicados y se exige confirmar la desactivación si hay proyectos vinculados.
+
+El administrador o superadministrador crea productos con `POST /products`. El servidor determina la organización y el identificador. `PUT /products/{id}` admite cambios parciales. Omitir un campo lo conserva y enviar `null` en el área o resumen retira ese dato. El colaborador consulta productos activos. Los proyectos históricos conservan el vínculo cuando se archiva un producto.
