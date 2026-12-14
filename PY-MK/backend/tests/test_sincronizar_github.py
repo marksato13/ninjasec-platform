@@ -222,7 +222,8 @@ def test_mis_issues_exige_acceso_concedido_y_pertenencia(db, http_client, mundo,
 
 
 @pytest.mark.parametrize("vigente, habilitado", [(False, True), (True, False), (True, True)])
-def test_github_exige_acceso_vigente_y_repositorio_habilitado(monkeypatch, vigente, habilitado):
+@pytest.mark.parametrize("team", [False, True])
+def test_github_exige_acceso_vigente_y_repositorio_habilitado(monkeypatch, vigente, habilitado, team):
     rutas = []
     contenido = base64.b64encode(json.dumps({
         "tareas": {"habilitadas": habilitado, "ramas": {"11": "feature/11"}},
@@ -243,9 +244,15 @@ def test_github_exige_acceso_vigente_y_repositorio_habilitado(monkeypatch, vigen
     cliente = httpx.Client(transport=httpx.MockTransport(responder))
     monkeypatch.setattr(github_sync.httpx, "Client", lambda **_: cliente)
     monkeypatch.setattr(github_sync, "_token", lambda *_: "prueba")
-    issues = github_sync.leer_issues("acme", "app", github_user="dev-a")
+    if team and not (vigente and habilitado):
+        with pytest.raises(github_sync.NoInstalada):
+            github_sync.leer_issues("acme", "app", github_user="dev-a", team=True)
+        assert "issues" not in rutas
+        return
+    issues = github_sync.leer_issues("acme", "app", github_user="dev-a", team=team)
     if vigente and habilitado:
-        assert [(issue.numero, issue.rama) for issue in issues] == [(11, "feature/11")]
+        expected = [(11, "feature/11"), (12, None)] if team else [(11, "feature/11")]
+        assert [(issue.numero, issue.rama) for issue in issues] == expected
     else:
         assert not issues
         assert "issues" not in rutas
@@ -344,3 +351,32 @@ def test_solo_un_admin_sincroniza(db, http_client, mundo, org):
     _repo(db, org, pid)
     assert sync(http_client, _auth(mundo["t_miembro"]), pid).status_code == 403
     assert sync(http_client, _auth(mundo["t_b"]), pid).status_code == 404
+
+
+def test_team_tasks_per_project_and_own_grant(db, http_client, mundo, org, monkeypatch):
+    pid = mundo["p_infra"]
+    url = f"{API}/project-tasks/github/team?project_id={pid}"
+    _repo(db, org, pid)
+    _repo(db, org, pid, "https://github.com/acme/sin-acceso")
+    _repo(db, org, mundo["p_dev"], "https://github.com/acme/otro")
+    calls = []
+
+    def read(owner, name, *, github_user, team):
+        calls.append((owner, name, github_user, team))
+        return [github_sync.Issue(3, "Entrega", False, ("otro", "dev-a"), "M1"),
+                github_sync.Issue(4, "Sin asignar", False, (), "M1")]
+
+    monkeypatch.setattr(github_sync, "leer_issues", read)
+    for who in ["t_a", "t_miembro"]:
+        assert http_client.get(url, headers=_auth(mundo[who])).status_code == 403
+    assert http_client.get(url, headers=mundo["h"]).json() == {"issues": [], "unavailable_repositories": 2}
+    assert not calls
+    repo = db.query(ProjectRepository).filter_by(project_id=pid, url="https://github.com/acme/app").one()
+    db.add(RepositoryAccessRequest(organization_id=org.id, project_id=pid, repository_id=repo.id,
+                                  requested_by=mundo["admin"].id, github_user="dev-a", status="concedido"))
+    db.commit()
+    result = http_client.get(url, headers=mundo["h"]).json()
+    assert calls == [("acme", "app", "dev-a", True)]
+    assert [i["assignees"] for i in result["issues"]] == [["otro", "dev-a"], []]
+    assert result["unavailable_repositories"] == 1
+    assert http_client.get(url+"99999", headers=mundo["h"]).status_code == 404

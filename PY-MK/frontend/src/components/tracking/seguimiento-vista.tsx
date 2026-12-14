@@ -541,6 +541,9 @@ function TeamActions({ view, now, onChange }: { view: VistaSeguimiento; now: num
         sameUser && cache.invalidateQueries({
           queryKey: QK.myGitHubTasks(userId), exact: true, refetchType: "active",
         }),
+        sameUser && cache.invalidateQueries({
+          queryKey: QK.teamGitHubTasks(view.id, userId), exact: true, refetchType: "active",
+        }),
       ]);
       notifySuccess("Sincronización con GitHub completada", results);
     },
@@ -764,7 +767,7 @@ export function SeguimientoVista({
 }: {
   proyectoId: number;
   modo: "cliente" | "equipo";
-  teamSummary?: ReactNode;
+  teamSummary?: (access: { canManageTeam: boolean; hasRepository: boolean }) => ReactNode;
   readOnly?: boolean;
   section?: typeof centerLinks[number]["value"];
 }) {
@@ -876,7 +879,10 @@ export function SeguimientoVista({
         </div>
       )}
 
-      {showActions && teamSummary}
+      {showActions && teamSummary?.({
+        canManageTeam: view.can_manage_team === true,
+        hasRepository: view.has_github_repository === true,
+      })}
     </Fragment>
   );
   const alliances = !preview && (

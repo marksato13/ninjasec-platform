@@ -74,13 +74,32 @@ export function ProjectIssueList({ projectId }: { projectId: number }) {
         <p className="muted-small">{partial ? "Sin coincidencias en los datos disponibles."
           : "No hay issues asignados a ti en este proyecto."}</p>
       )}
+      <IssueGroups groups={groups} partial={partial} />
+    </div>
+  );
+}
+
+export function IssueGroups({
+  groups, partial, team = false, filtered = false,
+}: {
+  groups: ReturnType<typeof groupGitHubTasks>;
+  partial: boolean;
+  team?: boolean;
+  filtered?: boolean;
+}) {
+  return (
+    <>
       {groups.map(({ milestone, items, done }) => (
         <section key={milestone == null ? "none" : `milestone:${milestone}`} className="tareas-grupo min-w-0">
           <header className="flex-wrap">
             <h4 className="eyebrow" style={{ overflowWrap: "anywhere" }}>
               {milestone == null ? "Sin hito asignado" : `Hito «${milestone}»`}
             </h4>
-            <span className="muted-small">{partial ? "Parcial" : `${done} de ${items.length} ${items.length === 1 ? "cerrado" : "cerrados"}`}</span>
+            <span className="muted-small">
+              {partial ? "Parcial" : filtered
+                ? `${done} ${done === 1 ? "cerrado" : "cerrados"} en la selección`
+                : `${done} de ${items.length} ${items.length === 1 ? "cerrado" : "cerrados"}`}
+            </span>
           </header>
           <ul className="tareas-lista">
             {issueRows(items).map(({ issue, repository, hasVisibleParent, status }) => (
@@ -92,6 +111,16 @@ export function ProjectIssueList({ projectId }: { projectId: number }) {
                 <span className={`badge ${status.badge} justify-self-start`}>
                   {status.label}
                 </span>
+                {team && "assignees" in issue && Array.isArray(issue.assignees) && (
+                  <p className="tarea-meta">
+                    {issue.assignees.length ? (
+                      <>
+                        <span className="sr-only">Responsables </span>
+                        <strong className="text-[var(--text)]">{issue.assignees.map((name) => `@${name}`).join(", ")}</strong>
+                      </>
+                    ) : <strong className="text-[var(--warning)]">Sin responsable</strong>}
+                  </p>
+                )}
                 {issue.parent_number != null && (
                   <p className="tarea-meta">
                     Parte de {repository}#{issue.parent_number}{issue.parent_title && ` · ${issue.parent_title}`}
@@ -110,6 +139,6 @@ export function ProjectIssueList({ projectId }: { projectId: number }) {
           </ul>
         </section>
       ))}
-    </div>
+    </>
   );
 }

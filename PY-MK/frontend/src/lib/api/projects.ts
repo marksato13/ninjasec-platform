@@ -71,6 +71,11 @@ export type GitHubTask = {
 };
 export const getMyGitHubTasks = () =>
   request<{ issues: GitHubTask[]; unavailable_repositories: number }>("/project-tasks/github");
+export type TeamGitHubTask = GitHubTask & { assignees: string[] };
+export const getTeamGitHubTasks = (projectId: number, signal?: AbortSignal) =>
+  request<{ issues: TeamGitHubTask[]; unavailable_repositories: number }>(
+    `/project-tasks/github/team?project_id=${projectId}`, { signal },
+  );
 export async function createProjectTask(payload: { project_id: number; assigned_user_id: number; expected_member_id?: number; title: string; description?: string | null; status?: string }): Promise<ProjectTaskItem> { return request<ProjectTaskItem>("/project-tasks/", { method: "POST", body: JSON.stringify(payload) }); }
 export async function updateProjectTask(id: number, payload: { title?: string | null; description?: string | null; status?: string | null; assigned_user_id?: number | null }): Promise<ProjectTaskItem> { return request<ProjectTaskItem>(`/project-tasks/${id}`, { method: "PUT", body: JSON.stringify(payload) }); }
 export async function deleteProjectTask(id: number): Promise<{ message: string }> { return request<{ message: string }>(`/project-tasks/${id}`, { method: "DELETE" }); }

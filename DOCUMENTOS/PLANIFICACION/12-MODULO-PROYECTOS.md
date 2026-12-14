@@ -150,3 +150,7 @@ El seguimiento administrativo presenta el último recuento completo de GitHub po
 El equipo con acceso al proyecto debe poder abrir directamente el buzón y volver al resumen. Quien administra la participación de aliados también debe poder abrir Alianzas. El enlace debe conservar el destino al recargar. La ficha restringida a un resumen no ofrece estos accesos. Las rutas siguen validando los permisos existentes.
 
 En proyectos sin cliente, el equipo debe poder distinguir el destinatario actual y saber que un cliente vinculado en el futuro podrá ver el historial. El aviso de reunión pertenece al proyecto y no envía invitaciones a otros servicios.
+
+## 12-P-18 · GitHub del equipo · 2026-12-14
+
+En **Proyectos → Centro de mando → GitHub del equipo**, los administradores que gestionan el proyecto pueden consultar responsables, estado, hito, repositorio, rama y dependencias. El acceso de solo resumen no habilita esta consulta. Se comprueba la concesión de la cuenta del administrador, la colaboración en GitHub y la habilitación del repositorio. Los repositorios que no se pueden leer se cuentan por separado. «Mis tareas» mantiene su alcance personal. La gestión de tareas internas se realiza en la vista del equipo de Mis tareas.

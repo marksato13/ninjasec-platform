@@ -7,6 +7,7 @@ import { Suspense } from "react";
 import { useQuery } from "@tanstack/react-query";
 
 import { ProjectIssues } from "@/components/tracking/project-issues";
+import { TeamProjectIssues } from "@/components/tracking/team-project-issues";
 import { HitosDePago } from "@/components/tracking/hitos-de-pago";
 import { SeguimientoVista } from "@/components/tracking/seguimiento-vista";
 import { getRequisitos, type EstadoVersion } from "@/lib/api/requisitos";
@@ -87,12 +88,13 @@ function ProjectCenter() {
       <SeguimientoVista key={id} proyectoId={id} modo="equipo"
         readOnly={nivelDeRuta(`/dashboard/projects/${id}`) !== "write"}
         section={section === "inbox" || section === "alianzas" || section === "resumen" ? section : undefined}
-        teamSummary={(
-        <>
-          <EstadoRequisitos projectId={id} />
-          <ProjectIssues key={id} projectId={id} />
-        </>
-      )} />
+        teamSummary={({ canManageTeam, hasRepository }) => (
+          <>
+            <EstadoRequisitos projectId={id} />
+            <ProjectIssues key={id} projectId={id} />
+            {canManageTeam && <TeamProjectIssues projectId={id} hasRepository={hasRepository} />}
+          </>
+        )} />
       <HitosDePago projectId={id} />
     </section>
   );
