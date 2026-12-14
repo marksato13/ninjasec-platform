@@ -2,7 +2,7 @@
 
 > [Plan de Configuración](../PLANIFICACION/20-MODULO-CONFIGURACION.md) · Documentado el 2026-08-05 · Revisado en `5ec0a0f` el 2026-12-14 (33-P-12).
 
-**Quedan dos de once pendientes.** Faltan el alta y la edición de productos (20-P-03) y la decisión sobre los catálogos globales (20-P-10). La pestaña de umbrales usa la API existente.
+**Queda uno de once pendientes.** Falta decidir el tratamiento de los catálogos globales (20-P-10). La pestaña de umbrales usa la API existente.
 
 ---
 
@@ -55,7 +55,7 @@
 |---|-----------|-----------|---------|
 | ~~20-P-01~~ | ~~**CRUD de áreas desde la UI**~~ | — | ✅ **Resuelto 2026-08-09**: la pantalla `/dashboard/settings`, pestaña **Áreas**, permite crear, editar y desactivar áreas usando `POST /areas`, `PUT /areas/{id}` y `GET /areas/{id}/usage`. Antes de desactivar un área usada muestra el conteo de dependencias y envía `confirm_deactivation: true` solo tras confirmación del administrador |
 | ~~20-P-02~~ | ~~**CRUD de tipos de proyecto desde la UI**~~ | — | ✅ **Resuelto 2026-08-09**: la pantalla `/dashboard/settings`, pestaña **Tipos de proyecto**, permite crear, editar y desactivar tipos usando `POST /project-types`, `PUT /project-types/{id}` y `GET /project-types/{id}/usage`. Mantiene los catálogos globales como visibles/no editables |
-| 20-P-03 | CRUD de productos | 🟡 Media | El [contrato de actualización](../../PY-MK/backend/app/modules/catalogs/schemas/product.py#L19) solo contempla el estado y su confirmación. [El formulario de alta](../../PY-MK/frontend/src/app/%28admin%29/dashboard/settings/page.tsx#L254) excluye Productos. Faltan alta y edición de datos. |
+| ~~20-P-03~~ | ~~Alta y edición de productos~~ | — | ✅ 2026-12-14 · Configuración → Productos admite alta, edición y desactivación reversible. El nombre genera un identificador estable. Se permite retirar área o resumen de forma explícita. Se valida el área activa y visible, se rechazan duplicados y se exige confirmar la desactivación si hay proyectos vinculados. Ver evidencia al final. |
 | ~~20-P-04~~ | ~~Cambiar `is_active` de productos desde la UI~~ | — | ✅ **Implementado 2026-12-02** en Configuración → Productos. El listado administrativo incluye inactivos, el modal muestra cuántos proyectos usan el producto y el servidor exige confirmación si hay uso. El cambio registra auditoría y conserva las referencias. Ver evidencia en [Activación de productos](#activación-de-productos--2026-12-02) |
 | ~~20-P-05~~ | Pestaña de umbrales operativos | Completado | [#412](https://github.com/marksato13/ninjasec-platform/pull/412) completa la lectura, validación, edición y reintento sobre la API de `be74ecd`. Evidencia al final. |
 | ~~20-P-06~~ | ~~Endpoints `POST`/`PUT` para areas y project-types~~ | — | ✅ **Resuelto 2026-08-06**: `catalogs/routers/router.py`. Slug derivado del nombre, unicidad validada con 409, catálogos globales protegidos. Tests en `tests/test_catalogs_write.py` (12) |
@@ -221,3 +221,77 @@ collaborator sin formulario OK
 ❌ Primeros intentos de entorno. Node devolvió `Error: spawn EPERM` y la primera simulación móvil omitió el mapa de permisos, con `TypeError: Cannot convert undefined or null to object`. Se repitió la suite con permisos de ejecución y la navegación con permisos ficticios completos.
 
 ⏭️ Sin pruebas sobre organizaciones reales ni despliegue. La persistencia del backend se probó en una base desechable. El navegador recibió respuestas simuladas.
+
+## 20-P-03 · Alta y edición de productos · 2026-12-14
+
+Configuración → Productos admite alta, edición y desactivación reversible. El nombre genera un identificador estable. Se permite retirar área o resumen de forma explícita. Se valida el área activa y visible, se rechazan duplicados y se exige confirmar la desactivación si hay proyectos vinculados.
+
+El administrador o superadministrador crea productos con `POST /products`. El servidor determina la organización y el identificador. `PATCH /products/{id}` admite cambios parciales. `PUT /products/{id}` conserva el contrato de activación anterior. Omitir un campo lo conserva y enviar `null` en el área o resumen retira ese dato. El colaborador consulta productos activos. Los proyectos históricos conservan el vínculo cuando se archiva un producto.
+
+### Evidencia de la rama
+
+- ❌ Primera comprobación. La primera corrida de interfaz falló en cinco casos con `ReferenceError [Error]: React is not defined`. Se agregó React al montaje aislado y pasaron los seis casos de Productos y la suite completa.
+- ✅ Backend con organizaciones ficticias y SQLite temporal. Archivos de prueba en `PY-MK/backend/tests` (`test_product_catalog.py`, `test_catalogs_write.py`, `test_catalogs_tenant_isolation.py`, `test_catalog_role_access.py`, `test_catalogs_end_to_end.py`, `test_catalogs_composite_unique.py`).
+- ✅ Frontend con `node --test --test-concurrency=2 "tests/*.mjs"`, `tsc --noEmit --incremental false` y `eslint . --max-warnings 0`.
+
+```text
+31 passed, 2 warnings in 13.25s
+ℹ tests 271
+ℹ suites 0
+ℹ pass 271
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 28371.8881
+TSC_EXIT=0
+ESLINT_EXIT=0
+```
+
+✅ Navegador aislado con componentes reales, transporte simulado y red bloqueada.
+
+```text
+Edge 159.0.4402.55
+catalogo-1440 sin desborde: True
+admin 1440: nombre invalido bloqueado, duplicado conserva formulario, alta y refresco OK
+admin 1440: PUT parcial sin slug, area y resumen retirados con null OK
+admin 1440: 3 dependencias, cancelar sin PUT, confirmar, desactivar y reactivar OK
+catalogo-390 sin desborde: True
+editar-390 sin desborde: True
+super_admin 390: reintento, area retirada conservada, renombre sin cambiar el estado OK
+admin con menu bloqueado y collaborator: sin formulario ni llamadas a /products OK
+Solicitudes de red interceptadas: 0 Errores del navegador: []
+```
+
+⏭️ Sin ejecución local de la compilación completa, los escáneres del repositorio y el recorrido de extremo a extremo contra un servidor real. Esas puertas corren en el CI del PR. El entorno de producción queda en pausa.
+
+### Revisión cruzada del PR #431 · 2026-12-14
+
+El [control de OpenAPI](https://github.com/marksato13/ninjasec-platform/actions/runs/49416628229/job/152105773287) detectó `request-body-additional-properties-narrowed` en el PUT de estado. Se conservó íntegramente su esquema y se separó la edición de datos en PATCH. Un área retirada durante la edición queda marcada y se conserva el borrador tras un error de lectura.
+
+El alta y las ediciones invalidan la lista de proyectos y los selectores. Las ocho pruebas de Productos cubren el cambio de área durante la edición, la recuperación tras un fallo de consulta y la confirmación al desactivar. En la verificación aislada de Chromium, un error de recarga conservó los campos.
+
+```text
+Chromium aislado · edición de datos con PATCH y estado con PUT
+{"areasStatus":"success","area":"9","selected":"Área elegida","name":"Producto editado","summary":"Resumen sin guardar","calls":[],"alerts":[],"errors":[]}
+ℹ tests 8
+ℹ pass 8
+ℹ fail 0
+ℹ skipped 0
+```
+
+✅ Verificación posterior a los cambios
+
+```text
+31 passed, 2 warnings in 7.33s
+ℹ tests 284
+ℹ suites 0
+ℹ pass 284
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 21892.7713
+TSC_EXIT=0
+ESLINT_EXIT=0
+```
