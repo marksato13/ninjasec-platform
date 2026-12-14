@@ -404,14 +404,6 @@ def update_project_task(
         task.title = payload.title.strip()
     if payload.description is not None:
         task.description = payload.description
-    if payload.status is not None:
-        try:
-            nuevo = ProjectTaskStatus(payload.status)
-        except ValueError as exc:
-            raise HTTPException(status_code=400, detail="Invalid status") from exc
-        _si_validada_no_cambia(db, task, nuevo, task.assigned_user_id)
-        registrar_tarea_hecha(db, task, nuevo, current_user)
-        task.status = nuevo
     if payload.assigned_user_id is not None and (
         task.assigned_user_id != payload.assigned_user_id or payload.expected_member_id is not None
     ):
@@ -424,13 +416,26 @@ def update_project_task(
             User.status == UserStatus.ACTIVE, User.is_active.is_(True),
             User.role_code.in_([RoleCode.COLLABORATOR, RoleCode.ADMIN, RoleCode.SUPER_ADMIN]),
         ))
-        # Admitir la reasignación clásica sin equipo configurado, nunca en un proyecto restringido.
-        requires_member = (payload.expected_member_id is not None or project.admin_summary is not None
-                           or db.scalar(select(ProjectMember.id).where(ProjectMember.project_id == project.id)) is not None)
+        # El gestor que ya ve el proyecto puede asumir el trabajo. Una delegación
+        # con ficha de equipo siempre debe conservar esa misma membresía.
+        requires_member = payload.expected_member_id is not None or (
+            payload.assigned_user_id != current_user.id and (
+                project.admin_summary is not None
+                or db.scalar(select(ProjectMember.id).where(ProjectMember.project_id == project.id)) is not None
+            )
+        )
         if not assignee or (requires_member and not db.scalar(member.with_for_update())):
             raise HTTPException(404, "Responsable no disponible en este equipo.")
         _si_validada_no_cambia(db, task, task.status, assignee.id)
         task.assigned_user_id = assignee.id
+    if payload.status is not None:
+        try:
+            nuevo = ProjectTaskStatus(payload.status)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail="Invalid status") from exc
+        _si_validada_no_cambia(db, task, nuevo, task.assigned_user_id)
+        registrar_tarea_hecha(db, task, nuevo, current_user)
+        task.status = nuevo
 
     AuditService(db).record(
         current_user.organization_id, "project_task.updated", "project_task", str(task.id), current_user.id,
