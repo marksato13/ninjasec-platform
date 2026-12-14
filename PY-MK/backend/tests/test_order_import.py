@@ -108,7 +108,7 @@ def test_file_and_state_must_match(c, db):
 
 def test_wrong_totals_ruc_and_existing_number(c, db):
     order, row = reference(c, db)
-    for column, value in [(0, "OT-999999"), (1, "COT-999"), (2, "20999999999"), (3, "USD"), (4, "1.99")]:
+    for column, value in [(0, "OT-999999"), (1, "COT-999"), (2, "20999999999"), (3, "USD"), (4, "1.99"), (4, "242.15")]:
         wrong = row.copy()
         wrong[column] = value
         preview = send(c, xlsx(wrong)).json()

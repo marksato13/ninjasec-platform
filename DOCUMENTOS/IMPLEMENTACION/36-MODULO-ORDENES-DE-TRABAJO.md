@@ -70,13 +70,18 @@ Al probar la revisión interna, una aprobación de gerencia deja la cotización 
 
 ## Verificación de 36-P-07
 
-El lector y el diálogo se probaron por separado y en el flujo completo. La API vuelve a contrastar el archivo y los registros al confirmar. Cada importación queda asociada a su organización y deja auditoría y evento interno. La migración `20261221_14` conserva los números internos y añade una referencia externa opcional, única por organización.
+El lector y el diálogo se probaron por separado y en el flujo completo. Con frontend-design y webapp-testing se verificó la lectura por fila, el filtro de incidencias y la confirmación en Chrome dentro del [#426](https://github.com/marksato13/ninjasec-platform/pull/426). La API vuelve a contrastar el archivo y los registros al confirmar. Cada importación queda asociada a su organización y deja auditoría y evento interno. La migración `20261221_14` conserva los números internos y añade una referencia externa opcional, única por organización.
 
 | Control | Resultado observado |
 | --- | --- |
 | ✅ Pasó · pytest, importación, Excel, órdenes, estados, accesos, gerencia y Comercial en SQLite temporal | `101 passed, 2 warnings in 46.07s` |
 | ✅ Pasó · pruebas de interfaz en Node | `ℹ tests 244` · `ℹ pass 244` · `ℹ fail 0` · `ℹ skipped 0` |
 | ✅ Pasó · TypeScript y ESLint con cero advertencias | `TSC_EXIT=0` · `eslint . --max-warnings 0` terminó con código 0 sin salida |
+| ✅ Pasó · nueva prueba de reimportación y revisión del mismo archivo | `ℹ tests 14` · `ℹ pass 14` · `ℹ fail 0` · `ESLint exit 0` |
+| ✅ Pasó · lector y conciliación con una diferencia de un céntimo añadida a las regresiones | `31 passed, 2 warnings in 7.38s` |
+| ✅ Pasó · Chrome con API y SQLite aislados, orden de S/ 118, cotización desconocida y fila sin importe | `Confirmación: importada 1 de 3, filtro restablecido` · `Excel real en local: 1 orden, 1 referencia, 0 duplicados pending_assignment` |
+| ✅ Pasó · Chrome a 390 px tras iniciar sesión en la pestaña de laboratorio. El primer intento en una pestaña sin sesión devolvió `TimeoutError` en el paso de apertura. Se sustituyó la tabla ancha por una ficha por fila en espacios estrechos. | `Chrome móvil, modal y página [365, 365, 390, 390]` · `Revisión móvil por fila [318, 318]` · `Plantilla descargada · filtro móvil correcto` |
+| ✅ Pasó · documentación | `Ran 5 tests in 0.010s` · `OK` |
 | ⏭️ No se ejecutó · compilación limpia local | Espacio en disco limitado. Verificar la compilación limpia y los controles de seguridad en el CI del PR. |
 | ⏭️ No se ejecutó · importación en producción | Producción en pausa. La prueba de lectura del libro anterior detectó 11 filas con datos y 3 con incidencias. Se requiere conciliar el archivo definitivo antes de autorizar una carga. |
 

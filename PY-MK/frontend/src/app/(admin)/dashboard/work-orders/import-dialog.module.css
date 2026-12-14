@@ -4,7 +4,7 @@
 .note { color: var(--muted); }
 .file { max-width: 100%; padding: 8px; }
 .file::file-selector-button { margin-right: 10px; padding: 6px 10px; color: var(--brand-text); background: var(--primary-soft); border: 0; border-radius: var(--radius-control); cursor: pointer; }
-.report { display: grid; gap: 10px; min-width: 0; }
+.report { display: grid; container-type: inline-size; gap: 10px; min-width: 0; }
 .filters { display: flex; flex-wrap: wrap; gap: 6px; }
 .filters button {
   background: var(--panel);
@@ -56,6 +56,51 @@
 
 @media (max-width: 560px) {
   .filters button { min-height: 44px; }
-  .table { font-size: .8125rem; }
-  .table :is(th, td) { padding: 8px; }
+}
+
+/* El ancho útil depende también del diálogo y del nivel de zoom. */
+@container (max-width: 680px) {
+  .viewport { max-height: min(50dvh, 470px); border: 0; }
+  .table, .table tbody { display: block; }
+  .table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-control);
+    overflow: hidden;
+    font-size: .875rem;
+    line-height: 1.45;
+  }
+  .table tbody tr + tr { margin-top: 10px; }
+  .table tbody :is(th, td) { padding: 5px 12px; border: 0; overflow-wrap: anywhere; }
+  .table tbody th:first-child {
+    grid-area: 1 / 2;
+    position: static;
+    align-self: start;
+    margin: 10px 10px 0 0;
+    padding: 3px 8px;
+    color: var(--muted);
+    border-radius: var(--radius-control);
+    font-size: .8125rem;
+  }
+  .table tbody th:first-child::before { content: "Fila "; }
+  .table tbody td:nth-child(2) { grid-area: 1 / 1; min-width: 0; padding-top: 10px; }
+  .table tbody td:nth-child(3), .table tbody td:nth-child(4) {
+    grid-column: 1 / -1;
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    column-gap: 10px;
+    white-space: normal;
+  }
+  .table tbody td:nth-child(3)::before { content: "RUC"; color: var(--muted); }
+  .table tbody td:nth-child(4)::before { content: "Importe"; color: var(--muted); }
+  .table tbody td:last-child {
+    grid-column: 1 / -1;
+    min-width: 0;
+    margin-top: 5px;
+    background: var(--bg-soft);
+    padding-block: 9px;
+  }
 }
