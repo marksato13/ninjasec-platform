@@ -94,3 +94,9 @@ El catálogo de documentos admite tipos de documento con `scope` (`public` / `pr
 - **12 — Proyectos:** los documentos aprobados cuelgan de un proyecto
 - **19 — Documentos y Recursos:** publica al cliente solo lo verificado y activo
 - **16 — Auditoría:** recibe la evidencia de cada verificación
+
+## Aprobación en lote · 17-P-03
+
+Formación → Validar permite seleccionar hasta 20 solicitudes pendientes, confirmar una vez, seguir el avance y reintentar únicamente los fallos transitorios. Se excluyen las propias y se respeta el alcance de quien revisa.
+
+El superadministrador valida habilidades y certificaciones. Un administrador con escritura y la capacidad de verificación solo puede validar certificados de colaboradores. Cada solicitud se resuelve y audita por separado. `only_if_pending` activa la protección ante decisiones previas. El servidor bloquea la fila durante la operación y responde 409 si ya se resolvió. Cancelar antes de confirmar conserva las solicitudes. Un error parcial conserva los resultados previos. El rechazo sigue siendo individual y exige motivo.
