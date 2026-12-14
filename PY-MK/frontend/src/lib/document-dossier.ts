@@ -1,6 +1,6 @@
 import type { ProjectDocItem } from "./api/docs-api";
 
-type DossierDocument = Pick<ProjectDocItem, "id" | "title" | "file_url" | "file_name" | "github_url">;
+type DossierDocument = Pick<ProjectDocItem, "id" | "title" | "file_url" | "file_name" | "github_url" | "version" | "expires_on" | "expired">;
 
 const MAX_DOCUMENTS = 30;
 const MAX_BYTES = 50 * 1024 * 1024;
@@ -45,6 +45,8 @@ export async function buildDocumentDossier(
 
   for (const doc of docs) {
     index.push(doc.title.replace(/\s+/g, " ").trim());
+    if (doc.version) index.push(`Versión ${doc.version}`);
+    if (doc.expires_on) index.push(`${doc.expired ? "Venció el" : "Vigente hasta el"} ${doc.expires_on}`);
     const link = externalLink(doc.github_url);
     if (doc.file_url) {
       const filename = attachmentName(doc);
