@@ -129,6 +129,7 @@ export const QK = {
   requirementApproval: (projectId: number)    => ["requirement-approval", projectId] as const,
 
   // Docs
+  documentVersions: (id: number, version: number) => ["document-versions", id, version] as const,
   docTypes:        ()                          => ["doc-types"]                  as const,
   projectDocs:     (f?: object)               => ["project-docs", f]            as const,
 

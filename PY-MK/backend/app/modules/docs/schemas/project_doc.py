@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal
 
 from pydantic import Field, model_validator
@@ -6,7 +6,26 @@ from pydantic import Field, model_validator
 from app.common.schemas.base import ORMModel
 
 
+class DocumentVersionRead(ORMModel):
+    id: int
+    version: int
+    title: str
+    summary: str | None
+    preview_md: str | None
+    file_name: str | None
+    created_at: datetime
+    expires_on: date | None
+
+
+class RestoreVersion(ORMModel):
+    expected_version: int = Field(ge=1)
+
+
 class ProjectDocRead(ORMModel):
+    version: int = 1
+    expires_on: date | None = None
+    expired: bool = False
+    can_restore: bool = False
     id: int
     project_id: int
     doc_type_id: int
@@ -36,6 +55,7 @@ class ProjectDocRead(ORMModel):
 class ProjectDocClientDecision(ORMModel):
     """El cliente aprueba el documento o pide cambios; pedir cambios exige el motivo."""
 
+    expected_version: int | None = Field(None, ge=1)
     decision: Literal["approved", "changes_requested"]
     note: str | None = Field(default=None, max_length=1000)
 
@@ -49,6 +69,7 @@ class ProjectDocClientDecision(ORMModel):
 
 
 class ProjectDocCreate(ORMModel):
+    expires_on: date | None = None
     project_id: int
     doc_type_id: int
     title: str
@@ -61,6 +82,8 @@ class ProjectDocCreate(ORMModel):
 
 
 class ProjectDocUpdate(ORMModel):
+    expected_version: int | None = Field(None, ge=1)
+    expires_on: date | None = None
     title: str | None = None
     summary: str | None = None
     github_url: str | None = None

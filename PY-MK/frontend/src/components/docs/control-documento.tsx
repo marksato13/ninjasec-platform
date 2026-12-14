@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useRef, useState, type FormEvent } from "react";
-import { Download, Eye, EyeOff, FileText, Paperclip, Send } from "lucide-react";
+import { CalendarDays, Download, Eye, EyeOff, FileText, History, Paperclip, Send } from "lucide-react";
 
 import { toggleProjectDoc, updateProjectDoc, type ProjectDocItem } from "@/lib/api";
 import { downloadFile } from "@/lib/api/client";
@@ -11,6 +11,9 @@ import { getDocVisibilityLabel } from "@/lib/role-utils";
 import { DecisionDocumento } from "@/components/portal/decision-documento";
 import { MarkdownSeguro } from "@/components/ui/markdown-seguro";
 import { Modal } from "@/components/ui/modal";
+import { DocumentValidity, ExpirationField } from "./document-validity";
+import { DocumentHistory } from "./document-history";
+import { ApiError } from "@/lib/session-expired";
 
 /** Lo que el equipo tiene que escribir antes de publicar un documento generado. */
 const PENDIENTE = "[por completar]";
@@ -29,12 +32,17 @@ export function ControlDocumento({ doc, canUpload, onCambio }: {
   const [enviando, setEnviando] = useState(false);
   const [texto, setTexto] = useState<string | null>(null);
   const [attachOpen, setAttachOpen] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
+  const [expiry, setExpiry] = useState<string | null>(null);
   const [fileError, setFileError] = useState("");
   const [downloading, setDownloading] = useState(false);
   const [preview, setPreview] = useState<"loading" | "error" | { text: string; truncated: boolean } | null>(null);
   const previewRequest = useRef(0);
   const fileInputId = useId();
-  const aprobado = doc.client_decision === "approved";
+  const writable = canUpload && doc.enabled && doc.status !== "archived";
+  const reviewWarning = doc.client_decision
+    ? "Guardar una versión nueva dejará sin efecto la decisión anterior del cliente."
+    : "";
   const oculto = doc.status === "draft" || doc.visibility !== "client";
   const hasAttachment = doc.file_url === `/api/v1${projectDocDownloadPath(doc.id)}`;
   const isDocx = doc.file_type === DOCX_MIME_TYPE || /\.docx$/i.test(doc.file_name ?? "");
@@ -42,7 +50,7 @@ export function ControlDocumento({ doc, canUpload, onCambio }: {
 
   async function attachDocx(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (enviando || !canUpload || doc.file_url || !doc.enabled || aprobado || doc.status === "archived") return;
+    if (enviando || !writable) return;
     const input = event.currentTarget.elements.namedItem("file") as HTMLInputElement;
     const file = input.files?.[0];
     if (!file || !/\.docx$/i.test(file.name) || !file.size || file.size > MAX_PROJECT_DOC_BYTES) {
@@ -52,11 +60,12 @@ export function ControlDocumento({ doc, canUpload, onCambio }: {
     }
     setEnviando(true);
     try {
-      const updated = await uploadProjectDocFile(doc.id, file);
+      const updated = await uploadProjectDocFile(doc.id, file, doc.version);
       onCambio(updated);
       setAttachOpen(false);
-      notifySuccess("DOCX adjuntado");
+      notifySuccess(doc.file_url ? "Archivo reemplazado" : "DOCX adjuntado");
     } catch (err) {
+      if (err instanceof ApiError && err.status === 409) onCambio();
       notifyError("No se pudo adjuntar el DOCX", err instanceof Error ? err.message : "");
     } finally {
       setEnviando(false);
@@ -86,13 +95,14 @@ export function ControlDocumento({ doc, canUpload, onCambio }: {
     }
   }
 
-  async function hacer(accion: () => Promise<unknown>, error: string, alTerminar?: () => void) {
+  async function hacer(accion: () => Promise<ProjectDocItem>, error: string, alTerminar?: () => void) {
     setEnviando(true);
     try {
-      await accion();
+      const updated = await accion();
       alTerminar?.();
-      onCambio();
+      onCambio(updated);
     } catch (err) {
+      if (err instanceof ApiError && err.status === 409) onCambio();
       notifyError(error, err instanceof Error ? err.message : "");
     } finally {
       setEnviando(false);
@@ -100,6 +110,7 @@ export function ControlDocumento({ doc, canUpload, onCambio }: {
   }
 
   async function publicar() {
+    if (!writable || doc.expired) return;
     if (doc.preview_md?.includes(PENDIENTE)) {
       notifyError("Falta completar el documento", `Abre el texto y reemplaza cada ${PENDIENTE}.`);
       return;
@@ -110,7 +121,7 @@ export function ControlDocumento({ doc, canUpload, onCambio }: {
       confirmText: "Publicar",
     });
     if (!ok) return;
-    await hacer(() => updateProjectDoc(doc.id, { status: "active", visibility: "client" }),
+    await hacer(() => updateProjectDoc(doc.id, { status: "active", visibility: "client", expected_version: doc.version }),
       "No se pudo publicar el documento", () => notifySuccess("Documento publicado"));
   }
 
@@ -120,13 +131,26 @@ export function ControlDocumento({ doc, canUpload, onCambio }: {
         <span className="badge badge-info">{getDocVisibilityLabel(doc.visibility)}</span>
         {!doc.enabled && <span className="badge badge-rejected">Deshabilitado</span>}
       </div>
+      <DocumentValidity doc={doc} />
       <DecisionDocumento doc={doc} esCliente={false} onDecidido={onCambio} />
       {hasAttachment ? <p className="muted-small break-words">Adjunto: {filename}</p> : null}
       <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-        {canUpload && !doc.file_url && doc.enabled && !aprobado && doc.status !== "archived" ? (
+        {doc.can_restore && (
+          <button className="button button-secondary button-sm" type="button" disabled={enviando}
+            onClick={() => setShowHistory(true)}>
+            <History size={14} aria-hidden="true" /> Historial de versiones
+          </button>
+        )}
+        {writable && (
+          <button className="button button-secondary button-sm" type="button" disabled={enviando}
+            onClick={() => setExpiry(doc.expires_on ?? "")}>
+            <CalendarDays size={14} aria-hidden="true" /> {doc.expires_on ? "Editar vigencia" : "Definir vigencia"}
+          </button>
+        )}
+        {writable ? (
           <button className="button button-secondary button-sm" type="button" disabled={enviando}
             onClick={() => { setFileError(""); setAttachOpen(true); }} style={{ gap: 5 }}>
-            <Paperclip size={13} aria-hidden="true" /> Adjuntar DOCX
+            <Paperclip size={13} aria-hidden="true" /> {doc.file_url ? "Reemplazar DOCX" : "Adjuntar DOCX"}
           </button>
         ) : null}
         {hasAttachment && isDocx ? (
@@ -142,26 +166,55 @@ export function ControlDocumento({ doc, canUpload, onCambio }: {
         ) : null}
         {doc.preview_md ? (
           <button className="button button-secondary button-sm" type="button" onClick={() => setTexto(doc.preview_md ?? "")} style={{ gap: 5 }}>
-            <FileText size={13} aria-hidden="true" /> {aprobado ? "Ver texto" : "Ver y editar texto"}
+            <FileText size={13} aria-hidden="true" /> {writable ? "Ver y editar texto" : "Ver texto"}
           </button>
         ) : null}
-        {doc.enabled && oculto && doc.status !== "archived" ? (
+        {writable && oculto && !doc.expired ? (
           <button className="button button-primary button-sm" type="button" disabled={enviando} onClick={publicar} style={{ gap: 5 }}>
             <Send size={13} aria-hidden="true" /> Publicar al cliente
           </button>
         ) : null}
-        <button className="button button-ghost button-sm" type="button" disabled={enviando}
+        {canUpload && <button className="button button-ghost button-sm" type="button" disabled={enviando}
           onClick={() => hacer(() => toggleProjectDoc(doc.id, !doc.enabled), "No se pudo cambiar el documento")} style={{ gap: 5 }}>
           {doc.enabled ? <><EyeOff size={13} aria-hidden="true" /> Deshabilitar</> : <><Eye size={13} aria-hidden="true" /> Habilitar</>}
-        </button>
+        </button>}
       </div>
 
-      <Modal isOpen={attachOpen} title="Adjuntar DOCX" onClose={() => { if (!enviando) setAttachOpen(false); }}>
+      {showHistory && doc.can_restore && (
+        <DocumentHistory doc={doc} writable={canUpload} onChange={onCambio} onClose={() => setShowHistory(false)} />
+      )}
+
+      <Modal isOpen={writable && expiry !== null} size="simple" title="Vigencia del documento"
+        onClose={() => { if (!enviando) setExpiry(null); }}>
+        <form className="entity-form" onSubmit={event => {
+          event.preventDefault();
+          if (enviando || !writable || expiry === null || expiry === (doc.expires_on ?? "")) return;
+          void hacer(() => updateProjectDoc(doc.id, { expires_on: expiry || null, expected_version: doc.version }),
+            "No se pudo guardar la vigencia", () => {
+              setExpiry(null);
+              notifySuccess("Vigencia actualizada");
+            });
+        }}>
+          <p className="break-words font-semibold">{doc.title}</p>
+          <ExpirationField value={expiry ?? ""} onChange={setExpiry} />
+          {reviewWarning && <p className="muted-small">{reviewWarning}</p>}
+          <div className="panel-actions">
+            <button type="submit" className="button button-primary" disabled={enviando || expiry === (doc.expires_on ?? "")}>
+              {enviando ? "Guardando…" : "Guardar vigencia"}
+            </button>
+            {expiry && <button type="button" className="button button-ghost" disabled={enviando} onClick={() => setExpiry("")}>
+              Quitar fecha
+            </button>}
+          </div>
+        </form>
+      </Modal>
+
+      <Modal isOpen={writable && attachOpen} title={doc.file_url ? "Reemplazar DOCX" : "Adjuntar DOCX"} onClose={() => { if (!enviando) setAttachOpen(false); }}>
         <form className="entity-form" onSubmit={attachDocx}>
           <div className="grid min-w-0 gap-1">
             <label htmlFor={fileInputId}>Archivo de Word</label>
             <p className="muted-small" id={`${fileInputId}-hint`}>
-              Formato .docx, máximo 10 MB.{!oculto ? " El adjunto quedará visible para el cliente." : ""}
+              Formato .docx, máximo 10 MB. {doc.file_url && "El archivo actual quedará en el historial. "}{reviewWarning}{!oculto ? " El adjunto quedará visible para el cliente." : ""}
             </p>
             <input id={fileInputId} name="file" type="file" accept={`.docx,${DOCX_MIME_TYPE}`} required
               className="w-full min-w-0" disabled={enviando} onChange={() => setFileError("")}
@@ -169,7 +222,7 @@ export function ControlDocumento({ doc, canUpload, onCambio }: {
             <p id={`${fileInputId}-error`} className="form-error" aria-live="polite">{fileError}</p>
           </div>
           <button className="button button-primary" type="submit" disabled={enviando}>
-            {enviando ? "Adjuntando…" : "Adjuntar archivo"}
+            {enviando ? "Adjuntando…" : doc.file_url ? "Reemplazar archivo" : "Adjuntar archivo"}
           </button>
         </form>
       </Modal>
@@ -196,17 +249,17 @@ export function ControlDocumento({ doc, canUpload, onCambio }: {
       </Modal>
 
       <Modal isOpen={texto !== null} title={doc.title} onClose={() => setTexto(null)}>
-        {aprobado ? <MarkdownSeguro markdown={texto ?? ""} /> : (
+        {!writable ? <MarkdownSeguro markdown={texto ?? ""} /> : (
           <form className="entity-form" onSubmit={(e) => {
             e.preventDefault();
-            void hacer(() => updateProjectDoc(doc.id, { preview_md: texto }), "No se pudo guardar el texto", () => {
+            void hacer(() => updateProjectDoc(doc.id, { preview_md: texto, expected_version: doc.version }), "No se pudo guardar el texto", () => {
               notifySuccess("Texto guardado");
               setTexto(null);
             });
           }}>
             <label style={{ display: "grid", gap: 4, minWidth: 0 }}>
               <span className="muted-small">
-                Texto del documento{doc.client_decision === "changes_requested" ? ". Al guardar, el cliente tendrá que revisarlo otra vez" : ""}
+                Texto del documento. {reviewWarning}
               </span>
               <textarea value={texto ?? ""} onChange={(e) => setTexto(e.target.value)} rows={18} maxLength={4000} required />
             </label>

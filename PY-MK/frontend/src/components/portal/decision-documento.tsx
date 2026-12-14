@@ -28,6 +28,7 @@ export function DecisionDocumento({
     : "";
 
   async function decidir(decision: "approved" | "changes_requested") {
+    if (doc.expired || enviando) return;
     let nota: string | null = null;
     if (decision === "approved") {
       const ok = await confirmApprove({
@@ -47,10 +48,11 @@ export function DecisionDocumento({
     }
     setEnviando(true);
     try {
-      await decideProjectDoc(doc.id, decision, nota);
+      await decideProjectDoc(doc.id, decision, nota, doc.version);
       notifySuccess(decision === "approved" ? "Documento aprobado" : "Pedido de cambios enviado");
       onDecidido();
     } catch (err) {
+      onDecidido();
       notifyError("No se pudo registrar tu decisión", err instanceof Error ? err.message : "");
     } finally {
       setEnviando(false);
@@ -78,7 +80,10 @@ export function DecisionDocumento({
           «{doc.client_decision_note}»
         </p>
       )}
-      {esCliente && doc.client_decision !== "approved" && (
+      {esCliente && doc.expired && (
+        <p className="muted-small">Documento vencido. Solicita una versión vigente al equipo del proyecto.</p>
+      )}
+      {esCliente && !doc.expired && doc.client_decision !== "approved" && (
         <div style={{ display: "flex", gap: 8 }}>
           <button className="button button-success button-sm" type="button" disabled={enviando} onClick={() => decidir("approved")}>
             Aprobar
