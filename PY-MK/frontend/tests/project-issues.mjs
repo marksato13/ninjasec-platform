@@ -89,6 +89,22 @@ test("el proyecto filtra antes de agrupar y conserva padres repetidos y ramas po
   assert.doesNotMatch(second, /Cabecera|Diseño|Buscador|Catálogo|feature\/3-cabecera/);
 });
 
+test("el Centro de mando solo aplica sangría bajo el padre del mismo repositorio e hito", () => {
+  const external = { ...sibling, title: child.title, parent_title: parent.title };
+  const html = render(cached([external, child, parent]));
+  assert.deepEqual(links(html), [parent.url, child.url, external.url]);
+  const [, localRow, externalRow] = html.match(/<li\b[^>]*>.*?<\/li>/gs);
+  assert.match(localRow, /Parte de uno\/web#44 · Diseño/);
+  assert.match(localRow, /\btarea-sub\b/);
+  assert.match(externalRow, /Parte de dos\/web#44 · Diseño/);
+  assert.doesNotMatch(externalRow, /\btarea-sub\b/);
+
+  const separate = render(cached([parent, { ...child, milestone: "Entrega B" }]));
+  assert.deepEqual(links(separate), [parent.url, child.url]);
+  assert.match(separate, /Parte de uno\/web#44 · Diseño/);
+  assert.doesNotMatch(separate, /\btarea-sub\b/);
+});
+
 test("una subtarea sin hito conserva el contexto del padre externo sin crearle un enlace", () => {
   const orphan = issue(2, "dos/web", 15, "Validación", {
     parent_number: 71, parent_title: "Revisión general", milestone: null,
@@ -96,7 +112,8 @@ test("una subtarea sin hito conserva el contexto del padre externo sin crearle u
   const html = render(cached([orphan, parent]));
   assert.deepEqual(links(html), [parent.url, orphan.url]);
   assert.match(html, /Sin hito asignado/);
-  assert.match(html, /Parte de #71/);
+  assert.match(html, /Parte de dos\/web#71/);
+  assert.doesNotMatch(html, /\btarea-sub\b/);
   assert.match(html, /Revisión general/);
 });
 

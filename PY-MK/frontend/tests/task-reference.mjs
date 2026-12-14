@@ -142,18 +142,57 @@ test("Mis tareas marca como parcial cada recuento por hito hasta recuperar todos
   }
 });
 
+function tasksWithStatus(status) {
+  // El render estático selecciona el estado mediante el control real de la página.
+  const { default: FilteredTasks } = load(tasksPage, tasksFixtures, (type, props, ...children) => {
+    if (type === "select" && props["aria-label"] === "Filtrar por estado" && props.value === "") {
+      props.onChange({ target: { value: status } });
+    }
+    return React.createElement(type, props, ...children);
+  });
+  return FilteredTasks;
+}
+
+test("Mis tareas conserva el repositorio del padre y quita la sangría si el filtro lo oculta", () => {
+  const client = new QueryClient();
+  client.setQueryData(QK.me(), { id: 22, role: "collaborator" });
+  client.setQueryData(QK.myTasks(), []);
+  const parent = { ...githubIssue(44, "Entrega", "done"), title: "Diseño", url: "https://github.com/uno/web/issues/44" };
+  const child = {
+    ...githubIssue(45, "Entrega"), parent_number: 44, parent_title: parent.title,
+    url: "https://github.com/uno/web/issues/45",
+  };
+  const external = { ...child, repository_id: 10, url: "https://github.com/dos/web/issues/45" };
+  const key = QK.myGitHubTasks(22);
+  client.setQueryData(key, { issues: [external, child, parent], unavailable_repositories: 0 });
+  const links = (html) => [...html.matchAll(/<a\b[^>]*href="([^"]+)"/g)].map(([, href]) => href);
+  const html = render(client, GitHubTasksPage);
+  assert.deepEqual(links(html), [parent.url, child.url, external.url]);
+  const [, localRow, externalRow] = html.match(/<li\b[^>]*>.*?<\/li>/gs);
+  assert.match(localRow, /Parte de uno\/web#44 · Diseño/);
+  assert.match(localRow, /\btarea-sub\b/);
+  assert.match(externalRow, /Parte de dos\/web#44 · Diseño/);
+  assert.doesNotMatch(externalRow, /\btarea-sub\b/);
+
+  const filtered = render(client, tasksWithStatus("pending"));
+  assert.deepEqual(links(filtered), [child.url, external.url]);
+  assert.match(filtered, /Parte de uno\/web#44 · Diseño/);
+  assert.match(filtered, /Parte de dos\/web#44 · Diseño/);
+  assert.doesNotMatch(filtered, /\btarea-sub\b/);
+
+  client.setQueryData(key, { issues: [parent, { ...child, milestone: null }], unavailable_repositories: 0 });
+  const separate = render(client, GitHubTasksPage);
+  assert.deepEqual(links(separate), [parent.url, child.url]);
+  assert.match(separate, /Parte de uno\/web#44 · Diseño/);
+  assert.doesNotMatch(separate, /\btarea-sub\b/);
+});
+
 test("En curso filtra las tareas internas sin mostrar un falso cero de issues", () => {
   const client = new QueryClient();
   const me = { id: 22, role: "collaborator" };
   client.setQueryData(QK.me(), me);
   client.setQueryData(QK.myTasks(), [{ ...tasks[0], status: "in_progress" }, tasks[1]]);
-  // El render estático selecciona el estado mediante el control real de la página.
-  const { default: FilteredTasks } = load(tasksPage, tasksFixtures, (type, props, ...children) => {
-    if (type === "select" && props["aria-label"] === "Filtrar por estado" && props.value === "") {
-      props.onChange({ target: { value: "in_progress" } });
-    }
-    return React.createElement(type, props, ...children);
-  });
+  const FilteredTasks = tasksWithStatus("in_progress");
   for (const unavailable of [0, 1]) {
     client.setQueryData(QK.myGitHubTasks(me.id), {
       issues: [githubIssue(44, "Entrega")], unavailable_repositories: unavailable,

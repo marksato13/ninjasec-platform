@@ -627,6 +627,48 @@ El orden recomendado es `12-P-19` primero: sin pruebas de frontend, cada
 cambio de interfaz se apoya solo en que el build compile, que no comprueba
 comportamiento.
 
+### 12-P-16, 12-P-20 y 22-P-08 · Identificar el padre dentro de la lista visible · 2026-12-13
+
+- [x] Mis tareas y el Centro de mando muestran el repositorio y el número del padre como contexto de cada subtarea. La sangría se aplica solo si el padre ya apareció en la misma lista del proyecto, repositorio e hito después de filtrar. Si pertenece a otra persona o quedó fuera del filtro, se conserva la referencia sin añadir enlaces ni alterar el orden de navegación.
+
+**Falló antes del ajuste** en la base `7cc570c`. Reproducción con datos ficticios.
+
+```text
+390 dark | uno/web#45 → Parte de #44 · Diseño | dos/web#45 → Parte de #44 · Diseño | referencias distintas=1 | enlaces=3 ajenos=0 desborde=0 red=0 errores=0
+✖ el Centro de mando solo aplica sangría bajo el padre del mismo repositorio e hito (20.3856ms)
+✖ una subtarea sin hito conserva el contexto del padre externo sin crearle un enlace (7.8078ms)
+✖ Mis tareas conserva el repositorio del padre y quita la sangría si el filtro lo oculta (38.8855ms)
+```
+
+**Pasó después del ajuste** en la copia aislada del frontend con las dependencias locales.
+Se ejecutó `node --test "tests/*.mjs"`, ESLint sobre los archivos modificados con
+`--max-warnings 0` y `tsc --noEmit`. La prueba de navegador usa React Query
+y datos simulados.
+
+```text
+✔ un cambio rechazado conserva las consultas y permite reintentar (372.1152ms)
+ℹ tests 95
+ℹ suites 0
+ℹ pass 95
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 11924.911
+SUITE_EXIT=0
+ESLINT_EXIT=0
+TSC_EXIT=0
+Chrome 158.0.8127.108 final
+Contexto Parte de uno/web#44 · Diseño | Parte de dos/web#44 · Diseño | otro hito Parte de uno/web#44 · Diseño
+390 dark Centro | referencias distintas=2 | sangría=uno/web#45 (10px) | enlaces=4 Tab+ShiftTab | desborde=0 red=0 errores=0
+390 dark Mis tareas | referencias distintas=2 | sangría=uno/web#45 (10px) | enlaces=4 Tab+ShiftTab | Pendientes enlaces=3 sangrías=0 | desborde=0 red=0 errores=0
+1050 light Centro | referencias distintas=2 | sangría=uno/web#45 (16px) | enlaces=4 Tab+ShiftTab | desborde=0 red=0 errores=0
+1050 light Mis tareas | referencias distintas=2 | sangría=uno/web#45 (16px) | enlaces=4 Tab+ShiftTab | Pendientes enlaces=3 sangrías=0 | desborde=0 red=0 errores=0
+```
+
+**No se ejecutó** contra datos reales. La prueba local aísla el componente.
+La integración completa se comprueba por separado en el CI del PR.
+
 ### 12-P-20 · Issues personales en el Centro de mando · 2026-12-13
 
 - [x] Desplegar «Mis issues de GitHub» en el seguimiento interno de un proyecto. Al abrir se utiliza la misma consulta de «Mis tareas» por usuario. El panel plegado no la inicia. La vista de cliente y su previsualización excluyen el bloque interno.
