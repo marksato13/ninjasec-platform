@@ -20,7 +20,7 @@ Cada empresa es una **organización** (tenant). Sus clientes ya existen en
 
 ## Después de la primera entrega
 
-- **36-P-07** · ~~Añadir el RUC del cliente~~ se resolvió con [03-P-07](../IMPLEMENTACION/03-MODULO-CLIENTES.md) en #229. Falta migrar el Excel y conciliar los registros.
+- **36-P-07** · ~~Añadir el RUC del cliente~~ se resolvió con [03-P-07](../IMPLEMENTACION/03-MODULO-CLIENTES.md) en #229. Conciliar pedidos históricos según el procedimiento de 36-P-07. Queda pendiente validar el libro definitivo antes de cualquier carga real.
 - **36-P-08** · Revisión del borrador por gerencia y avisos de vencimiento y asignación. Ver las reglas de R-08 y las pruebas del módulo.
 
 Siguen fuera de alcance la facturación electrónica (se conserva la lista «para facturar»), la aplicación móvil nativa, el almacén, los repuestos, las rutas y la geolocalización.
@@ -123,3 +123,11 @@ ciclo): mezclarlos rompe dos flujos que funcionan.
 ## Comercial · 36-P-10
 
 Revisar versiones y vencimientos por solicitud. Exigir escritura en Órdenes para aprobar desde el panel. Ver [perfiles y criterios de aceptación](COMERCIAL.md).
+
+## 36-P-07 · Importación de órdenes desde Excel
+
+1. En **Órdenes de trabajo → Importar Excel**, descargar la plantilla. Se requiere un administrador de la organización con edición de órdenes y lectura de cotizaciones y clientes.
+2. Completar **Origen** con valores, una orden por fila. El número externo debe identificar una sola orden. Mantener la cotización aprobada, el RUC de 11 dígitos como texto, la moneda PEN o USD y el importe **total** de esa cotización. Límite de 200 filas y 2 MiB en formato XLSX.
+3. Revisar el archivo antes de guardar. Separar las referencias ya registradas de las repetidas dentro del archivo. Si hay diferencias, contrastar los datos con la cotización y corregir la fuente. Una fila con un número de cotización inventado nunca crea una aprobación.
+4. Confirmar únicamente si el conjunto de filas listas es correcto. El filtro sirve para revisar y la confirmación abarca todas las filas listas. Si cambian los datos entre ambas operaciones, repetir la revisión. Conservar los números internos, estados y asignaciones de las órdenes existentes. Para una aceptación histórica sin orden se exige además una solicitud convertida y se crea la orden pendiente de asignación.
+5. Volver a revisar el mismo libro. Las referencias conciliadas deben quedar como ya registradas. Contrastar importadas, ya registradas, rechazadas y pendientes con el total del libro. Una carga real requiere un respaldo verificado y la conformidad de la persona responsable.
