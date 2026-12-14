@@ -181,3 +181,43 @@ docker run --rm -v /home/m4rk/workspace/worktrees/issue-8-backend/PY-MK/backend:
 ```
 
 **Resultado:** `6 passed, 28 warnings`.
+
+## 20-P-05 · Umbrales en Configuración · 2026-12-14
+
+El cierre de agosto cubría la API. Esta entrega recupera la pantalla de configuración en `/dashboard/settings` para administración. El formulario lee y guarda dos enteros de 1 a 3650 días. Los tickets se evalúan al consultar alertas. Los equipos se evalúan cuando se actualizan los estados. El botón Guardar no solicita esa actualización.
+
+- `PY-MK/frontend/src/app/(admin)/dashboard/settings/alert-threshold-settings.tsx` implementa carga, cambios, validación, descarte y reintento.
+- `PY-MK/frontend/tests/alert-thresholds.mjs` comprueba la integración de la pestaña y el contrato con datos sintéticos.
+
+✅ Pruebas locales de API y frontend en esta rama
+
+```text
+pytest -q tests/test_alert_thresholds.py
+6 passed, 2 warnings in 3.39s
+npm test
+ℹ tests 110
+ℹ suites 0
+ℹ pass 110
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5169.2138
+TSC_EXIT=0
+LINT_ALL_EXIT=0
+✓ Compiled successfully in 25.2s
+  Finished TypeScript in 39.8s ...
+✓ Generating static pages using 13 workers (65/65) in 1841ms
+```
+
+✅ Chrome local con perfiles simulados. El segundo perfil también reintentó la lectura tras un error.
+
+```text
+super_admin 1440 carga, límites, descartar, error 503, guardar y recargar OK
+admin 390 carga, límites, descartar, error 503, guardar y recargar OK
+collaborator sin formulario OK
+```
+
+❌ Primeros intentos de entorno. Node devolvió `Error: spawn EPERM` y la primera simulación móvil omitió el mapa de permisos, con `TypeError: Cannot convert undefined or null to object`. Se repitió la suite con permisos de ejecución y la navegación con permisos ficticios completos.
+
+⏭️ Sin pruebas sobre organizaciones reales ni despliegue. La persistencia del backend se probó en una base desechable. El navegador recibió respuestas simuladas.

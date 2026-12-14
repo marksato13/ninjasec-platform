@@ -63,7 +63,9 @@ export const QK = {
   reportRuns:      ()                          => ["report-runs"]                as const,
 
   // Alerts
+  allAlerts:       ()                          => ["alerts"]                     as const,
   alerts:          (clientId?: number)         => ["alerts", clientId]           as const,
+  alertThresholds: (userId: number)            => ["alert-thresholds", userId]   as const,
 
   // Audit
   auditLogs:       (limit?: number)            => ["audit-logs", limit]          as const,
