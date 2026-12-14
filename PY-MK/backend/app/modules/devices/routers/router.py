@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.common.deps.auth import CurrentUser, require_roles
 from app.common.deps.database import get_db
+from app.modules.reports.services.exports import record_export
 from app.db.models.enums import RoleCode
 from app.modules.audit.services.audit_service import AuditService
 from app.modules.devices.schemas import (
@@ -49,13 +50,7 @@ def export_devices_xlsx(
     buffer.seek(0)
 
     filename = f"inventario_{utcnow().strftime('%Y%m%d_%H%M%S')}.xlsx"
-    AuditService(db).record(
-        current_user.organization_id,
-        "device.export",
-        "devices",
-        f"count:{len(devices)}",
-        current_user.id,
-    )
+    record_export(db, current_user, "device.export", client_id, f"count:{len(devices)}")
     return StreamingResponse(
         buffer,
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

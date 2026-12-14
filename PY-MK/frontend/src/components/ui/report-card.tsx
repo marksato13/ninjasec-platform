@@ -2,8 +2,8 @@
 
 import { Download, FileSpreadsheet, type LucideIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
-import type { ReportRunItem } from "@/lib/api";
 import { notifyError, notifySuccess } from "@/lib/alerts";
+import { utcMillis } from "@/lib/dashboard-filters";
 import { Button } from "./button";
 import { IconContainer } from "./icon-container";
 import { Skeleton } from "./skeleton";
@@ -14,22 +14,34 @@ type ReportCardProps = {
   description: string;
   meta?: { label: string; value: string | number }[];
   children?: ReactNode;
-  lastRun?: ReportRunItem | null;
+  lastExportAt?: string | null;
   status: "pending" | "error" | "success";
   onPdf?: () => Promise<void>;
   onXlsx?: () => Promise<void>;
   disabled?: boolean;
 };
 
-export function ReportCard({ icon, title, description, meta, children, lastRun, status, onPdf, onXlsx, disabled }: ReportCardProps) {
+function lastGeneration(value: string | null | undefined) {
+  if (value === undefined) return null;
+  if (value === null) return "Sin exportaciones registradas";
+
+  const time = utcMillis(value);
+  if (!Number.isFinite(time)) return "Fecha de generación no disponible";
+  const date = new Date(time);
+  const label = date.toLocaleString("es-PE", {
+    dateStyle: "short", timeStyle: "short", timeZone: "America/Lima",
+  });
+  return <>Última generación <time dateTime={date.toISOString()}>{label}</time></>;
+}
+
+export function ReportCard({ icon, title, description, meta, children, lastExportAt, status, onPdf, onXlsx, disabled }: ReportCardProps) {
   const [loading, setLoading] = useState<"PDF" | "Excel" | null>(null);
-  const last = lastRun?.finished_at || lastRun?.started_at;
   async function run(action: () => Promise<void>, format: "PDF" | "Excel") {
     if (loading) return;
     setLoading(format);
     try {
       await action();
-      notifySuccess(format + " descargado");
+      notifySuccess(format + " generado. Descarga iniciada.");
     } catch (err) {
       notifyError("No se pudo exportar", err instanceof Error ? err.message : undefined);
     } finally {
@@ -57,14 +69,11 @@ export function ReportCard({ icon, title, description, meta, children, lastRun, 
         </dl>
       ) : children}
       <div className="card-actions">
-        <span className="muted-small" role="status">
-          {loading ? "Generando " + loading + "…" : last ? (
-            <>
-              Última exportación <time dateTime={last}>{new Date(last).toLocaleString("es-PE", { dateStyle: "short", timeStyle: "short", timeZone: "America/Lima" })}</time>
-              {lastRun?.status === "failed" && " (fallida)"}
-            </>
-          ) : "Última exportación —"}
-        </span>
+        {(loading || lastExportAt !== undefined) && (
+          <span className="muted-small" role="status">
+            {loading ? "Generando " + loading + "…" : lastGeneration(lastExportAt)}
+          </span>
+        )}
         {onPdf && (
           <Button disabled={disabled || !!loading} loading={loading === "PDF"} onClick={() => run(onPdf, "PDF")}>
             <Download size={18} aria-hidden="true" />Descargar PDF
