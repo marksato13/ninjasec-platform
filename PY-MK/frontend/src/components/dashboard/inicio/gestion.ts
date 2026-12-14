@@ -1,5 +1,5 @@
 import type {
-  LeadItem, MisMenus, NivelAcceso, ProjectItem, RiskItem, SecurityReviewItem, SupportTicketItem,
+  AlertItem, LeadItem, MisMenus, NivelAcceso, ProjectItem, RiskItem, SecurityReviewItem, SupportTicketItem,
 } from "@/lib/api";
 import { isOpenProject } from "@/lib/dashboard-filters";
 import type { Modo } from "@/lib/modo";
@@ -36,6 +36,8 @@ export function managementAccess(
     services: salesLinks.some(link => link.href === "/dashboard/services"),
     leads: salesLinks.some(link => link.href === "/dashboard/leads"),
     clients: salesLinks.some(link => link.href === "/dashboard/clients"),
+    quotes: allowed("/dashboard/work-requests"),
+    orders: allowed("/dashboard/work-orders"),
     projects: allowed("/dashboard/projects"),
     tickets: allowed("/dashboard/support-tickets"),
     windows: allowed("/dashboard/work-windows"),
@@ -50,7 +52,7 @@ export function managementAccess(
   };
   const views: View[] = [];
   if (menus.role === role && (role === "admin" || supervisor) && visible("/dashboard")) {
-    const operations = access.projects || access.tickets;
+    const operations = access.projects || access.tickets || access.orders;
     const sales = salesLinks.length > 0;
     const security = sec && (operations || access.reviews || access.risks || access.inventory);
     const development = dev && (operations || access.deployments);
@@ -69,6 +71,27 @@ export function managementAccess(
 }
 
 export type Access = ReturnType<typeof managementAccess>;
+
+// Solo se crean enlaces a destinos conocidos. Un aviso con entidad o identificador
+// incoherente no se muestra como telemetría, ni siquiera desde la caché.
+export function workNotice(alert: AlertItem) {
+  const id = alert.entity_id;
+  if (alert.type === "quote_expiring" && alert.entity_type === "quote" && Number.isSafeInteger(id) && id > 0) {
+    return { kind: "quote", label: "Cotización por vencer", href: `/dashboard/quotes/${id}` } as const;
+  }
+  if (alert.type === "order_unassigned" && alert.entity_type === "work_order" && Number.isSafeInteger(id) && id > 0) {
+    return { kind: "order", label: "Orden sin responsable", href: `/dashboard/work-orders/${id}` } as const;
+  }
+  return null;
+}
+
+export function visibleNotice(alert: AlertItem, allow: { quotes: boolean; orders: boolean; telemetry: boolean },
+  inScope: (line?: number | null) => boolean) {
+  const notice = workNotice(alert);
+  if (notice) return (notice.kind === "quote" ? allow.quotes : allow.orders) && inScope(alert.line_id);
+  return allow.telemetry && alert.entity_type !== "quote" && alert.entity_type !== "work_order" &&
+    alert.type !== "quote_expiring" && alert.type !== "order_unassigned";
+}
 
 // null = fuente fuera de la vista. Un error nunca conserva datos anteriores.
 export type Source<T> = { data?: T; error: boolean } | null;

@@ -60,19 +60,36 @@ def list_quotes(status: str | None = None, request_id: int | None = None, srv: W
     return srv.list_quotes(status, request_id)
 
 
+@quotes_router.get("/review-policy", response_model=sc.QuotePolicy, dependencies=[Depends(_admin)])
+def get_quote_policy(srv: WorkOrderService = Depends(_srv)):
+    return srv.quote_policy()
+
+
+@quotes_router.put("/review-policy", response_model=sc.QuotePolicy,
+                   dependencies=[Depends(require_roles(RoleCode.SUPER_ADMIN.value))])
+def update_quote_policy(payload: sc.QuotePolicy, srv: WorkOrderService = Depends(_srv)):
+    return srv.update_quote_policy(payload)
+
+
+@quotes_router.post("/{quote_id}/review", response_model=sc.QuoteDetailOut, dependencies=[Depends(_admin)])
+def review_quote(quote_id: int, payload: sc.QuoteReviewIn, srv: WorkOrderService = Depends(_srv)):
+    return srv.review_quote(quote_id, payload)
+
+
 @quotes_router.get("/{quote_id}", response_model=sc.QuoteDetailOut, dependencies=[Depends(_comercial)])
 def get_quote(quote_id: int, srv: WorkOrderService = Depends(_srv)):
     return srv.get_quote(quote_id)
 
 
 @quotes_router.put("/{quote_id}", response_model=sc.QuoteDetailOut, dependencies=[Depends(_admin)])
-def update_quote(quote_id: int, payload: sc.QuoteIn, srv: WorkOrderService = Depends(_srv)):
-    return srv.update_quote(quote_id, payload)
+def update_quote(quote_id: int, payload: sc.QuoteIn, revision: int | None = None,
+                 srv: WorkOrderService = Depends(_srv)):
+    return srv.update_quote(quote_id, payload, revision)
 
 
 @quotes_router.post("/{quote_id}/send", response_model=sc.QuoteDetailOut, dependencies=[Depends(_admin)])
-def send_quote(quote_id: int, srv: WorkOrderService = Depends(_srv)):
-    return srv.send_quote(quote_id)
+def send_quote(quote_id: int, revision: int | None = None, srv: WorkOrderService = Depends(_srv)):
+    return srv.send_quote(quote_id, revision)
 
 
 @quotes_router.post("/{quote_id}/decision", response_model=sc.QuoteDetailOut, dependencies=[Depends(_comercial)])

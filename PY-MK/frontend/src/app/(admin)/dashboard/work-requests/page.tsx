@@ -19,10 +19,11 @@ import s from "@/components/ordenes/ordenes.module.css";
 
 import { useCommercialAccess } from "@/components/commercial/access";
 import { matchesRequest, quoteStatus, requestQueue, type Queue } from "./queue";
+import { ReviewSettings } from "./review-policy";
 import styles from "./queue.module.css";
 
 const filters: [Queue, string][] = [
-  ["all", "Todas"], ["new", "Por revisar"], ["draft", "Borradores"],
+  ["all", "Todas"], ["new", "Por revisar"], ["draft", "Borradores"], ["review", "En gerencia"],
   ["due", "Vencen en 7 días o menos"], ["expired", "Vencidas"],
 ];
 
@@ -37,6 +38,7 @@ function QuoteLine({ quote, today, queue, showOrder }: {
       </Link>
       <span>Versión {quote.version}</span>
       <Insignia estado={status} de={COTIZACION} />
+      {queue === "review" && <span className={styles.pending}>En gerencia</span>}
       <strong>{dinero(quote.total, quote.currency)}</strong>
       {status === "sent" || status === "expired" ? (
         <time dateTime={quote.valid_until} data-queue={queue}>
@@ -60,14 +62,22 @@ export default function SolicitudesPage() {
 function RequestInbox() {
   const qc = useQueryClient();
   const router = useRouter();
-  const requestId = useSearchParams().get("request");
-  const { canRead, canWrite } = useCommercialAccess();
+  const params = useSearchParams();
+  const requestId = params.get("request");
+  const { canRead, canWrite, viewer } = useCommercialAccess();
   const edit = canWrite("quotes");
   const readClients = canRead("clients");
   const readOrders = canRead("work-orders");
   const [status, setStatus] = useState("");
   const [search, setSearch] = useState("");
-  const [queue, setQueue] = useState<Queue>("all");
+  const queue = filters.find(([key]) => key === params.get("queue"))?.[0] ?? "all";
+  function setQueue(value: Queue, clearRequest = false) {
+    const next = new URLSearchParams(params.toString());
+    if (value === "all") next.delete("queue");
+    else next.set("queue", value);
+    if (clearRequest) next.delete("request");
+    router.replace(`/dashboard/work-requests${next.size ? `?${next}` : ""}`, { scroll: false });
+  }
   const [nueva, setNueva] = useState(false);
 
   const requests = useQuery({ queryKey: QK.workRequests(), queryFn: getWorkRequests });
@@ -117,9 +127,8 @@ function RequestInbox() {
 
   function clearFilters() {
     setSearch("");
-    setQueue("all");
+    setQueue("all", true);
     setStatus("");
-    if (requestId) router.replace("/dashboard/work-requests", { scroll: false });
   }
 
   return (
@@ -129,11 +138,16 @@ function RequestInbox() {
           <h2>Solicitudes y cotizaciones</h2>
           <AvisoModo modo={modo} visibles={inScope.length} total={all.length} />
         </div>
-        {edit && readClients ? (
-          <button className="button button-primary" type="button" onClick={() => setNueva(true)}>
-            <Plus size={16} aria-hidden="true" /> Nueva solicitud
-          </button>
-        ) : edit ? <span className="muted-small">Para registrar solicitudes necesitas acceso a Clientes.</span> : null}
+        {edit && (
+          <div className="panel-actions">
+            {viewer.role === "super_admin" && <ReviewSettings key={viewer.id} viewerId={viewer.id} />}
+            {readClients ? (
+              <button className="button button-primary" type="button" onClick={() => setNueva(true)}>
+                <Plus size={16} aria-hidden="true" /> Nueva solicitud
+              </button>
+            ) : <span className="muted-small">Para registrar solicitudes necesitas acceso a Clientes.</span>}
+          </div>
+        )}
       </div>
       {requestId ? (
         <div className={s.fila}>

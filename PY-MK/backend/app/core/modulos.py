@@ -78,6 +78,7 @@ POR_CODIGO = {m.code: m for m in MODULOS}
 POR_TRAMO = {t: m.code for m in MODULOS for t in m.tramos}
 # Módulo al que pertenece cada tipo de alerta.
 POR_ALERTA = {
+    "quote": "quotes", "work_order": "work-orders",
     "integration": "integrations", "review_finding": "reviews", "device": "devices", "support_ticket": "tickets",
 }
 

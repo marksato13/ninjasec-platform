@@ -2,22 +2,27 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, Bell, CheckCircle } from "lucide-react";
+import { AlertTriangle, Bell, CalendarClock, CheckCircle, ClipboardList, ChevronRight } from "lucide-react";
 import Link from "next/link";
 
-import { AlertItem, getAlerts } from "@/lib/api";
+import { AlertItem, getAlerts, getMisLineas } from "@/lib/api";
+import { lineInMode } from "@/lib/dashboard-filters";
+import { useModo } from "@/lib/modo";
+import { visibleNotice, workNotice } from "./inicio/gestion";
+import { useWorkAccess } from "./inicio/use-work-access";
 import { useAlertsSocket } from "@/lib/hooks/use-alerts-socket";
 import { QK } from "@/lib/query-keys";
 import { ListRow } from "./dashboard-widgets";
 
 const SEVERITY_LABEL: Record<string, string> = {
-  critical: "Crítica", high: "Alta", medium: "Media", low: "Baja", info: "Info",
+  critical: "Crítica", high: "Alta", warning: "Atención", medium: "Media", low: "Baja", info: "Info",
 };
 
 export function severityColor(severity: string): string {
   switch (severity) {
     case "critical": return "var(--danger)";
     case "high":     return "#F59E0B";
+    case "warning":
     case "medium":   return "var(--warning)";
     default:         return "var(--success)";
   }
@@ -71,16 +76,31 @@ const BELL_PREVIEW_LIMIT = 6;
 /** Campana de notificaciones — visible en el topbar de todas las páginas del dashboard. */
 export function NotificationCenter() {
   const [open, setOpen] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const { error, access } = useWorkAccess();
+  const mode = useModo();
   const rootRef = useRef<HTMLDivElement>(null);
 
   const socketStatus = useAlertsSocket();
-  const { data: alerts = [] } = useQuery<AlertItem[]>({
+  const feed = useQuery<AlertItem[]>({
     queryKey: QK.alerts(undefined),
     queryFn: () => getAlerts(undefined),
     enabled: socketStatus === "fallback",
     refetchInterval: socketStatus === "fallback" ? 60_000 : false,
   });
 
+  const allow = {
+    quotes: !!access?.canRead("quotes"),
+    orders: !!access?.canRead("work-orders"),
+    telemetry: true,
+  };
+  const scoped = mode !== "todo" && feed.isSuccess &&
+    feed.data.some((alert) => !!alert.line_id && visibleNotice(alert, { ...allow, telemetry: false }, () => true));
+  const lines = useQuery({ queryKey: QK.misLineas(), queryFn: getMisLineas, enabled: scoped, staleTime: 60_000 });
+  const failed = feed.isError || error || (scoped && lines.isError);
+  const loading = !feed.isSuccess || !access || (scoped && !lines.isSuccess);
+  const inScope = lineInMode(lines.data, mode);
+  const alerts = failed || loading || !feed.isSuccess ? [] : feed.data.filter((item) => visibleNotice(item, allow, inScope));
   const criticalCount = alerts.filter((a) => a.severity === "critical").length;
   const totalCount = alerts.length;
 
@@ -110,7 +130,7 @@ export function NotificationCenter() {
       <button
         type="button"
         className={`notification-bell ${criticalCount > 0 ? "notification-bell--critical" : ""}`}
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => { setExpanded(false); setOpen((v) => !v); }}
         aria-label={`Notificaciones${totalCount > 0 ? `, ${totalCount} activas` : ""}`}
         aria-expanded={open}
       >
@@ -126,29 +146,42 @@ export function NotificationCenter() {
         <div className="notification-panel">
           <div className="notification-panel__head">
             <strong>Notificaciones</strong>
-            <span className="muted-small">{totalCount} activa{totalCount !== 1 ? "s" : ""}</span>
+            {!failed && !loading && <span className="muted-small">{totalCount} activa{totalCount !== 1 ? "s" : ""}</span>}
           </div>
           <div className="notification-panel__body">
-            {alerts.length === 0 ? (
-              <div className="empty-state" style={{ color: "var(--success)" }}><CheckCircle size={16} aria-hidden="true" /> Sin alertas activas</div>
-            ) : (
-              alerts.slice(0, BELL_PREVIEW_LIMIT).map((alert) => (
-                <ListRow
-                  key={`${alert.type}-${alert.entity_id}`}
-                  icon={<AlertTriangle size={16} />}
-                  iconColor={severityColor(alert.severity)}
-                  title={alert.message}
-                  subtitle={alert.entity_type}
-                  meta={formatRelativeDate(alert.created_at)}
+            {failed ? (
+              <p className="form-error" role="alert">No se pudieron consultar las notificaciones.</p>
+            ) : loading ? <p role="status">Cargando notificaciones…</p> : !totalCount ? (
+              <div className="empty-state"><CheckCircle size={16} aria-hidden="true" /> Sin alertas activas</div>
+            ) : (expanded ? alerts : alerts.slice(0, BELL_PREVIEW_LIMIT)).map((alert) => {
+              const target = workNotice(alert);
+              const key = `${alert.type}-${alert.entity_id}`;
+              if (target) {
+                const Icon = target.kind === "quote" ? CalendarClock : ClipboardList;
+                return (
+                  <Link key={key} href={target.href} className="list-row min-w-0" onClick={() => setOpen(false)}>
+                    <Icon size={19} className="shrink-0 text-[color:var(--warning)]" aria-hidden="true" />
+                    <span className="grid min-w-0 flex-1 gap-1 [overflow-wrap:anywhere]">
+                      <span className="muted-small">{target.label}</span>
+                      <strong className="text-sm">{alert.message}</strong>
+                    </span>
+                    <ChevronRight size={16} className="shrink-0" aria-hidden="true" />
+                  </Link>
+                );
+              }
+              return (
+                <ListRow key={key} icon={<AlertTriangle size={16} />} iconColor={severityColor(alert.severity)}
+                  title={alert.message} subtitle={alert.entity_type} meta={formatRelativeDate(alert.created_at)}
                   badge={{ label: SEVERITY_LABEL[alert.severity] ?? alert.severity, color: severityColor(alert.severity) }}
                 />
-              ))
-            )}
+              );
+            })}
           </div>
-          {alerts.length > 0 && (
-            <Link href="/dashboard" className="notification-panel__footer" onClick={() => setOpen(false)}>
-              Ver todas en el dashboard
-            </Link>
+          {totalCount > BELL_PREVIEW_LIMIT && (
+            <button type="button" className="notification-panel__footer w-full" aria-expanded={expanded}
+              onClick={() => setExpanded((value) => !value)}>
+              {expanded ? "Ver menos" : `Ver las ${totalCount} notificaciones`}
+            </button>
           )}
         </div>
       )}

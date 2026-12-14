@@ -111,6 +111,11 @@ class Quote(Base):
     decided_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
     decided_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    # Revisión interna del borrador. La versión comercial y la decisión del cliente son independientes.
+    review_revision: Mapped[int] = mapped_column(Integer, nullable=False, server_default="1")
+    review_state: Mapped[str] = mapped_column(String(20), nullable=False, server_default="idle")
+    review_note: Mapped[str | None] = mapped_column(String(500))
+    edited_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
     decision_note: Mapped[str | None] = mapped_column(String(1000), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(

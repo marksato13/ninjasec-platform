@@ -6,7 +6,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { getWorkOrder, moveWorkOrder, type OrdenDetalle } from "@/lib/api";
 import { askReason, confirmAction, notifyError, notifySuccess } from "@/lib/alerts";
-import { getStoredUser, isAdminRole } from "@/lib/auth";
+import { useWorkAccess } from "@/components/dashboard/inicio/use-work-access";
 import { QK } from "@/lib/query-keys";
 import { AsignarOrden } from "@/components/ordenes/asignar-orden";
 import { ORDEN } from "@/components/ordenes/etiquetas";
@@ -16,16 +16,26 @@ import { mensajeError } from "@/components/ninja-dev/etiquetas";
 import s from "@/components/ordenes/ordenes.module.css";
 
 export default function OrdenPage() {
+  const { access, error } = useWorkAccess();
   const id = Number(useParams<{ id: string }>().id);
+  if (error) return <p role="alert">No se pudo comprobar tu acceso a la orden.</p>;
+  if (!access) return <p role="status">Verificando tu acceso…</p>;
+  if ((!access.canRead("work-orders") && !access.assignedOnly) || !Number.isSafeInteger(id) || id < 1)
+    return <p role="alert">La orden no está disponible para tu perfil.</p>;
+  return <OrderDetail key={`${access.viewer.id}-${id}`} id={id} access={access} />;
+}
+
+function OrderDetail({ id, access }: { id: number; access: NonNullable<ReturnType<typeof useWorkAccess>["access"]> }) {
   const qc = useQueryClient();
   const { data: o, isLoading, error } = useQuery({
-    queryKey: QK.workOrder(id), queryFn: () => getWorkOrder(id), enabled: Number.isInteger(id) && id > 0,
+    queryKey: QK.workOrder(id), queryFn: () => getWorkOrder(id), retry: false,
     // Releer al volver a la ventana no debe pisar la asignación a medias.
     refetchOnWindowFocus: false,
   });
   const guardar = (v: OrdenDetalle) => {
     qc.setQueryData(QK.workOrder(v.id), v);
     void qc.invalidateQueries({ queryKey: QK.workOrders() });
+    void qc.invalidateQueries({ queryKey: QK.alerts() });
   };
   const mover = useMutation({
     mutationFn: (v: { a: "accepted" | "closed" | "cancelled"; note?: string }) => moveWorkOrder(id, v.a, v.note),
@@ -53,14 +63,17 @@ export default function OrdenPage() {
   if (isLoading) return <div className="empty-state">Cargando orden…</div>;
   if (error || !o) return <p className="form-error" role="alert">No se pudo cargar la orden: {mensajeError(error) ?? "no existe"}</p>;
 
-  const canEdit = isAdminRole(getStoredUser()?.role ?? "");
+  if (access.assignedOnly && o.assigned_to !== access.viewer.id)
+    return <p role="alert">La orden no está disponible para tu perfil.</p>;
+  const canEdit = access.canWrite("work-orders");
+  const canAssign = canEdit && access.canRead("users");
 
   return (
     <section className="page-stack">
       <div className="section-heading">
         <div>
-          <Link className="link-inline" href={canEdit ? "/dashboard/work-orders" : "/dashboard/mis-ordenes"}>
-            {canEdit ? "Órdenes de trabajo" : "Mis órdenes"}
+          <Link className="link-inline" href={access.assignedOnly ? "/dashboard/mis-ordenes" : "/dashboard/work-orders"}>
+            {access.assignedOnly ? "Mis órdenes" : "Órdenes de trabajo"}
           </Link>
           <h2>{o.number}: {o.title}</h2>
         </div>
@@ -68,7 +81,7 @@ export default function OrdenPage() {
       </div>
       <article className="panel" style={{ display: "grid", gap: 16 }}>
         <DatosDeOrden o={o} />
-        {canEdit && (o.status === "pending_assignment" || o.status === "assigned") ? <AsignarOrden key={`${o.id}-${o.assigned_to}`} o={o} onCambio={guardar} /> : null}
+        {canAssign && (o.status === "pending_assignment" || o.status === "assigned") ? <AsignarOrden key={`${o.id}-${o.assigned_to}`} o={o} onCambio={guardar} /> : null}
         {canEdit ? <div className={s.fila}>
           {o.status === "completed" ? <button className="button button-primary button-sm" type="button" disabled={mover.isPending} onClick={aceptar}>Registrar conformidad</button> : null}
           {o.status === "accepted" ? <button className="button button-primary button-sm" type="button" disabled={mover.isPending} onClick={cerrar}>Cerrar orden</button> : null}
@@ -77,7 +90,9 @@ export default function OrdenPage() {
           ) : null}
         </div> : null}
       </article>
-      <WorkOrderProjects key={o.id} orderId={o.id} clientId={o.client_id} canEdit={canEdit} />
+      {access.canRead("projects") && (
+        <WorkOrderProjects key={o.id} orderId={o.id} clientId={o.client_id} canEdit={canEdit && access.canWrite("projects")} />
+      )}
       <Historial eventos={o.events} de={ORDEN} />
     </section>
   );

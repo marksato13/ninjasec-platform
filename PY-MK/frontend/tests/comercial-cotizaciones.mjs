@@ -68,9 +68,10 @@ function render({ role = "admin", modules = full, detail, rows, quotes = [quote]
     "@/components/dashboard/chip-linea": { AvisoModo: () => null },
     "@/components/ninja-dev/etiquetas": formats,
     "@/components/ordenes/etiquetas": { ...labels, diaDeLima: days => days ? "2026-12-21" : today },
-    "@/components/ordenes/editor-cotizacion": { EditorCotizacion: () => "Editar borrador" },
+    "@/components/ordenes/editor-cotizacion": { EditorCotizacion: () => "Editar borrador", ReviewSummary: () => "Revisión interna" },
     "@/components/ordenes/form-solicitud": {},
     "@/components/ordenes/ordenes.module.css": {},
+    "./review-policy": { ReviewSettings: () => "Topes de revisión" },
     "./queue.module.css": {}, "./queue": helpers, "../../work-requests/queue": helpers,
   };
   fixtures["@/components/ordenes/piezas"] = load("components/ordenes/piezas.tsx", {
@@ -154,4 +155,31 @@ test("Los perfiles de portal, el técnico y el administrador sin acceso no consu
       assert.doesNotMatch(html, /COT-12-2|Instalación|Cliente reservado/);
     }
   }
+});
+
+test("Solo el superadmin puede abrir la configuración de topes", () => {
+  assert.match(render({ role: "super_admin" }).html, /Topes de revisión/);
+  assert.doesNotMatch(render().html, /Topes de revisión/);
+  assert.doesNotMatch(render({ modules: { quotes: "read" } }).html, /Topes de revisión/);
+});
+
+test("En gerencia cuenta solo borradores con revisión pendiente en la última versión", () => {
+  const pending = { ...quote, status: "draft", review_pending: true };
+  const current = { ...pending, id: 5, number: "COT-12-3", version: 3, review_pending: false };
+  const { html } = render({ quotes: [pending], filter: "queue=review" });
+  assert.match(html, /data-queue="review" aria-pressed="true"[^>]*>En gerencia<strong>1/);
+  assert.match(html, /COT-12-2/);
+  assert.doesNotMatch(html, /Nueva sede/);
+  assert.doesNotMatch(render({ quotes: [pending, current], filter: "queue=review" }).html, /COT-12/);
+  assert.match(render({ quotes: [current, pending], filter: "queue=draft" }).html, /COT-12-3/);
+  assert.doesNotMatch(render({ quotes: [pending], filter: "queue=draft" }).html, /COT-12-2/);
+  assert.doesNotMatch(render({ quotes: [pending], filter: "queue=review", failure: "quotes" }).html, /COT-12-2/);
+});
+
+test("El acceso por vencimiento muestra las cotizaciones próximas y mantiene el filtro de solicitud", () => {
+  const html = render({ filter: "queue=due" }).html;
+  assert.match(html, /Vence hoy/);
+  assert.doesNotMatch(html, /Nueva sede/);
+  assert.doesNotMatch(render({ filter: "queue=due&request=13" }).html, /COT-12-2/);
+  assert.match(render({ filter: "queue=no-existe" }).html, /Nueva sede/);
 });

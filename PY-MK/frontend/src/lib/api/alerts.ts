@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { request } from "./client";
 
-export type AlertItem = { type: string; severity: string; entity_type: string; entity_id: number; message: string; created_at: string };
+export type AlertItem = { type: string; severity: string; entity_type: string; entity_id: number; line_id?: number | null; message: string; created_at: string };
 export type AlertRefreshResult = { integrations_marked_risk: number; devices_marked_pending_review: number };
 
 const daysError = "Ingresa un número entero de 1 a 3650.";

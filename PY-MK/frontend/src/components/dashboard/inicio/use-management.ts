@@ -11,7 +11,7 @@ import { mapaDeAreas, proyectoEnModo } from "@/lib/lineas";
 import type { Modo } from "@/lib/modo";
 import { QK } from "@/lib/query-keys";
 
-import { type Access, type Source, type View, derive, isHighRisk, isOpenReview } from "./gestion";
+import { type Access, type Source, type View, derive, isHighRisk, isOpenReview, visibleNotice } from "./gestion";
 
 function useSource<T>(viewer: number, enabled: boolean, key: readonly unknown[], queryFn: () => Promise<T>): Source<T> {
   const query = useQuery({
@@ -39,9 +39,21 @@ export function useManagement(viewer: number, access: Access, view: View, mode: 
   const clients = sales && access.clients;
   const projects = operations && access.projects;
   const needsClassification = scope !== "todo" && (tickets || clients);
-  const byLine = scope !== "todo" && ((sales && (access.services || access.leads)) || tickets);
+  // La campana ya alimenta esta clave con WebSocket o una única lectura HTTP.
+  // Este observador recibe los cambios sin iniciar otra llamada al abrir Inicio.
+  const feed = useQuery({ queryKey: QK.alerts(), queryFn: () => getAlerts(), enabled: false });
 
-  const lines = useSource(viewer, byLine, QK.misLineas(), getMisLineas);
+  const notices = {
+    quotes: sales && access.quotes,
+    orders: operations && access.orders,
+    telemetry: sec && capsulaActiva("telemetria") && access.integrations && access.tickets && access.reviews,
+  };
+  const scopedNotices = scope !== "todo" && feed.isSuccess &&
+    feed.data.some((alert) => !!alert.line_id && visibleNotice(alert, { ...notices, telemetry: false }, () => true));
+  const byLine = scope !== "todo" && ((sales && (access.services || access.leads)) || tickets || scopedNotices);
+
+  const families = useQuery({ queryKey: QK.misLineas(), queryFn: getMisLineas, enabled: byLine, staleTime: 60_000 });
+  const lines = byLine ? { data: families.isSuccess ? families.data : undefined, error: families.isError } : null;
   const requests = useSource(viewer, sales && access.services, QK.serviceRequests(), getServiceRequests);
   const leads = useSource(viewer, sales && access.leads, QK.leads(), getLeads);
   const allClients = useSource(viewer, clients || (needsClassification && access.clients), QK.clients(), getClients);
@@ -55,11 +67,13 @@ export function useManagement(viewer: number, access: Access, view: View, mode: 
   const services = useSource(viewer, setup, QK.services(), getServices);
   const collaborators = useSource(viewer, setup, QK.collaborators(), getCollaborators);
   const audit = useSource(viewer, view === "direction" && mode === "todo" && access.audit, QK.auditLogs(8), () => getAuditLogs(8));
-  const alerts = useSource(viewer, sec && capsulaActiva("telemetria") && access.integrations &&
-    access.tickets && access.reviews, QK.alerts(), getAlerts);
-
   const areaMap = mapaDeAreas(areas?.data);
   const inScope = lineInMode(lines?.data, scope);
+  const alerts = notices.quotes || notices.orders || notices.telemetry ? derive(
+    { data: feed.isSuccess ? feed.data : undefined, error: feed.isError },
+    (list) => list.filter((alert) => visibleNotice(alert, notices, inScope)),
+    scopedNotices ? lines : null,
+  ) : null;
   const clientMatches = clientInMode(allClients?.data, allProjects?.data, areaMap, scope);
   const dependencies = needsClassification ? [allProjects, areas, allClients] : [];
   const filterProjects = (line: Modo) => derive(projects ? allProjects : null,
