@@ -28,10 +28,11 @@ import { confirmDelete, notifyError, notifySuccess } from "@/lib/alerts";
 import { getStoredUser } from "@/lib/auth";
 import { getDocScopeLabel } from "@/lib/role-utils";
 import { QK } from "@/lib/query-keys";
+import { AlertThresholdSettings } from "./alert-threshold-settings";
 
 type CatalogTab = "project-types" | "areas";
 type ToggleTab = CatalogTab | "products";
-type Tab = ToggleTab | "doc-types";
+type Tab = ToggleTab | "doc-types" | "thresholds";
 
 const docTypeSchema = z.object({
   name:  z.string().min(2, "Mínimo 2 caracteres").max(100),
@@ -55,11 +56,10 @@ const CATALOG_API = {
 const FILA = "!grid-cols-[minmax(0,1fr)_100px_110px] max-[640px]:!grid-cols-[minmax(0,1fr)]";
 const FILA_AREA = "!grid-cols-[minmax(0,1fr)_200px_100px_110px] max-[900px]:!grid-cols-[minmax(0,1fr)]";
 
-const TAB_KEY: Record<Tab, readonly unknown[]> = {
+const TAB_KEY: Record<ToggleTab, readonly unknown[]> = {
   "project-types": QK.projectTypes(),
   areas: QK.areas(),
   products: QK.productsManagement(),
-  "doc-types": QK.docTypes(),
 };
 
 export default function DashboardSettingsPage() {
@@ -122,16 +122,16 @@ export default function DashboardSettingsPage() {
   });
 
   const createCatalogMutation = useMutation({
-    mutationFn: (v: CatalogFormValues) =>
-      tab === "areas"
+    mutationFn: (v: CatalogFormValues & { catalogTab: CatalogTab }) =>
+      v.catalogTab === "areas"
         ? createArea({ name: v.name, business_line: nuevaLinea || null })
         : createProjectType({ name: v.name }),
-    onSuccess: () => {
-      notifySuccess(tab === "areas" ? "Área creada" : "Tipo de proyecto creado");
+    onSuccess: (_data, { catalogTab }) => {
+      notifySuccess(catalogTab === "areas" ? "Área creada" : "Tipo de proyecto creado");
       catalogForm.reset();
       setNuevaLinea("");
       setShowCreate(false);
-      queryClient.invalidateQueries({ queryKey: TAB_KEY[tab] });
+      queryClient.invalidateQueries({ queryKey: TAB_KEY[catalogTab] });
     },
     onError: (err) => notifyError("Error", err instanceof Error ? err.message : undefined),
   });
@@ -139,11 +139,11 @@ export default function DashboardSettingsPage() {
   const renameCatalogMutation = useMutation({
     mutationFn: ({ catalogTab, id, name }: { catalogTab: CatalogTab; id: number; name: string }) =>
       CATALOG_API[catalogTab].update(id, { name }),
-    onSuccess: () => {
+    onSuccess: (_data, { catalogTab }) => {
       notifySuccess("Nombre actualizado");
       setEditingId(null);
       editForm.reset();
-      queryClient.invalidateQueries({ queryKey: TAB_KEY[tab] });
+      queryClient.invalidateQueries({ queryKey: TAB_KEY[catalogTab] });
     },
     onError: (err) => notifyError("Error", err instanceof Error ? err.message : undefined),
   });
@@ -208,10 +208,11 @@ export default function DashboardSettingsPage() {
     "areas":         "Áreas",
     "products":      "Productos",
     "doc-types":     "Tipos de documento",
+    thresholds:      "Umbrales de alerta",
   };
 
-  const isLoading = { "project-types": ptLoading, areas: arLoading, products: productsLoading, "doc-types": dtLoading }[tab];
-  const error = { "project-types": ptError, areas: arError, products: productsError, "doc-types": dtError }[tab];
+  const isLoading = { "project-types": ptLoading, areas: arLoading, products: productsLoading, "doc-types": dtLoading, thresholds: false }[tab];
+  const error = { "project-types": ptError, areas: arError, products: productsError, "doc-types": dtError, thresholds: null }[tab];
 
   if (!isAdmin) {
     return (
@@ -248,10 +249,10 @@ export default function DashboardSettingsPage() {
       <article className="panel">
         <div className="panel-head">
           <div>
-            <p className="eyebrow">Catálogo</p>
+            {tab !== "thresholds" && <p className="eyebrow">Catálogo</p>}
             <h3>{TAB_LABELS[tab]}</h3>
           </div>
-          {tab !== "products" && (
+          {tab !== "products" && tab !== "thresholds" && (
             <button
               className="button button-primary button-sm"
               type="button"
@@ -265,7 +266,7 @@ export default function DashboardSettingsPage() {
         {showCreate && (tab === "areas" || tab === "project-types") && (
           <form
             className="entity-form"
-            onSubmit={catalogForm.handleSubmit((v) => createCatalogMutation.mutate(v))}
+            onSubmit={catalogForm.handleSubmit((v) => createCatalogMutation.mutate({ ...v, catalogTab: tab }))}
             style={{ borderTop: "1px solid var(--line)", paddingTop: 14, marginBottom: 14 }}
           >
             <div className={`grid items-start gap-2.5 max-[640px]:grid-cols-1 ${tab === "areas" ? "grid-cols-[minmax(0,1fr)_200px_auto]" : "grid-cols-[minmax(0,1fr)_auto]"}`}>
@@ -317,7 +318,9 @@ export default function DashboardSettingsPage() {
           </form>
         )}
 
-        {isLoading ? (
+        {tab === "thresholds" ? (
+          <AlertThresholdSettings key={user.id} userId={user.id} />
+        ) : isLoading ? (
           <div className="empty-state">Cargando…</div>
         ) : error ? (
           <p className="form-error" role="alert">No se pudo cargar el catálogo: {error.message}</p>
