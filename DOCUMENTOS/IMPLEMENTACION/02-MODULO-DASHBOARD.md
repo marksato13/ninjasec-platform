@@ -112,6 +112,7 @@ Los cierres de 02-P-01 y 02-P-03 corresponden al diseño anterior. La evolución
 | ~~02-P-06~~ | ~~13 avisos por llamadas síncronas a `setState` en `useEffect`~~ | ✅ Resuelto | Los arreglos ya están integrados: auditoría (#111), alertas (#112), documentos del portal (#161) y los últimos avisos (#210). Verificado el 2026-12-02 sobre `4c53e0e`: `eslint src --rule 'react-hooks/set-state-in-effect:error' --max-warnings=0 -f stylish` y `tsc --noEmit -p .` terminaron sin salida (código 0). La regla sigue en `warn` en la configuración; CI no admite avisos. |
 | ~~02-P-07~~ | ~~Unificar la navegación, los controles y las tarjetas del panel y el portal~~ | ✅ Implementado y verificado localmente el 2026-12-14. [Alcance y evidencia](#02-p-07--sistema-de-diseño). Pendiente de publicación. |
 | ~~02-P-08~~ | ~~Inicio por perfil, metas e indicadores filtrados~~ | ✅ Validación local con datos sintéticos. [Evidencia de Inicio](#inicio-por-perfil). |
+| ~~02-P-09~~ | ~~Navegación del equipo por tarea y perfil~~ | ✅ [Pruebas de navegación](#menú-del-equipo-por-tarea) con los cinco perfiles y las rutas originales. |
 
 ## Inicio por perfil
 
@@ -252,3 +253,55 @@ SYNC_LOCAL 200
 CLIENTE_DESARROLLO_24=OK
 CLIENTE_LOCAL=OK CALENDARIO=OK LIMA_10:30-11:00
 ```
+
+## Menú del equipo por tarea
+
+**02-P-09 · 14 de diciembre de 2026.** [Criterios y estructura](../PLANIFICACION/02-MODULO-DASHBOARD.md#02-p-09--menú-del-equipo-por-tarea). Validación local en la rama de navegación.
+
+La barra de administración inicia con Resumen y Mis tareas. El carnalito encuentra Mi trabajo y sus propias órdenes. Comercial ofrece Cartera, Catálogo y Solicitudes y cotizaciones, con cada enlace sujeto a su permiso. Ideas pasa a Proyectos y trabajo, y Revisiones a Ninja Sec. El editor reúne opciones intercaladas bajo un encabezado único y conserva controles independientes por rol.
+
+Se aplicó Frontend Design para separar rótulos de enlaces, revelar el grupo del detalle y señalar un único destino actual con contraste, borde y `aria-current`. Webapp Testing comprobó el componente en Chrome aislado. Queda parcial [34-P-02](34-MODOS-NINJA-SEC-Y-NINJA-DEV.md) porque el vínculo de cada familia con su sección aún se define en la barra.
+
+### Evidencia local
+
+✅ En `PY-MK/frontend` se ejecutó `node --test --test-isolation=none tests/sidebar.mjs tests/inicio-gestion.mjs tests/inicio-personal.mjs tests/comercial-accesos.mjs tests/avisos-ordenes.mjs`. [Las siete pruebas nuevas](../../PY-MK/frontend/tests/sidebar.mjs) cubren grupos, roles, sesión anterior, filtros, destinos de detalle, modo compacto y configuración.
+
+```text
+ℹ tests 38
+ℹ suites 0
+ℹ pass 38
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 6773.9148
+```
+
+✅ ESLint con cero advertencias en los componentes modificados y el archivo de pruebas. Diagnósticos sintácticos y semánticos de TypeScript en memoria para `sidebar.tsx`, `topbar.tsx` y `settings/menus/page.tsx`. Comparación del registro de personal con `a10698d` por ruta, audiencias, opciones fijas y cápsulas.
+
+```text
+ESLINT_EXIT=0
+TS archivos=3 errores=0
+RUTAS=34 CAMBIOS_DE_AUDIENCIA_FIJAS_O_CAPSULA=0
+```
+
+✅ Backend con Python 3.12.13, SQLite de prueba y `pytest -q -p no:cacheprovider --assert=plain --tb=short` sobre `test_menu_por_linea.py`, `test_navegacion_registro.py`, `test_menus_por_rol.py` y `test_modos_backend.py`. Las advertencias son deprecaciones de Starlette. El intento inicial con Python 3.14 global falló al importar la aplicación con `AssertionError: Status code 204 must not have a response body`. Se repitió con las dependencias del proyecto.
+
+```text
+======================= 50 passed, 7 warnings in 18.75s =======================
+```
+
+✅ Playwright en Chrome aislado con marcado estático del componente, CSS del panel y un menú sintético. En cada tamaño se comprobó el enlace activo de una cotización, el ancho, el foco de teclado y el nombre de la opción en modo compacto.
+
+```text
+320 light abierta OK
+320 dark abierta OK
+390 light abierta OK
+390 dark abierta OK
+1366 light abierta OK
+1366 light compacta OK
+1366 dark abierta OK
+1366 dark compacta OK
+```
+
+⏭️ Esta prueba de componente no cubre la aplicación hidratada con sesión real. La compilación completa y las verificaciones de seguridad corresponden al CI del PR. Producción fuera del alcance de este cambio.

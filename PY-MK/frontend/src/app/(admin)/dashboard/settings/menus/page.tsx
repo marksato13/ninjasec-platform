@@ -20,7 +20,7 @@ import { QK } from "@/lib/query-keys";
 const SUPERFICIES: { id: Superficie; titulo: string; ayuda: string }[] = [
   { id: "public", titulo: "Sitio web", ayuda: "La barra que ve cualquier visitante, sin iniciar sesión." },
   { id: "staff", titulo: "Panel del equipo", ayuda: "El menú lateral de /dashboard." },
-  { id: "portal", titulo: "Portal", ayuda: "El menú lateral de /portal, para clientes y carnalitos." },
+  { id: "portal", titulo: "Portal", ayuda: "El menú lateral de /portal, para clientes y aliados." },
 ];
 
 const AUDIENCIA: Record<string, string> = {
@@ -29,6 +29,7 @@ const AUDIENCIA: Record<string, string> = {
   admin: "Admin",
   collaborator: "Carnalito",
   client: "Cliente",
+  partner: "Aliado",
 };
 
 const clave = (s: Superficie, c: string, a: string) => `${s}|${c}|${a}`;
@@ -88,15 +89,15 @@ export default function MenusPage() {
     [cambios],
   );
 
-  // Agrupa por `grupo` conservando el orden en que vienen.
+  // Un encabezado por grupo aunque sus opciones lleguen intercaladas.
   const grupos = useMemo(() => {
-    const salida: { nombre: string; opciones: OpcionMenu[] }[] = [];
-    for (const o of actual?.opciones ?? []) {
-      const ultimo = salida[salida.length - 1];
-      if (ultimo && ultimo.nombre === o.grupo) ultimo.opciones.push(o);
-      else salida.push({ nombre: o.grupo, opciones: [o] });
+    const byGroup = new Map<string, OpcionMenu[]>();
+    for (const item of actual?.opciones ?? []) {
+      const group = byGroup.get(item.grupo);
+      if (group) group.push(item);
+      else byGroup.set(item.grupo, [item]);
     }
-    return salida;
+    return Array.from(byGroup, ([nombre, opciones]) => ({ nombre, opciones }));
   }, [actual]);
 
   if (!esSuperAdmin) {

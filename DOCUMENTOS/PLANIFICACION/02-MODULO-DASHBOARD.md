@@ -22,6 +22,26 @@ La vista Comercial limita los leads y solicitudes nuevos, Dev los tickets sin re
 4. Confirmar que semanas y días de reporte corresponden a Lima, incluidos los límites de domingo a lunes. Una fuente deshabilitada impide exportar el consolidado que la requiere.
 5. Revisar [los modos y sus límites](34-MODOS-NINJA-SEC-Y-NINJA-DEV.md), [el plan de líneas](LINEAS-CLOUD-INFRA.md) y [la evidencia de pruebas](../IMPLEMENTACION/02-MODULO-DASHBOARD.md). La campana se trata en [Alertas](18-MODULO-ALERTAS.md).
 
+## 02-P-09 · Menú del equipo por tarea
+
+La misma ruta conserva sus permisos aunque cambie de grupo. El menú debe ayudar a encontrar el próximo paso y distinguir el trabajo propio de la gestión del equipo.
+
+| Grupo | Destinos y criterio |
+| --- | --- |
+| Inicio | Resumen para administración y Mi trabajo para el carnalito. Mis tareas si está habilitado y Mis órdenes solo para el carnalito. |
+| Comercial | Cartera agrupa Posibles clientes y Clientes. Catálogo reúne Soluciones y Servicios. Solicitudes y cotizaciones tiene acceso directo. |
+| Proyectos y trabajo | Ideas de proyecto, Proyectos, Órdenes de trabajo de administración, Agenda de trabajo con las ventanas existentes y Tickets. |
+| Ninja Dev y Ninja Sec | Herramientas de la línea autorizada. Revisiones pertenece a Sec. El modo solo filtra lo que ya está permitido. |
+| Equipo y Control | Formación, carnalitos, usuarios y postulaciones según el rol. Reportes y Configuración para administración con acceso. Auditoría solo para el super admin. |
+
+### Criterios de navegación
+
+1. Ocultar grupos vacíos. Con un solo acceso a Clientes, el usuario debe llegar a Clientes sin recibir el enlace a Posibles clientes. Aplicar el mismo criterio a Soluciones y Servicios.
+2. Comprobar en los cinco perfiles la visibilidad, los módulos bloqueados, las cápsulas apagadas y los cambios de línea. Cliente y aliado se mantienen en el portal.
+3. Al entrar a un detalle, destacar un único destino. La cotización pertenece a Solicitudes y cotizaciones. Una orden se reconoce en Mis órdenes o en Órdenes de trabajo según el perfil.
+4. Conservar los nombres accesibles al contraer la barra. En la configuración cada grupo debe aparecer una sola vez, incluso si llegan opciones intercaladas.
+5. Mantener las rutas, los códigos de módulo y las audiencias. La clasificación de todas las opciones desde el servidor sigue en [34-P-02](../IMPLEMENTACION/34-MODOS-NINJA-SEC-Y-NINJA-DEV.md).
+
 ## Diseño anterior del tablero
 
 Los indicadores, filtros y acciones que siguen corresponden a la versión de mayo de 2026. El rediseño de #34 y #43 sustituyó las cinco pestañas y los filtros globales. Ver [evidencia del inicio actual](../IMPLEMENTACION/02-MODULO-DASHBOARD.md).
