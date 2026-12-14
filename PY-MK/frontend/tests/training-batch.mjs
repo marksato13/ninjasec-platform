@@ -62,6 +62,8 @@ function screen({ viewer = 7, supervisor = true, grant = true, size = 1, confirm
     { user_id: 9, full_name: "Alonso", role: "admin" },
   ];
   let cursor = 0, cleanup;
+  const failedReads = new Set();
+  const refetched = [];
   const api = load("lib/api/skills.ts", {
     "@/lib/auth": {}, "@/lib/session-expired": {},
     "./client": {
@@ -101,7 +103,11 @@ function screen({ viewer = 7, supervisor = true, grant = true, size = 1, confirm
     "@tanstack/react-query": {
       useQuery({ queryKey: [name, group] }) {
         const data = name === "user-skills" ? skills : group === "matrix" ? team : certs;
-        return { isSuccess: true, data };
+        const error = failedReads.has(name) ? new ApiError(503) : null;
+        return { isSuccess: !error, data, error, refetch() {
+          refetched.push(name);
+          failedReads.delete(name);
+        } };
       },
       useMutation: () => ({ isPending: false }),
       useQueryClient: () => ({
@@ -120,8 +126,18 @@ function screen({ viewer = 7, supervisor = true, grant = true, size = 1, confirm
     cursor = 0;
     return Validar({ batchViewer: viewer, puedeValidar: supervisor, puedeValidarCertificaciones: grant });
   };
+  function decision(node) {
+    if (!React.isValidElement(node)) return;
+    if (node.type.name === "Decision") return node.type(node.props);
+    for (const child of React.Children.toArray(node.props.children)) {
+      const found = decision(child);
+      if (found) return found;
+    }
+  }
   return {
-    issued, dialogs, invalidations, certs, skills, api,
+    issued, dialogs, invalidations, certs, skills, api, failedReads, refetched,
+    decisionButton: label => find(decision(render()), "button", label).props,
+    reason: () => find(decision(render()), "textarea").props,
     html: () => renderToStaticMarkup(render()),
     button: label => find(render(), "button", label).props,
     check: () => find(render(), "input").props.onChange(),
@@ -208,7 +224,7 @@ test("El reintento conserva solo fallos temporales y vuelve a pedir confirmació
   } });
   view.button("Marcar visibles").onClick();
   await view.button("Aprobar selección").onClick();
-  assert.match(view.html(), /Aprobados · 1.*Sin aprobar · 2.*Ya no está pendiente.*Puedes reintentar/);
+  assert.match(view.html(), /Aprobados · 1.*Sin confirmar · 2.*Ya no está pendiente.*Puedes reintentar/);
   await view.button("Reintentar fallidos").onClick();
   assert.equal(view.dialogs.length, 2);
   assert.deepEqual(view.issued.map(call => call.path), [
@@ -247,4 +263,68 @@ test("Salir de la bandeja al confirmar cancela el envío. La decisión individua
   assert.deepEqual(view.issued.map(call => call.body), [
     { status: "rejected", rejection_reason: "Revisar nivel" }, { status: "approved" },
   ]);
+});
+
+test("Un rechazo abierto sale del lote y conserva su motivo al filtrar, confirmar y cancelar", async () => {
+  const view = screen();
+  view.check();
+  const reject = view.decisionButton("Rechazar…");
+  assert.equal(reject.disabled, false);
+  reject.onClick();
+  assert.match(view.html(), /0 de 20 seleccionados/);
+  assert.doesNotMatch(view.html(), /Seleccionar Certificación · Redes/);
+  const text = "El certificado no corresponde al colaborador.";
+  view.reason().onChange({ target: { value: text } });
+  view.filter("skill");
+  view.decisionButton("Rechazar…").onClick();
+  view.reason().onChange({ target: { value: "Nivel incorrecto" } });
+  assert.doesNotMatch(view.html(), /Seleccionar Habilidad · Linux 1/);
+  view.filter("all");
+  assert.equal(view.reason().value, text);
+  view.button("Marcar visibles").onClick();
+  assert.match(view.html(), /1 de 20 seleccionados/);
+  await view.button("Aprobar selección").onClick();
+  assert.deepEqual(view.issued.map(call => call.path), ["/user-certifications/2/verify"]);
+  assert.equal(view.reason().value, text);
+  view.decisionButton("Cancelar").onClick();
+  assert.match(view.html(), /Seleccionar Certificación · Redes/);
+  assert.doesNotMatch(view.html(), /Seleccionar Habilidad · Linux 1/);
+  assert.match(view.html(), /0 de 20 seleccionados/);
+});
+
+test("Errores permanentes no se reenvían y los transitorios sí permiten confirmar otro intento", async () => {
+  for (const [status, retry] of [[400, false], [422, false], [501, false], [408, true], [429, true], [503, true]]) {
+    const view = screen({ send: () => { throw new ApiError(status); } });
+    view.check();
+    await view.button("Aprobar selección").onClick();
+    assert.equal(/Reintentar fallidos/.test(view.html()), retry, String(status));
+    assert.equal(/Puedes reintentar/.test(view.html()), retry);
+    assert.equal(view.issued.length, 1);
+  }
+});
+
+test("Una recarga fallida conserva el resultado y reintentar la consulta no reenvía aprobaciones", async () => {
+  const view = screen({ send: (_path, n) => { if (n === 3) throw new ApiError(503); } });
+  view.button("Marcar visibles").onClick();
+  await view.button("Aprobar selección").onClick();
+  view.failedReads.add("user-skills");
+  assert.match(view.html(), /Reintentar consulta.*Aprobados · 2.*Sin confirmar · 1/);
+  assert.doesNotMatch(view.html(), /Puedes reintentar|Reintentar fallidos|type="checkbox"/);
+  view.button("Reintentar consulta").onClick();
+  assert.deepEqual(view.refetched, ["user-skills"]);
+  assert.equal(view.issued.length, 3);
+  assert.match(view.html(), /Aprobados · 2.*Reintentar fallidos \(1\)/);
+  await view.button("Reintentar fallidos").onClick();
+  assert.deepEqual(view.issued.slice(3).map(call => call.path), ["/skills/user-skills/1/verify"]);
+});
+
+test("Si la recarga confirma una aprobación tras perder la respuesta no se ofrece reenviarla", async () => {
+  const view = screen({ send: () => { throw new TypeError("Fallo de red"); } });
+  view.check();
+  await view.button("Aprobar selección").onClick();
+  assert.match(view.html(), /Puedes reintentar/);
+  view.certs[0].status = "approved";
+  assert.match(view.html(), /Aprobados · 1/);
+  assert.doesNotMatch(view.html(), /Sin confirmar|Puedes reintentar|Reintentar fallidos/);
+  assert.equal(view.issued.length, 1);
 });

@@ -32,35 +32,40 @@ type Vista = { certId: number; url: string; type: string };
 /** Rechazar siempre pide motivo: es lo que lee la persona para corregir. */
 function Decision({
   pendiente,
+  seleccion,
+  motivo,
+  setMotivo,
   onAprobar,
   onRechazar,
 }: {
   pendiente: boolean;
+  seleccion: boolean;
+  motivo?: string;
+  setMotivo: (value?: string) => void;
   onAprobar: () => void;
   onRechazar: (motivo: string) => void;
 }) {
-  const [rechazando, setRechazando] = useState(false);
-  const [motivo, setMotivo] = useState("");
-  if (rechazando) {
+  if (motivo !== undefined) {
     return (
       <div className={s.rechazo}>
         <label className="muted-small" style={{ display: "grid", gap: 6 }}>
           Motivo del rechazo
           <textarea
             value={motivo}
+            readOnly={pendiente}
             maxLength={500}
             onChange={(e) => setMotivo(e.target.value)}
             placeholder="El certificado está ilegible; súbelo en PDF."
           />
         </label>
         <div className={s.actions}>
-          <button type="button" className="button button-ghost button-sm" onClick={() => { setRechazando(false); setMotivo(""); }}>
+          <button type="button" className="button button-ghost button-sm" disabled={pendiente} onClick={() => setMotivo()}>
             Cancelar
           </button>
           <button
             type="button"
             className="button button-danger button-sm"
-            disabled={pendiente || motivo.trim().length < 3}
+            disabled={pendiente || seleccion || motivo.trim().length < 3}
             onClick={() => onRechazar(motivo.trim())}
           >
             Rechazar
@@ -71,10 +76,10 @@ function Decision({
   }
   return (
     <div className={s.actions}>
-      <button type="button" className="button button-success button-sm" disabled={pendiente} onClick={onAprobar}>
+      <button type="button" className="button button-success button-sm" disabled={pendiente || seleccion} onClick={onAprobar}>
         Validar
       </button>
-      <button type="button" className="button button-ghost button-sm" disabled={pendiente} onClick={() => setRechazando(true)}>
+      <button type="button" className="button button-ghost button-sm" disabled={pendiente} onClick={() => setMotivo("")}>
         Rechazar…
       </button>
     </div>
@@ -89,6 +94,8 @@ type Props = {
 
 export function Validar({ puedeValidar, puedeValidarCertificaciones, batchViewer }: Props) {
   const [filter, setFilter] = useState("all");
+  // Los motivos pertenecen a la bandeja y sobreviven al cambio de filtro.
+  const [drafts, setDrafts] = useState<Record<string, string | undefined>>({});
   const qc = useQueryClient();
   const [vista, setVista] = useState<Vista | null>(null);
   const [abriendo, setAbriendo] = useState<number | null>(null);
@@ -117,10 +124,15 @@ export function Validar({ puedeValidar, puedeValidarCertificaciones, batchViewer
     });
   }
 
+  function clearDraft(key: string) {
+    setDrafts(previous => ({ ...previous, [key]: undefined }));
+  }
+
   const decidirCert = useMutation({
     mutationFn: (v: { id: number; status: "approved" | "rejected"; motivo?: string }) =>
       verifyUserCertification(v.id, v.status, v.motivo),
     onSuccess: (c) => {
+      clearDraft("cert:" + c.id);
       refrescar();
       if (vista?.certId === c.id) cerrarVista();
       notifySuccess(c.status === "approved" ? "Certificación validada" : "Certificación rechazada");
@@ -131,6 +143,7 @@ export function Validar({ puedeValidar, puedeValidarCertificaciones, batchViewer
     mutationFn: (v: { id: number; status: "approved" | "rejected"; motivo?: string }) =>
       verifyUserSkill(v.id, v.status, v.motivo),
     onSuccess: (k) => {
+      clearDraft("skill:" + k.id);
       refrescar();
       notifySuccess(k.status === "approved" ? "Skill validada" : "Skill rechazada");
     },
@@ -142,7 +155,7 @@ export function Validar({ puedeValidar, puedeValidarCertificaciones, batchViewer
   if (canBatch && certs.isSuccess && skills.isSuccess && equipo.isSuccess) {
     if (filter !== "skill") {
       for (const c of pendientesCert) {
-        if (c.user_id === batchViewer || !canVerifyCert(c.user_id)) continue;
+        if (c.user_id === batchViewer || !canVerifyCert(c.user_id) || drafts["cert:" + c.id] !== undefined) continue;
         visible.set(`cert:${c.id}`, {
           kind: "cert", id: c.id, version: JSON.stringify(["cert", c]),
           label: `Certificación · ${c.name} · ${c.issuer || "Sin emisor"} · ${owner(c.user_id)}`,
@@ -151,7 +164,7 @@ export function Validar({ puedeValidar, puedeValidarCertificaciones, batchViewer
     }
     if (puedeValidar && filter !== "cert") {
       for (const k of pendientesSkill) {
-        if (k.user_id === batchViewer) continue;
+        if (k.user_id === batchViewer || drafts["skill:" + k.id] !== undefined) continue;
         visible.set(`skill:${k.id}`, {
           kind: "skill", id: k.id, version: JSON.stringify(["skill", k]),
           label: `Habilidad · ${k.skill_name ?? `#${k.skill_id}`} · Nivel ${k.level || "sin indicar"} · ${owner(k.user_id)}`,
@@ -165,6 +178,19 @@ export function Validar({ puedeValidar, puedeValidarCertificaciones, batchViewer
   });
   const count = batch.selection.length;
   const locked = batch.busy || decidirCert.isPending || decidirSkill.isPending;
+
+  function rejectionProps(key: string) {
+    return {
+      pendiente: locked,
+      seleccion: count > 0,
+      motivo: drafts[key],
+      setMotivo(value?: string) {
+        if (value === undefined) return clearDraft(key);
+        if (drafts[key] === undefined) batch.discard(key);
+        setDrafts(previous => ({ ...previous, [key]: value }));
+      },
+    };
+  }
 
   function checkbox(key: string) {
     const item = visible.get(key);
@@ -198,8 +224,13 @@ export function Validar({ puedeValidar, puedeValidarCertificaciones, batchViewer
     }
   }
 
-  if (certs.isLoading || skills.isLoading) return <div className="empty-state">Cargando pendientes…</div>;
-  if (certs.error || skills.error) return <p className="form-error" role="alert">No se pudieron cargar los pendientes de validar.</p>;
+  const ready = certs.isSuccess && skills.isSuccess;
+  // Una respuesta perdida puede corresponder a una aprobación que ya se guardó.
+  const failures = batch.result?.failures.filter(({ item }) => {
+    const source = item.kind === "cert" ? certs : skills;
+    return !source.isSuccess || !source.data.some(record => record.id === item.id && record.status === "approved");
+  }) ?? [];
+  const confirmed = batch.result ? batch.result.approved + batch.result.failures.length - failures.length : 0;
 
   return (
     <div className="page-stack">
@@ -209,12 +240,23 @@ export function Validar({ puedeValidar, puedeValidarCertificaciones, batchViewer
         </p>
       ) : null}
 
+      {!ready && (certs.error || skills.error ? (
+        <div className="form-error" role="alert">
+          No se pudieron cargar los pendientes de validar.{" "}
+          <button type="button" className="button button-secondary button-sm"
+            disabled={certs.isFetching || skills.isFetching} onClick={() => {
+              if (certs.error) void certs.refetch();
+              if (skills.error) void skills.refetch();
+            }}>Reintentar consulta</button>
+        </div>
+      ) : <div className="empty-state" role="status">Cargando pendientes…</div>)}
+
       {canBatch && (
         <section className={`panel ${s.batch}`} aria-label="Aprobación en lote">
           <div className={s.toolbar}>
             <label className={s.actions}>
               Mostrar
-              <select value={filter} disabled={locked} onChange={event => {
+              <select value={filter} disabled={locked || !ready} onChange={event => {
                 batch.choose([]);
                 setFilter(event.target.value);
               }}>
@@ -239,13 +281,13 @@ export function Validar({ puedeValidar, puedeValidarCertificaciones, batchViewer
           </p>}
           {batch.result && (
             <div role="status" tabIndex={-1} ref={focusSummary}>
-              <strong>Aprobados · {batch.result.approved}</strong>
-              {batch.result.failures.length > 0 && (
+              <strong>Aprobados · {confirmed}</strong>
+              {failures.length > 0 && (
                 <>
-                  <span> · Sin aprobar · {batch.result.failures.length}</span>
+                  <span> · Sin confirmar · {failures.length}</span>
                   <ul className={s.reviewList}>
-                    {batch.result.failures.map(({ item, reason }) =>
-                      <li key={item.version}>{item.label}. {reason}</li>)}
+                    {failures.map(({ item, reason }) =>
+                      <li key={item.version}>{item.label}. {reason}{batch.marked.has(item.version) && " Puedes reintentar."}</li>)}
                   </ul>
                 </>
               )}
@@ -266,13 +308,13 @@ export function Validar({ puedeValidar, puedeValidarCertificaciones, batchViewer
                 {batch.result ? "Reintentar fallidos" : "Aprobar selección"} ({count})
               </button>
             </div>
-          ) : !batch.result && (
+          ) : !batch.result && ready && (
             <p className={s.intro}>Marca solo registros que ya revisaste. Puedes aprobar hasta {BATCH_LIMIT} por lote.</p>
           )}
         </section>
       )}
 
-      {filter !== "skill" && <article className="panel">
+      {ready && filter !== "skill" && <article className="panel">
         <div className="panel-head">
           <div>
             <h3>Certificaciones por validar</h3>
@@ -311,7 +353,7 @@ export function Validar({ puedeValidar, puedeValidarCertificaciones, batchViewer
                   {checkbox(`cert:${c.id}`)}
                   {canVerifyCert(c.user_id) ? (
                     <Decision
-                      pendiente={locked || count > 0}
+                      {...rejectionProps("cert:" + c.id)}
                       onAprobar={() => decidirCert.mutate({ id: c.id, status: "approved" })}
                       onRechazar={(motivo) => decidirCert.mutate({ id: c.id, status: "rejected", motivo })}
                     />
@@ -333,7 +375,7 @@ export function Validar({ puedeValidar, puedeValidarCertificaciones, batchViewer
         )}
       </article>}
 
-      {filter !== "cert" && <article className="panel">
+      {ready && filter !== "cert" && <article className="panel">
         <div className="panel-head">
           <div>
             <h3>Skills por validar</h3>
@@ -354,7 +396,7 @@ export function Validar({ puedeValidar, puedeValidarCertificaciones, batchViewer
                 <Nivel valor={k.level} />
                 {puedeValidar ? (
                   <Decision
-                    pendiente={locked || count > 0}
+                    {...rejectionProps("skill:" + k.id)}
                     onAprobar={() => decidirSkill.mutate({ id: k.id, status: "approved" })}
                     onRechazar={(motivo) => decidirSkill.mutate({ id: k.id, status: "rejected", motivo })}
                   />

@@ -186,3 +186,25 @@ ESLINT_EXIT=0
 ```
 
 ⏭️ Sin ejecución local de la compilación completa, los escáneres del repositorio y el recorrido de extremo a extremo contra un servidor real. Esas puertas corren en el CI del PR. El entorno de producción queda en pausa.
+
+### Revisión cruzada del PR #433 · 2026-12-14
+
+La revisión cruzada detectó un rechazo en redacción incluido en la selección colectiva. Ahora se excluye mientras se edita y conserva su motivo. El resumen queda visible si la consulta falla. Solo se reintentan errores transitorios aún pendientes. No se vuelve a enviar una validación con 422.
+
+La revisión inicial reprodujo un POST con estado aprobado mientras se redactaba un motivo de rechazo. En la segunda ronda pasaron los once casos dirigidos de `tests/training-batch.mjs`, incluidos el cambio de filtro, el 422, un refresco fallido y la desaparición de un registro tras un fallo transitorio.
+
+✅ Verificación posterior a los cambios
+
+```text
+44 passed, 11 warnings in 11.85s
+ℹ tests 287
+ℹ suites 0
+ℹ pass 287
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 36889.4555
+TSC_EXIT=0
+ESLINT_EXIT=0
+```

@@ -48,6 +48,12 @@ export function useBatchApproval(visible: Map<string, Approval>, refresh: () => 
     choose(marked.has(item.version) ? selection.filter(other => other.version !== item.version) : [...selection, item]);
   }
 
+  function discard(key: string) {
+    if (!locked.current) {
+      setSelected(items => items.filter(item => key !== (item.kind + ":" + item.id)));
+    }
+  }
+
   async function approve() {
     if (locked.current || !selection.length || selection.length > BATCH_LIMIT) return;
     locked.current = true;
@@ -80,9 +86,12 @@ export function useBatchApproval(visible: Map<string, Approval>, refresh: () => 
               summary.failures.push({ item, reason: "Ya no está pendiente o disponible." });
             } else if (status === 401 || status === 403) {
               summary.failures.push({ item, reason: "No tienes permiso para aprobarlo." });
-            } else {
-              summary.failures.push({ item, reason: "No se confirmó la aprobación. Puedes reintentar." });
+            } else if (error instanceof TypeError || error instanceof DOMException && error.name === "TimeoutError"
+              || (status !== undefined && [408, 429, 500, 502, 503, 504].includes(status))) {
+              summary.failures.push({ item, reason: "No se confirmó la aprobación." });
               retry.push(item);
+            } else {
+              summary.failures.push({ item, reason: "No se pudo aprobar. Revisa la solicitud." });
             }
           }
         }
@@ -99,5 +108,5 @@ export function useBatchApproval(visible: Map<string, Approval>, refresh: () => 
     }
   }
 
-  return { busy, progress, result, selection, marked, choose, toggle, approve };
+  return { busy, progress, result, selection, marked, choose, toggle, discard, approve };
 }
