@@ -272,7 +272,11 @@ def verify_user_certification(
     if de_persona(db, current_user).modulos["training"].level != "write":
         raise HTTPException(status_code=403, detail="Insufficient permissions")
     certification = db.scalar(
-        select(UserCertification).where(UserCertification.id == cert_id)
+        select(UserCertification)
+        .join(User, User.id == UserCertification.user_id)
+        .where(UserCertification.id == cert_id, User.organization_id == current_user.organization_id)
+        .with_for_update(of=UserCertification)
+        .execution_options(populate_existing=True)
     )
     if not certification:
         raise HTTPException(status_code=404, detail="Certification not found")
@@ -283,6 +287,12 @@ def verify_user_certification(
 
     if current_user.role != RoleCode.SUPER_ADMIN.value and target_user.role_code != RoleCode.COLLABORATOR:
         raise HTTPException(status_code=403, detail="Insufficient permissions")
+
+    if payload.only_if_pending:
+        if certification.user_id == current_user.id:
+            raise HTTPException(status_code=403, detail="No puedes validar una solicitud propia en lote")
+        if certification.status != CertificationStatus.PENDING:
+            raise HTTPException(status_code=409, detail="Otra revisión ya resolvió esta solicitud")
 
     try:
         status_value = CertificationStatus(payload.status)

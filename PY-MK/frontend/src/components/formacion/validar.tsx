@@ -21,6 +21,11 @@ import { ConMarca } from "@/components/ui/marca-icono";
 import { Credencial } from "./credencial";
 import s from "./formacion.module.css";
 import { Nivel } from "./mis-skills";
+import { BATCH_LIMIT, useBatchApproval, type Approval } from "./use-batch-approval";
+
+function focusSummary(node: HTMLDivElement | null) {
+  if (node && document.activeElement === document.body) node.focus();
+}
 
 type Vista = { certId: number; url: string; type: string };
 
@@ -76,25 +81,41 @@ function Decision({
   );
 }
 
-export function Validar({ puedeValidar, puedeValidarCertificaciones }: { puedeValidar: boolean; puedeValidarCertificaciones: boolean }) {
+type Props = {
+  puedeValidar: boolean;
+  puedeValidarCertificaciones: boolean;
+  batchViewer?: number;
+};
+
+export function Validar({ puedeValidar, puedeValidarCertificaciones, batchViewer }: Props) {
+  const [filter, setFilter] = useState("all");
   const qc = useQueryClient();
   const [vista, setVista] = useState<Vista | null>(null);
   const [abriendo, setAbriendo] = useState<number | null>(null);
 
-  const certs = useQuery({ queryKey: QK.certifications(), queryFn: getUserCertifications });
-  const skills = useQuery({ queryKey: QK.userSkills(), queryFn: getUserSkills });
-  const equipo = useQuery({ queryKey: QK.teamMatrix(), queryFn: getTeamMatrix });
-  const personas = new Map((equipo.data ?? []).map((person) => [person.user_id, person]));
+  const certs = useQuery({ queryKey: [...QK.certifications(), "review", batchViewer], queryFn: getUserCertifications });
+  const skills = useQuery({ queryKey: [...QK.userSkills(), "review", batchViewer], queryFn: getUserSkills });
+  const equipo = useQuery({ queryKey: [...QK.teamMatrix(), "review", batchViewer], queryFn: getTeamMatrix });
+  const personas = new Map((equipo.isSuccess ? equipo.data : []).map((person) => [person.user_id, person]));
+  const owner = (id: number) => personas.get(id)?.full_name ?? `Persona #${id}`;
+  const canVerifyCert = (id: number) => puedeValidarCertificaciones && (puedeValidar || personas.get(id)?.role === "collaborator");
 
   const pendientesCert = (certs.data ?? []).filter((c) => c.status === "pending");
   const pendientesSkill = (skills.data ?? []).filter((k) => k.status === "pending");
 
-  const refrescar = () => {
-    qc.invalidateQueries({ queryKey: QK.certifications() });
-    qc.invalidateQueries({ queryKey: QK.userSkills() });
-    qc.invalidateQueries({ queryKey: QK.pendingApprovals() });
-  };
+  const refrescar = () => Promise.all([
+    qc.invalidateQueries({ queryKey: QK.certifications() }),
+    qc.invalidateQueries({ queryKey: QK.userSkills() }),
+    qc.invalidateQueries({ queryKey: QK.pendingApprovals() }),
+  ]);
   const alFallar = (e: unknown) => notifyError("No se pudo guardar la decisión", e instanceof Error ? e.message : undefined);
+
+  function cerrarVista() {
+    setVista((actual) => {
+      if (actual) URL.revokeObjectURL(actual.url);
+      return null;
+    });
+  }
 
   const decidirCert = useMutation({
     mutationFn: (v: { id: number; status: "approved" | "rejected"; motivo?: string }) =>
@@ -116,11 +137,46 @@ export function Validar({ puedeValidar, puedeValidarCertificaciones }: { puedeVa
     onError: alFallar,
   });
 
-  function cerrarVista() {
-    setVista((actual) => {
-      if (actual) URL.revokeObjectURL(actual.url);
-      return null;
-    });
+  const visible = new Map<string, Approval>();
+  const canBatch = Number.isSafeInteger(batchViewer) && (puedeValidar || puedeValidarCertificaciones);
+  if (canBatch && certs.isSuccess && skills.isSuccess && equipo.isSuccess) {
+    if (filter !== "skill") {
+      for (const c of pendientesCert) {
+        if (c.user_id === batchViewer || !canVerifyCert(c.user_id)) continue;
+        visible.set(`cert:${c.id}`, {
+          kind: "cert", id: c.id, version: JSON.stringify(["cert", c]),
+          label: `Certificación · ${c.name} · ${c.issuer || "Sin emisor"} · ${owner(c.user_id)}`,
+        });
+      }
+    }
+    if (puedeValidar && filter !== "cert") {
+      for (const k of pendientesSkill) {
+        if (k.user_id === batchViewer) continue;
+        visible.set(`skill:${k.id}`, {
+          kind: "skill", id: k.id, version: JSON.stringify(["skill", k]),
+          label: `Habilidad · ${k.skill_name ?? `#${k.skill_id}`} · Nivel ${k.level || "sin indicar"} · ${owner(k.user_id)}`,
+        });
+      }
+    }
+  }
+  const batch = useBatchApproval(visible, async () => {
+    cerrarVista();
+    await refrescar();
+  });
+  const count = batch.selection.length;
+  const locked = batch.busy || decidirCert.isPending || decidirSkill.isPending;
+
+  function checkbox(key: string) {
+    const item = visible.get(key);
+    if (!item) return null;
+    const checked = batch.marked.has(item.version);
+    return (
+      <label className={s.batchCheck}>
+        <input type="checkbox" checked={checked} aria-label={`Seleccionar ${item.label}`}
+          disabled={locked || (!checked && count >= BATCH_LIMIT)} onChange={() => batch.toggle(item)} />
+        Seleccionar
+      </label>
+    );
   }
 
   async function verArchivo(c: UserCertificationItem) {
@@ -153,7 +209,70 @@ export function Validar({ puedeValidar, puedeValidarCertificaciones }: { puedeVa
         </p>
       ) : null}
 
-      <article className="panel">
+      {canBatch && (
+        <section className={`panel ${s.batch}`} aria-label="Aprobación en lote">
+          <div className={s.toolbar}>
+            <label className={s.actions}>
+              Mostrar
+              <select value={filter} disabled={locked} onChange={event => {
+                batch.choose([]);
+                setFilter(event.target.value);
+              }}>
+                <option value="all">Todos los pendientes</option>
+                <option value="cert">Certificaciones</option>
+                <option value="skill">Habilidades</option>
+              </select>
+            </label>
+            <div className={s.actions}>
+              <span role="status">{count} de {BATCH_LIMIT} seleccionados</span>
+              <button type="button" className="button button-secondary button-sm"
+                disabled={locked || !visible.size || count === Math.min(visible.size, BATCH_LIMIT)}
+                onClick={() => batch.choose([...visible.values()])}>
+                {visible.size > BATCH_LIMIT ? `Marcar los primeros ${BATCH_LIMIT}` : "Marcar visibles"}
+              </button>
+              <button type="button" className="button button-ghost button-sm" disabled={locked || !count}
+                onClick={() => batch.choose([])}>Limpiar selección</button>
+            </div>
+          </div>
+          {equipo.isError && <p role="alert">No se pudo cargar el equipo para la aprobación en lote.{" "}
+            <button className="button button-secondary button-sm" type="button" onClick={() => void equipo.refetch()}>Reintentar</button>
+          </p>}
+          {batch.result && (
+            <div role="status" tabIndex={-1} ref={focusSummary}>
+              <strong>Aprobados · {batch.result.approved}</strong>
+              {batch.result.failures.length > 0 && (
+                <>
+                  <span> · Sin aprobar · {batch.result.failures.length}</span>
+                  <ul className={s.reviewList}>
+                    {batch.result.failures.map(({ item, reason }) =>
+                      <li key={item.version}>{item.label}. {reason}</li>)}
+                  </ul>
+                </>
+              )}
+            </div>
+          )}
+          {batch.progress ? (
+            <div role="status">
+              Procesados {batch.progress.completed} de {batch.progress.total}
+              <progress aria-label="Progreso de la aprobación" value={batch.progress.completed} max={batch.progress.total} />
+            </div>
+          ) : count > 0 ? (
+            <div>
+              <h3>Revisa tu selección</h3>
+              <ol className={s.reviewList}>
+                {batch.selection.map(item => <li key={item.version}>{item.label}</li>)}
+              </ol>
+              <button type="button" className="button button-success" disabled={locked} onClick={batch.approve}>
+                {batch.result ? "Reintentar fallidos" : "Aprobar selección"} ({count})
+              </button>
+            </div>
+          ) : !batch.result && (
+            <p className={s.intro}>Marca solo registros que ya revisaste. Puedes aprobar hasta {BATCH_LIMIT} por lote.</p>
+          )}
+        </section>
+      )}
+
+      {filter !== "skill" && <article className="panel">
         <div className="panel-head">
           <div>
             <h3>Certificaciones por validar</h3>
@@ -189,9 +308,10 @@ export function Validar({ puedeValidar, puedeValidarCertificaciones }: { puedeVa
                       </a>
                     ) : null}
                   </div>
-                  {puedeValidarCertificaciones && (puedeValidar || personas.get(c.user_id)?.role === "collaborator") ? (
+                  {checkbox(`cert:${c.id}`)}
+                  {canVerifyCert(c.user_id) ? (
                     <Decision
-                      pendiente={decidirCert.isPending}
+                      pendiente={locked || count > 0}
                       onAprobar={() => decidirCert.mutate({ id: c.id, status: "approved" })}
                       onRechazar={(motivo) => decidirCert.mutate({ id: c.id, status: "rejected", motivo })}
                     />
@@ -211,9 +331,9 @@ export function Validar({ puedeValidar, puedeValidarCertificaciones }: { puedeVa
             ))}
           </div>
         )}
-      </article>
+      </article>}
 
-      <article className="panel">
+      {filter !== "cert" && <article className="panel">
         <div className="panel-head">
           <div>
             <h3>Skills por validar</h3>
@@ -225,15 +345,16 @@ export function Validar({ puedeValidar, puedeValidarCertificaciones }: { puedeVa
         ) : (
           <div className={s.skills}>
             {pendientesSkill.map((k) => (
-              <div key={k.id} className={s.skill} style={{ gridTemplateColumns: "minmax(0,1.4fr) auto minmax(0,1.4fr)" }}>
+              <div key={k.id} className={`${s.skill} ${s.reviewSkill}`}>
                 <div>
                   <strong><ConMarca nombre={k.skill_name ?? `Skill #${k.skill_id}`} /></strong>
                   <p className="muted-small" style={{ margin: "2px 0 0" }}>{personas.get(k.user_id)?.full_name ?? `Persona #${k.user_id}`}</p>
+                  {checkbox(`skill:${k.id}`)}
                 </div>
                 <Nivel valor={k.level} />
                 {puedeValidar ? (
                   <Decision
-                    pendiente={decidirSkill.isPending}
+                    pendiente={locked || count > 0}
                     onAprobar={() => decidirSkill.mutate({ id: k.id, status: "approved" })}
                     onRechazar={(motivo) => decidirSkill.mutate({ id: k.id, status: "rejected", motivo })}
                   />
@@ -242,7 +363,7 @@ export function Validar({ puedeValidar, puedeValidarCertificaciones }: { puedeVa
             ))}
           </div>
         )}
-      </article>
+      </article>}
     </div>
   );
 }

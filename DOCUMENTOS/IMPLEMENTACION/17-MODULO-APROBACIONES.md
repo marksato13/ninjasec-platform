@@ -131,7 +131,7 @@ ESLINT_EXIT=0
 |---|-----------|-----------|---------|
 | ~~17-P-01~~ | ~~**Contador de pendientes en el sidebar**~~ | — | ✅ **Resuelto 2026-08-08** con `/skills/approvals/pending-count`. Verificación adicional del 2026-12-14 en **Formación** y **Validar** con `frontend/tests/sidebar.mjs` (puntos 15 a 17). |
 | ~~17-P-02~~ | ~~Rechazo con motivo obligatorio~~ | — | ✅ **Resuelto 2026-08-08** — validación backend/UI, persistencia en skills y certificaciones, motivo visible al solicitante y evidencia en audit log |
-| 17-P-03 | Aprobación en lote | 🟡 Media | Verificar 20 skills exige 20 clics |
+| ~~17-P-03~~ | ~~Aprobación en lote~~ | — | ✅ 2026-12-14 · Formación → Validar permite seleccionar hasta 20 solicitudes pendientes, confirmar una vez, seguir el avance y reintentar únicamente los fallos transitorios. Se excluyen las propias y se respeta el alcance de quien revisa. Ver evidencia al final. |
 | ~~17-P-04~~ | ~~**Re-verificación al editar**~~ | — | ✅ **Resuelto 2026-08-06** junto con `21-P-01` — mismo fix, `app/common/verification.py` |
 | ~~17-P-05~~ | ~~**Expiración automática de certificaciones**~~ | — | ✅ **Resuelto 2026-08-06** junto con `21-P-02` — mismo fix, campos derivados en el schema |
 | 17-P-06 | Notificación al declarante | 🟢 Baja | El colaborador no se entera de la resolución |
@@ -150,3 +150,39 @@ ESLINT_EXIT=0
 - La revocación queda en el audit log con los campos que la motivaron
 
 **Fix propuesto:** en `PUT /skills/user-skills/{id}` y en el equivalente de certificaciones, si el registro está en `approved` y cambia `skill_id`, `level` o `name`, forzar `status = pending` y limpiar `verified_by` / `verified_at`.
+
+## 17-P-03 · Aprobación en lote · 2026-12-14
+
+Formación → Validar permite seleccionar hasta 20 solicitudes pendientes, confirmar una vez, seguir el avance y reintentar únicamente los fallos transitorios. Se excluyen las propias y se respeta el alcance de quien revisa.
+
+El superadministrador valida habilidades y certificaciones. Un administrador con escritura y la capacidad de verificación solo puede validar certificados de colaboradores. Cada solicitud se resuelve y audita por separado. `only_if_pending` activa la protección ante decisiones previas. El servidor bloquea la fila durante la operación y responde 409 si ya se resolvió. Cancelar antes de confirmar conserva las solicitudes. Un error parcial conserva los resultados previos. El rechazo sigue siendo individual y exige motivo.
+
+### Evidencia de la rama
+
+- ❌ Primera comprobación. ESLint detectó `Error: Cannot access variable before it is declared` en `cerrarVista`. Se movió la declaración antes de su uso y se repitió la suite. Tras el recorrido de teclado se añadió foco sobre el resumen al desaparecer el botón. La última comprobación de ese ajuste fue estática.
+- ✅ Backend con organizaciones ficticias y SQLite temporal. Archivos de prueba en `PY-MK/backend/tests` (`test_batch_approval.py`, `test_approval_pending_count_and_rejection_reason.py`, `test_skills_verificacion.py`, `test_certifications_expiry.py`, `test_accesos_niveles.py`).
+- ✅ Frontend con `node --test --test-concurrency=2 "tests/*.mjs"`, `tsc --noEmit --incremental false` y `eslint . --max-warnings 0`.
+
+```text
+44 passed, 11 warnings in 11.85s
+ℹ tests 272
+ℹ suites 0
+ℹ pass 272
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 35212.4988
+TSC_EXIT=0
+ESLINT_EXIT=0
+```
+
+✅ Navegador aislado con componentes reales, transporte simulado y red bloqueada.
+
+```text
+{"locked":true,"progress":[1,3],"calls":[["certs",1,true],["certs",2,true],["skills",1,true],["skills",1,true]],"errors":[],"overflow":0}
+{"count":20,"disabled":2,"overflow":0}
+"unique":20,"remaining":2,"readOnly":{"checkboxes":0,"region":0}
+```
+
+⏭️ Sin ejecución local de la compilación completa, los escáneres del repositorio y el recorrido de extremo a extremo contra un servidor real. Esas puertas corren en el CI del PR. El entorno de producción queda en pausa.
