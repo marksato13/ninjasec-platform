@@ -7,29 +7,16 @@
 
 ## Checklist de implementación
 
-### Vista
+### Vistas vigentes
 
-| # | Requisito | Estado | Archivos |
-|---|-----------|--------|----------|
-| 1 | Página `/portal/tasks` "Mis tareas" | ✅ | `(portal)/portal/tasks/page.tsx` |
-| 2 | Consumo de `GET /project-tasks` con filtrado backend por rol | ✅ **Actualizado 2026-08-09** | `tasks/page.tsx` → `getProjectTasks()` (antes llamaba `getProjects()`, ver `22-P-01`) |
-| 3 | Query key `["portal-my-tasks"]` | ✅ | `tasks/page.tsx` |
-| 4 | 4 KPIs: pendientes, en curso, hechas, total | ✅ **Actualizado 2026-08-09** | `tasks/page.tsx` → `metrics-grid` (antes eran KPIs de estado de proyecto) |
-| 5 | Filtro por estado (client-side, sin refetch) | ✅ | `tasks/page.tsx` → `statusFilter` |
-| 6 | Etiquetas de estado en español | ✅ | `STATUS_LABEL` |
-| 7 | Badges por estado | ✅ | `STATUS_BADGE` en `tasks/page.tsx` |
-| 9 | Contador de tareas con plural correcto | ✅ | `tasks/page.tsx` |
+| Vista | Evidencia |
+| --- | --- |
+| Trabajo interno y GitHub | `(admin)/dashboard/mis-tareas/page.tsx` filtra por responsable y distingue las asignaciones externas. |
+| Seguimiento del cliente | `(portal)/portal/projects/[projectId]` muestra tareas y progreso. El tablero es de lectura. |
+| Alcance y cambios | `modules/projects/routers/tasks.py` separa la creación y edición administrativa del cambio de estado de una tarea asignada. |
+| Estado vacío y errores | Las pruebas de 22-P-07 y 22-P-08 documentan el perfil, la selección y las respuestas parciales. |
 
-### Seguridad
-
-| # | Requisito | Estado | Archivos |
-|---|-----------|--------|----------|
-| 10 | Sin asignación/membresía no hay visibilidad | ✅ **Actualizado 2026-08-09** | `modules/projects/routers/tasks.py:list_project_tasks` — collaborator filtra por `assigned_user_id`, client por `Project.client_id` vía `ClientProfile` |
-| 11 | Vista de solo lectura (sin mutaciones) | ✅ | `tasks/page.tsx` no importa mutations — crear/editar/borrar sigue siendo `super_admin`/`admin` únicamente |
-| 12 | Estado vacío manejado sin error | ✅ | `data = []` por defecto |
-| 13 | Aislamiento multi-tenant (`organization_id`) | ✅ | `ProjectTask.organization_id` + filtro explícito en cada query del router |
-
----
+Consultar la [matriz de acceso y los criterios](../PLANIFICACION/22-MODULO-TAREAS-PORTAL.md).
 
 ## Pendientes detectados
 
@@ -39,8 +26,9 @@
 | ~~22-P-02~~ | ~~Detalle del proyecto desde el portal~~ | ✅ **Implementado** | El listado renderiza tarjetas que enlazan a `/portal/projects/[projectId]`, incluso si el resumen no carga (`PY-MK/frontend/src/app/(portal)/portal/projects/page.tsx:53-61`; `PY-MK/frontend/src/components/portal/proyecto-resumen.tsx:19-51`). La ficha monta el seguimiento en modo cliente (`PY-MK/frontend/src/app/(portal)/portal/projects/[projectId]/page.tsx:15-35`). Commit `58a50c7`; pruebas de alcance de la API en `PY-MK/backend/tests/test_seguimiento.py:189-193` y build en `.github/workflows/ci.yml:57-88`. |
 | ~~22-P-03~~ | ~~Vista Kanban~~ | — | ✅ En `/portal/projects/[projectId]`, `project-tasks.tsx` ofrece Lista / Tablero de solo lectura con `GET /project-tasks/?project_id=…`. El tablero imita las columnas con contador del backoffice y `project-tasks.module.css` las apila en espacios estrechos. Verificación desde `PY-MK/frontend`: `tsc --noEmit` y ESLint sobre `src/app/(portal)/portal/projects` y `src/lib/query-keys.ts` con `--max-warnings=0`, ambos con salida vacía y código 0. |
 | ~~22-P-04~~ | ~~Indicador de progreso~~ | ✅ **Implementado** | `GET /tracking/projects/{id}` devuelve `progress_percent` (`PY-MK/backend/app/modules/tracking/router.py:265-269`). **Decisión (Mark, 2026-12-02):** si el proyecto tiene etapas propias, el avance pondera cada etapa por su peso; si no, cuenta tareas hechas sobre el total. Se mantiene la ponderación de `7b8c73c` (#271) porque una etapa larga con pocas tareas no debe contar igual que una corta |
-| 22-P-06 | `finding_id` / `ticket_id` en la tarea | 🟡 Media | Cierra el círculo hallazgo→remediación→evidencia descrito en la propuesta original; quedó fuera del alcance de `22-P-01` a propósito |
+| 22-P-06 | Vincular un hallazgo o ticket a la tarea | 🟡 Media | Pendiente la trazabilidad hasta la evidencia de remediación. |
 | ~~22-P-07~~ | Crear tareas propias y asignar a colaboradores desde «Mis tareas» | ✅ Implementado | El administrador elige el proyecto y el responsable del equipo en «Nueva tarea». La vista inicial cuenta solo las asignadas al usuario y permite consultar todas como administrador. Usa el POST existente de `project-tasks`. |
+| ~~22-P-08~~ | ~~Issues propios de GitHub en Mis tareas~~ | ✅ Implementado | Véanse las pruebas por proyecto, hito, repositorio y cuenta más abajo. |
 
 ### 22-P-07 · Verificar el responsable al crear una tarea · 2026-12-13
 
@@ -599,25 +587,8 @@ NAVEGADOR_DESARROLLO 1
 
 ## Propuesta para `22-P-01`
 
-Si se decide implementar tareas reales, el diseño mínimo viable:
+✅ Cerrada con la tabla `project_tasks`. El contrato vigente se describe en la ficha de planificación 22. Se retiró el esquema tentativo para evitar mantener dos versiones.
 
-```
-project_tasks
-├── id
-├── project_id          → FK projects
-├── title               → título de la tarea
-├── description
-├── assignee_user_id    → FK users (nullable)
-├── status              → todo | in_progress | review | done
-├── priority            → low | medium | high | critical
-├── due_date
-├── finding_id          → FK review_findings (nullable) ← tarea nacida de un hallazgo
-├── ticket_id           → FK support_tickets (nullable) ← tarea nacida de un ticket
-├── created_by / created_at / updated_at
-```
+## 22-P-06 · Criterio de cierre
 
-El valor diferencial está en `finding_id` y `ticket_id`: cierra el círculo **hallazgo de seguridad → tarea de remediación → evidencia de cierre**, que es exactamente lo que pide una auditoría ISO 27001 y lo que consumirá el módulo [[26-MODULO-AUDITORIAS-COBIT]].
-
-**Alcance estimado:** 1 tabla + 1 migración + módulo backend (router/schemas/service) + vista Kanban en portal y backoffice ≈ 1-2 sesiones.
-
-⚠️ Decisión previa: implementarlo como ampliación del módulo **12 — Proyectos**, no como módulo numerado aparte.
+Vincular la tarea con un hallazgo o ticket del mismo proyecto y organización. Probar navegación en ambos sentidos, visibilidad por rol y rechazo de referencias fuera del alcance del usuario. Mantener operativas las tareas sin vínculo.

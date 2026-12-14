@@ -7,7 +7,10 @@
 
 ## ¿Qué es?
 
-Las integraciones son las consolas de red configuradas para cada cliente. Actualmente soporta:
+Las integraciones representan las consolas de red configuradas para cada cliente. La pantalla y las rutas dependen de la [cápsula de telemetría](../ESTRATEGIA/10-MODULOS-ACTIVABLES.md). La prueba de conexión usa un simulador. Su resultado no acredita comunicación con un equipo real.
+
+### Tipos de consola representados en el catálogo
+
 - **pfSense** — firewall open source
 - **FortiGate** — firewall Fortinet
 

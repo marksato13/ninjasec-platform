@@ -1,8 +1,10 @@
 # Módulo: Habilidades y Certificaciones
 
-**Ruta:** `/portal/profile` (declaración) · `/dashboard/approvals` (verificación) · `/dashboard/collaborators` (consumo)
-**Acceso:** todos los roles internos declaran lo suyo · `super_admin` verifica
-**Backend:** `modules/skills` (`/skills`) y `modules/certifications` (`/user-certifications`)
+[Checklist y evidencia](../IMPLEMENTACION/21-MODULO-SKILLS-CERTIFICACIONES.md) · Revisión del 2026-12-14 en `5ec0a0f`. Queda pendiente normalizar el nivel de cada habilidad (21-P-06).
+
+**Rutas** · `/dashboard/formacion` (declaración, validación y desarrollo del equipo) y `/dashboard/collaborators` (directorio).
+**Acceso:** El equipo declara sus competencias. La validación depende del tipo de registro y los permisos efectivos.
+**Backend** · `modules/skills`, `modules/certifications`, `modules/growth` y `modules/study`.
 
 ---
 
@@ -15,6 +17,17 @@ Responde a dos preguntas operativas reales:
 - ¿Puedo demostrarle al cliente que quien audita su red está certificado?
 
 ---
+
+## Dónde se trabaja
+
+| Vista | Uso |
+|---|---|
+| [Formación](../../PY-MK/frontend/src/app/%28admin%29/dashboard/formacion/page.tsx#L45) | «Mis certificaciones» permite registrar acreditaciones y adjuntar certificados en PDF. «Mis skills» recoge las habilidades y el nivel declarado. |
+| `/dashboard/formacion?tab=validar` | Validación de habilidades y certificaciones. [La antigua ruta `/dashboard/approvals`](../../PY-MK/frontend/next.config.ts#L51) redirige aquí. |
+| Formación → Equipo y Niveles | Matriz de capacidades por persona o habilidad y seguimiento del nivel del colaborador. |
+| Formación → Tecnologías y Rutas de estudio | Fichas por tecnología, filtros por línea y seguimiento de módulos. El avance propio también aparece en [Mi perfil del portal](../../PY-MK/frontend/src/app/%28portal%29/portal/profile/page.tsx#L8). |
+| `/dashboard/collaborators` | Filtro de colaboradores que reúnen todas las habilidades seleccionadas. |
+| `/portal/projects/[projectId]` | [Certificaciones vigentes y validadas](../../PY-MK/frontend/src/app/%28portal%29/portal/projects/%5BprojectId%5D/page.tsx#L51) de quienes integran el proyecto. |
 
 ## Entidades
 
@@ -31,7 +44,7 @@ Responde a dos preguntas operativas reales:
 | Campo | Descripción |
 |---|---|
 | `user_id` / `skill_id` | Quién declara qué |
-| `level` | Nivel autodeclarado (texto libre) |
+| `level` | La pantalla ofrece cinco valores, de «Lo conozco» a «Referente». La API admite texto y la interfaz conserva los valores anteriores. |
 | `status` | `pending` · `approved` · `rejected` |
 | `verified_by` / `verified_at` | Sello de verificación |
 
@@ -49,10 +62,16 @@ Responde a dos preguntas operativas reales:
 
 ---
 
+### Dos escalas diferentes
+
+El **nivel de una habilidad** describe el dominio declarado de una tecnología. La normalización de los valores en la API y de los registros anteriores queda en 21-P-06.
+
+El **nivel del colaborador** reconoce el progreso acumulado (21-P-08, #216). El [baremo](../../PY-MK/backend/app/core/niveles.py#L34) distingue Practicante, Colaborador, Especialista, Referente y Líder técnico. Suma tareas, habilidades, módulos y certificaciones validados por otra persona.
+
 ## Ciclo de vida
 
 ```
-Colaborador declara  →  status = pending  →  super_admin revisa
+Colaborador declara  →  status = pending  →  persona autorizada revisa
                                                     │
                                     ┌───────────────┴───────────────┐
                                 approved                        rejected
@@ -66,10 +85,10 @@ Colaborador declara  →  status = pending  →  super_admin revisa
 ## Funcionalidades
 
 - Catálogo de skills reutilizable con categorías
-- Autodeclaración desde el perfil del colaborador
+- Declaración desde «Mis skills» y «Mis certificaciones» en Formación
 - Certificaciones con `credential_id` y URL de validación — el cliente puede comprobarlas por su cuenta
 - Control de vigencia mediante `issued_at` / `expires_at`
-- Verificación centralizada en la bandeja de aprobaciones
+- Revisión centralizada en Formación → Validar
 
 ---
 
@@ -78,25 +97,25 @@ Colaborador declara  →  status = pending  →  super_admin revisa
 | Acción | super_admin | admin | collaborator | client |
 |---|:---:|:---:|:---:|:---:|
 | Ver catálogo de skills | ✅ | ✅ | ✅ | ❌ |
-| Crear skill en el catálogo | ✅ | ✅ | ❌ | ❌ |
+| Crear skill en el catálogo por API | ✅ | ✅ | ✅ | ✅ |
 | Declarar skill propia | ✅ | ✅ | ✅ | ❌ |
 | Editar skill propia | ✅ | ✅ | ✅ | ❌ |
 | **Verificar skill** | ✅ | ❌ | ❌ | ❌ |
 | Declarar certificación propia | ✅ | ✅ | ✅ | ❌ |
-| **Verificar certificación** | ✅ | ❌ | ❌ | ❌ |
+| **Verificar certificación** | ✅ | Con capacidad | ❌ | ❌ |
 | Ver skills aprobadas del equipo | ✅ | ✅ | ✅ | ⏳ |
 
-⏳ = el portal cliente aún no expone las certificaciones del equipo asignado. Es una oportunidad comercial clara.
+~~El portal aún no mostraba certificaciones del equipo asignado.~~ La ficha de proyecto incorporó las certificaciones vigentes en 21-P-04 (#44). La fila de habilidades del equipo tiene un alcance distinto.
 
 ---
 
 ## Reglas de negocio
 
-1. **Declarar no es acreditar.** Todo nace en `pending` y solo `super_admin` lo mueve a `approved`.
+1. **Declarar no es acreditar.** Una declaración nace en `pending`. Las habilidades las valida `super_admin`. Las certificaciones exigen `training.verify_certifications`. La función de instructor requiere `training.instructor` por separado.
 2. Nadie verifica lo propio, ni siquiera el `super_admin` — la acción queda registrada con autor.
 3. Una skill o certificación `pending` o `rejected` **no aparece** en el directorio de colaboradores.
-4. Editar una skill ya aprobada debería devolverla a `pending` (regla pendiente de implementar).
-5. Una certificación con `expires_at` pasada debería marcarse vencida automáticamente (pendiente).
+4. Cambiar el nivel de una habilidad aprobada devuelve su estado a `pending`. Reenviar el mismo valor conserva la validación (21-P-01).
+5. La vigencia se calcula al consultar. Una certificación aprobada y vencida muestra `effective_status = expired` y conserva el estado histórico de aprobación. Una rechazada sigue figurando como rechazada (21-P-02).
 6. `credential_id` y `url` son el respaldo verificable — sin ellos la certificación vale como declaración, no como prueba.
 
 ---
@@ -104,6 +123,6 @@ Colaborador declara  →  status = pending  →  super_admin revisa
 ## Conexión con otros módulos
 
 - **10 — Colaboradores:** muestra las capacidades aprobadas
-- **17 — Aprobaciones:** bandeja donde ocurre la verificación
+- **17 — Aprobaciones:** seguimiento de las verificaciones en Formación → Validar
 - **06 — Revisiones:** insumo para asignar el revisor idóneo
 - **12 — Proyectos:** insumo para armar el equipo

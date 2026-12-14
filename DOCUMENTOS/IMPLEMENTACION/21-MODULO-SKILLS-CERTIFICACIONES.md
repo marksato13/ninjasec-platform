@@ -1,7 +1,10 @@
 # Implementación — Módulo Habilidades y Certificaciones
 
-> Basado en: `PLANIFICACION/21-MODULO-SKILLS-CERTIFICACIONES.md`
-> Documentado retroactivamente: 2026-08-05 (módulo ya construido)
+> [Plan de Formación](../PLANIFICACION/21-MODULO-SKILLS-CERTIFICACIONES.md) · Documentado el 2026-08-05 · Revisado en `5ec0a0f` el 2026-12-14 (33-P-12).
+
+**Queda un pendiente de diez.** En 21-P-06 falta normalizar los niveles de habilidad que recibe la API y los datos históricos. Los niveles de progresión del colaborador se integraron por separado en 21-P-08.
+
+[Formación](../../PY-MK/frontend/src/app/%28admin%29/dashboard/formacion/page.tsx#L45) concentra las declaraciones, las validaciones y el seguimiento. La [ficha del proyecto en el portal](../../PY-MK/frontend/src/app/%28portal%29/portal/projects/%5BprojectId%5D/page.tsx#L51) muestra las certificaciones del equipo.
 
 ---
 
@@ -25,41 +28,44 @@
 | 7 | `GET /skills/` catálogo abierto | ✅ | `modules/skills/routers/router.py:30` |
 | 8 | `POST /skills/` alta en catálogo | ✅ | `router.py:38` |
 | 9 | `GET /skills/user-skills` | ✅ | `router.py:62` |
-| 10 | `POST /skills/user-skills` (autodeclaración) | ✅ | `router.py:94` |
-| 11 | `PUT /skills/user-skills/{id}` | ✅ | `router.py:168` |
-| 12 | `POST /skills/user-skills/{id}/verify` solo super_admin | ✅ | `router.py:220` |
+| 10 | `POST /skills/user-skills` (autodeclaración) | ✅ | `router.py:97` |
+| 11 | `PUT /skills/user-skills/{id}` | ✅ | `router.py:173` |
+| 12 | `POST /skills/user-skills/{id}/verify` solo super_admin | ✅ | `router.py:240` |
 
 ### Endpoints — Certificaciones
 
 | # | Requisito | Estado | Archivos |
 |---|-----------|--------|----------|
-| 13 | `GET /user-certifications/` | ✅ | `modules/certifications/routers/router.py:26` |
-| 14 | `POST /user-certifications/` | ✅ | `router.py:38` |
-| 15 | `PUT /user-certifications/{id}` | ✅ | `router.py:84` |
-| 16 | `POST /user-certifications/{id}/verify` solo super_admin | ✅ | `router.py:125` |
+| 13 | `GET /user-certifications/` | ✅ | `modules/certifications/routers/router.py:146` |
+| 14 | `POST /user-certifications/` | ✅ | `router.py:160` |
+| 15 | `PUT /user-certifications/{id}` | ✅ | `router.py:207` |
+| 16 | `POST /user-certifications/{id}/verify` con `training.verify_certifications` | ✅ | `router.py:265` |
+| 16a | Adjuntar y descargar el certificado | ✅ | `POST` y `GET /user-certifications/{id}/file`, `router.py:319,381` |
+| 16b | Certificaciones del equipo asignado al proyecto | ✅ | `GET /projects/{project_id}/team-certifications`, `router.py:403` |
+| 16c | Matriz del equipo | ✅ | `GET /user-certifications/matrix`, `router.py:101` |
 
 ### Integración con otros módulos
 
 | # | Requisito | Estado | Archivos |
 |---|-----------|--------|----------|
 | 17 | Certificaciones visibles en el directorio de colaboradores | ✅ | `(admin)/dashboard/collaborators/page.tsx` |
-| 18 | Verificación centralizada en la bandeja de aprobaciones | ✅ | `(admin)/dashboard/approvals/page.tsx` |
+| 18 | Verificación en Formación → Validar | ✅ | [Redirección de la antigua bandeja](../../PY-MK/frontend/next.config.ts#L51) a `/dashboard/formacion?tab=validar`. |
 | 19 | Registro en audit log de cada verificación | ✅ | vía `AuditService` |
 
 ---
 
-## Pendientes detectados
+## Pendientes y cierres
 
 | # | Pendiente | Prioridad | Detalle |
 |---|-----------|-----------|---------|
 | ~~21-P-01~~ | ~~**Re-verificación al editar**~~ | — | ✅ **Resuelto 2026-08-06**: `app/common/verification.py` → `revoke_verification_if_changed()`. Editar `level` de una skill aprobada la devuelve a `pending` y limpia `verified_by`/`verified_at`. Reenviar el mismo valor no revoca. Tests en `tests/test_reverification_on_edit.py` (6) |
 | ~~21-P-02~~ | ~~**Expiración automática**~~ | — | ✅ **Resuelto 2026-08-06**: campos derivados `is_expired`, `days_until_expiry` y `effective_status` en `UserCertificationRead`. No muta el `status` almacenado: se recalcula en cada lectura. UI en gris con "vencida" + aviso a 30 días. Tests en `tests/test_certifications_expiry.py` (5) |
 | ~~21-P-03~~ | ~~Filtro de colaboradores por skill~~ | — | ✅ Implementado en el directorio. Las opciones salen de las skills aprobadas y se ordenan alfabéticamente. El filtro exige todas las skills elegidas, muestra chips que se pueden quitar y se reinicia con los demás filtros. El nombre del perfil se usa en tarjetas y filas si falta en el directorio de usuarios. |
-| ~~21-P-04~~ | ~~Certificaciones del equipo en el portal cliente~~ | ✅ **Implementado** | La ficha de proyecto muestra las certificaciones vigentes y validadas de sus miembros (`PY-MK/frontend/src/app/(portal)/portal/projects/[projectId]/page.tsx:35`; `PY-MK/frontend/src/components/formacion/equipo-certificado.tsx:16-49`; `PY-MK/backend/app/modules/certifications/routers/router.py:401`). Pruebas de visibilidad y alcance en `PY-MK/backend/tests/test_certificados_adjuntos.py:236-275`; commit `fbb8ef2`. |
-| ~~21-P-05~~ | ~~Adjuntar el certificado (PDF)~~ | ✅ **Implementado** | «Adjuntar certificado» admite PDF y lo guarda como archivo de la certificación (`PY-MK/frontend/src/components/formacion/mis-certificaciones.tsx:28-60`; `PY-MK/backend/app/modules/certifications/routers/router.py:317-397`). Prueba de subida y descarga en `PY-MK/backend/tests/test_certificados_adjuntos.py:99-127`; commit `fbb8ef2`. |
-| 21-P-06 | Niveles normalizados | 🟢 Baja | `level` es texto libre → "avanzado", "Avanzado", "senior" conviven sin criterio |
+| ~~21-P-04~~ | ~~Certificaciones del equipo en el portal cliente~~ | ✅ **Implementado** | La ficha de proyecto muestra las certificaciones vigentes y validadas de sus miembros (`PY-MK/frontend/src/app/(portal)/portal/projects/[projectId]/page.tsx:51`; `PY-MK/frontend/src/components/formacion/equipo-certificado.tsx:16-49`; `PY-MK/backend/app/modules/certifications/routers/router.py:403`). Pruebas de visibilidad y alcance en `PY-MK/backend/tests/test_certificados_adjuntos.py:236-275`; commit `fbb8ef2`. |
+| ~~21-P-05~~ | ~~Adjuntar el certificado (PDF)~~ | ✅ **Implementado** | «Adjuntar certificado» admite PDF y lo guarda como archivo de la certificación (`PY-MK/frontend/src/components/formacion/mis-certificaciones.tsx:28-60`; `PY-MK/backend/app/modules/certifications/routers/router.py:319-401`). Prueba de subida y descarga en `PY-MK/backend/tests/test_certificados_adjuntos.py:99-127`; commit `fbb8ef2`. |
+| 21-P-06 | Normalizar el nivel de cada habilidad | 🟢 Baja | [Mis skills](../../PY-MK/frontend/src/components/formacion/mis-skills.tsx#L15) ofrece valores de 1 a 5 y admite mostrar etiquetas anteriores. [Los esquemas de alta y edición](../../PY-MK/backend/app/modules/skills/schemas/user_skill.py#L21) aceptan texto libre. Falta unificar la entrada de la API y los registros históricos. |
 | ~~21-P-07~~ | ~~Matriz de capacidades del equipo~~ | — | ✅ **Resuelto 2026-12-02**. En Formación → Equipo, la vista Por skill usa la matriz ya cargada para mostrar una columna por persona, contar las validaciones y ordenar los puntos únicos primero. [Evidencia](#matriz-por-skill) |
-| 21-P-08 | **Niveles del colaborador** | 🟡 Media | 5 niveles en Formación. Suma solo lo validado por otra persona; el ascenso lo decide un admin. Backend `modules/growth`, reglas en `app/core/niveles.py`, migración `20261207_01`. Tests en `tests/test_niveles_del_colaborador.py` |
+| ~~21-P-08~~ | ~~Niveles del colaborador~~ | — | ✅ [#216](https://github.com/marksato13/ninjasec-platform/pull/216) (`9b664d4`). Formación muestra [cinco niveles](../../PY-MK/backend/app/core/niveles.py#L34). Solo cuenta lo validado por otra persona y un administrador decide el [ascenso](../../PY-MK/frontend/src/components/formacion/niveles-equipo.tsx#L116). Backend `modules/growth`, migración `20261207_01` y [pruebas](../../PY-MK/backend/tests/test_niveles_del_colaborador.py). |
 
 ---
 
@@ -97,7 +103,7 @@
 
 | # | Requisito | Estado | Evidencia |
 |---|-----------|--------|-----------|
-| ~~21-P-10~~ | Consultar y editar el avance propio, revisar el avance del equipo y validar módulos | ✅ Implementado | `study-progress.tsx` se integra en Formación → Rutas y en Mi perfil del portal. La vista de equipo se monta solo para administradores. |
+| ~~21-P-10~~ | Consultar y editar el avance propio, revisar el avance del equipo y validar módulos | ✅ Implementado | `study-progress.tsx` se integra en Formación → Rutas y en Mi perfil del portal. La gestión del avance del equipo se autoriza con `training.instructor`. |
 
 - ✅ `node node_modules/typescript/bin/tsc --noEmit -p .`. Código 0, sin salida.
 - ✅ `node node_modules/eslint/bin/eslint.js src/components/formacion src/lib/api/study.ts src/lib/query-keys.ts --max-warnings=0`. Código 0, sin salida.

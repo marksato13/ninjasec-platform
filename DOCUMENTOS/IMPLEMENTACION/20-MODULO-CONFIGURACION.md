@@ -1,7 +1,8 @@
 # Implementación — Módulo Configuración
 
-> Basado en: `PLANIFICACION/20-MODULO-CONFIGURACION.md`
-> Documentado retroactivamente: 2026-08-05 (módulo ya construido)
+> [Plan de Configuración](../PLANIFICACION/20-MODULO-CONFIGURACION.md) · Documentado el 2026-08-05 · Revisado en `5ec0a0f` el 2026-12-14 (33-P-12).
+
+**Quedan dos de once pendientes.** Faltan el alta y la edición de productos (20-P-03) y la decisión sobre los catálogos globales (20-P-10). La pestaña de umbrales usa la API existente.
 
 ---
 
@@ -21,45 +22,47 @@
 
 | # | Requisito | Estado | Archivos |
 |---|-----------|--------|----------|
-| 6 | `GET /areas` | ✅ | `modules/catalogs/routers/router.py:15` |
-| 7 | `GET /project-types` | ✅ | `router.py:25` |
-| 8 | `GET /products` filtrado por organización | ✅ | `modules/catalogs/routers/router.py:53` |
+| 6 | `GET /areas` | ✅ | `modules/catalogs/routers/router.py:64` |
+| 7 | `GET /project-types` | ✅ | `router.py:76` |
+| 8 | `GET /products` filtrado por organización | ✅ | `modules/catalogs/routers/router.py:88` |
 | 8b | `POST` / `PUT /areas` | ✅ | `router.py` → `create_area` · `update_area` |
 | 8c | `POST` / `PUT /project-types` | ✅ | `router.py` → `create_project_type` · `update_project_type` |
 | 8d | `GET /areas/{id}/usage` y `/project-types/{id}/usage` | ✅ | `router.py` → `_contar_uso()` |
-| 9 | `POST` / `PUT /doc-types` | ✅ | `modules/docs/routers/router.py:65` / `:90` |
+| 9 | `POST` / `PUT /doc-types` | ✅ | `modules/docs/routers/router.py:116` / `:141` |
+| 9a | Gestión de productos, cambio de estado y consulta de uso | ✅ | [`GET /products/manage`, `PUT /products/{id}` y `GET /products/{id}/usage`](../../PY-MK/backend/app/modules/catalogs/routers/router.py#L309), #294 |
+| 9b | Consultar y guardar umbrales | ✅ | [`GET/PUT /alerts/thresholds`](../../PY-MK/backend/app/modules/alerts/routers/router.py#L86), 18-P-02 |
 
 ### Frontend
 
 | # | Requisito | Estado | Archivos |
 |---|-----------|--------|----------|
-| 10 | Navegación por 3 pestañas | ✅ | `(admin)/dashboard/settings/page.tsx` → `type Tab` |
+| 10 | Navegación por cuatro pestañas | ✅ | [Tipos de proyecto, Áreas, Productos y Tipos de documento](../../PY-MK/frontend/src/app/%28admin%29/dashboard/settings/page.tsx#L206) |
 | 11 | Listado de tipos de proyecto | ✅ | `settings/page.tsx` |
 | 12 | Listado de áreas | ✅ | `settings/page.tsx` |
 | 13 | Listado + alta de tipos de documento | ✅ | `settings/page.tsx` |
 | 14 | Validación Zod en el formulario | ✅ | `docTypeSchema` (name ≥2, scope enum) |
 | 15 | Gating por rol (`isSuperAdmin` / `isAdmin`) | ✅ | `settings/page.tsx` → `getStoredUser()` |
-| 16 | Pantalla para editar umbrales de alertas | ✅ | `settings/page.tsx` → `GET/PUT /alerts/thresholds` |
+| 16 | Pantalla para editar umbrales de alertas | ✅ | [Formulario de Configuración](../../PY-MK/frontend/src/app/(admin)/dashboard/settings/alert-threshold-settings.tsx) y [pruebas](../../PY-MK/frontend/tests/alert-thresholds.mjs). |
 | 17 | CRUD de áreas desde Configuración | ✅ | `settings/page.tsx` → pestaña **Áreas** + `POST/PUT /areas` |
 | 18 | CRUD de tipos de proyecto desde Configuración | ✅ | `settings/page.tsx` → pestaña **Tipos de proyecto** + `POST/PUT /project-types` |
 | 19 | Desactivación con aviso de uso | ✅ | `settings/page.tsx` + `GET /areas/{id}/usage` y `/project-types/{id}/usage` |
 
 ---
 
-## Pendientes detectados
+## Pendientes y cierres
 
 | # | Pendiente | Prioridad | Detalle |
 |---|-----------|-----------|---------|
 | ~~20-P-01~~ | ~~**CRUD de áreas desde la UI**~~ | — | ✅ **Resuelto 2026-08-09**: la pantalla `/dashboard/settings`, pestaña **Áreas**, permite crear, editar y desactivar áreas usando `POST /areas`, `PUT /areas/{id}` y `GET /areas/{id}/usage`. Antes de desactivar un área usada muestra el conteo de dependencias y envía `confirm_deactivation: true` solo tras confirmación del administrador |
 | ~~20-P-02~~ | ~~**CRUD de tipos de proyecto desde la UI**~~ | — | ✅ **Resuelto 2026-08-09**: la pantalla `/dashboard/settings`, pestaña **Tipos de proyecto**, permite crear, editar y desactivar tipos usando `POST /project-types`, `PUT /project-types/{id}` y `GET /project-types/{id}/usage`. Mantiene los catálogos globales como visibles/no editables |
-| 20-P-03 | CRUD de productos | 🟡 Media | Pendientes el alta y la edición de datos de productos desde Configuración |
+| 20-P-03 | CRUD de productos | 🟡 Media | El [contrato de actualización](../../PY-MK/backend/app/modules/catalogs/schemas/product.py#L19) solo contempla el estado y su confirmación. [El formulario de alta](../../PY-MK/frontend/src/app/%28admin%29/dashboard/settings/page.tsx#L254) excluye Productos. Faltan alta y edición de datos. |
 | ~~20-P-04~~ | ~~Cambiar `is_active` de productos desde la UI~~ | — | ✅ **Implementado 2026-12-02** en Configuración → Productos. El listado administrativo incluye inactivos, el modal muestra cuántos proyectos usan el producto y el servidor exige confirmación si hay uso. El cambio registra auditoría y conserva las referencias. Ver evidencia en [Activación de productos](#activación-de-productos--2026-12-02) |
-| ~~20-P-05~~ | ~~**Pestaña de umbrales operativos**~~ | — | ✅ **Resuelto 2026-08-09**: configuración persistida por organización para umbrales de alertas. Backend en commit `a1ac5e8`: tabla `organization_alert_thresholds`, modelo `OrganizationAlertThreshold`, servicio `get_alert_thresholds()` y `GET/PUT /alerts/thresholds`. El comportamiento mantiene valores por defecto `overdue_days = 7` y `no_review_days = 30` cuando la organización no tiene registro propio |
+| ~~20-P-05~~ | Pestaña de umbrales operativos | Completado | [#412](https://github.com/marksato13/ninjasec-platform/pull/412) completa la lectura, validación, edición y reintento sobre la API de `be74ecd`. Evidencia al final. |
 | ~~20-P-06~~ | ~~Endpoints `POST`/`PUT` para areas y project-types~~ | — | ✅ **Resuelto 2026-08-06**: `catalogs/routers/router.py`. Slug derivado del nombre, unicidad validada con 409, catálogos globales protegidos. Tests en `tests/test_catalogs_write.py` (12) |
 | ~~20-P-07~~ | ~~Aviso de uso antes de desactivar~~ | — | ✅ **Reforzado 2026-08-08**: `GET /areas/{id}/usage` y `/project-types/{id}/usage` devuelven el uso. El `PUT` rechaza con `409` y `detail.in_use_by` la desactivación de un catálogo usado salvo que reciba `confirm_deactivation: true`; la baja sigue siendo lógica y conserva las referencias históricas. Tests en `tests/test_catalogs_write.py` |
 | ~~20-P-08~~ | ~~**`GET /products` no filtra por organización**~~ | — | ✅ **Resuelto 2026-08-06**: filtro por `organization_id` en los tres catálogos. `Area`/`ProjectType` además admiten globales (`NULL`). Tests en `tests/test_catalogs_tenant_isolation.py` (5) — **verificado que fallan sin el fix** |
 | ~~20-P-09~~ | ~~**`unique` global en catálogos multi-tenant**~~ | — | ✅ **Resuelto 2026-08-06**: `UniqueConstraint(organization_id, name/slug)` en `Area`, `ProjectType` y `Product` + migración `20260806_01_catalog_tenant_unique.py`. Tests en `tests/test_catalogs_composite_unique.py` (5) |
-| 20-P-10 | `organization_id` nullable en `Area` y `ProjectType` | 🟡 Media | Un registro con `organization_id = NULL` es visible para todos sin que ninguna regla lo declare. Decidir: o es catálogo global explícito, o es `NOT NULL` |
+| 20-P-10 | `organization_id` nullable en `Area` y `ProjectType` | 🟡 Media | Los catálogos globales son visibles y de solo lectura. Falta decidir si se mantienen o se exige una organización para cada registro. |
 | ~~20-P-11~~ | ~~Los catálogos los lee el rol `client`~~ | — | ✅ **Resuelto 2026-08-09**: investigado antes de asumir -- el frontend de `/portal` nunca llama a `getAreas()`/`getProjectTypes()`/`getProducts()` (solo `(admin)/dashboard`). Decisión: el rol `client` no necesita leerlos. `GET /areas`, `/project-types` y `/products` pasaron de `Depends(get_current_user)` (cualquier rol autenticado) a `require_roles(super_admin, admin, collaborator)`. Verificado en `tests/test_catalog_role_access.py`: client → 403 en los tres, admin/collaborator siguen en 200. |
 
 ---
@@ -85,7 +88,7 @@
 
 ---
 
-## Estado real del módulo
+## Antecedentes de la gestión de catálogos
 
 Era el módulo **menos completo** de los construidos: funcionaba como *visor*, no como panel. Tras la sesión del 2026-08-06 ya tiene escritura real de `areas` y `project_types`, con:
 
@@ -95,10 +98,7 @@ Era el módulo **menos completo** de los construidos: funcionaba como *visor*, n
 - Registros de otra organización devuelven **404**, no 403 — no se confirma que existan
 - No se borra, se desactiva: un área referenciada por proyectos históricos no puede desaparecer
 
-**Orden de trabajo restante:**
-1. `20-P-03` — CRUD de productos
-2. ~~`20-P-04` — cambiar `is_active` de productos~~ (implementado)
-3. `20-P-10` / `20-P-11` — decidir si `Area`/`ProjectType` son globales o por tenant, y si `client` debe leer catálogos
+El orden inicial incluía ~~20-P-04~~ y ~~20-P-11~~. Sus cierres se conservan en la tabla de pendientes. El estado de los productos se gestiona desde #294 y la revisión de lectura quedó documentada el 2026-08-09.
 
 ---
 
@@ -153,9 +153,9 @@ docker run --rm -v /home/m4rk/workspace/worktrees/issue-9-backend/PY-MK/backend:
 
 ---
 
-## ✅ Umbrales operativos por organización — 2026-08-09
+## API de umbrales operativos por organización · 2026-08-09
 
-`20-P-05` queda cerrado por la implementación backend registrada en `a1ac5e8`.
+~~Se consideró cerrado 20-P-05 por la implementación del backend.~~ La referencia original era `a1ac5e8`. En el historial de esta rama, `be74ecd` incorporó la API, el motor de [18-P-02](18-MODULO-ALERTAS.md) y las [pruebas de umbrales](../../PY-MK/backend/tests/test_alert_thresholds.py). La pantalla se completó después en el módulo 20.
 
 **Cambios verificables:**
 
@@ -181,3 +181,43 @@ docker run --rm -v /home/m4rk/workspace/worktrees/issue-8-backend/PY-MK/backend:
 ```
 
 **Resultado:** `6 passed, 28 warnings`.
+
+## 20-P-05 · Umbrales en Configuración · 2026-12-14
+
+El cierre de agosto cubría la API. Esta entrega recupera la pantalla de configuración en `/dashboard/settings` para administración. El formulario lee y guarda dos enteros de 1 a 3650 días. Los tickets se evalúan al consultar alertas. Los equipos se evalúan cuando se actualizan los estados. El botón Guardar no solicita esa actualización.
+
+- `PY-MK/frontend/src/app/(admin)/dashboard/settings/alert-threshold-settings.tsx` implementa carga, cambios, validación, descarte y reintento.
+- `PY-MK/frontend/tests/alert-thresholds.mjs` comprueba la integración de la pestaña y el contrato con datos sintéticos.
+
+✅ Pruebas locales de API y frontend en esta rama
+
+```text
+pytest -q tests/test_alert_thresholds.py
+6 passed, 2 warnings in 3.39s
+npm test
+ℹ tests 110
+ℹ suites 0
+ℹ pass 110
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5169.2138
+TSC_EXIT=0
+LINT_ALL_EXIT=0
+✓ Compiled successfully in 25.2s
+  Finished TypeScript in 39.8s ...
+✓ Generating static pages using 13 workers (65/65) in 1841ms
+```
+
+✅ Chrome local con perfiles simulados. El segundo perfil también reintentó la lectura tras un error.
+
+```text
+super_admin 1440 carga, límites, descartar, error 503, guardar y recargar OK
+admin 390 carga, límites, descartar, error 503, guardar y recargar OK
+collaborator sin formulario OK
+```
+
+❌ Primeros intentos de entorno. Node devolvió `Error: spawn EPERM` y la primera simulación móvil omitió el mapa de permisos, con `TypeError: Cannot convert undefined or null to object`. Se repitió la suite con permisos de ejecución y la navegación con permisos ficticios completos.
+
+⏭️ Sin pruebas sobre organizaciones reales ni despliegue. La persistencia del backend se probó en una base desechable. El navegador recibió respuestas simuladas.

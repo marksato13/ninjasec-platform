@@ -67,7 +67,7 @@ Barras horizontales CSS mostrando la distribución de hallazgos por severidad (c
 
 ## Datos técnicos
 
-- Reporte seguridad PDF: `GET /api/v1/reports/security/{review_id}/pdf`
-- Inventario XLSX: `GET /api/v1/reports/inventory/xlsx`
-- Tickets XLSX: `GET /api/v1/support-tickets/export/xlsx`
-- Consolidado cliente PDF: `GET /api/v1/reports/client/{id}/consolidated/pdf`
+- La revisión individual se descarga en `GET /api/v1/security-reviews/{review_id}/pdf`.
+- Las hojas de cálculo se descargan con `GET` en `/api/v1/devices/export-xlsx`, `/api/v1/support-tickets/export-xlsx`, `/api/v1/security-reviews/export-xlsx` y `/api/v1/leads/export-xlsx`.
+- El consolidado usa `GET /api/v1/reports/consolidated-pdf` o `GET /api/v1/reports/consolidated-xlsx` con el cliente seleccionado.
+- `GET /api/v1/reports/last-exports` obtiene las últimas fechas desde auditoría. El historial individual de cada ejecución figura como parcial en [09-P-05](../IMPLEMENTACION/09-MODULO-REPORTES.md).

@@ -1,6 +1,6 @@
 # 36 - Módulo de órdenes de trabajo
 
-> Estado: planificado el 2026-11-26. Diseño validado en #119.
+> Plan del 2026-11-26 · Diseño validado en #119. Primera entrega integrada en #129, #167, #202 y #204. Revisión del 2026-12-14.
 > Primer caso del método de entrega de NinjaSec: un portal para empresas de
 > servicios técnicos (aire acondicionado, cámaras, redes, ascensores…).
 > Checklist: [`IMPLEMENTACION/36`](../IMPLEMENTACION/36-MODULO-ORDENES-DE-TRABAJO.md).
@@ -18,12 +18,12 @@ solicitud → cotización → aprobación del cliente → orden de trabajo
 Cada empresa es una **organización** (tenant). Sus clientes ya existen en
 `clients` y `client_sites`; sus técnicos son usuarios `collaborator`.
 
-## Fuera de alcance
+## Después de la primera entrega
 
-Facturación electrónica (se deja la lista «para facturar»), app móvil nativa,
-almacén y repuestos, rutas y geolocalización, RUC del cliente y migración del
-Excel (rebanada 2), tope de monto con revisión de gerencia y avisos
-(rebanada 3).
+- **36-P-07** · ~~Añadir el RUC del cliente~~ se resolvió con [03-P-07](../IMPLEMENTACION/03-MODULO-CLIENTES.md) en #229. Falta migrar el Excel y conciliar los registros.
+- **36-P-08** · Quedan el tope de monto con revisión de gerencia (R-08) y los avisos de vencimiento y asignación.
+
+Siguen fuera de alcance la facturación electrónica (se conserva la lista «para facturar»), la aplicación móvil nativa, el almacén, los repuestos, las rutas y la geolocalización.
 
 ## Roles
 

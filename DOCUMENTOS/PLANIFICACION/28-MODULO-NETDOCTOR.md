@@ -1,8 +1,8 @@
 # Módulo: NetDoctor — Diagnóstico Multi-Vendor
 
-**Ruta prevista:** `/dashboard/netdoctor`
-**Acceso:** `super_admin`, `admin`, `collaborator` · `client` (solo el informe resultante)
-**Backend previsto:** `modules/netdoctor`
+**Ruta** `/dashboard/netdoctor`
+**Acceso previsto** `super_admin`, `admin`, `collaborator` · `client` (solo el informe resultante)
+**Backend** `modules/netdoctor` · [Estado de las fases](../IMPLEMENTACION/28-MODULO-NETDOCTOR.md)
 
 ---
 
@@ -98,7 +98,7 @@ Cada problema detectado resta puntos según severidad. Resultado 0-100 con semá
 
 ---
 
-## Acciones disponibles
+## Acciones previstas por rol
 
 | Acción | super_admin | admin | collaborator | client |
 |---|:---:|:---:|:---:|:---:|

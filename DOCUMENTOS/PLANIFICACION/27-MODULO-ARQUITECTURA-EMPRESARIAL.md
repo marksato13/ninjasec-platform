@@ -1,8 +1,8 @@
 # Módulo: Arquitectura Empresarial (TOGAF / ArchiMate)
 
-**Ruta prevista:** `/dashboard/architecture`
-**Acceso:** `super_admin`, `admin` · `collaborator` (consulta) · `client` (vista de su arquitectura)
-**Backend previsto:** `modules/architecture`
+**Ruta prevista** `/dashboard/architecture`. La vista se retiró en #56. El acceso a esa URL redirige al panel.
+**Acceso previsto** `super_admin`, `admin` · `collaborator` (consulta) · `client` (vista de su arquitectura)
+**Backend** `modules/architecture` · [Estado de las fases](../IMPLEMENTACION/27-MODULO-ARQUITECTURA-EMPRESARIAL.md)
 
 ---
 
@@ -10,7 +10,7 @@
 
 Repositorio de arquitectura empresarial siguiendo el ciclo ADM de TOGAF 10 y notación ArchiMate 3.2. Modela las cuatro capas (Negocio, Datos, Aplicación, Tecnología) y el trayecto desde la arquitectura actual (*as-is*) hasta la objetivo (*to-be*), con su plan de migración.
 
-**El diferencial:** la capa de Tecnología **no se dibuja a mano** — se alimenta del inventario real de dispositivos y de la topología. Es el problema crónico de toda herramienta de AE: el modelo nace desactualizado. Aquí la infraestructura ya está en la base de datos.
+La sincronización con el inventario y la topología se especifica en P2. La vista por capas de P1 y el editor visual de P3 siguen pendientes.
 
 ---
 
@@ -23,7 +23,7 @@ Repositorio de arquitectura empresarial siguiendo el ciclo ADM de TOGAF 10 y not
 | **B. Negocio** | Procesos, actores, servicios de negocio | Manual |
 | **C. Datos** | Entidades y flujos de información | Semi-derivada del esquema |
 | **C. Aplicación** | Componentes y sus relaciones | Manual + catálogo |
-| **D. Tecnología** | Nodos, dispositivos, redes | **Derivada** de [[05 Dispositivos]] y [[23-MODULO-TOPOLOGIA]] |
+| **D. Tecnología** | Nodos, dispositivos, redes | **Derivada** de [Dispositivos](05-MODULO-DISPOSITIVOS.md) y [[23-MODULO-TOPOLOGIA]] |
 | **E. Oportunidades** | Brechas entre as-is y to-be | Derivada del gap analysis |
 | **F. Migración** | Plan priorizado por valor y riesgo | Semi-derivada de [[25-MODULO-RIESGOS]] |
 | **G / H** | Gobierno y gestión del cambio | Vía [[26-MODULO-AUDITORIAS-COBIT]] |
@@ -82,7 +82,7 @@ Elementos ArchiMate. Un solo modelo de datos para las cuatro capas.
 | `Integration` (pfSense/FortiGate/Wazuh) | `SystemSoftware` |
 | `Service` del catálogo | `TechnologyService` |
 
-**Un botón "Sincronizar capa tecnológica" y la Fase D se dibuja sola.** Ese es el argumento del módulo entero.
+La acción «Sincronizar capa tecnológica» corresponde a P2.
 
 ---
 
@@ -105,7 +105,7 @@ Paquetes de trabajo priorizados por valor de negocio y riesgo, con cronograma. C
 
 ---
 
-## Acciones disponibles
+## Acciones previstas por rol
 
 | Acción | super_admin | admin | collaborator | client |
 |---|:---:|:---:|:---:|:---:|
@@ -145,15 +145,15 @@ Paquetes de trabajo priorizados por valor de negocio y riesgo, con cronograma. C
 
 ---
 
-## Decisión técnica pendiente
+## Opciones para el editor de P3
 
 | Opción | A favor | En contra |
 |---|---|---|
-| **React Flow** | Ya sería dependencia del módulo 23 — una sola librería para topología y AE | Hay que construir la paleta ArchiMate a mano |
+| **React Flow** | El módulo 23 ya usa `@xyflow/react` | Hay que construir la paleta ArchiMate a mano |
 | **Archi + import/export** | Herramienta estándar, gratuita, la usa la academia | Modelado fuera de la plataforma; solo se importa |
 | **Mermaid** | Cero dependencias | No sirve para modelado interactivo |
 
-**Recomendación: React Flow**, compartiendo componentes con el módulo 23, más importador del formato Open Exchange de ArchiMate para no obligar a modelar todo dentro de la plataforma.
+Se recomienda reutilizar React Flow y admitir el formato Open Exchange de ArchiMate. Como alternativa, se puede priorizar la importación de modelos desde Archi en P5 y posponer el editor de P3. Ambas fases conservan sus requisitos.
 
 ---
 

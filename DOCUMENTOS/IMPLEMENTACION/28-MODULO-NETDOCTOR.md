@@ -1,7 +1,8 @@
 # Implementación — Módulo NetDoctor
 
-> Basado en: `PLANIFICACION/28-MODULO-NETDOCTOR.md`
-> Creado: 2026-08-05 · Actualizado: 2026-08-10 · **P1 mayormente resuelto (issue #60)**
+> [Plan y alcance](../PLANIFICACION/28-MODULO-NETDOCTOR.md) · Creado el 2026-08-05 · Revisado el 2026-12-14 en `5ec0a0f` (33-P-12).
+
+**P1 parcial (#60).** La [vista de NetDoctor](../../PY-MK/frontend/src/app/%28admin%29/dashboard/netdoctor/page.tsx) permite consultar el catálogo y el árbol guiado. Falta buscar por síntoma. P3 sigue sujeta a la puerta de seguridad.
 
 ---
 
@@ -19,7 +20,7 @@
 | 8 | Buscador por síntoma | ⏳ | Solo hay filtro por categoría, no búsqueda de texto libre sobre síntomas — pendiente |
 | 9 | Ficha del problema con comandos por marca | ✅ | |
 | 10 | Árbol de decisión interactivo (modo guiado) | ✅ | 27 nodos, JSON declarativo (`guided_tree.py`), sin IA/ML. Verificado que cubre exactamente los 14 códigos del catálogo sin referencias rotas (test dedicado) |
-| 11 | Cheat sheet comparativo multi-vendor | ⏳ | **Fuera de alcance deliberado**: ya se documentó en `ROADMAP.md` § "Lo que NO va en NinjaSec" que un cheat sheet genérico multi-vendor sin cliente/rol/dato asociado pertenece a un repo de portafolio aparte, no a la plataforma. La ficha de cada problema sí muestra el comando del vendor seleccionado (item 9), que cubre el caso de uso real (un ingeniero atendiendo un cliente concreto) |
+| 11 | Cheat sheet comparativo multi-vendor | Fuera de alcance | La comparativa genérica queda para el portafolio. La ficha del problema cubre la consulta por marca (fila 9). |
 
 ### Verificado (2026-08-10)
 
@@ -86,22 +87,9 @@
 | Depende de | Estado |
 |---|---|
 | 05 Dispositivos | ✅ |
-| 04 Integraciones (credenciales) | ✅ para P3 |
+| 04 Integraciones (credenciales) | ⏳ P3 requiere verificar su puerta de seguridad. Las integraciones simuladas no acreditan su cumplimiento. |
 | 07 Tickets | ✅ para P4 |
-| 29 Catálogo de Equipos | ⏳ opcional (qué comandos por modelo) |
-
----
-
-## Estimación
-
-| Fase | Esfuerzo | Riesgo |
-|---|---|---|
-| P1 | 2 sesiones | 🟢 Bajo — todo es datos y UI |
-| P2 | 1.5 sesiones | 🟢 Bajo |
-| P3 | 2.5 sesiones | 🔴 **Alto — superficie de seguridad** |
-| P4 | 2 sesiones | 🟠 Medio |
-| P5 | 1 sesión | 🟢 Bajo |
-| P6 | 1.5 sesiones | 🟢 Bajo |
+| 29 Catálogo de Equipos | 🟡 Catálogo disponible. El vínculo opcional por modelo figura en [29-P6](29-MODULO-CATALOGO-EQUIPOS.md). |
 
 ---
 
@@ -118,9 +106,3 @@ Requisitos previos innegociables:
 6. **Autorización escrita del cliente**
 
 **Si no se pueden garantizar, el módulo se queda en P2 y sigue siendo útil.** Una plataforma de seguridad no puede convertirse en el vector de compromiso de la red que protege.
-
----
-
-## Nota de alcance
-
-P1 + P2 forman un **producto completo por sí solos**: una base de conocimiento de troubleshooting multi-vendor, consultable, con árbol de diagnóstico guiado. Sirve al equipo desde el primer día sin tocar un solo equipo por SSH, y es lo que hace este módulo genuinamente único frente a los NMS comerciales — ellos monitorean, este enseña a diagnosticar.

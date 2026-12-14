@@ -12,9 +12,9 @@
 | ~~33-P-03~~ | ~~Gate de secretos~~ | ✅ **Cerrado** | Gitleaks bloqueante en `.github/workflows/security.yml:12-24`, llamado desde `.github/workflows/ci.yml:253-255`. Política de falsos positivos y revisión de exclusiones en `DOCUMENTOS/ESTRATEGIA/01-CI-Y-CONTROLES-DE-PR.md:46,83-85,124`. Commit `f00c35f`; PR verde documentada `32688994382`. |
 | ~~33-P-04~~ | ~~SAST y supply chain~~ | ✅ **Cerrado** | Semgrep CE falla ante hallazgos de las reglas locales y Trivy bloquea `HIGH,CRITICAL` (`.github/workflows/security.yml:26-59`). Commit `f00c35f`; PR verde documentada `32688994382`. |
 | `33-P-05` | Gestión de dependencias | 🟡 Parcial · npm pendiente | Dependabot abrió PR para Python y GitHub Actions. Falta acreditar un PR de npm para el frontend. |
-| `33-P-06` | Version y staging | 🟡 Staging privado validado parcialmente | SHA `714a2b265d7a9e95f45dbc40f5f67177637a32fb`; Caddy, frontend, backend y PostgreSQL sanos; falta validar rollback sin reconstruir otra rama |
-| `33-P-07` | Produccion protegida | Pendiente | Entorno GitHub, aprobacion, deploy runner y health check |
-| `33-P-08` | Recuperacion | Pendiente | Backup y restauracion probados con fecha y responsable |
+| `33-P-06` | Versión y staging | 🟡 Staging privado validado parcialmente | SHA `714a2b265d7a9e95f45dbc40f5f67177637a32fb`; Caddy, frontend, backend y PostgreSQL sanos; falta validar rollback sin reconstruir otra rama |
+| `33-P-07` | Producción protegida | Pendiente | Entorno GitHub, aprobacion, deploy runner y health check |
+| `33-P-08` | Recuperación | 🟡 Parcial | Restauración aislada del 13 de diciembre comprobada más abajo. Falta acreditar el respaldo automático exigido por el plan. |
 | `33-P-09` | Observabilidad de entrega | Pendiente | Evidencia de fallo y alerta sin datos sensibles |
 | `33-P-10` | Piloto PR-Agent | Pendiente | Bitacora de dos semanas y decision de adopcion |
 | `33-P-11` | Pilotos de agentes locales | Pendiente | ⏭️ El 2026-12-08 los pilotos no se ejecutaron en el equipo de verificación. Docker devolvió `failed to connect to the docker API at npipe:////./pipe/dockerDesktopLinuxEngine` y `Get-Command` no encontró `cn` ni `openhands` en PATH. |
@@ -81,16 +81,10 @@ En ambos PR, GitHub registró `SUCCESS` en `Backend tests`, `Cerrar issue de la 
 - Todo cambio de despliegue incluye su rollback y evidencia de health check.
 - Un pendiente se marca completado solo con archivo, linea o URL de ejecucion verificable.
 
-## Evidencia de planificacion
+## Evidencia histórica del entorno de entrega
 
 - 2026-08-23: `git diff --check` se ejecuta sin errores de espacios.
-- 2026-08-23: el diagrama Mermaid de `ESTRATEGIA/ARQUITECTURA-CI-CD-Y-AGENTES.md` se valida al abrirlo con Draw.io.
-- 2026-08-23: los diagramas de CI, promocion de release, agentes y entrega segura se validan al abrirlos con Draw.io.
-- 2026-08-23: los diagramas de staging gratuito y su validacion se validan al abrirlos con Draw.io.
-- 2026-08-23: los diagramas de decision ESXi, Oracle y Tunnel se validan al abrirlos con Draw.io.
-- 2026-08-23: el diagrama de provisioning Ubuntu para staging se valida al abrirlo con Draw.io.
 - 2026-08-23: CI, Security, Dependabot y la base de staging se versionaron. Los workflows usan acciones fijadas a SHA y el job backend conserva PostgreSQL efimero para Alembic.
-- 2026-08-23: la verificacion local queda bloqueada por entorno: falta `google-auth` en Python global, `npm ci` no completa con 0.01 GB libres en `C:`, y Gitleaks, Semgrep y Trivy no estan instalados localmente. GitHub Actions instalara sus dependencias en runners efimeros al ejecutar una PR.
 - 2026-08-24: ejecucion manual verde de CI: https://github.com/marksato13/ninjasec-platform/actions/runs/32688714219. Pasaron backend tests, frontend build, Gitleaks, Semgrep CE y Trivy filesystem.
 - 2026-08-24: la primera ejecucion de Trivy detecto dependencias vulnerables y procesos `root` en ambas imagenes. Se actualizaron `PyJWT`, `python-multipart` y Next.js a versiones corregidas; los Dockerfiles ahora ejecutan con usuarios sin privilegios. Trivy quedo verde en la ejecucion verificada.
 - 2026-08-24: ejecucion de pull request verde: https://github.com/marksato13/ninjasec-platform/actions/runs/32688994382. Valida `33-P-01` a `33-P-04` con dependencias Python fijadas, `npm ci`, build, Gitleaks, Semgrep CE y Trivy.
@@ -129,3 +123,47 @@ RED=none
 No se ejecutó el ensayo adicional de migraciones sobre la copia restaurada.
 La revisión automática de permisos se quedó sin créditos. Esta evidencia
 no acredita un despliegue ni cierra las puertas de producción.
+
+## 33-P-12 · Inventario y planificación vigentes · 2026-12-14
+
+Mantenimiento del tablero, fuera del cálculo de entregables. Se contrastaron los planes con `develop` en `5ec0a0f`. Se incorporó la ficha de implementación 34 y se separaron los planes de los resultados comprobados. Se retiraron del orden de trabajo las tandas vencidas, fechas académicas y propuestas ya entregadas. Los cierres y los enlaces al corte anterior conservan la trazabilidad.
+
+El recuento usa identificadores locales a cada módulo. Los huecos 12-P-13 y 22-P-05 carecen de fila propia y no se rellenan. En el corte original previo a integrar los cambios 410–412, el estado de 20-P-05 distinguía la API existente de la pantalla en revisión. El inventario vigente se recalcula desde las tablas de implementación.
+
+✅ Comprobación con Python, recuento independiente por módulo y revisión de rutas locales en el cambio
+
+```text
+python -X utf8 -B -m unittest discover -s DOCUMENTOS -p test_avance.py
+.....
+----------------------------------------------------------------------
+Ran 5 tests in 0.007s
+
+OK
+python -X utf8 -B DOCUMENTOS/actualizar_avance.py --check
+MODULOS=37 TOTAL=263 CERRADOS=191 ABIERTOS=72 FALTA=27,4 %
+independiente 263 191 72
+discrepancias []
+FICHAS_MD 63 ENLACES 305 SIN_DESTINO 0
+DIFF_EXIT=0
+```
+
+❌ En el primer intento, Windows denegó el directorio temporal de una prueba con `PermissionError: [WinError 5] Acceso denegado`. Se repitió la suite completa en un entorno temporal autorizado con el resultado registrado arriba.
+
+⏭️ No se ejecutó la aplicación ni se cambió producción desde la rama documental. Las pruebas funcionales de etiquetas y umbrales están en sus respectivos borradores.
+
+## 33-P-08 · Restauración de ensayo del 14 de diciembre
+
+Para incorporar el resumen administrativo de proyectos se verificó un respaldo lógico nuevo de la base activa. Se comprobó su integridad y se restauró en PostgreSQL aislado, sin red, con datos temporales. Se verificaron las tablas del buzón y Alianzas. Sobre la copia se ensayó la columna opcional de la revisión siguiente y se revirtió la transacción. No se exponen registros ni ubicaciones privadas.
+
+✅ Restauración y ensayo de la columna
+
+```text
+RESTAURACION_OK 20261221_08 TABLAS=true
+RED=none
+BEGIN
+ALTER TABLE
+ENSAYO_COLUMNA=240 NULO=YES
+ROLLBACK
+```
+
+⏭️ El ensayo manual no certifica la programación de copias automáticas. La comprobación de la versión desplegada es posterior a la promoción a `main`.

@@ -58,16 +58,16 @@ function tracking(overrides = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { refetchOnMount: false, retryOnMount: false } } });
   const trackingKey = QK.tracking(9);
   client.setQueryData(trackingKey, {
-    id: 9, has_github_repository: true, can_manage: true, name: "Piloto", line: "dev", status: "active",
+    id: 9, has_github_repository: true, can_manage: true, can_manage_team: true, name: "Piloto", line: "dev", status: "active",
     tasks_total: 0, tasks_done: 0, phases: [phase], progress_percent: 0, candidate_devices: null,
     devices: [], team: [], updates: [], now: [], next_up: [], ...overrides,
   });
   viewer.id = 7;
   viewer.role = "admin";
   requests.length = 0;
-  function render(modo = "equipo") {
+  function render(modo = "equipo", section, readOnly = false) {
     return renderToStaticMarkup(React.createElement(QueryClientProvider, { client },
-      React.createElement(SeguimientoVista, { proyectoId: 9, modo })));
+      React.createElement(SeguimientoVista, { proyectoId: 9, modo, section, readOnly })));
   }
   function options() {
     return client.getQueryCache().findAll({ queryKey: QK.trackingPhases(9) })
@@ -137,4 +137,25 @@ test("sin repositorio, sin acceso, en portal o con el proyecto completado se omi
   viewer.role = "collaborator";
   view.render();
   assert.equal(view.options(), undefined);
+});
+
+test("los accesos directos adelantan el destino sin quitar el resumen ni repetir secciones", () => {
+  const view = tracking();
+  for (const section of ["inbox", "alianzas"]) {
+    const html = view.render("equipo", section);
+    assert.ok(html.includes("centro-resumen"));
+    assert.equal(html.split('id="centro-' + section + '"').length, 2);
+    assert.ok(html.indexOf('id="centro-' + section + '"') < html.indexOf('id="centro-resumen"'));
+  }
+  assert.doesNotMatch(view.render("cliente", "inbox"), /Secciones del centro de mando/);
+  viewer.role = "collaborator";
+  const staff = view.render("equipo", "alianzas");
+  for (const html of [tracking({ can_manage_team: false }).render("equipo", "alianzas"),
+    tracking().render("equipo", "alianzas", true)]) {
+    assert.doesNotMatch(html, /seccion=alianzas/);
+    assert.match(html, /seccion=inbox/);
+  }
+  assert.doesNotMatch(staff, /seccion=alianzas/);
+  assert.match(staff, /seccion=inbox/);
+  assert.ok(staff.indexOf('id="centro-resumen"') < staff.indexOf('id="centro-alianzas"'));
 });

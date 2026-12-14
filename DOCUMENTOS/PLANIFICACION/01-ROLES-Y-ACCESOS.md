@@ -1,32 +1,16 @@
 # Roles y Accesos — Ninja Tech
 
-## Los 4 roles del sistema
+## Perfiles y permisos efectivos
 
-### super_admin
-- **Quién lo tiene:** Fundador, CTO, dueño del sistema
-- **Acceso:** Total — puede hacer todo, incluyendo eliminar usuarios, cambiar roles, ver toda la auditoría
-- **Restricciones:** Ninguna
-- **Ejemplo:** `admin@ninjasec.local`
+| Rol | Alcance base |
+| --- | --- |
+| `super_admin` | Administra su organización y las capacidades de los demás perfiles. |
+| `admin` | Opera los módulos habilitados dentro de su organización. |
+| `collaborator` | Trabaja como Carnalito sobre sus asignaciones y módulos habilitados. |
+| `client` | Consulta el portal de su cliente. |
+| `partner` | Accede a las entregas y liquidaciones autorizadas por acuerdo. No hereda los permisos internos ni los de otro aliado. |
 
-### admin
-- **Quién lo tiene:** Gerentes de operaciones, líderes de equipo
-- **Acceso:** Todo el backoffice excepto cambiar roles de otros admins o del super_admin
-- **Restricciones:** No puede eliminar usuarios (solo el super_admin puede)
-- **Ejemplo:** `admin2@ninjasec.local`, `lucia.vargas@ninjasec.local`
-
-### collaborator
-- **Quién lo tiene:** Técnicos, analistas SOC, ingenieros de seguridad, pen testers
-- **Acceso:** Ver y operar tickets, dispositivos, revisiones y proyectos asignados
-- **Restricciones:** No accede a módulos comerciales (leads, servicios admin), ni a gestión de usuarios
-- **Ejemplo:** `carlos.mendez@ninjasec.local`, `sofia.rios@ninjasec.local`
-
-### client
-- **Quién lo tiene:** Personal TI de las empresas clientes
-- **Acceso:** Solo el Portal Cliente (inventario, documentos, tickets propios, servicios)
-- **Restricciones:** No accede al backoffice ni ve información de otros clientes
-- **Ejemplo:** `client@ninjasec.local` (Blue Shield Corp)
-
----
+Las tablas siguientes resumen los cuatro perfiles originales. Para un aliado se revisa el acuerdo de Alianzas. Antes de conceder una acción, comprobar en el servidor la organización, la relación con el registro, el nivel del módulo y la capacidad exigida. La visibilidad del menú por sí sola no concede permisos. Ver [Accesos granulares](37-ACCESOS-GRANULARES.md).
 
 ## Matriz de acceso por módulo
 
@@ -50,38 +34,34 @@
 | **Portal — Documentos** | ❌ | ❌ | ❌ | ✅ |
 | **Portal — Perfil** | ❌ | ❌ | ❌ | ✅ |
 
-### Módulos 15-22 (verificado contra el código el 2026-08-06)
+### Módulos 15-22
 
 | Módulo | super_admin | admin | collaborator | client |
 |--------|:-----------:|:-----:|:------------:|:------:|
 | 15 Postulaciones — bandeja | ✅ | ✅ | ✅ asignadas | ❌ |
 | 15 Postulaciones — decidir | ✅ | ✅ | ❌ | ❌ |
 | 15 Postular (`POST /job-applications/`) | 🌐 **público, sin autenticación** ||||
-| 16 Auditoría | ✅ | ✅ | ❌ | ❌ |
-| 17 Aprobaciones — bandeja | ✅ | ✅ | ❌ | ❌ |
-| 17 Aprobaciones — **verificar** | ✅ | ❌ | ❌ | ❌ |
+| 16 Auditoría | ✅ | Según alcance | ❌ | ❌ |
+| 17 Formación · Validar | ✅ | Según capacidad | ❌ | ❌ |
+| 17 Aprobar habilidades y documentos | ✅ | ❌ | ❌ | ❌ |
 | 18 Alertas — consultar | ✅ | ✅ | ✅ | ❌ |
 | 18 Alertas — `POST /refresh` | ✅ | ❌ | ❌ | ❌ |
 | 19 Documentos — leer | ✅ | ✅ | ✅ de sus proyectos | ✅ propios |
 | 19 Documentos — verificar / tipos | ✅ | ❌ | ❌ | ❌ |
-| 20 Configuración — catálogos | 👁️ | 👁️ | 👁️ | 👁️ ⚠️ |
-| 21 Skills / certs — autodeclarar | ✅ | ✅ | ✅ | ✅ |
-| 21 Skills / certs — **verificar** | ✅ | ❌ | ❌ | ❌ |
-| 22 Tareas del portal | ❌ | ❌ | ❌ | ✅ |
+| 20 Configuración — catálogos | ✅ | ✅ | 👁️ | ❌ |
+| 21 Declarar desde Formación | ✅ | ✅ | ✅ | ❌ |
+| 21 Verificar certificaciones | ✅ | Con capacidad | ❌ | ❌ |
+| 22 Tareas | ✅ | ✅ | Asignadas | 👁️ del proyecto |
 
 > ✅ = acceso completo | 👁️ = solo lectura | ✅ asignadas = solo registros que le fueron asignados | ❌ = sin acceso | 🌐 = sin autenticación
 
-**Tres asimetrías que no son obvias:**
+### Decisiones por capacidad
 
-1. **Verificar es exclusivo de `super_admin`.** Skills, certificaciones y documentos: un `admin` puede editar el registro pero no aprobarlo. Es intencional — la verificación es la firma de confianza que se muestra al cliente.
-2. **`POST /job-applications/` es el único endpoint sin autenticación de toda la API.** Ver `15-P-05`.
-3. **Los catálogos los lee cualquier rol autenticado, incluido `client`.** `catalogs/routers/router.py` solo exige `get_current_user`. Ver el riesgo de aislamiento más abajo.
-
----
+- Certificaciones requiere `training.verify_certifications`. El superadministrador dispone de esta capacidad y puede habilitarla para un administrador. El permiso de instructor usa `training.instructor` y se gestiona aparte.
+- Para importes de proyectos y exportación de reportes, comprobar `projects.view_budget` y `reports.export` respectivamente.
+- Los catálogos de productos, áreas y tipos de proyecto exigen un perfil interno. El portal cliente no consume estos catálogos.
 
 ## Aislamiento multi-tenant (`organization_id`)
-
-Ninja Tech es multi-tenant desde el modelo de datos: **24 de los 41 modelos llevan `organization_id`**. No hay un módulo que documente esto, así que vive aquí.
 
 ### Cómo funciona
 
@@ -107,17 +87,11 @@ Estos modelos **no** llevan `organization_id` y se comparten entre todas las org
 |---|---|
 | `Skill` | "FortiGate" significa lo mismo en cualquier organización |
 | `DocType` | Tipos de documento normalizados |
-| `Role` | Los 4 roles son del sistema |
+| `Role` | Los códigos de rol son del sistema |
 
-### ⚠️ Tres huecos verificados en el código
+### Alcance de catálogos
 
-| Hueco | Evidencia | Consecuencia |
-|---|---|---|
-| **`GET /products` no filtra por organización** | `catalogs/routers/router.py:37` — sin `.where(Product.organization_id == ...)`, pese a que `Product.organization_id` es `nullable=False` | Cualquier usuario autenticado, **incluido un `client`**, ve el catálogo de productos de todas las organizaciones |
-| **`Area.name` y `ProjectType.name` son `unique=True` globales** | `db/models/area.py:16`, `project_type.py:16` — llevan `organization_id` pero la unicidad no lo incluye | Dos organizaciones no pueden tener ambas un área "Redes". El multi-tenant se rompe al segundo tenant |
-| **`Area.organization_id` / `ProjectType.organization_id` son `nullable=True`** | mismos archivos | Un registro sin organización es visible para todos sin que nada lo declare |
-
-Registrados como `20-P-08`, `20-P-09` y `20-P-10` en `IMPLEMENTACION/20-MODULO-CONFIGURACION.md`.
+[Configuración](../IMPLEMENTACION/20-MODULO-CONFIGURACION.md) registra el cierre de `20-P-08` y `20-P-09`. Los productos están acotados a la organización. La unicidad de áreas y tipos de proyecto incluye la organización. `20-P-10` conserva la decisión pendiente sobre los registros globales sin organización.
 
 > **Regla:** todo modelo nuevo con datos de negocio lleva `organization_id`, y toda restricción `unique` sobre un modelo multi-tenant debe ser compuesta con `organization_id`.
 
@@ -129,9 +103,9 @@ Registrados como `20-P-08`, `20-P-09` y `20-P-10` en `IMPLEMENTACION/20-MODULO-C
 2. **Los clientes NO ven el backoffice** (`/dashboard`). Son redirigidos al portal (`/portal`).
 3. **El super_admin es el único que puede**: eliminar usuarios, cambiar el rol de cualquier cuenta, ver la auditoría completa.
 4. **Los collaborators** ven el backoffice pero con menú reducido (sin Leads, sin Reportes, sin Usuarios, sin Configuración).
-5. **Los tokens JWT expiran en 24 horas.** El re-login es obligatorio pasado ese tiempo.
+5. La sesión se rige por la configuración vigente de autenticación.
 6. **El rol no sustituye al filtro por organización.** Ambos controles se aplican siempre; ver la sección de aislamiento multi-tenant.
-7. **Verificar/aprobar es exclusivo de `super_admin`** en skills, certificaciones y documentos. Un `admin` edita, no aprueba.
+7. Consultar las capacidades efectivas antes de verificar una certificación. No extender ese permiso a otros módulos.
 
 ---
 

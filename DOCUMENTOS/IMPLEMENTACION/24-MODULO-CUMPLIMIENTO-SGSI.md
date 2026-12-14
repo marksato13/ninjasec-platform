@@ -1,11 +1,12 @@
 # Implementación — Módulo Cumplimiento y SGSI
 
-> Basado en: `PLANIFICACION/24-MODULO-CUMPLIMIENTO-SGSI.md`
-> Creado: 2026-08-05 · Actualizado: 2026-08-09 · **Estado: P1 backend hecho, falta UI**
+> [Plan y alcance](../PLANIFICACION/24-MODULO-CUMPLIMIENTO-SGSI.md) · Creado el 2026-08-05 · Revisado el 2026-12-14 en `5ec0a0f` (33-P-12).
+
+**P1 parcial.** La [API de cumplimiento](../../PY-MK/backend/app/modules/compliance/routers/router.py) gestiona el catálogo y la SoA. Quedan la pantalla de consulta y la edición de controles.
 
 ---
 
-## 🟡 P1 — Catálogo y Declaración de Aplicabilidad (backend hecho, falta UI)
+## 🟡 P1 — Catálogo y Declaración de Aplicabilidad
 
 | # | Requisito | Estado | Notas |
 |---|-----------|--------|-------|
@@ -19,14 +20,12 @@
 | 8 | `GET /compliance/soa?client_id=` | ✅ | Resumen + arreglo completo de controles con estado |
 | 9 | Validación: `not_applicable` exige justificación | ✅ | 422 si falta — validado ANTES de tocar la sesión de BD (ver nota de bug abajo) |
 | 10 | Cálculo de % sobre controles aplicables | ✅ | Excluye `not_applicable` del denominador |
-| 11 | Página `/dashboard/compliance` con listado y filtros | ⏳ | Fuera del alcance del issue de esta ronda (backend-only, mismo criterio que 29-P1) |
+| 11 | Página `/dashboard/compliance` con listado y filtros | ⏳ | La API ya permite consultar los controles |
 | 12 | Edición inline de estado y madurez | ⏳ | Requiere la UI (#11) |
 
 Validado con `tests/test_compliance_soa.py`: seed carga exactamente 93 controles (vía la función real de seed, no datos insertados a mano en el test), defaults sin fila previa, persistencia de campos, `not_applicable` sin justificación → 422, cálculo de % excluyendo no aplicables, aislamiento cross-tenant, colaborador consulta pero no edita.
 
 **Bug encontrado y corregido en el camino:** la validación de `not_applicable`/`justification` originalmente ocurría *después* de mutar el objeto SQLAlchemy y hacer `db.add()`, así que un rechazo (422) dejaba la sesión con un registro pendiente sin commit — el siguiente request sobre esa misma sesión fallaba con 500. Se reordenó para validar antes de tocar la sesión.
-
-Los 3 agentes de la flota corrieron sobre este issue: backend y tests no generaron ningún commit, y docs generó documentación extremadamente detallada (migración, seed, 8 endpoints con ejemplos curl, tabla de tablas) que describía el módulo como completamente implementado — pero el diff real solo tocaba este .md y un archivo de test que se salta a sí mismo si el módulo no existe. Se cerró ese PR sin fusionar y se completó manualmente.
 
 ## ⏳ P2 — Evidencia derivada
 
@@ -76,21 +75,8 @@ Los 3 agentes de la flota corrieron sobre este issue: backend y tests no generar
 | 06 Revisiones | ✅ | Evidencia A.8.8 |
 | 07 Tickets | ✅ | Evidencia A.5.24 |
 | 18 Alertas | ✅ | Evidencia A.8.16 |
-| 23 Topología P3 | ⏳ | Evidencia A.8.9 — **la única bloqueada** |
-| 25 Riesgos | ⏳ | Priorización del gap analysis (P3) |
-
-**P1 y P2 pueden empezar sin esperar nada** salvo la evidencia A.8.9.
-
----
-
-## Estimación
-
-| Fase | Esfuerzo | Nota |
-|---|---|---|
-| P1 | 2 sesiones | El seed de 93 controles es carga de datos, no código |
-| P2 | 2 sesiones | Donde está el diferencial real |
-| P3 | 1.5 sesiones | |
-| P4 | 1 sesión | |
+| 23 Topología P3 | ✅ | [Análisis de configuraciones](23-MODULO-TOPOLOGIA.md) disponible. Falta derivar la evidencia A.8.9 en 24-P2. |
+| 25 Riesgos | 🟡 | Registro disponible. La relación con controles para priorizar brechas depende de [25-P3](25-MODULO-RIESGOS.md). |
 
 ---
 
@@ -103,5 +89,3 @@ Los 3 agentes de la flota corrieron sobre este issue: backend y tests no generar
 | P3 | U3 — Plan de implementación | 30% |
 
 Curso **Seguridad de la Información** + entregable **E5** (CE032) del perfil de egreso. Los tres productos suman el 70% de la nota del curso.
-
-⚠️ Los entregables de mayor peso caen en la última semana del semestre. **Empezar P1 con margen.**

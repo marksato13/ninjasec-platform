@@ -1,8 +1,8 @@
 # Módulo: Cumplimiento y SGSI (ISO 27001)
 
-**Ruta prevista:** `/dashboard/compliance`
-**Acceso:** `super_admin`, `admin` (gestión) · `collaborator` (evidencias) · `client` (informe de estado)
-**Backend previsto:** `modules/compliance`
+**Ruta prevista** `/dashboard/compliance`
+**Acceso previsto** `super_admin`, `admin` (gestión) · `collaborator` (evidencias) · `client` (informe de estado)
+**Backend** `modules/compliance` · [Estado de las fases](../IMPLEMENTACION/24-MODULO-CUMPLIMIENTO-SGSI.md)
 
 ---
 
@@ -10,7 +10,7 @@
 
 Sistema de Gestión de Seguridad de la Información basado en ISO/IEC 27001:2022. Gestiona el catálogo de controles del Anexo A, la Declaración de Aplicabilidad (SoA), el análisis de brechas y la evidencia que respalda cada control.
 
-**El diferencial frente a llevar el SGSI en Excel:** la evidencia no se adjunta a mano — se **deriva de datos que la plataforma ya tiene**. El control A.8.1 (inventario de activos) se evidencia solo con el módulo Dispositivos; A.8.15 (registro de eventos) con el audit log; A.8.8 (gestión de vulnerabilidades) con los hallazgos de las revisiones.
+En P2, la evidencia de inventario (A.5.9), registro de eventos (A.8.15) y vulnerabilidades (A.8.8) se obtendrá de Dispositivos, del registro de actividad y de las revisiones, respectivamente.
 
 ---
 
@@ -110,7 +110,7 @@ Cronograma de controles pendientes con responsable y fecha, exportable. Es el en
 
 ---
 
-## Acciones disponibles
+## Acciones previstas por rol
 
 | Acción | super_admin | admin | collaborator | client |
 |---|:---:|:---:|:---:|:---:|
@@ -145,4 +145,4 @@ Cronograma de controles pendientes con responsable y fecha, exportable. Es el en
 | **P3** | Gap analysis + plan de implementación + export PDF/XLSX | U3 plan de implementación (30%) |
 | **P4** | Segundo marco (NIST CSF) y comparación cruzada | — |
 
-**Nota de carga:** cargar 93 controles es trabajo de datos, no de código. Se resuelve con un seed JSON, no a mano.
+El catálogo inicial está en [iso27001_2022.py](../../PY-MK/backend/app/modules/compliance/iso27001_2022.py). Antes de una auditoría real, verificar códigos y títulos contra la edición oficial adquirida.

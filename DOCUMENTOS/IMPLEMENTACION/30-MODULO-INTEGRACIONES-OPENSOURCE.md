@@ -1,11 +1,12 @@
 # Implementación — Módulo Integraciones Open Source y Mini-SOAR
 
-> Basado en: `PLANIFICACION/30-MODULO-INTEGRACIONES-OPENSOURCE.md`
-> Creado: 2026-08-05 · Actualizado: 2026-08-09 · **P1 parcial (issue #61)**
+> [Plan y alcance](../PLANIFICACION/30-MODULO-INTEGRACIONES-OPENSOURCE.md) · Creado el 2026-08-05 · Revisado el 2026-12-14 en `5ec0a0f` (33-P-12).
+
+**P1 y P3 parciales.** P2 corresponde a normalización y correlación. P4 cubre la reputación de IP. Las integraciones, el informe SOC y la puntuación por host dependen de la [cápsula de telemetría](../../PY-MK/backend/app/core/features.py). Los conectores simulados generan ejemplos. El [informe](../../PY-MK/frontend/src/app/%28admin%29/dashboard/soc-report/page.tsx) advierte que esos resultados no deben entregarse al cliente. P6 sigue sujeta a la puerta de seguridad.
 
 ---
 
-## 🟡 P1 — Esquema normalizado + conector Wazuh (parcial)
+## 🟡 P1 — Esquema común y conector Wazuh simulado
 
 | # | Requisito | Estado | Notas |
 |---|-----------|--------|-------|
@@ -31,7 +32,7 @@ Subconjunto real de Elastic Common Schema (ECS) — de ahí "ECS-lite". Lo que n
 
 **Por qué no se creó `SecurityEvent` todavía**: `CollectionSnapshot` (módulo `collection`, ya existente) ya persiste `raw_payload`/`normalized_payload` por `integration_id`+`device_id`. Crear una tabla `SecurityEvent` que solo re-empaqueta ese mismo JSON en filas individuales es trabajo real, pero no era necesario para resolver el problema de fondo del issue (falta de esquema común). Se deja explícitamente como pendiente (#1/#2/#6/#8 arriba) para cuando haga falta filtrar/consultar eventos individuales por severidad o tipo — hoy el JSON ya trae esa información, solo que no es queryable por SQL.
 
-**Frontend**: `integration-form.tsx` agrega "Wazuh" al selector de `connector_type`; el banner de `/dashboard/integrations` ya no dice "solo pfSense y FortiGate".
+La [vista de integraciones](../../PY-MK/frontend/src/app/%28admin%29/dashboard/integrations/page.tsx) identifica los conectores simulados de pfSense, FortiGate y Wazuh.
 
 **Verificado**: `pytest` completo en verde (175 tests, 1 skip, incluye 4 casos nuevos en `test_integration_connectors.py`: conector alcanzable, conector no soportado, las tres fuentes comparten el mismo esquema, Wazuh genera dispositivo + evento crítico). Smoke test manual end-to-end vía curl: crear integración Wazuh → `POST /collect` → dispositivo `wazuh-manager` creado automáticamente.
 
@@ -63,14 +64,14 @@ Parte de 100. Cuatro deducciones, cada una con un tope máximo para que ninguna 
 |---|---|---|
 | Hallazgos de revisiones abiertos (`open`/`in_progress`) | crítico=15, alto=10, medio=5, bajo=2 | 30 |
 | Reglas de hardening que fallan (31-P1) | crítico=15, alto=10, medio=5, bajo=2 | 40 |
-| Hosts de alto riesgo, `composite_score` ≥ 70 (30-P2/P4) | 5 por host | 20 |
+| Hosts de alto riesgo, `composite_score` ≥ 70 (30-P4) | 5 por host | 20 |
 | CVEs con EPSS ≥ 0.5 (32-P1) | 3 por CVE | 10 |
 
 Semáforo: **≥80 Saludable** (verde) · **60-79 Con observaciones** (ámbar) · **<60 Requiere atención** (rojo).
 
-**Verificado**: 204 tests pasan (1 skip, 5 casos nuevos, incluyendo el caso honesto de que un cliente sin ninguna integración configurada arrastra el gap base de hardening — no tener firewall ni SIEM integrado es en sí mismo una brecha real, no un bug del cálculo). Smoke test manual vía `curl` con datos reales de hardening de sesiones anteriores. `npx tsc --noEmit` sin errores; build de producción real confirma la ruta `/dashboard/soc-report` (2.87 kB).
+**Verificado**: 204 tests pasan (1 skip, 5 casos nuevos, incluyendo el caso honesto de que un cliente sin ninguna integración configurada arrastra el gap base de hardening — no tener firewall ni SIEM integrado es en sí mismo una brecha real, no un bug del cálculo). Smoke test manual vía `curl` con los datos de hardening disponibles en esa verificación. `npx tsc --noEmit` sin errores; build de producción real confirma la ruta `/dashboard/soc-report` (2.87 kB).
 
-## ✅ P4 — Reputación de IPs — Resuelto 2026-08-09 (issue #62, referido como "30-P2" en ROADMAP.md)
+## ✅ P4 — Reputación de IPs (#62, 2026-08-09)
 
 | # | Requisito | Estado | Notas |
 |---|-----------|--------|-------|
@@ -82,7 +83,7 @@ Semáforo: **≥80 Saludable** (verde) · **60-79 Con observaciones** (ámbar) �
 
 **Fuente de datos internos**: reutiliza los eventos ECS-lite de `CollectionSnapshot` (30-P1) — agrupa por `source.ip` y pondera por `event.severity` (crítico=40, alto=25, medio=10, bajo=3, tope 100).
 
-**Verificado**: 180 tests pasan (1 skip, incluye 4 casos nuevos: cálculo combinado, hosts sin IP se ignoran, caché no se duplica, aislamiento entre organizaciones); migración `20260809_09_ip_reputation.py` verificada con `alembic upgrade head` sobre Postgres limpio; smoke test manual vía curl con datos reales de una integración Wazuh; `npx tsc --noEmit` sin errores.
+**Verificado**: 180 tests pasan (1 skip, incluye 4 casos nuevos: cálculo combinado, hosts sin IP se ignoran, caché no se duplica, aislamiento entre organizaciones); migración `20260809_09_ip_reputation.py` verificada con `alembic upgrade head` sobre Postgres limpio; smoke test manual vía curl con datos del conector simulado de Wazuh; `npx tsc --noEmit` sin errores.
 
 ## ⏳ P5 — Motor de playbooks (sin ejecución automática)
 
@@ -129,20 +130,6 @@ Semáforo: **≥80 Saludable** (verde) · **60-79 Con observaciones** (ámbar) �
 
 ---
 
-## Estimación
-
-| Fase | Esfuerzo | Riesgo |
-|---|---|---|
-| P1 | 2 sesiones | 🟢 Bajo |
-| P2 | 1.5 sesiones | 🟢 Bajo |
-| P3 | 1.5 sesiones | 🟢 Bajo |
-| P4 | 1 sesión | 🟢 Bajo |
-| P5 | 2 sesiones | 🟠 Medio |
-| P6 | 2 sesiones | 🔴 **Muy alto** |
-| P7 | 2 sesiones | 🟢 Bajo |
-
----
-
 ## ⚠️ Puerta de seguridad antes de P6
 
 **P6 es la funcionalidad de mayor riesgo de toda la plataforma.** Una regla mal disparada deja al cliente sin servicio; una lista blanca mal configurada lo deja fuera de su propia red.
@@ -153,14 +140,12 @@ Un falso positivo que tumba la red del cliente cuesta más que todo lo que aport
 
 ---
 
-## Sinergia con el lab de deploy
+## Referencias de laboratorio
 
-Este módulo conecta directamente con el trabajo de infraestructura ya en curso:
+La planificación original identificó estos entornos de prueba. Su disponibilidad actual queda sin verificar.
 
 | Lab | Aporte al módulo |
 |---|---|
 | FASE 2.6 — Suricata IDS/IPS + DVWA | Genera eventos reales para probar el conector Suricata (P7) |
 | pfSense operativo con API | Entorno de pruebas para P6 sin tocar un cliente real |
 | VM `ninjasec-web` con Docker | Puede alojar el Wazuh manager del laboratorio |
-
-**El lab es el mejor entorno de pruebas posible para este módulo**, y a la vez este módulo le da un propósito de producto al lab. Cierra el círculo entre el trabajo de infraestructura y la plataforma.
