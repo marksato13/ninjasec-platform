@@ -496,6 +496,54 @@ La persistencia se comprobó reabriendo SQLite en otro proceso para la primera
 vertical. El navegador del frente contractual quedó sin evidencia en este corte.
 Hibiki recuperó Docker y ejecutó `alembic upgrade head` en PostgreSQL 16 aislado desde cero (código 0, revisión `20261221_07`). Verificó las tablas `alliance_assignments`, `alliance_deliveries`, `alliance_partners` y `alliance_settlements`. También repitió el test HTTP vigente. Esta evidencia cubre exclusivamente la revisión `20261221_07`.
 
+### 12-P-15 · Comparar reglas sin perder los porcentajes pactados · 2026-12-13
+
+- [x] Al pasar de porcentajes a aportes y volver, el borrador conserva los valores de cada participante. Por aportes, el validador genera cero puntos porcentuales para el envío aunque algún porcentaje oculto esté incompleto. Por porcentaje, se exige un total de 100 % y se validan los decimales. Se mantienen las reglas del servidor para distribuir los importes y registrar los acuerdos.
+
+**Falló antes del ajuste** en la base `7cc570c`. Reproducción con datos ficticios.
+
+```text
+Porcentaje pactado ['33,33', '66,67'] ['120,50', '5,40'] 60 [] 0
+Al volver a porcentaje ['0', '0'] ['120,50', '5,40'] 60 [] 0
+Guardar borrador ['0', '0'] ['120,50', '5,40'] 60 ['Los porcentajes de participación deben sumar 100 %.'] 0
+✖ por aportes se envían ceros aunque los porcentajes ocultos estén vacíos o mal escritos (4.6359ms)
+```
+
+**Pasó después del ajuste** en la copia aislada del frontend con las dependencias locales.
+Se ejecutó `node --test "tests/*.mjs"`, ESLint sobre los archivos modificados con
+`--max-warnings 0` y `tsc --noEmit`. La prueba de navegador usa React Query
+y datos simulados para verificar la interacción del formulario sin cargar los estilos CSS.
+
+```text
+✔ un cambio rechazado conserva las consultas y permite reintentar (874.6602ms)
+ℹ tests 97
+ℹ suites 0
+ℹ pass 97
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 26415.0836
+SUITE_EXIT=0
+ESLINT_EXIT=0
+TSC_EXIT=0
+Chromium 159.0.8154.6
+390 | Ida y vuelta ['33,33', '66,67'] | Envío [3333, 6667] | Aportes [12050, 540] | Costo 6000
+390 | Aportes, porcentaje oculto vacío o inválido [0, 0]
+390 | Quitar y añadir ['80', '0']
+390 | Total 99,99 % ['Los porcentajes de participación deben sumar 100 %.'] POST 0
+390 | Total 100 % [[2, 8000], [1, 2000]] | Red 0
+1440 | Ida y vuelta ['33,33', '66,67'] | Envío [3333, 6667] | Aportes [12050, 540] | Costo 6000
+1440 | Aportes, porcentaje oculto vacío o inválido [0, 0]
+1440 | Quitar y añadir ['80', '0']
+1440 | Total 99,99 % ['Los porcentajes de participación deben sumar 100 %.'] POST 0
+1440 | Total 100 % [[2, 8000], [1, 2000]] | Red 0
+PLAYWRIGHT_EXIT=0
+```
+
+**No se ejecutó** contra datos reales. La prueba local aísla el componente.
+La integración completa se comprueba por separado en el CI del PR.
+
 ### Continuación · Reparto de utilidades
 
 El administrador registra un acuerdo mensual por proyecto con ingresos,

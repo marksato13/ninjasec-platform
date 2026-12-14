@@ -9,25 +9,29 @@ const hundredths = z.string().regex(/^\d{1,11}([.,]\d{1,2})?$/, "Usa un número 
   }).pipe(z.number().max(1_000_000_000_000, "Importe fuera de rango."));
 const partnerId = z.string().regex(/^[1-9]\d*$/, "Selecciona un aliado.").transform(Number);
 
-export const profitAgreementSchema = z.object({
+const shareSchema = z.object({
+  partner_id: partnerId,
+  contribution_minor: hundredths,
+  basis_points: hundredths,
+});
+
+const agreementFields = z.object({
   period: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Selecciona un mes válido."),
   currency: z.enum(["PEN", "USD"]),
-  rule: z.enum(["percent", "contributions"]),
   income_minor: hundredths,
-  shares: z.array(z.object({
-    partner_id: partnerId,
-    contribution_minor: hundredths,
-    basis_points: hundredths,
-  })).min(1).max(100),
   costs: z.array(z.object({
     reference: z.string().trim().min(1, "Escribe una referencia.").max(120),
     partner_id: partnerId,
     amount_minor: hundredths,
   })).max(1000),
-}).transform((value) => ({
-  ...value,
-  shares: value.shares.map((share) => ({ ...share, basis_points: value.rule === "percent" ? share.basis_points : 0 })),
-})).superRefine((value, ctx) => {
+});
+
+// Al comparar reglas, conservar el borrador y excluir los porcentajes ocultos solo del envío.
+const contributionShare = shareSchema.extend({ basis_points: z.string().transform(() => 0) });
+export const profitAgreementSchema = z.discriminatedUnion("rule", [
+  agreementFields.extend({ rule: z.literal("percent"), shares: z.array(shareSchema).min(1).max(100) }),
+  agreementFields.extend({ rule: z.literal("contributions"), shares: z.array(contributionShare).min(1).max(100) }),
+]).superRefine((value, ctx) => {
   const partners = new Set(value.shares.map((share) => share.partner_id));
   const references = value.costs.map((cost) => cost.reference.toLowerCase());
   const issue = (message: string) => ctx.addIssue({ code: "custom", message, path: ["root"] });
