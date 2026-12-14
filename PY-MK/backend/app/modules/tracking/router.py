@@ -7,7 +7,8 @@
     PATCH /tracking/tasks/{id}/phase           a que fase pertenece una tarea (equipo)
     GET   /tracking/projects/{id}/phases       etapas del proyecto, para editarlas (admin)
     PUT   /tracking/projects/{id}/phases       nombre, peso, si aplica y % de cada etapa (admin)
-    POST  /tracking/projects/{id}/phases/sync-github  % de cada etapa desde los hitos de GitHub (admin)
+    GET   /tracking/projects/{id}/phases/github       avance desde GitHub sin guardarlo (admin)
+    POST  /tracking/projects/{id}/phases/sync-github  guardar el avance desde GitHub (admin)
 
 ## Quien ve que
 
@@ -168,6 +169,7 @@ class VistaOut(BaseModel):
     last_activity_at: datetime | None
     # Solo para el equipo:
     can_manage: bool
+    has_github_repository: bool
     candidate_devices: list[CandidatoOut] | None = None
 
 
@@ -242,7 +244,7 @@ def _equipo_out(d: Device) -> EquipoOut:
                      model=d.model, status=d.status or "unknown")
 
 
-def construir_vista(db: Session, p: Project, puede_gestionar: bool) -> VistaOut:
+def construir_vista(db: Session, p: Project, puede_gestionar: bool, *, admin: bool = False) -> VistaOut:
     linea = _linea(db, p)
     tareas = list(db.scalars(select(ProjectTask).where(ProjectTask.project_id == p.id)).all())
     hechas = [t for t in tareas if t.status == ProjectTaskStatus.DONE]
@@ -336,6 +338,7 @@ def construir_vista(db: Session, p: Project, puede_gestionar: bool) -> VistaOut:
                            created_at=a.created_at, visible_to_client=a.visible_to_client)
                  for a in avances],
         last_activity_at=ultima, can_manage=puede_gestionar, candidate_devices=candidatos,
+        has_github_repository=admin and bool(_github_repositories(db, p)),
     )
 
 
@@ -348,7 +351,7 @@ def construir_vista(db: Session, p: Project, puede_gestionar: bool) -> VistaOut:
 def ver_seguimiento(project_id: int, user: CurrentUser = Depends(get_current_user),
                     db: Session = Depends(get_db)):
     p, puede = _cargar(db, user, project_id)
-    return construir_vista(db, p, puede)
+    return construir_vista(db, p, puede, admin=user.role in _ADMINS)
 
 
 @router.patch("/projects/{project_id}/phase", response_model=VistaOut)
@@ -378,7 +381,7 @@ def cambiar_fase(project_id: int, payload: FaseIn, user: CurrentUser = Depends(g
             entity_id=str(p.id), user_id=user.id,
             metadata_json=f'{{"de": "{anterior}", "a": "{payload.phase}"}}')
         db.commit()
-    return construir_vista(db, p, True)
+    return construir_vista(db, p, True, admin=user.role in _ADMINS)
 
 
 def _etapas_out(db: Session, p: Project) -> list[EtapaOut]:
@@ -457,9 +460,66 @@ class RepoSyncOut(BaseModel):
     manifest: bool
 
 
-class SyncOut(BaseModel):
-    phases: list[EtapaOut]
+class GitHubPhaseOut(BaseModel):
+    closed: int
+    total: int
+    percent: int
+
+
+class GitHubProgressOut(BaseModel):
+    github_phases: dict[str, GitHubPhaseOut]
     repositories: list[RepoSyncOut]
+
+
+class SyncOut(GitHubProgressOut):
+    phases: list[EtapaOut]
+
+
+def _github_repositories(db: Session, p: Project) -> list[tuple[str, tuple[str, str]]]:
+    repos = db.execute(select(ProjectRepository.name, ProjectRepository.url).where(
+        ProjectRepository.project_id == p.id))
+    return [(name, repo) for name, url in repos if (repo := github_sync.repo_de(url))]
+
+
+def _read_github_progress(db: Session, p: Project) -> GitHubProgressOut:
+    repos = _github_repositories(db, p)
+    if not repos:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "El proyecto no tiene repositorios de GitHub")
+
+    rotulos = {e.key: e.label for e in _etapas_out(db, p)}
+    suma: dict[str, list[int]] = {}
+    informe: list[RepoSyncOut] = []
+    for name, (owner, nombre) in repos:
+        try:
+            manifiesto, hitos = github_sync.leer_repo(owner, nombre)
+        except github_sync.SinConfigurar:
+            raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE,
+                                "La GitHub App no está configurada en el servidor") from None
+        except github_sync.NoInstalada:
+            informe.append(RepoSyncOut(name=name, status="sin_app", milestones=0, manifest=False))
+            continue
+        except (httpx.HTTPError, KeyError, ValueError):
+            informe.append(RepoSyncOut(name=name, status="error", milestones=0, manifest=False))
+            continue
+        for clave, (cerrados, total) in github_sync.conteos(manifiesto, hitos, rotulos).items():
+            acc = suma.setdefault(clave, [0, 0])
+            acc[0] += cerrados
+            acc[1] += total
+        informe.append(RepoSyncOut(name=name, status="ok", milestones=len(hitos), manifest=manifiesto is not None))
+
+    # Los conteos parciales no representan el avance del proyecto.
+    progress = {}
+    if all(x.status == "ok" for x in informe):
+        progress = {key: GitHubPhaseOut(closed=closed, total=total, percent=round(100 * closed / total))
+                    for key, (closed, total) in suma.items()}
+    return GitHubProgressOut(github_phases=progress, repositories=informe)
+
+
+@router.get("/projects/{project_id}/phases/github", response_model=GitHubProgressOut)
+def get_github_progress(project_id: int, user: CurrentUser = Depends(get_current_user),
+                        db: Session = Depends(get_db)):
+    """Consulta los hitos sin cambiar las etapas ni la fecha de sincronización."""
+    return _read_github_progress(db, _admin_del_proyecto(db, user, project_id))
 
 
 @router.post("/projects/{project_id}/phases/sync-github", response_model=SyncOut)
@@ -467,34 +527,8 @@ def sincronizar_github(project_id: int, user: CurrentUser = Depends(get_current_
                        db: Session = Depends(get_db)):
     """Lee los hitos de los repositorios del proyecto y guarda el % de cada etapa."""
     p = _admin_del_proyecto(db, user, project_id)
-    repos = [(r, repo_de) for r in db.scalars(select(ProjectRepository).where(
-        ProjectRepository.project_id == p.id)).all() if (repo_de := github_sync.repo_de(r.url))]
-    if not repos:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "El proyecto no tiene repositorios de GitHub")
-
-    rotulos = {e.key: e.label for e in _etapas_out(db, p)}
-    suma: dict[str, list[int]] = {}
-    informe: list[RepoSyncOut] = []
-    for r, (owner, nombre) in repos:
-        try:
-            manifiesto, hitos = github_sync.leer_repo(owner, nombre)
-        except github_sync.SinConfigurar:
-            raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE,
-                                "La GitHub App no está configurada en el servidor") from None
-        except github_sync.NoInstalada:
-            informe.append(RepoSyncOut(name=r.name, status="sin_app", milestones=0, manifest=False))
-            continue
-        except (httpx.HTTPError, KeyError, ValueError):
-            informe.append(RepoSyncOut(name=r.name, status="error", milestones=0, manifest=False))
-            continue
-        for clave, (cerrados, total) in github_sync.conteos(manifiesto, hitos, rotulos).items():
-            acc = suma.setdefault(clave, [0, 0])
-            acc[0] += cerrados
-            acc[1] += total
-        informe.append(RepoSyncOut(name=r.name, status="ok", milestones=len(hitos), manifest=manifiesto is not None))
-
-    # El porcentaje combina todos los repositorios. Si falta uno, conservar
-    # tanto el avance anterior como la fecha de la última lectura completa.
+    result = _read_github_progress(db, p)
+    suma, informe = result.github_phases, result.repositories
     if all(x.status == "ok" for x in informe):
         propias, ahora = etapas.filas(db, p.id), utcnow()
         linea = _linea(db, p)
@@ -506,16 +540,16 @@ def sincronizar_github(project_id: int, user: CurrentUser = Depends(get_current_
                 f = ProjectPhase(organization_id=p.organization_id, project_id=p.id, key=clave,
                                  label=fases.ROTULOS[linea][clave][0], enabled=True, weight=1)
                 db.add(f)
-            cerrados, total = suma.get(clave, (0, 0))
+            progress = suma.get(clave)
             # Un hito que desapareció deja la etapa sin dato del repo: vuelve a calcularse.
-            f.repo_percent = round(100 * cerrados / total) if total else None
+            f.repo_percent = progress.percent if progress else None
             f.repo_synced_at = ahora
         AuditService(db).record(
             organization_id=p.organization_id, action="update", entity_type="project_phases_sync",
             entity_id=str(p.id), user_id=user.id,
             metadata_json=json.dumps({"etapas": sorted(suma), "repos": [x.status for x in informe]}))
         db.commit()
-    return SyncOut(phases=_etapas_out(db, p), repositories=informe)
+    return SyncOut(phases=_etapas_out(db, p), github_phases=suma, repositories=informe)
 
 
 @router.post("/projects/{project_id}/updates", response_model=VistaOut,
@@ -529,7 +563,7 @@ def publicar_avance(project_id: int, payload: AvanceIn, user: CurrentUser = Depe
         link_url=str(payload.link_url) if payload.link_url else None,
         visible_to_client=payload.visible_to_client))
     db.commit()
-    return construir_vista(db, p, True)
+    return construir_vista(db, p, True, admin=user.role in _ADMINS)
 
 
 @router.put("/projects/{project_id}/devices", response_model=VistaOut)
@@ -553,7 +587,7 @@ def fijar_equipos(project_id: int, payload: EquiposIn, user: CurrentUser = Depen
     for did in pedidos - set(actuales):
         db.add(ProjectDevice(project_id=p.id, device_id=did))
     db.commit()
-    return construir_vista(db, p, True)
+    return construir_vista(db, p, True, admin=user.role in _ADMINS)
 
 
 @router.patch("/tasks/{task_id}/phase", response_model=dict)

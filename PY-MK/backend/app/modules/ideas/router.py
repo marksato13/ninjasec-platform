@@ -14,7 +14,7 @@ from datetime import datetime
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel, ConfigDict, StringConstraints, model_validator
+from pydantic import BaseModel, ConfigDict, StringConstraints, field_validator, model_validator
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
@@ -26,6 +26,9 @@ from app.db.models.area import Area
 from app.db.models.client import Client
 from app.db.models.enums import ProjectStatus, RoleCode
 from app.db.models.project import Project
+from app.db.models.project_member import ProjectMember
+from app.db.models.project_repository import ProjectRepository
+from app.modules.projects.github_sync import repo_de
 from app.db.models.project_idea import ProjectIdea
 from app.db.models.project_type import ProjectType
 from app.db.models.service import Service
@@ -78,6 +81,18 @@ class ConvertirIn(BaseModel):
     area_id: int | None = None
     client_id: int | None = None
     name: Titulo | None = None
+    admin_summary: _texto(240) | None = None
+    repository_url: _texto(500) | None = None
+
+    @field_validator("repository_url")
+    @classmethod
+    def github_url(cls, value: str | None) -> str | None:
+        if not value:
+            return None
+        parsed = repo_de(value)
+        if not parsed or parsed[1] in (".", ".."):
+            raise ValueError("Usa la dirección https://github.com/propietario/repositorio")
+        return f"https://github.com/{parsed[0]}/{parsed[1]}"
 
 
 class IdeaOut(BaseModel):
@@ -182,7 +197,7 @@ def borrar(idea_id: int, user: CurrentUser = Depends(_ADMIN), db: Session = Depe
 
 @router.post("/{idea_id}/convert", response_model=IdeaOut, status_code=status.HTTP_201_CREATED)
 def convertir(idea_id: int, payload: ConvertirIn, user: CurrentUser = Depends(_ADMIN), db: Session = Depends(get_db)):
-    """El proyecto nace en planificación, sin equipo y, si no se elige cliente, interno.
+    """El proyecto nace en planificación. La conversión restringida asigna al responsable.
 
     La ruta es del módulo Ideas, pero crea un proyecto: también hace falta ese módulo.
     """
@@ -205,15 +220,22 @@ def convertir(idea_id: int, payload: ConvertirIn, user: CurrentUser = Depends(_A
             Client.id == payload.client_id, Client.organization_id == user.organization_id)) is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Cliente no encontrado")
     proyecto = Project(
+        admin_summary=payload.admin_summary,
         organization_id=user.organization_id, client_id=payload.client_id, project_type_id=tipo.id,
         area_id=area_id, service_id=servicio.id, line_id=idea.line_id, name=payload.name or idea.title,
         description=idea.problem[:255] if idea.problem else None, status=ProjectStatus.PLANNING,
     )
     db.add(proyecto)
     db.flush()
+    if payload.admin_summary is not None or payload.repository_url:
+        db.add(ProjectMember(project_id=proyecto.id, user_id=user.id, role_in_project="Responsable"))
+    if payload.repository_url:
+        db.add(ProjectRepository(organization_id=user.organization_id, project_id=proyecto.id,
+                                 name=payload.repository_url.rsplit("/", 1)[1][:80], url=payload.repository_url))
     idea.project_id = proyecto.id
     idea.service_id = servicio.id
     db.flush()
     AuditService(db).record(user.organization_id, "project_idea.converted", "project_ideas", str(idea.id), user.id,
-                            metadata_json=json.dumps({"project_id": proyecto.id}))
+                            metadata_json=json.dumps({"project_id": proyecto.id, "restricted": payload.admin_summary is not None,
+                                                      "linked": bool(payload.repository_url)}))
     return idea

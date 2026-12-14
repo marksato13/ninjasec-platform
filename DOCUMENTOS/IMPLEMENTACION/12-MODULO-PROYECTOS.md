@@ -969,3 +969,87 @@ Module not found: Can't resolve '@/lib/auth'
 1440 px | Restablecido | 2 issues | Hito «Sin hito asignado» = 1 de 1 / Sin hito asignado = 0 de 1
 1440 px | desborde de grupos = 0 px | 3 rutas simuladas | 0 llamadas externas o mutaciones
 ```
+
+## 12-P-21 · Desde la idea hasta el seguimiento privado · 2026-12-14
+
+**Estado** Implementado y comprobado en local. Pendiente de revisión y despliegue.
+
+- [x] Convertir una idea con resumen y URL de GitHub válidos en una sola transacción. El autor queda como único responsable. Una segunda conversión responde 409.
+- [x] Separar el resumen editorial de la descripción privada. Probar acceso con dos organizaciones y dos administradores, también al abrir el enlace directo, la lista de equipo y el seguimiento.
+- [x] Comprobar el avance automático de 12-P-19 / 22-P-04 con el backend real y datos sintéticos de GitHub. Una lectura completa refresca la etapa de la vista administrativa. El avance global pondera las etapas. El portal del cliente usa lo guardado. Consultar no escribe y la sincronización explícita conserva su auditoría.
+- [x] Extender el buzón de 12-P-14 con avisos de reunión y descarga de calendario. El equipo indica asunto, inicio en Lima, duración, medio y enlace HTTPS opcional. El cliente decide si lo incorpora a su calendario. No hay envío externo ni creación de salas.
+- [x] Integrar los controles de 02-P-07, incluyendo la ficha técnica desplegable y el acceso de equipo.
+
+### Reproducción
+
+Crear dos ideas internas en una organización de prueba y convertirlas con «Solo el equipo y el superadmin». Comprobar desde un administrador de la misma línea que solo aparecen nombre y resumen en «Otros proyectos de tus líneas». Verificar que un administrador de otra línea no los ve. En un proyecto de prueba distinto, asociar el hito Desarrollo con 16 incidencias abiertas y 5 cerradas. Abrir el centro de proyecto y comprobar que la etapa muestre 24 %. Enviar un aviso al cliente de prueba para las 10:30 de Lima con duración de 30 minutos. Descargar el calendario y contrastar con 15:30 a 16:00 UTC.
+
+### Evidencia de verificación
+
+✅ API y permisos. Resultado de las pruebas de conversión, líneas y lectura de hitos, con roles sintéticos.
+
+```text
+57 passed, 3 warnings in 87.49s (0:01:27)
+20261221_09 (head)
+20261221_09 SQLite upgrade + downgrade OK
+```
+
+❌ La primera ejecución global desde una carpeta temporal ajena al backend omitió la configuración relativa de Alembic y las librerías del subproceso de exportación.
+
+```text
+ModuleNotFoundError: No module named 'fastapi'
+alembic.util.exc.CommandError: No 'script_location' key found in configuration.
+5 failed, 1503 passed, 1 skipped, 62 warnings in 543.51s (0:09:03)
+```
+
+✅ Repetición de los cinco archivos con la configuración del proyecto y el entorno de Python 3.12. A continuación se repartieron los 170 archivos de la suite en cuatro grupos disjuntos con bases SQLite independientes.
+
+```text
+65 passed, 2 warnings in 24.16s
+370 passed, 23 warnings in 122.54s (0:02:02)
+427 passed, 9 warnings in 175.94s (0:02:55)
+376 passed, 1 skipped, 22 warnings in 176.32s (0:02:56)
+335 passed, 14 warnings in 96.38s (0:01:36)
+```
+
+✅ Navegador con sesión real de prueba, Chrome y API local. Nueve vistas a nueve anchos desde 320 a 1920 px. El selector de Cliente se verificó por rol y nombre accesible después de que la primera búsqueda por texto incluyera todas las opciones.
+
+```text
+PILOTO closed=5 total=21 percent=24 ESCRITURAS_ETAPAS=0
+RESUMEN_OTRO_ADMIN=OK sin acceso al detalle
+NAVEGADOR_DESARROLLO 1
+AVISO_LOCAL=OK
+CLIENTE_LOCAL=OK CALENDARIO=OK LIMA_10:30-11:00
+{'checked': 81, 'expected': 81, 'github_get': 2, 'phase_writes': 0, 'failures': 0, 'seconds': 25.8}
+```
+
+✅ Frontend. Compilación de Next, TypeScript, ESLint sin avisos y pruebas de Node.
+
+```text
+✓ Compiled successfully in 8.7s
+Finished TypeScript in 14.0s ...
+✓ Generating static pages using 13 workers (65/65) in 2.5s
+ESLint=0
+ℹ tests 125
+ℹ suites 0
+ℹ pass 125
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4824.3354
+```
+
+✅ Gitleaks sobre código y pruebas antes de adjuntar esta evidencia.
+
+```text
+INF no leaks found
+```
+
+⏭️ PostgreSQL local sin ejecutar. Docker Desktop estaba apagado. La prueba de creación desde cero e idempotencia se reserva para el servicio efímero de CI.
+
+```text
+ALEMBIC_TEST_DATABASE_URL no apunta a PostgreSQL efímero
+```
+
+⏭️ Semgrep, Trivy, auditoría de dependencias y Playwright del pipeline se comprueban en CI. No se ejecutó ninguna migración sobre datos de usuarios ni un despliegue.

@@ -13,6 +13,7 @@ export type FaseSeguimiento = {
   key: string; label: string; description: string; state: EstadoFase;
   tasks_total: number; tasks_done: number;
   percent?: number;
+  weight?: number;
   source?: "linea" | "manual" | "repo";
 };
 export type Ahora = { task_id: number; title: string; person: string; phase: string | null };
@@ -36,12 +37,15 @@ export type PhaseSettings = Required<PhaseInput> & {
   repo_percent: number | null; repo_synced_at: string | null;
 };
 
-export type PhaseSyncResult = {
-  phases: PhaseSettings[];
+export type GitHubProgress = {
+  github_phases: Record<string, { closed: number; total: number; percent: number }>;
   repositories: { name: string; status: "ok" | "sin_app" | "error"; milestones: number; manifest: boolean }[];
 };
 
+export type PhaseSyncResult = GitHubProgress & { phases: PhaseSettings[] };
+
 export type VistaSeguimiento = {
+  has_github_repository?: boolean;
   id: number; name: string; description: string | null; line: "dev" | "infra";
   status: string; phase: FaseClave; paused: boolean; start_date: string | null; end_date: string | null;
   progress_percent: number; tasks_total: number; tasks_done: number;
@@ -58,6 +62,9 @@ export const getPhaseSettings = (id: number, signal?: AbortSignal) =>
 
 export const savePhaseSettings = (id: number, phases: PhaseInput[]) =>
   request<PhaseSettings[]>(`/tracking/projects/${id}/phases`, { method: "PUT", body: JSON.stringify(phases) });
+
+export const getGitHubProgress = (id: number, signal?: AbortSignal) =>
+  request<GitHubProgress>(`/tracking/projects/${id}/phases/github`, { signal });
 
 export const syncPhaseSettings = (id: number) =>
   request<PhaseSyncResult>(`/tracking/projects/${id}/phases/sync-github`, { method: "POST" });

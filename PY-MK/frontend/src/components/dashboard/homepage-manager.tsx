@@ -120,7 +120,7 @@ export function HomepageManager() {
       <label>Añadir servicio a la portada
         <select value="" disabled={selection.isPending || !available.length || ids.length >= 50}
           onChange={event => save([...ids, Number(event.target.value)])}>
-          <option value="">Seleccionar servicio público y activo</option>
+          <option value="">Elige un servicio activo</option>
           {available.map(row => <option key={row.id} value={row.id}>{row.title}</option>)}
         </select>
       </label>

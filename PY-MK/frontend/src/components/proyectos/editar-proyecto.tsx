@@ -1,5 +1,7 @@
 "use client";
 
+import { ProjectVisibility } from "@/components/proyectos/project-visibility";
+
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -34,6 +36,7 @@ export function EditarProyecto({ proyecto: p, areas, tipos, servicios, productos
   const superAdmin = getStoredUser()?.role === "super_admin";
   const canViewBudget = useMiAcceso().tienePermiso("projects.view_budget");
   const lineas = useQuery({ queryKey: QK.businessLines(), queryFn: getLineas, enabled: superAdmin });
+  const [summary, setSummary] = useState(p.admin_summary ?? null);
   const [linea, setLinea] = useState(texto(p.line_id));
   const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<ProjectEditFormValues>({
     resolver: zodResolver(projectEditFormSchema),
@@ -56,6 +59,7 @@ export function EditarProyecto({ proyecto: p, areas, tipos, servicios, productos
     let final: ProjectItem;
     try {
       final = await updateProject(p.id, {
+        ...(superAdmin && summary !== (p.admin_summary ?? null) ? { admin_summary: summary } : {}),
         name: v.name, status: v.status, description: v.description?.trim() || null,
         start_date: v.startDate || null, end_date: v.endDate || null,
         ...(canViewBudget ? { budget_label: v.budgetLabel?.trim() || null } : {}),
@@ -123,6 +127,7 @@ export function EditarProyecto({ proyecto: p, areas, tipos, servicios, productos
       </div>
       {canViewBudget ? <label>Presupuesto<input {...register("budgetLabel")} maxLength={80} /></label> : null}
       <label>Descripción<textarea rows={4} {...register("description")} /></label>
+      {superAdmin && <ProjectVisibility summary={summary} onChange={setSummary} editing />}
       {primerError ? <p className="form-error" role="alert">{primerError}</p> : null}
       <div className="panel-actions">
         <button className="button button-primary" type="submit" disabled={isSubmitting}>{isSubmitting ? "Guardando…" : "Guardar"}</button>

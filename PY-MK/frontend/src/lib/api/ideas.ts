@@ -9,7 +9,7 @@ export type Idea = {
   line_id: number | null; service_id: number | null; project_id: number | null; created_at: string; updated_at: string;
 };
 export type IdeaDatos = Pick<Idea, "title" | "problem" | "stack" | "prompt" | "status" | "line_id" | "service_id">;
-export type IdeaConvertir = { project_type_id: number; service_id?: number | null; area_id?: number | null; client_id?: number | null; name?: string };
+export type IdeaConvertir = { admin_summary?: string | null; repository_url?: string | null; project_type_id: number; service_id?: number | null; area_id?: number | null; client_id?: number | null; name?: string };
 
 const enviar = <T>(ruta: string, method: string, cuerpo?: unknown) =>
   request<T>(`/project-ideas${ruta}`, { method, ...(cuerpo === undefined ? {} : { body: JSON.stringify(cuerpo) }) });

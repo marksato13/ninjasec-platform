@@ -14,7 +14,7 @@
 
 .saludo h2 {
   margin: 0;
-  font-size: clamp(1.5rem, 2.4vw, 2rem);
+  font-size: 1.75rem;
   letter-spacing: -0.02em;
 }
 
@@ -37,6 +37,8 @@
 }
 
 .bloque {
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
   display: grid;
   gap: 12px;
 }
@@ -50,7 +52,8 @@
 
 .bloqueTitulo h3 {
   margin: 0;
-  font-size: 1.05rem;
+  font-size: 1.25rem;
+  font-weight: 600;
 }
 
 .bloqueTitulo a {
@@ -61,10 +64,12 @@
 /* --- Tarjeta de proyecto --------------------------------------------------- */
 
 .proyecto {
+  min-width: 0;
+  overflow-wrap: anywhere;
   display: grid;
   gap: 14px;
-  padding: 18px 20px;
-  border-radius: 16px;
+  padding: 20px;
+  border-radius: var(--radius-card);
   background: var(--panel);
   border: 1px solid var(--line);
   color: inherit;
@@ -79,7 +84,7 @@
 }
 
 .proyecto:active {
-  transform: scale(0.99);
+  background-color: var(--row-hover);
 }
 
 .proyecto:focus-visible {
@@ -193,7 +198,7 @@
 
 .esqueleto {
   height: 148px;
-  border-radius: 16px;
+  border-radius: var(--radius-card);
   background: color-mix(in srgb, var(--line) 50%, transparent);
 }
 
@@ -239,6 +244,7 @@
 }
 
 .accesos {
+  container-type: inline-size;
   display: grid;
   gap: 8px;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -247,8 +253,10 @@
 .acceso {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 12px 14px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  gap: 8px;
+  padding: 12px 16px;
   border-radius: 12px;
   border: 1px solid var(--line);
   background: var(--panel);
@@ -272,7 +280,7 @@
   gap: 8px;
   justify-items: start;
   padding: 22px;
-  border-radius: 16px;
+  border-radius: var(--radius-card);
   border: 1px dashed var(--line);
   color: var(--muted);
 }
@@ -288,4 +296,8 @@
   .proyecto:active {
     transform: none;
   }
+}
+
+@container (max-width: 380px) {
+  .acceso { grid-column: 1 / -1; }
 }

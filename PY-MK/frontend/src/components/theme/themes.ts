@@ -14,7 +14,7 @@ export type ThemeOption = {
 
 export const THEMES: ThemeOption[] = [
   { id: "dark", label: "Oscuro", hint: "El de siempre", swatch: ["#060D18", "#0F1E35", "#3B82F6"], scheme: "dark" },
-  { id: "light", label: "Claro", hint: "Para oficinas con mucha luz", swatch: ["#F0F4FA", "#FFFFFF", "#2563EB"], scheme: "light" },
+  { id: "light", label: "Claro", hint: "Para oficinas con mucha luz", swatch: ["#F8FAFC", "#FFFFFF", "#2563EB"], scheme: "light" },
   { id: "ninja-sec", label: "Ninja Sec", hint: "Azul marino y cian del logo", swatch: ["#050B1A", "#0B1630", "#22D3EE"], scheme: "dark" },
   { id: "ninja-dev", label: "Ninja Dev", hint: "Índigo y violeta", swatch: ["#0A0820", "#16113A", "#A78BFA"], scheme: "dark" },
   { id: "medianoche", label: "Alto contraste", hint: "Texto blanco, bordes marcados", swatch: ["#010409", "#0A0F1C", "#7CB8FF"], scheme: "dark" },

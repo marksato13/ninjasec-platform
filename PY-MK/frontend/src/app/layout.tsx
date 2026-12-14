@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
-import "./globals.css";
+import "@fontsource-variable/inter";
 import "sweetalert2/dist/sweetalert2.min.css";
+import "./globals.css";
 
 import { AppProviders } from "@/components/providers/app-providers";
 import { ThemeProvider } from "@/components/theme/theme-provider";

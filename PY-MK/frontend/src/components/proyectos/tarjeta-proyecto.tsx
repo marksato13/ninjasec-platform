@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { Building2, CalendarDays, Eye, FolderKanban, Pencil, Trash2, Users, Wallet } from "lucide-react";
-import type { CSSProperties } from "react";
+import { Building2, CalendarDays, Eye, FolderKanban, LockKeyhole, Pencil, Trash2, Users, Wallet } from "lucide-react";
+import { Avatar } from "@/components/ui/avatar";
 
 import { ChipLinea } from "@/components/dashboard/chip-linea";
 import type { ProjectItem, ProjectMemberItem } from "@/lib/api";
@@ -23,12 +23,7 @@ export function fechaCorta(valor?: string | null) {
 
 export function Iniciales({ persona }: { persona: ProjectMemberItem }) {
   const nombre = persona.user_name || `U${persona.user_id}`;
-  const letras = nombre.split(" ").filter(Boolean).map((p) => p[0]).join("").slice(0, 2).toUpperCase();
-  return (
-    <span className={styles.iniciales} aria-hidden="true" style={{ "--tono": (persona.user_id * 47) % 360 } as CSSProperties}>
-      {letras}
-    </span>
-  );
+  return <Avatar name={nombre} size="sm" />;
 }
 
 type Props = {
@@ -65,17 +60,21 @@ export function TarjetaProyecto({
         </div>
       </div>
       <div className={styles.chips}>
+        {edita && p.admin_summary != null && <span className={styles.privateTeam}><LockKeyhole size={13} aria-hidden="true" /> Solo equipo</span>}
         {edita ? null : <span className={`badge ${getStatusBadgeClass(p.status)}`}>{getProjectStatusLabel(p.status)}</span>}
         {p.line_name ? <span className="tag">{p.line_name}</span> : <ChipLinea linea={familia} />}
-        {etiquetas.map((x) => <span className="tag" key={x}>{x}</span>)}
       </div>
+      {etiquetas.length > 0 && <details className={styles.specs}>
+        <summary>Ficha técnica</summary>
+        <ul>{etiquetas.map((x) => <li key={x}>{x}</li>)}</ul>
+      </details>}
       <p className={styles.descripcion}>{p.description || "Sin descripción"}</p>
       <div className={styles.datos}>
         <span className={styles.dato}>
           <CalendarDays size={14} aria-hidden="true" />
           {inicio || fin ? `${inicio ?? "Inicio por completar"} a ${fin ?? "fin por completar"}` : "Fechas por completar"}
         </span>
-        <span className={styles.dato}><Wallet size={14} aria-hidden="true" />{p.budget_label || "Presupuesto por completar"}</span>
+        {p.budget_label && <span className={styles.dato}><Wallet size={14} aria-hidden="true" />{p.budget_label}</span>}
       </div>
       {equipo.length ? (
         <div className={styles.equipo}>

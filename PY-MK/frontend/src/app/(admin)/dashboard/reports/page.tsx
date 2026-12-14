@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { FileBarChart2, RefreshCw, Server, Shield, Target, Ticket } from "lucide-react";
+import { FileBarChart2, Server, Shield, Target, Ticket } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import {
@@ -24,138 +24,16 @@ import {
   LeadItem,
   ReportRunItem,
 } from "@/lib/api";
-import { notifyError, notifySuccess } from "@/lib/alerts";
+import { ReportCard } from "@/components/ui/report-card";
+import { Button } from "@/components/ui/button";
 import { QK } from "@/lib/query-keys";
 
-function relativeDate(iso?: string | null) {
-  if (!iso) return null;
-  const diff = Math.floor((Date.now() - new Date(iso).getTime()) / 60000);
-  if (diff < 1)    return "hace un momento";
-  if (diff < 60)   return `hace ${diff} min`;
-  if (diff < 1440) return `hace ${Math.floor(diff / 60)} h`;
-  const days = Math.floor(diff / 1440);
-  return `hace ${days} día${days !== 1 ? "s" : ""}`;
-}
-
-// ── Report card ──────────────────────────────────────────────────────────────
-interface ReportCardProps {
-  icon: React.ReactNode;
-  title: string;
-  description: string;
-  accentColor: string;
-  gradientFrom: string;
-  meta: { label: string; value: string | number }[];
-  lastRun?: ReportRunItem | null;
-  onPdf?: () => Promise<void>;
-  onXlsx?: () => Promise<void>;
-  pdfDisabled?: boolean;
-}
-
-function ReportCard({ icon, title, description, accentColor, gradientFrom, meta, lastRun, onPdf, onXlsx, pdfDisabled }: ReportCardProps) {
-  const [loadingPdf,  setLoadingPdf]  = useState(false);
-  const [loadingXlsx, setLoadingXlsx] = useState(false);
-
-  async function run(action: () => Promise<void>, setLoading: (v: boolean) => void, label: string) {
-    setLoading(true);
-    try {
-      await action();
-      notifySuccess(`${label} descargado`);
-    } catch (err) {
-      notifyError("No se pudo exportar", err instanceof Error ? err.message : undefined);
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  const lastTs = lastRun?.finished_at ?? lastRun?.started_at;
-
-  return (
-    <article style={{
-      background: `linear-gradient(135deg, ${gradientFrom} 0%, var(--panel) 60%)`,
-      border: `1px solid ${accentColor}33`,
-      borderTop: `3px solid ${accentColor}`,
-      borderRadius: 16,
-      padding: "24px 24px 20px",
-      display: "flex",
-      flexDirection: "column",
-      gap: 16,
-    }}>
-      {/* Header */}
-      <div style={{ display: "flex", alignItems: "flex-start", gap: 16 }}>
-        <div style={{
-          width: 48, height: 48, borderRadius: 12,
-          background: `${accentColor}18`,
-          border: `1px solid ${accentColor}33`,
-          display: "flex", alignItems: "center", justifyContent: "center",
-          flexShrink: 0,
-          color: accentColor,
-        }}>
-          {icon}
-        </div>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <h3 style={{ margin: 0, fontSize: "1rem", fontWeight: 700 }}>{title}</h3>
-          <p style={{ margin: "4px 0 0", color: "var(--muted)", fontSize: "0.82rem", lineHeight: 1.4 }}>{description}</p>
-        </div>
-      </div>
-
-      {/* Metadata preview */}
-      <div style={{ display: "flex", gap: 16, flexWrap: "wrap" }}>
-        {meta.map((m) => (
-          <div key={m.label} style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-            <span style={{ fontSize: "1.4rem", fontWeight: 700, color: accentColor, lineHeight: 1 }}>{m.value}</span>
-            <span style={{ fontSize: "0.72rem", color: "var(--muted)", textTransform: "uppercase", letterSpacing: "0.04em" }}>{m.label}</span>
-          </div>
-        ))}
-      </div>
-
-      {/* Last run */}
-      {lastTs && (
-        <p style={{ margin: 0, fontSize: "0.75rem", color: "var(--muted)" }}>
-          Último: {relativeDate(lastTs)}
-          {lastRun?.status === "success" && <span style={{ color: "var(--success)", marginLeft: 6 }}>✓</span>}
-          {lastRun?.status === "failed"  && <span style={{ color: "var(--danger)",  marginLeft: 6 }}>✗ fallido</span>}
-        </p>
-      )}
-
-      {/* Actions */}
-      <div style={{ display: "flex", gap: 8, marginTop: "auto" }}>
-        {onPdf && (
-          <button
-            className="button button-primary"
-            type="button"
-            disabled={loadingPdf || !!pdfDisabled}
-            onClick={() => run(onPdf, setLoadingPdf, "PDF")}
-            style={{ flex: 1, gap: 6, justifyContent: "center" }}
-          >
-            {loadingPdf ? <RefreshCw size={14} className="spin" /> : <FileBarChart2 size={14} />}
-            PDF
-          </button>
-        )}
-        {onXlsx && (
-          <button
-            className="button button-secondary"
-            type="button"
-            disabled={loadingXlsx}
-            onClick={() => run(onXlsx, setLoadingXlsx, "Excel")}
-            style={{ flex: 1, gap: 6, justifyContent: "center" }}
-          >
-            {loadingXlsx ? <RefreshCw size={14} className="spin" /> : <span style={{ fontSize: "0.9rem" }}>⬇</span>}
-            Excel
-          </button>
-        )}
-      </div>
-    </article>
-  );
-}
-
-// ── Page ─────────────────────────────────────────────────────────────────────
 export default function DashboardReportsPage() {
   const queryClient = useQueryClient();
   const [clientId, setClientId] = useState("");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo,   setDateTo]   = useState("");
   const [selectedReviewId, setSelectedReviewId] = useState<string>("");
-  const [loadingReviewPdf, setLoadingReviewPdf] = useState(false);
 
   const { data: clients = [] } = useQuery<DashboardClient[]>({
     queryKey: QK.clients(),
@@ -172,25 +50,26 @@ export default function DashboardReportsPage() {
     queryFn: () => getLastExports(),
   });
 
-  const { data: leads = [] } = useQuery<LeadItem[]>({
+  const { status: leadsStatus, data: leads = [] } = useQuery<LeadItem[]>({
     queryKey: QK.leads(),
     queryFn: () => getLeads(),
   });
 
   const reviewFilters = clientId ? { client_id: Number(clientId) } : undefined;
-  const { data: reviewsList = [] } = useQuery<SecurityReviewItem[]>({
+  const { status: reviewsStatus, data: reviewsList = [] } = useQuery<SecurityReviewItem[]>({
     queryKey: QK.reviews(reviewFilters ?? {}),
     queryFn: () => getSecurityReviews(reviewFilters),
   });
 
   const summaryFilters = { client_id: clientId ? Number(clientId) : undefined };
-  const { data: summary = null } = useQuery<DashboardSummaryItem | null>({
+  const { status: summaryStatus, data: summary = null } = useQuery<DashboardSummaryItem | null>({
     queryKey: QK.dashboardSummary(summaryFilters),
     queryFn: () => getDashboardSummary(summaryFilters),
   });
 
   // Last run per report type (keyed by first word of type)
   const lastConsolidated = runs.find((r) => r.report_id === 1) ?? null;
+  const lastRunDate = lastConsolidated?.finished_at ?? lastConsolidated?.started_at;
 
   function trackExport(type: string) {
     const now = new Date().toISOString();
@@ -213,82 +92,47 @@ export default function DashboardReportsPage() {
   return (
     <section className="page-stack">
 
-      {/* Header */}
-      <div className="section-heading">
-        <div><p className="eyebrow">Admin</p><h2>Centro de reportes</h2></div>
+      <div className="section-heading"><h2>Centro de reportes</h2></div>
+      <div className="panel filter-bar">
+        <label className="form-field">
+          Cliente
+          <select value={clientId} onChange={(e) => { setClientId(e.target.value); setSelectedReviewId(""); }}>
+            <option value="">Todos los clientes</option>
+            {clients.map((c) => <option key={c.id} value={c.id}>{c.company_name}</option>)}
+          </select>
+        </label>
+        <label className="form-field">
+          Desde
+          <input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} />
+        </label>
+        <label className="form-field">
+          Hasta
+          <input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} />
+        </label>
+        <Button variant="ghost" onClick={() => { setClientId(""); setDateFrom(""); setDateTo(""); setSelectedReviewId(""); }}>Limpiar</Button>
       </div>
-
-      {/* Global filters panel */}
-      <article className="panel" style={{ padding: "16px 20px" }}>
-        <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 6, flex: "1 1 200px", minWidth: 0 }}>
-            <label style={{ color: "var(--muted)", fontSize: "0.78rem", whiteSpace: "nowrap" }}>Cliente</label>
-            <select aria-label="Cliente" value={clientId} onChange={(e) => setClientId(e.target.value)} style={{ flex: 1, minWidth: 0 }}>
-              <option value="">Todos los clientes</option>
-              {clients.map((c) => <option key={c.id} value={c.id}>{c.company_name}</option>)}
-            </select>
-          </div>
-          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-            <label className="muted-small">Desde</label>
-            <input aria-label="Desde" type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} style={{ width: 140 }} />
-          </div>
-          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-            <label className="muted-small">Hasta</label>
-            <input aria-label="Hasta" type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} style={{ width: 140 }} />
-          </div>
-          {(clientId || dateFrom || dateTo) && (
-            <button className="button button-ghost" type="button" onClick={() => { setClientId(""); setDateFrom(""); setDateTo(""); }}>
-              Limpiar
-            </button>
-          )}
-        </div>
-        {clientId && (
-          <p style={{ margin: "10px 0 0", fontSize: "0.78rem", color: "var(--muted)" }}>
-            Filtrando por: <strong style={{ color: "var(--primary)" }}>{clients.find((c) => String(c.id) === clientId)?.company_name}</strong>
-            {dateFrom && ` · desde ${dateFrom}`}{dateTo && ` · hasta ${dateTo}`}
-          </p>
-        )}
-      </article>
-
-      {/* Requirement: client needed for consolidated */}
-      {!clientId && (
-        <div style={{
-          display: "flex", alignItems: "center", gap: 8,
-          padding: "10px 16px", borderRadius: 10,
-          background: "rgba(59,130,246,0.07)", border: "1px solid rgba(59,130,246,0.2)",
-          fontSize: "0.82rem", color: "var(--text)",
-        }}>
-          <FileBarChart2 size={14} />
-          Selecciona un cliente para habilitar el reporte consolidado PDF
-        </div>
-      )}
-
-      {/* Report cards grid */}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 300px), 1fr))", gap: 16 }}>
-
+      <div className="card-grid report-grid">
         <ReportCard
-          icon={<FileBarChart2 size={22} />}
-          title="Reporte Consolidado"
-          description="Resumen ejecutivo por cliente: revisiones, hallazgos, tickets y activos en un solo documento."
-          accentColor="#3B82F6"
-          gradientFrom="rgba(59,130,246,0.04)"
+          status={summaryStatus}
+          icon={FileBarChart2}
+          title="Reporte consolidado"
+          description={clientId ? "Resumen de revisiones, hallazgos, tickets y activos del cliente." : "Elige un cliente para descargar el resumen de revisiones, hallazgos, tickets y activos."}
           meta={[
             { label: "Tickets",  value: summary?.tickets.total     ?? "—" },
             { label: "Activos",  value: summary?.inventory.total_devices ?? "—" },
             { label: "Revisiones", value: summary?.reviews.total_executed ?? "—" },
           ]}
-          lastRun={lastConsolidated ?? lastExportFor("consolidated")}
-          pdfDisabled={!clientId}
-          onPdf={clientId ? async () => { await exportConsolidatedReportPdf({ ...filters, client_id: Number(clientId) }); trackExport("consolidated"); } : undefined}
-          onXlsx={clientId ? async () => { await exportConsolidatedReportXlsx({ ...filters, client_id: Number(clientId) }); trackExport("consolidated"); } : undefined}
+          lastRun={lastRunDate && (!lastExports.consolidated || lastRunDate > lastExports.consolidated) ? lastConsolidated : lastExportFor("consolidated")}
+          disabled={!clientId}
+          onPdf={async () => { await exportConsolidatedReportPdf({ ...filters, client_id: Number(clientId) }); trackExport("consolidated"); }}
+          onXlsx={async () => { await exportConsolidatedReportXlsx({ ...filters, client_id: Number(clientId) }); trackExport("consolidated"); }}
         />
 
         <ReportCard
-          icon={<Server size={22} />}
-          title="Inventario de Activos"
-          description="Lista completa de dispositivos monitoreados: estado, tipo, consola asignada y sede."
-          accentColor="#10B981"
-          gradientFrom="rgba(16,185,129,0.04)"
+          status={summaryStatus}
+          icon={Server}
+          title="Inventario de activos"
+          description="Dispositivos por estado, tipo, consola asignada y sede."
           meta={[
             { label: "Total",     value: summary?.inventory.total_devices  ?? "—" },
             { label: "Activos",   value: summary?.inventory.by_status?.["active"] ?? "—" },
@@ -299,11 +143,10 @@ export default function DashboardReportsPage() {
         />
 
         <ReportCard
-          icon={<Ticket size={22} />}
-          title="Tickets de Soporte"
+          status={summaryStatus}
+          icon={Ticket}
+          title="Tickets de soporte"
           description="Historial de tickets por estado, prioridad y cliente. Incluye SLA y tiempos de resolución."
-          accentColor="#F59E0B"
-          gradientFrom="rgba(245,158,11,0.04)"
           meta={[
             { label: "Total",     value: summary?.tickets.total       ?? "—" },
             { label: "Abiertos",  value: summary?.tickets.open_count  ?? "—" },
@@ -314,11 +157,10 @@ export default function DashboardReportsPage() {
         />
 
         <ReportCard
-          icon={<Shield size={22} />}
-          title="Revisiones de Seguridad"
+          status={summaryStatus}
+          icon={Shield}
+          title="Revisiones de seguridad"
           description="Agenda de revisiones ejecutadas, tasa de cumplimiento, hallazgos por severidad y recomendaciones."
-          accentColor="#8B5CF6"
-          gradientFrom="rgba(139,92,246,0.04)"
           meta={[
             { label: "Programadas", value: summary?.reviews.total_scheduled  ?? "—" },
             { label: "Ejecutadas",  value: summary?.reviews.total_executed   ?? "—" },
@@ -328,86 +170,35 @@ export default function DashboardReportsPage() {
           onXlsx={async () => { await exportSecurityReviewsXlsx(filters); trackExport("reviews"); }}
         />
 
-        {/* P-01: Reporte de Seguridad PDF (revisión individual) */}
-        <article style={{
-          background: "linear-gradient(135deg, rgba(168,85,247,0.04) 0%, var(--panel) 60%)",
-          border: "1px solid rgba(168,85,247,0.33)",
-          borderTop: "3px solid #A855F7",
-          borderRadius: 16,
-          padding: "24px 24px 20px",
-          display: "flex",
-          flexDirection: "column",
-          gap: 12,
-        }}>
-          <div style={{ display: "flex", alignItems: "flex-start", gap: 16 }}>
-            <div style={{
-              width: 48, height: 48, borderRadius: 12,
-              background: "rgba(168,85,247,0.18)",
-              border: "1px solid rgba(168,85,247,0.33)",
-              display: "flex", alignItems: "center", justifyContent: "center",
-              flexShrink: 0,
-              color: "#A855F7",
-            }}>
-              <Shield size={22} />
-            </div>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <h3 style={{ margin: 0, fontSize: "1rem", fontWeight: 700 }}>Reporte de Seguridad (PDF)</h3>
-              <p style={{ margin: "4px 0 0", color: "var(--muted)", fontSize: "0.82rem", lineHeight: 1.4 }}>
-                Informe individual con resumen ejecutivo, checklist y hallazgos en detalle de una revisión específica.
-              </p>
-            </div>
-          </div>
-
-          <label style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 4, fontSize: "0.72rem", color: "var(--muted)" }}>
-            Revisión
-            <select value={selectedReviewId} onChange={(e) => setSelectedReviewId(e.target.value)}>
-              <option value="">— Selecciona una revisión —</option>
+        <ReportCard
+          icon={Shield}
+          title="Informe de seguridad"
+          description="Resumen ejecutivo, lista de verificación y hallazgos de una revisión."
+          status={reviewsStatus}
+          lastRun={lastExportFor("review-pdf")}
+          disabled={reviewsStatus !== "success" || !reviewsList.some((item) => String(item.id) === selectedReviewId)}
+          onPdf={async () => { await exportSecurityReviewPdf(Number(selectedReviewId)); trackExport("review-pdf"); }}
+        >
+          {reviewsList.length === 0 ? <p className="card-copy">Sin datos. Todavía no hay revisiones para esta selección.</p> : (
+            <label className="form-field">
+              Revisión
+              <select value={selectedReviewId} onChange={(e) => setSelectedReviewId(e.target.value)}>
+                <option value="">Selecciona una revisión</option>
               {reviewsList.map((r) => (
                 <option key={r.id} value={r.id}>
                   #{r.id} · {clients.find((c) => c.id === r.client_id)?.company_name || `Cliente ${r.client_id}`}{r.findings_count != null ? ` · ${r.findings_count} hallazgo${r.findings_count !== 1 ? "s" : ""}` : ""}
                 </option>
               ))}
-            </select>
-          </label>
-
-          {lastExports["review-pdf"] && (
-            <p style={{ margin: 0, fontSize: "0.75rem", color: "var(--muted)" }}>
-              Último: {relativeDate(lastExports["review-pdf"])}
-            </p>
+              </select>
+            </label>
           )}
-
-          <div style={{ display: "flex", gap: 8, marginTop: "auto" }}>
-            <button
-              className="button button-primary"
-              type="button"
-              disabled={!selectedReviewId || loadingReviewPdf}
-              onClick={async () => {
-                if (!selectedReviewId) return;
-                setLoadingReviewPdf(true);
-                try {
-                  await exportSecurityReviewPdf(Number(selectedReviewId));
-                  trackExport("review-pdf");
-                  notifySuccess("PDF descargado");
-                } catch (err) {
-                  notifyError("No se pudo exportar PDF", err instanceof Error ? err.message : undefined);
-                } finally {
-                  setLoadingReviewPdf(false);
-                }
-              }}
-              style={{ flex: 1, gap: 6, justifyContent: "center" }}
-            >
-              {loadingReviewPdf ? <RefreshCw size={14} className="spin" /> : <FileBarChart2 size={14} />}
-              Descargar PDF
-            </button>
-          </div>
-        </article>
+        </ReportCard>
 
         <ReportCard
-          icon={<Target size={22} />}
-          title="Pipeline Comercial"
-          description="Estado actual del CRM: leads por etapa, tasa de conversión y datos de contacto de prospectos."
-          accentColor="#06B6D4"
-          gradientFrom="rgba(6,182,212,0.04)"
+          status={leadsStatus}
+          icon={Target}
+          title="Pipeline comercial"
+          description="Posibles clientes por etapa, tasa de conversión y datos de contacto."
           meta={[
             { label: "Total leads", value: leads.length },
             { label: "Ganados",     value: leads.filter((l) => l.status === "CLOSED_WON").length },

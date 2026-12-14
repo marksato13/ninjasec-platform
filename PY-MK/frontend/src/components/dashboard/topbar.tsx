@@ -2,53 +2,57 @@ import { FileBarChart2 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-import { ThemeToggle } from "@/components/theme/theme-toggle";
-import { getInitials } from "@/lib/role-utils";
+import { useQuery } from "@tanstack/react-query";
+import { getMisMenus } from "@/lib/api";
+import { QK } from "@/lib/query-keys";
+import { AppHeader } from "./app-header";
+import { UserMenu } from "./user-menu";
 import { NotificationCenter } from "./alerts-widget";
 import { SelectorModo } from "./selector-modo";
 
 type TopbarProps = {
   user: { name: string; role: string; email: string } | null;
+  expanded: boolean;
   onMenuClick?: () => void;
 };
 
-const topbarTitles: Record<string, { title: string; subtitle: string }> = {
-  "/dashboard":                    { title: "Dashboard",             subtitle: "Indicadores y seguimiento operativo" },
-  "/dashboard/ninja-dev":          { title: "Guía Ninja Dev",        subtitle: "Cómo trabaja el área de desarrollo" },
-  "/dashboard/panel-dev":          { title: "Panel Ninja Dev",       subtitle: "Vencimientos, despliegues, cambios y UAT" },
-  "/dashboard/sistemas":           { title: "Sistemas",              subtitle: "Lo que construimos y mantenemos por cliente" },
-  "/dashboard/despliegues":        { title: "Despliegues",           subtitle: "Qué versión salió, a dónde y cómo" },
-  "/dashboard/clients":            { title: "Clientes",              subtitle: "Empresas, sedes y servicios" },
-  "/dashboard/integrations":       { title: "Integraciones",         subtitle: "Conectores, licencias y salud" },
-  "/dashboard/devices":            { title: "Dispositivos",          subtitle: "Activos monitoreados por consola" },
-  "/dashboard/security-reviews":   { title: "Revisiones",            subtitle: "Checklist, hallazgos y cierres" },
-  "/dashboard/support-tickets":    { title: "Tickets",               subtitle: "SLA, asignaciones y resolución" },
-  "/dashboard/reports":            { title: "Reportes",              subtitle: "Exportes y consolidados" },
-  "/dashboard/leads":              { title: "Posibles clientes",     subtitle: "Captación y seguimiento comercial" },
-  "/dashboard/soluciones":         { title: "Soluciones",            subtitle: "Proyectos y posibles clientes por tipo" },
-  "/dashboard/ideas":              { title: "Ideas de proyecto",     subtitle: "Qué construir, con qué y cómo investigarlo" },
-  "/dashboard/work-windows":       { title: "Ventanas de trabajo",   subtitle: "Cambios autorizados por el cliente" },
-  "/dashboard/work-requests":      { title: "Solicitudes",           subtitle: "Pedidos de trabajo y sus cotizaciones" },
-  "/dashboard/quotes":             { title: "Cotización",            subtitle: "Ítems, vigencia y decisión" },
-  "/dashboard/work-orders":        { title: "Órdenes de trabajo",    subtitle: "Asignación, avance y cierre" },
-  "/dashboard/mis-ordenes":        { title: "Mis órdenes",           subtitle: "Lo que tienes que atender" },
-  "/dashboard/mis-tareas":         { title: "Mis tareas",            subtitle: "Lo que tienes asignado" },
-  "/dashboard/perfil":             { title: "Tu perfil",             subtitle: "Datos y contraseña" },
-  "/dashboard/services":           { title: "Servicios",             subtitle: "Catálogo de servicios activos" },
-  "/dashboard/projects":           { title: "Proyectos",             subtitle: "Pipeline y estado de proyectos" },
-  "/dashboard/users":              { title: "Usuarios",              subtitle: "Cuentas y roles del sistema" },
-  "/dashboard/collaborators":      { title: "Carnalitos",         subtitle: "Perfiles y disponibilidad" },
-  "/dashboard/applications":       { title: "Postulaciones",         subtitle: "Proceso de selección" },
-  "/dashboard/audit":              { title: "Auditoría",             subtitle: "Trazabilidad de acciones" },
-  "/dashboard/risks":              { title: "Riesgos",               subtitle: "Activos, amenazas y tratamiento" },
-  "/dashboard/vulnerabilities":    { title: "Vulnerabilidades",      subtitle: "CVE priorizadas por EPSS" },
-  "/dashboard/sgsi":               { title: "Guía SGSI",             subtitle: "Documentación paso a paso" },
-  "/dashboard/netdoctor":          { title: "NetDoctor",             subtitle: "Diagnóstico guiado de red" },
-  "/dashboard/catalog-devices":    { title: "Catálogo de equipos",   subtitle: "Modelos, precios y ciclo de vida" },
-  "/dashboard/hardening":          { title: "Hardening",             subtitle: "Evaluación de configuración" },
-  "/dashboard/soc-report":         { title: "Informe SOC",           subtitle: "Índice de salud por cliente" },
-  "/dashboard/formacion":          { title: "Formación",             subtitle: "Rutas hacia una certificación" },
-  "/dashboard/settings":           { title: "Configuración",         subtitle: "Ajustes del sistema" },
+const topbarTitles: Record<string, { title: string }> = {
+  "/dashboard":                    { title: "Dashboard" },
+  "/dashboard/ninja-dev":          { title: "Guía Ninja Dev" },
+  "/dashboard/panel-dev":          { title: "Panel Ninja Dev" },
+  "/dashboard/sistemas":           { title: "Sistemas" },
+  "/dashboard/despliegues":        { title: "Despliegues" },
+  "/dashboard/clients":            { title: "Clientes" },
+  "/dashboard/integrations":       { title: "Integraciones" },
+  "/dashboard/devices":            { title: "Dispositivos" },
+  "/dashboard/security-reviews":   { title: "Revisiones" },
+  "/dashboard/support-tickets":    { title: "Tickets" },
+  "/dashboard/reports":            { title: "Reportes" },
+  "/dashboard/leads":              { title: "Posibles clientes" },
+  "/dashboard/soluciones":         { title: "Soluciones" },
+  "/dashboard/ideas":              { title: "Ideas de proyecto" },
+  "/dashboard/work-windows":       { title: "Ventanas de trabajo" },
+  "/dashboard/work-requests":      { title: "Solicitudes" },
+  "/dashboard/quotes":             { title: "Cotización" },
+  "/dashboard/work-orders":        { title: "Órdenes de trabajo" },
+  "/dashboard/mis-ordenes":        { title: "Mis órdenes" },
+  "/dashboard/mis-tareas":         { title: "Mis tareas" },
+  "/dashboard/perfil":             { title: "Tu perfil" },
+  "/dashboard/services":           { title: "Servicios" },
+  "/dashboard/projects":           { title: "Proyectos" },
+  "/dashboard/users":              { title: "Usuarios" },
+  "/dashboard/collaborators":      { title: "Carnalitos" },
+  "/dashboard/applications":       { title: "Postulaciones" },
+  "/dashboard/audit":              { title: "Auditoría" },
+  "/dashboard/risks":              { title: "Riesgos" },
+  "/dashboard/vulnerabilities":    { title: "Vulnerabilidades" },
+  "/dashboard/sgsi":               { title: "Guía SGSI" },
+  "/dashboard/netdoctor":          { title: "NetDoctor" },
+  "/dashboard/catalog-devices":    { title: "Catálogo de equipos" },
+  "/dashboard/hardening":          { title: "Hardening" },
+  "/dashboard/soc-report":         { title: "Informe SOC" },
+  "/dashboard/formacion":          { title: "Formación" },
+  "/dashboard/settings":           { title: "Configuración" },
 };
 
 // La ruta mas larga que coincide gana: antes "/dashboard" atrapaba "/dashboard/risks"
@@ -58,54 +62,36 @@ function resolveTitle(pathname: string) {
   const match = Object.entries(topbarTitles)
     .filter(([path]) => path !== "/dashboard" && pathname.startsWith(`${path}/`))
     .sort((a, b) => b[0].length - a[0].length)[0];
-  return match?.[1] ?? { title: "Panel", subtitle: "Operación de Ninja Tech" };
+  return match?.[1] ?? { title: "Panel" };
 }
 
-export function Topbar({ user, onMenuClick }: TopbarProps) {
+export function Topbar({ user, expanded, onMenuClick }: TopbarProps) {
   const pathname = usePathname();
   const copy = resolveTitle(pathname);
+  const menus = useQuery({ queryKey: QK.navMe(), queryFn: getMisMenus, staleTime: 60_000 });
+  const admin = user?.role === "super_admin" || user?.role === "admin";
+  const showSettings = menus.data?.staff?.includes("/dashboard/settings") ?? admin;
 
   return (
-    <header className="topbar">
-      <div className="topbar-left">
-        <button
-          className="sidebar-toggle topbar-menu"
-          type="button"
-          aria-label="Abrir o cerrar el menú"
-          onClick={onMenuClick}
-        >
-          <span />
-          <span />
-          <span />
-        </button>
-        <div className="topbar__title">
-          <h1>{copy.title}</h1>
-          <span className="topbar__subtitle">{copy.subtitle}</span>
-        </div>
-      </div>
-
-      <div className="topbar-actions">
-        {user && (user.role === "super_admin" || user.role === "admin") ? <SelectorModo /> : null}
-        <NotificationCenter />
-        <ThemeToggle />
-        {user && (
-          <Link className="user-chip" href="/dashboard/perfil" title="Tu perfil y contraseña">
-            <span
-              className="profile-avatar"
-              style={{ background: `hsl(${(user.name?.charCodeAt(0) ?? 200) % 360}, 50%, 30%)` }}
-            >
-              {getInitials(user.name || user.email)}
-            </span>
-            <span className="profile-label">{user.name}</span>
-          </Link>
-        )}
-        {user && (user.role === "super_admin" || user.role === "admin") ? (
-          <Link className="button button-secondary topbar-reportes" href="/dashboard/reports" style={{ gap: 6 }}>
-            <FileBarChart2 size={14} aria-hidden="true" />
-            <span>Reportes</span>
-          </Link>
-        ) : null}
-      </div>
-    </header>
+    <AppHeader
+      home="Dashboard"
+      section={pathname !== "/dashboard" && admin ? "/dashboard" : undefined}
+      title={copy.title}
+      expanded={expanded}
+      onToggle={onMenuClick}
+      actions={
+        <>
+          {admin && <SelectorModo />}
+          {admin && (
+            <Link className="button button-ghost topbar-reportes" href="/dashboard/reports">
+              <FileBarChart2 size={18} aria-hidden="true" /> Reportes
+            </Link>
+          )}
+          <NotificationCenter />
+        </>
+      }
+    >
+      {user && <UserMenu name={user.name || user.email} role={user.role} profile="/dashboard/perfil" settings={showSettings} />}
+    </AppHeader>
   );
 }

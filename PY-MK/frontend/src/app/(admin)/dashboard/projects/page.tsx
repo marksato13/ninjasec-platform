@@ -15,6 +15,7 @@ import {
   getProducts,
   getProjectTypes,
   getProjects,
+  getProjectSummaries,
   getServices,
   ProductItem,
   ProjectItem,
@@ -57,6 +58,11 @@ export default function DashboardProjectsPage() {
   const isSuperAdmin = currentUser?.role === "super_admin";
   const isAdmin      = currentUser?.role === "admin" || isSuperAdmin;
   const queryClient = useQueryClient();
+  const summaries = useQuery({
+    queryKey: QK.projectSummaries(currentUser?.id ?? 0),
+    queryFn: getProjectSummaries,
+    enabled: currentUser?.role === "admin",
+  });
   const emptyClients = useMemo<DashboardClient[]>(() => [], []);
   const emptyAreas = useMemo<AreaItem[]>(() => [], []);
   const emptyTypes = useMemo<ProjectTypeItem[]>(() => [], []);
@@ -198,12 +204,26 @@ export default function DashboardProjectsPage() {
         </div>
       </div>
 
+      {summaries.isError && <p role="alert" className="form-error">No se pudieron consultar los resúmenes.</p>}
+      {summaries.data?.length ? (
+        <section className="panel" aria-labelledby="summary-heading">
+          <h3 id="summary-heading">Otros proyectos de tus líneas</h3>
+          <p className="muted-small">Solo resumen. El detalle está reservado al equipo.</p>
+          <dl className="divide-y divide-[var(--line)]">
+            {summaries.data.map(({ name, summary }, index) => (
+              <div className="grid gap-1 py-3 [overflow-wrap:anywhere] md:grid-cols-[minmax(10rem,1fr)_3fr]" key={index}>
+                <dt className="font-semibold">{name}</dt>
+                <dd className="m-0 text-[var(--muted)]">{summary || "Sin resumen compartido"}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      ) : null}
       <div className="split-grid">
         <article className="panel min-w-0">
           <div className="panel-head">
             <div>
-              <p className="eyebrow">Pipeline</p>
-              <h3>Proyectos registrados</h3>
+              <h3>Proyectos con acceso</h3>
             </div>
             <div className="panel-actions">
               <select aria-label="Todos los estados" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
@@ -301,7 +321,7 @@ export default function DashboardProjectsPage() {
               return (
                 <EmptyState
                   icon={FolderKanban}
-                  title="Aún no hay proyectos"
+                  title={summaries.data?.length ? "Aún no tienes proyectos asignados" : "Aún no hay proyectos"}
                   description="Un proyecto agrupa el trabajo para un cliente: miembros, requerimientos y entregables."
                   action={isAdmin ? { label: "Nuevo proyecto", onClick: () => setCreateOpen(true) } : undefined}
                 />

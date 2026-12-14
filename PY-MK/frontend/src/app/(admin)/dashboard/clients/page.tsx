@@ -1,6 +1,7 @@
 "use client";
 
-import type { CSSProperties } from "react";
+import { Avatar } from "@/components/ui/avatar";
+import { Skeleton } from "@/components/ui/skeleton";
 import Link from "next/link";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -15,8 +16,6 @@ import { Modal } from "@/components/ui/modal";
 import { confirmDelete, notifyError, notifySuccess } from "@/lib/alerts";
 import {
   formatClientStatus,
-  getAvatarHue,
-  getInitials,
   getStatusBadgeClass,
 } from "@/lib/role-utils";
 import { QK } from "@/lib/query-keys";
@@ -140,7 +139,7 @@ export default function ClientsPage() {
       {queryError ? <p className="form-error">{queryError instanceof Error ? queryError.message : "No se pudo cargar clientes"}</p> : null}
 
       {isLoading ? (
-        <div className="empty-state">Cargando clientes...</div>
+        <Skeleton label="Cargando clientes" />
       ) : clients.length === 0 ? (
         <EmptyState
           icon={Building2}
@@ -162,14 +161,9 @@ export default function ClientsPage() {
         {visibles.length === 0 && <div className="empty-state">Ningún cliente coincide con la búsqueda.</div>}
         <div className="card-grid">
           {visibles.map((client) => (
-            <article className="card client-card" key={client.id}>
+            <article className="card person-card" key={client.id}>
               <div className="card-header">
-                <div
-                  className="avatar"
-                  style={{ "--avatar-hue": getAvatarHue(client.company_name) } as CSSProperties}
-                >
-                  {getInitials(client.company_name)}
-                </div>
+                <Avatar name={client.company_name} size="lg" />
                 <div className="card-title">
                   <strong>{client.company_name}</strong>
                   <span className="card-subtitle">{client.sector || "Sin sector"}</span>
@@ -179,13 +173,13 @@ export default function ClientsPage() {
                     {formatClientStatus(client.commercial_status)}
                   </span>
                   {(client.devices_count ?? 0) > 0 && (
-                    <span className="badge" title={`${client.devices_count} dispositivos monitoreados`} style={{ background: "rgba(59,130,246,0.15)", color: "var(--text)", border: "1px solid rgba(59,130,246,0.3)" }}>
-                      <Server size={11} style={{ marginRight: 4 }} />{client.devices_count}
+                    <span className="badge" title={`${client.devices_count} dispositivos monitoreados`}>
+                      <Server size={16} aria-hidden="true" />{client.devices_count}
                     </span>
                   )}
                   {(client.open_tickets_count ?? 0) > 0 && (
-                    <span className="badge" title={`${client.open_tickets_count} tickets abiertos`} style={{ background: "rgba(251,191,36,0.15)", color: "var(--text)", border: "1px solid rgba(251,191,36,0.3)" }}>
-                      <TicketIcon size={11} style={{ marginRight: 4 }} />{client.open_tickets_count}
+                    <span className="badge" title={`${client.open_tickets_count} tickets abiertos`}>
+                      <TicketIcon size={16} aria-hidden="true" />{client.open_tickets_count}
                     </span>
                   )}
                 </div>
@@ -197,10 +191,10 @@ export default function ClientsPage() {
                 </div>
                 <div>
                   <span className="card-label">Ubicación</span>
-                  <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+                  <span className="inline-meta">
                     {(client.city || client.country) ? (
                       <>
-                        <MapPin size={12} style={{ color: "var(--muted)" }} />
+                        <MapPin size={16} aria-hidden="true" />
                         {[client.city, client.country].filter(Boolean).join(", ")}
                       </>
                     ) : "—"}
@@ -208,11 +202,11 @@ export default function ClientsPage() {
                 </div>
               </div>
               <div className="card-actions">
-                <Link className="button button-secondary" href={`/dashboard/clients/${client.id}`}>
+                <Link className="button button-primary" href={`/dashboard/clients/${client.id}`}>
                   Ver perfil
                 </Link>
                 {isAdmin && (
-                  <button className="button button-ghost" type="button" onClick={() => openEdit(client)}>
+                  <button className="button button-secondary" type="button" onClick={() => openEdit(client)}>
                     Editar
                   </button>
                 )}
@@ -239,57 +233,75 @@ export default function ClientsPage() {
       <Modal isOpen={!!editClient} title="Editar cliente" onClose={() => setEditClient(null)}>
         {editClient ? (
           <div className="entity-form">
-            <input
-              aria-label="Nombre de empresa" placeholder="Nombre de empresa" maxLength={160}
-              value={editForm.company_name ?? ""}
-              onChange={(e) => setEditForm((f) => ({ ...f, company_name: e.target.value }))}
-            />
-            <input
-              aria-label="Razón social" placeholder="Razón social" maxLength={200}
-              value={editForm.legal_name ?? ""}
-              onChange={(e) => setEditForm((f) => ({ ...f, legal_name: e.target.value }))}
-            />
-            <input
-              aria-label="RUC" placeholder="RUC, 11 dígitos" inputMode="numeric"
-              value={editForm.tax_id ?? ""}
-              onChange={(e) => setEditForm((f) => ({ ...f, tax_id: e.target.value.replace(/\D/g, "").slice(0, 11) }))}
-            />
-            <select aria-label="Estado comercial"
-              value={editForm.commercial_status ?? ""}
-              onChange={(e) => setEditForm((f) => ({ ...f, commercial_status: e.target.value }))}
-            >
-              {STATUS_OPTIONS.map((s) => <option key={s} value={s}>{formatClientStatus(s)}</option>)}
-            </select>
-            <select aria-label="Sector"
-              value={editForm.sector ?? ""}
-              onChange={(e) => setEditForm((f) => ({ ...f, sector: e.target.value }))}
-            >
-              <option value="">Sector</option>
-              {SECTOR_OPTIONS.map((s) => <option key={s} value={s}>{s}</option>)}
-            </select>
-            <input
-              placeholder="Tamaño (startup / pyme / enterprise)"
-              value={editForm.size ?? ""}
-              onChange={(e) => setEditForm((f) => ({ ...f, size: e.target.value }))}
-            />
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+            <label className="form-field">Nombre de empresa
               <input
-                placeholder="Ciudad"
-                value={editForm.city ?? ""}
-                onChange={(e) => setEditForm((f) => ({ ...f, city: e.target.value }))}
+                aria-label="Nombre de empresa" placeholder="Nombre de empresa" maxLength={160}
+                value={editForm.company_name ?? ""}
+                onChange={(e) => setEditForm((f) => ({ ...f, company_name: e.target.value }))}
               />
+            </label>
+            <label className="form-field">Razón social
               <input
-                placeholder="País"
-                value={editForm.country ?? ""}
-                onChange={(e) => setEditForm((f) => ({ ...f, country: e.target.value }))}
+                aria-label="Razón social" placeholder="Razón social" maxLength={200}
+                value={editForm.legal_name ?? ""}
+                onChange={(e) => setEditForm((f) => ({ ...f, legal_name: e.target.value }))}
               />
+            </label>
+            <label className="form-field">RUC
+              <input
+                aria-label="RUC" placeholder="RUC, 11 dígitos" inputMode="numeric"
+                value={editForm.tax_id ?? ""}
+                onChange={(e) => setEditForm((f) => ({ ...f, tax_id: e.target.value.replace(/\D/g, "").slice(0, 11) }))}
+              />
+            </label>
+            <label className="form-field">Estado comercial
+              <select aria-label="Estado comercial"
+                value={editForm.commercial_status ?? ""}
+                onChange={(e) => setEditForm((f) => ({ ...f, commercial_status: e.target.value }))}
+              >
+                {STATUS_OPTIONS.map((s) => <option key={s} value={s}>{formatClientStatus(s)}</option>)}
+              </select>
+            </label>
+            <label className="form-field">Sector
+              <select aria-label="Sector"
+                value={editForm.sector ?? ""}
+                onChange={(e) => setEditForm((f) => ({ ...f, sector: e.target.value }))}
+              >
+                <option value="">Sector</option>
+                {SECTOR_OPTIONS.map((s) => <option key={s} value={s}>{s}</option>)}
+              </select>
+            </label>
+            <label className="form-field">Tamaño
+              <input
+                placeholder="Tamaño (startup / pyme / enterprise)"
+                value={editForm.size ?? ""}
+                onChange={(e) => setEditForm((f) => ({ ...f, size: e.target.value }))}
+              />
+            </label>
+            <div className="form-grid form-grid--2">
+              <label className="form-field">Ciudad
+                <input
+                  placeholder="Ciudad"
+                  value={editForm.city ?? ""}
+                  onChange={(e) => setEditForm((f) => ({ ...f, city: e.target.value }))}
+                />
+              </label>
+              <label className="form-field">País
+                <input
+                  placeholder="País"
+                  value={editForm.country ?? ""}
+                  onChange={(e) => setEditForm((f) => ({ ...f, country: e.target.value }))}
+                />
+              </label>
             </div>
-            <textarea
-              placeholder="Notas internas"
-              rows={3}
-              value={editForm.notes ?? ""}
-              onChange={(e) => setEditForm((f) => ({ ...f, notes: e.target.value }))}
-            />
+            <label className="form-field">Notas internas
+              <textarea
+                placeholder="Notas internas"
+                rows={3}
+                value={editForm.notes ?? ""}
+                onChange={(e) => setEditForm((f) => ({ ...f, notes: e.target.value }))}
+              />
+            </label>
             <div className="panel-actions">
               <button
                 className="button button-primary"
@@ -304,7 +316,7 @@ export default function ClientsPage() {
               </button>
               {isSuperAdmin && (
                 <button
-                  className="button button-danger button-sm"
+                  className="button button-destructive"
                   type="button"
                   onClick={() => handleDeleteClient(editClient.id)}
                 >
