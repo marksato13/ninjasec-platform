@@ -2,6 +2,7 @@ import { request } from "./client";
 
 export type AllianceProject = {
   can_manage: boolean;
+  can_view_finances: boolean;
   partners: { id: number; name: string }[];
   assignments: { id: number; partner_id: number; partner_name: string }[];
   deliveries: { id: number; title: string; assignment_id: number; shared: boolean }[];
