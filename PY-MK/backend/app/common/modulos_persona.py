@@ -46,6 +46,21 @@ def menus_sin_acceso(db: Session, user: CurrentUser) -> list[str]:
     return sorted(menus.union(*(v for f, v in MENUS_DE_FAMILIA.items() if f not in fam)))
 
 
+def permite_destino(db: Session, user: CurrentUser, codigo: str, *, editar: bool = False) -> bool:
+    """Comprueba también el segundo módulo cuando Comercial cruza una frontera."""
+    if user.role == RoleCode.SUPER_ADMIN.value:
+        return True
+    if user.role != RoleCode.ADMIN.value:
+        return False
+    nivel = accesos.de_persona(db, user).modulos[codigo].level
+    return nivel == "write" or (not editar and nivel == "read")
+
+
+def exigir_destino(db: Session, user: CurrentUser, codigo: str, *, editar: bool = False) -> None:
+    if not permite_destino(db, user, codigo, editar=editar):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, SIN_ACCESO)
+
+
 def exigir_fuentes_consolidado(db: Session, user: CurrentUser, *, con_cliente: bool) -> None:
     """Un informe compuesto requiere todas sus fuentes, incluso si se pide por URL."""
     required = {"reviews", "devices", "integrations", "tickets"}

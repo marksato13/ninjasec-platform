@@ -154,3 +154,7 @@ En proyectos sin cliente, el equipo debe poder distinguir el destinatario actual
 ## 12-P-18 · GitHub del equipo · 2026-12-14
 
 En **Proyectos → Centro de mando → GitHub del equipo**, los administradores que gestionan el proyecto pueden consultar responsables, estado, hito, repositorio, rama y dependencias. El acceso de solo resumen no habilita esta consulta. Se comprueba la concesión de la cuenta del administrador, la colaboración en GitHub y la habilitación del repositorio. Los repositorios que no se pueden leer se cuentan por separado. «Mis tareas» mantiene su alcance personal. La gestión de tareas internas se realiza en la vista del equipo de Mis tareas.
+
+## Comercial · 12-P-23
+
+Buscar por título, problema, servicio o tecnología. Preservar vínculos ocultos y validar permisos de destino antes de crear proyectos. Ver [perfiles y criterios de aceptación](COMERCIAL.md).

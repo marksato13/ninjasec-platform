@@ -125,3 +125,9 @@ La pestaña reutiliza `GET /projects/` y `QK.projects()`. Cuando el API solo dev
 | ESLint de los tres archivos de frontend con `--max-warnings 0` | ✅ Pasó, código 0 y salida vacía. |
 | Gitleaks sobre el contenido en staging | ✅ Pasó. `INF no leaks found`. |
 | Navegador conectado a un backend real | ⏭️ No se ejecutó. Los casos de navegador usaron datos ficticios interceptados. |
+
+## Comercial · Clientes
+
+| Pendiente | Trabajo | Evidencia |
+| --- | --- | --- |
+| ~~03-P-09~~ | Limitar la ficha, las consultas y el PDF a fuentes permitidas. Exigir escritura en Clientes y Usuarios para administrar accesos. | ✅ [Pruebas y alcance](COMERCIAL.md) |

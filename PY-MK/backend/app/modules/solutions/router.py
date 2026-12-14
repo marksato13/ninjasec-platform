@@ -22,6 +22,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.common.modulos_persona import exigir_destino, permite_destino
 from app.common.deps.auth import CurrentUser, require_roles
 from app.common.deps.database import get_db
 from app.db.models.client import Client
@@ -99,21 +100,26 @@ class RelacionadosOut(BaseModel):
     by_solution: list[SolucionOut]
 
 
-def _proyectos(db: Session, org: int, *donde) -> list[ProyectoOut]:
-    filas = db.execute(select(Project, Client.company_name).outerjoin(Client, Client.id == Project.client_id)
+def _proyectos(db: Session, user: CurrentUser, *donde) -> list[ProyectoOut]:
+    org = user.organization_id
+    clientes = permite_destino(db, user, "clients")
+    filas = db.execute(select(Project, Client.company_name).outerjoin(
+        Client, (Client.id == Project.client_id) & (Client.organization_id == org))
                        .where(Project.organization_id == org, *donde).order_by(Project.name, Project.id))
-    return [ProyectoOut(id=p.id, name=p.name, status=p.status.value, client_id=p.client_id, client_name=n)
+    return [ProyectoOut(id=p.id, name=p.name, status=p.status.value, client_id=p.client_id if clientes else None,
+                        client_name=n if clientes else None)
             for p, n in filas]
 
 
-def _salida(db: Session, org: int, soluciones: list[Solution]) -> list[SolucionOut]:
+def _salida(db: Session, user: CurrentUser, soluciones: list[Solution]) -> list[SolucionOut]:
+    org = user.organization_id
     ids = [s.id for s in soluciones]
     pares = db.execute(select(SolutionProject.solution_id, SolutionProject.project_id)
-                       .where(SolutionProject.solution_id.in_(ids))).all()
-    proyectos = {p.id: p for p in _proyectos(db, org, Project.id.in_([x for _, x in pares]))}
+                       .where(SolutionProject.solution_id.in_(ids))).all() if permite_destino(db, user, "projects") else []
+    proyectos = {p.id: p for p in _proyectos(db, user, Project.id.in_([x for _, x in pares]))} if pares else {}
     leads = db.execute(select(SolutionLead.solution_id, Lead).join(Lead, Lead.id == SolutionLead.lead_id)
                        .where(SolutionLead.solution_id.in_(ids), Lead.organization_id == org)
-                       .order_by(Lead.id.desc())).all()
+                       .order_by(Lead.id.desc())).all() if permite_destino(db, user, "leads") else []
     return [SolucionOut(
         id=s.id, name=s.name, description=s.description, is_active=s.is_active,
         projects=sorted((proyectos[x] for sid, x in pares if sid == s.id and x in proyectos), key=lambda p: (p.name, p.id)),
@@ -145,7 +151,7 @@ def _guardar_nombre(db: Session) -> None:
 
 @router.get("", response_model=list[SolucionOut])
 def listar(user: CurrentUser = Depends(_ADMIN), db: Session = Depends(get_db)):
-    return _salida(db, user.organization_id, list(db.scalars(select(Solution).where(
+    return _salida(db, user, list(db.scalars(select(Solution).where(
         Solution.organization_id == user.organization_id).order_by(Solution.is_active.desc(), Solution.name))))
 
 
@@ -155,7 +161,7 @@ def crear(payload: SolucionIn, user: CurrentUser = Depends(_ADMIN), db: Session 
     db.add(s)
     _guardar_nombre(db)
     _auditar(db, user, "solution.created", s, {"name": s.name})
-    return _salida(db, user.organization_id, [s])[0]
+    return _salida(db, user, [s])[0]
 
 
 @router.put("/{solution_id}", response_model=SolucionOut)
@@ -165,31 +171,39 @@ def editar(solution_id: int, payload: SolucionIn, user: CurrentUser = Depends(_A
         setattr(s, campo, valor)
     _guardar_nombre(db)
     _auditar(db, user, "solution.updated", s, payload.model_dump())
-    return _salida(db, user.organization_id, [s])[0]
+    return _salida(db, user, [s])[0]
 
 
 @router.put("/{solution_id}/items", response_model=SolucionOut)
 def relacionar(solution_id: int, payload: ElementosIn, user: CurrentUser = Depends(_ADMIN), db: Session = Depends(get_db)):
     s = _solucion(db, user, solution_id)
+    exigir_destino(db, user, "projects")
+    exigir_destino(db, user, "leads")
     for modelo, ids in ((Project, set(payload.project_ids)), (Lead, set(payload.lead_ids))):
         propios = set(db.scalars(select(modelo.id).where(
             modelo.id.in_(ids), modelo.organization_id == user.organization_id)))
         if propios != ids:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "Proyecto o posible cliente no encontrado")
-    db.execute(delete(SolutionProject).where(SolutionProject.solution_id == s.id))
-    db.execute(delete(SolutionLead).where(SolutionLead.solution_id == s.id))
+    # El filtro por línea rige sobre SELECT. No desvincular filas que el editor no ve.
+    for modelo, enlace, clave in ((Project, SolutionProject, SolutionProject.project_id),
+                                   (Lead, SolutionLead, SolutionLead.lead_id)):
+        visibles = list(db.scalars(select(modelo.id).join(enlace, clave == modelo.id).where(
+            enlace.solution_id == s.id, modelo.organization_id == user.organization_id)))
+        if visibles:
+            db.execute(delete(enlace).where(enlace.solution_id == s.id, clave.in_(visibles)))
     db.add_all([SolutionProject(solution_id=s.id, project_id=x) for x in sorted(set(payload.project_ids))])
     db.add_all([SolutionLead(solution_id=s.id, lead_id=x) for x in sorted(set(payload.lead_ids))])
     db.flush()
     _auditar(db, user, "solution.items_updated", s,
              {"projects": sorted(set(payload.project_ids)), "leads": sorted(set(payload.lead_ids))})
-    return _salida(db, user.organization_id, [s])[0]
+    return _salida(db, user, [s])[0]
 
 
 @router.post("/{solution_id}/prospects", response_model=SolucionOut, status_code=status.HTTP_201_CREATED)
 def registrar_posible(solution_id: int, payload: PosibleClienteIn, user: CurrentUser = Depends(_ADMIN),
                       db: Session = Depends(get_db)):
     s = _solucion(db, user, solution_id)
+    exigir_destino(db, user, "leads", editar=True)
     # `leads.email` no admite nulo: sin correo queda vacío y al convertir no se copia.
     lead = Lead(organization_id=user.organization_id, company_name=payload.company_name or None,
                 contact_name=payload.contact_name, email=payload.email or "", phone=payload.phone or None,
@@ -199,20 +213,21 @@ def registrar_posible(solution_id: int, payload: PosibleClienteIn, user: Current
     db.add(SolutionLead(solution_id=s.id, lead_id=lead.id))
     db.flush()
     _auditar(db, user, "solution.prospect_created", s, {"lead_id": lead.id})
-    return _salida(db, user.organization_id, [s])[0]
+    return _salida(db, user, [s])[0]
 
 
 @router.get("/related/{project_id}", response_model=RelacionadosOut)
 def relacionados(project_id: int, user: CurrentUser = Depends(_ADMIN), db: Session = Depends(get_db)):
+    exigir_destino(db, user, "projects")
     org = user.organization_id
     p = db.scalar(select(Project).where(Project.id == project_id, Project.organization_id == org))
     if p is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Project not found")
     suyas = list(db.scalars(select(Solution).join(SolutionProject, SolutionProject.solution_id == Solution.id).where(
         SolutionProject.project_id == p.id, Solution.organization_id == org).order_by(Solution.name)))
-    salida = _salida(db, org, suyas)
+    salida = _salida(db, user, suyas)
     for s in salida:
         s.projects = [x for x in s.projects if x.id != p.id]
     return RelacionadosOut(
-        same_client=_proyectos(db, org, Project.client_id == p.client_id, Project.id != p.id) if p.client_id else [],
+        same_client=_proyectos(db, user, Project.client_id == p.client_id, Project.id != p.id) if p.client_id and permite_destino(db, user, "clients") else [],
         by_solution=salida)

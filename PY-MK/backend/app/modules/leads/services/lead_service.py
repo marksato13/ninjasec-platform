@@ -82,7 +82,9 @@ class LeadService:
             )
 
     def update_status(self, lead_id: int, payload: LeadUpdate) -> Lead:
-        lead = self._get_or_404(lead_id)
+        lead = self._get_or_404(lead_id, for_update=True)
+        if lead.converted_client_id is not None and payload.status != LeadStatus.CLOSED_WON.value:
+            raise HTTPException(status_code=409, detail="Un contacto convertido debe mantenerse como ganado")
         try:
             lead.status = LeadStatus(payload.status)
         except ValueError:

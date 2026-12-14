@@ -18,6 +18,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.common.modulos_persona import exigir_destino
 from app.common.deps.auth import CurrentUser
 from app.core.time_utils import utcnow
 from app.db.models.audit_log import AuditLog
@@ -186,6 +187,8 @@ class WorkOrderService:
         return sc.WorkRequestDetailOut(**self._campos(r, sc.WorkRequestOut), events=self._eventos(r))
 
     def create_request(self, p: sc.WorkRequestIn) -> sc.WorkRequestDetailOut:
+        if self.admin:
+            exigir_destino(self.db, self.user, "clients")
         client_id = p.client_id if self.admin else self.client_id
         if client_id is None:
             if self.admin:
@@ -297,6 +300,8 @@ class WorkOrderService:
         return q.status == "sent" and q.valid_until < hoy()
 
     def decide_quote(self, quote_id: int, p: sc.QuoteDecisionIn) -> sc.QuoteDetailOut:
+        if self.admin and p.decision == "approved":
+            exigir_destino(self.db, self.user, "work-orders", editar=True)
         q, r = self._quote(quote_id, bloquear=True)
         if self._vencida(q):
             self._vencer(q, r)

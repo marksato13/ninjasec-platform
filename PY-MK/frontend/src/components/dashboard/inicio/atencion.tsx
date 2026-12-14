@@ -28,8 +28,8 @@ export function priorities(board: Management, mode: Modo, today: number) {
     if (s.status !== "NEW") continue;
     items.push({
       id: `request-${s.id}`, icon: Inbox, rank: 3,
-      title: `Revisar la solicitud de ${s.requester_name}`,
-      detail: s.message || s.requester_email, when: s.created_at, href: "/dashboard/services",
+      title: `Revisar la solicitud de servicio de ${s.requester_name}`,
+      detail: s.message || s.requester_email, when: s.created_at, href: `${filteredLink("requests", board.scope, mode)}&request=${s.id}`,
     });
   }
   for (const lead of board.leads?.data ?? []) {
@@ -37,7 +37,7 @@ export function priorities(board: Management, mode: Modo, today: number) {
     items.push({
       id: `lead-${lead.id}`, icon: UserPlus, rank: 3,
       title: `Contactar a ${lead.contact_name}`, detail: lead.company_name || lead.email,
-      when: lead.created_at, href: "/dashboard/leads",
+      when: lead.created_at, href: filteredLink("leads", board.scope, mode).replace("status=open", "status=NEW"),
     });
   }
   for (const t of board.tickets?.data ?? []) {

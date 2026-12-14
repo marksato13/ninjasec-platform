@@ -8,7 +8,9 @@ import { decideQuote, getQuote, newQuoteVersion, type CotizacionDetalle } from "
 import { askReason, confirmAction, notifyError, notifySuccess } from "@/lib/alerts";
 import { QK } from "@/lib/query-keys";
 import { EditorCotizacion } from "@/components/ordenes/editor-cotizacion";
-import { COTIZACION } from "@/components/ordenes/etiquetas";
+import { useCommercialAccess } from "@/components/commercial/access";
+import { quoteStatus } from "../../work-requests/queue";
+import { COTIZACION, diaDeLima } from "@/components/ordenes/etiquetas";
 import { Historial, Insignia, ItemsDeCotizacion } from "@/components/ordenes/piezas";
 import { fechaCorta, mensajeError } from "@/components/ninja-dev/etiquetas";
 import s from "@/components/ordenes/ordenes.module.css";
@@ -16,6 +18,9 @@ import s from "@/components/ordenes/ordenes.module.css";
 export default function CotizacionPage() {
   const id = Number(useParams<{ id: string }>().id);
   const router = useRouter();
+  const { canRead, canWrite } = useCommercialAccess();
+  const edit = canWrite("quotes");
+  const approve = edit && canWrite("work-orders");
   const qc = useQueryClient();
   const { data: q, isLoading, error } = useQuery({
     queryKey: QK.quote(id), queryFn: () => getQuote(id), enabled: Number.isInteger(id) && id > 0,
@@ -27,7 +32,7 @@ export default function CotizacionPage() {
     qc.setQueryData(QK.quote(v.id), v);
     void qc.invalidateQueries({ queryKey: QK.quotes() });
     void qc.invalidateQueries({ queryKey: QK.workRequests() });
-    void qc.invalidateQueries({ queryKey: QK.workOrders() });
+    if (canRead("work-orders")) void qc.invalidateQueries({ queryKey: QK.workOrders() });
   };
   const fallo = (titulo: string) => (e: unknown) => {
     notifyError(titulo, mensajeError(e));
@@ -61,32 +66,39 @@ export default function CotizacionPage() {
 
   if (isLoading) return <div className="empty-state">Cargando cotización…</div>;
   if (error || !q) return <p className="form-error" role="alert">No se pudo cargar la cotización: {mensajeError(error) ?? "no existe"}</p>;
+  const status = quoteStatus(q, diaDeLima());
   const ocupado = decidir.isPending || version.isPending;
 
   return (
     <section className="page-stack">
       <div className="section-heading">
         <div>
-          <Link className="link-inline" href="/dashboard/work-requests">Solicitudes y cotizaciones</Link>
+          <Link className="link-inline" href={`/dashboard/work-requests?request=${q.request_id}`}>Ver solicitud #{q.request_id}</Link>
           <h2>{q.number}</h2>
-          <p className="muted-small" style={{ margin: 0 }}>Vigente hasta {fechaCorta(q.valid_until)}</p>
+          <p className="muted-small" style={{ margin: 0 }}>
+            Versión {q.version}. {status === "expired" ? "Venció el" : "Fecha de vigencia"} {fechaCorta(q.valid_until)}
+          </p>
         </div>
-        <Insignia estado={q.status} de={COTIZACION} />
+        <Insignia estado={status} de={COTIZACION} />
       </div>
-      {q.status === "draft" ? <EditorCotizacion key={q.id} q={q} onCambio={guardar} /> : (
+      {edit && status === "draft" ? <EditorCotizacion key={q.id} q={q} onCambio={guardar} /> : (
         <article className="panel" style={{ display: "grid", gap: 14 }}>
           <ItemsDeCotizacion q={q} />
           <div className={s.fila}>
-            {q.status === "sent" ? (
+            {edit && status === "sent" ? (
               <>
-                <button className="button button-primary button-sm" type="button" disabled={ocupado} onClick={() => registrar("approved")}>Registrar aprobación</button>
+                {approve ? (
+                  <button className="button button-primary button-sm" type="button" disabled={ocupado} onClick={() => registrar("approved")}>Registrar aprobación</button>
+                ) : (
+                  <span className="muted-small">La aprobación genera una orden. Necesitas permiso de edición en Órdenes de trabajo.</span>
+                )}
                 <button className="button button-secondary button-sm" type="button" disabled={ocupado} onClick={() => registrar("rejected")}>Registrar rechazo</button>
               </>
             ) : null}
-            {["sent", "expired", "rejected"].includes(q.status) ? (
+            {edit && ["sent", "expired", "rejected"].includes(status) ? (
               <button className="button button-ghost button-sm" type="button" disabled={ocupado} onClick={nuevaVersion}>Nueva versión</button>
             ) : null}
-            {q.work_order_id ? <Link className="button button-primary button-sm" href={`/dashboard/work-orders/${q.work_order_id}`}>Ver orden</Link> : null}
+            {canRead("work-orders") && q.work_order_id ? <Link className="button button-primary button-sm" href={`/dashboard/work-orders/${q.work_order_id}`}>Ver orden #{q.work_order_id}</Link> : null}
           </div>
         </article>
       )}

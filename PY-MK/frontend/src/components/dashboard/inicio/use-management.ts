@@ -76,6 +76,7 @@ export function useManagement(viewer: number, access: Access, view: View, mode: 
 
   return {
     scope, limitation,
+    salesLinks: sales ? access.salesLinks : [],
     requests: derive(requests, (list) => list.filter((s) => inScope(s.line_id)), lines),
     leads: derive(leads, (list) => list.filter((l) => inScope(l.line_id)), lines),
     clients: derive(clients ? allClients : null, (list) => list.filter((c) => clientMatches(c.id)), ...dependencies),

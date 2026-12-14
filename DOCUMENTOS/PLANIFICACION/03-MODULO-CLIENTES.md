@@ -90,3 +90,7 @@ Cliente
 - Endpoint principal: `GET /api/v1/clients`
 - Perfil completo: `GET /api/v1/clients/{id}`
 - Exportar PDF: `GET /api/v1/reports/client/{id}/pdf`
+
+## Comercial · 03-P-09
+
+Limitar la ficha, las consultas y el PDF a fuentes permitidas. Exigir escritura en Clientes y Usuarios para administrar accesos. Ver [perfiles y criterios de aceptación](COMERCIAL.md).

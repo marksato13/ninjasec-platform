@@ -10,7 +10,7 @@ import { DashboardClient, deleteClient, exportClientsXlsx, getClients, updateCli
 import { Building2, FileDown, MapPin, Server, Ticket as TicketIcon } from "lucide-react";
 import { EmptyState } from "@/components/ui/empty-state";
 
-import { getStoredUser } from "@/lib/auth";
+import { useCommercialAccess } from "@/components/commercial/access";
 import { ClientForm } from "@/components/forms/client-form";
 import { Modal } from "@/components/ui/modal";
 import { confirmDelete, notifyError, notifySuccess } from "@/lib/alerts";
@@ -40,9 +40,9 @@ function ClientsRoute() {
 
 function ClientList({ list }: { list: ReturnType<typeof useDashboardList> }) {
   const { status: estado, mode } = list;
-  const currentUser  = getStoredUser();
+  const { viewer: currentUser, canRead, canWrite } = useCommercialAccess();
   const isSuperAdmin = currentUser?.role === "super_admin";
-  const isAdmin      = currentUser?.role === "admin" || isSuperAdmin;
+  const isAdmin = canWrite("clients");
   const queryClient  = useQueryClient();
   const [createOpen, setCreateOpen]   = useState(false);
   const [busqueda, setBusqueda] = useState("");
@@ -55,7 +55,7 @@ function ClientList({ list }: { list: ReturnType<typeof useDashboardList> }) {
     queryFn: () => getClients(),
   });
 
-  const scope = useClientScope(clients, mode, list.canReadProjects);
+  const scope = useClientScope(clients, mode, list.canReadProjects && canRead("projects"));
   const [exporting, setExporting] = useState(false);
 
   function openEdit(client: DashboardClient) {
@@ -186,7 +186,11 @@ function ClientList({ list }: { list: ReturnType<typeof useDashboardList> }) {
           </div>
         </article>
         <p className="muted-small" role="status">
-          {visibles.length ? `${visibles.length} ${visibles.length === 1 ? "cliente" : "clientes"}` : "Ningún cliente coincide con los filtros."}
+          {visibles.length ? `${visibles.length} de ${inMode.length} clientes` : "Ningún cliente coincide con los filtros."}
+          {(texto || estado) && (
+            <button className="button button-ghost button-sm" type="button"
+              onClick={() => { setBusqueda(""); list.setStatus(""); }}>Limpiar búsqueda y estado</button>
+          )}
         </p>
         <div className="card-grid">
           {visibles.map((client) => (
@@ -201,12 +205,12 @@ function ClientList({ list }: { list: ReturnType<typeof useDashboardList> }) {
                   <span className={`badge ${getStatusBadgeClass(client.commercial_status)}`}>
                     {formatClientStatus(client.commercial_status)}
                   </span>
-                  {(client.devices_count ?? 0) > 0 && (
+                  {canRead("devices") && canRead("integrations") && (client.devices_count ?? 0) > 0 && (
                     <span className="badge" title={`${client.devices_count} dispositivos monitoreados`}>
                       <Server size={16} aria-hidden="true" />{client.devices_count}
                     </span>
                   )}
-                  {(client.open_tickets_count ?? 0) > 0 && (
+                  {canRead("tickets") && (client.open_tickets_count ?? 0) > 0 && (
                     <span className="badge" title={`${client.open_tickets_count} tickets abiertos`}>
                       <TicketIcon size={16} aria-hidden="true" />{client.open_tickets_count}
                     </span>
@@ -247,7 +251,7 @@ function ClientList({ list }: { list: ReturnType<typeof useDashboardList> }) {
       )}
 
       {/* Modal: crear cliente */}
-      <Modal isOpen={createOpen} title="Nuevo cliente" onClose={() => setCreateOpen(false)}>
+      <Modal isOpen={isAdmin && createOpen} title="Nuevo cliente" onClose={() => setCreateOpen(false)}>
         <ClientForm
           onCreated={(client) => {
             queryClient.setQueryData(QK.clients(), (prev?: DashboardClient[]) =>
@@ -259,7 +263,7 @@ function ClientList({ list }: { list: ReturnType<typeof useDashboardList> }) {
       </Modal>
 
       {/* Modal: editar cliente */}
-      <Modal isOpen={!!editClient} title="Editar cliente" onClose={() => setEditClient(null)}>
+      <Modal isOpen={isAdmin && !!editClient} title="Editar cliente" onClose={() => setEditClient(null)}>
         {editClient ? (
           <div className="entity-form">
             <label className="form-field">Nombre de empresa

@@ -111,3 +111,7 @@ ciclo): mezclarlos rompe dos flujos que funcionan.
 | R-01, R-02, R-03, R-07, R-14 | `tests/test_work_orders_access.py` (#121) |
 | R-04, R-05, R-09, R-11, R-12, R-13 | `tests/test_work_order_states.py` (#122) y `tests/test_work_orders_flow.py` (#121) |
 | R-06, R-10 | `tests/test_work_orders_flow.py` (#121) |
+
+## Comercial · 36-P-10
+
+Revisar versiones y vencimientos por solicitud. Exigir escritura en Órdenes para aprobar desde el panel. Ver [perfiles y criterios de aceptación](COMERCIAL.md).

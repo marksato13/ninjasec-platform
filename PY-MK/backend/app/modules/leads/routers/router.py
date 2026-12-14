@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, status
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
+from app.common.modulos_persona import exigir_destino
 from app.common.deps.auth import CurrentUser, get_current_user_optional, require_roles
 from app.common.deps.database import get_db
 from app.common.email import avisar_lead_nuevo
@@ -183,6 +184,7 @@ def convert_lead(
     ),
     db: Session = Depends(get_db),
 ) -> LeadConvertido:
+    exigir_destino(db, current_user, "clients", editar=True)
     lead, client = LeadService(db, current_user).convert(lead_id)
     return LeadConvertido(
         lead=LeadRead.model_validate(lead), client_id=client.id, company_name=client.company_name

@@ -78,3 +78,9 @@
 | ~~08-P-05~~ | ~~Sin estado de error visible si falla la carga de leads~~ | ✅ **Resuelto 2026-08-09**: `leads/page.tsx` ahora destructura `error` del `useQuery` y renderiza `{error && <p className="form-error">Error al cargar leads</p>}`, mismo patrón que el resto del código. |
 | ~~08-P-06~~ | ~~**Nadie se entera de un lead nuevo**~~ | — | ✅ **Resuelto 2026-11-20**: `POST /leads/` (público, el formulario de `/contacto`) manda un aviso al buzón de `NOTIFY_EMAIL` con empresa, contacto, email, teléfono y mensaje. El envío va **después** del commit y **nunca lanza**: el lead ya está guardado, así que un SMTP caído cuesta el correo, nunca el cliente potencial. `app/common/email.py`, agnóstico de proveedor vía SMTP. Tests en `tests/test_notificaciones_correo.py` (10) — **verificado que fallan sin el cableado** |
 | ~~08-P-07~~ | ~~Posibles clientes y proyectos relacionados por tipo de solución~~ | ✅ **Resuelto 2026-11-30**: `/dashboard/soluciones` (solo admins) junta proyectos y posibles clientes, por solución o por empresa, y el proyecto muestra sus relacionados. Un posible cliente sigue siendo un lead. Migración `20261208_01` (tres tablas nuevas). Suite `946 passed, 1 skipped`; mutaciones 22/22; PostgreSQL sube, baja y sube |
+
+## Comercial · Posibles clientes
+
+| Pendiente | Trabajo | Evidencia |
+| --- | --- | --- |
+| ~~08-P-08~~ | Filtrar por etapa, línea, antigüedad y origen. Abrir la ficha sin edición en lectura y exigir escritura en Clientes para convertir. | ✅ [Pruebas y alcance](COMERCIAL.md) |

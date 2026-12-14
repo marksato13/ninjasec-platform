@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { Building2, Layers, Plus } from "lucide-react";
+import { useCommercialAccess } from "@/components/commercial/access";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { IconContainer } from "@/components/ui/icon-container";
@@ -22,6 +23,10 @@ const ESTADO_LEAD: Record<string, string> = {
 type Dialogo = { tipo: "nueva" } | { tipo: "editar" | "elegir" | "posible"; s: Solucion } | null;
 
 function TarjetaSolucion({ s, abrir }: { s: Solucion; abrir: (d: Dialogo) => void }) {
+  const { canRead, canWrite } = useCommercialAccess();
+  const edit = canWrite("solutions");
+  const link = edit && canRead("projects") && canRead("leads");
+  const prospect = edit && canWrite("leads");
   return (
     <article className="card">
       <div className="card-header flex-wrap">
@@ -30,21 +35,21 @@ function TarjetaSolucion({ s, abrir }: { s: Solucion; abrir: (d: Dialogo) => voi
           <h3 className="break-words">{s.name}{s.is_active ? "" : " (ya no se ofrece)"}</h3>
           {s.description ? <p className="muted-small break-words">{s.description}</p> : null}
         </div>
-        <button className="button button-ghost" type="button" aria-label={`Editar ${s.name}`} onClick={() => abrir({ tipo: "editar", s })}>Editar</button>
+        {edit && <button className="button button-ghost" type="button" aria-label={`Editar ${s.name}`} onClick={() => abrir({ tipo: "editar", s })}>Editar</button>}
       </div>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <section className="min-w-0">
+      {(canRead("projects") || canRead("leads")) && <div className="grid gap-4 sm:grid-cols-2">
+        {canRead("projects") && <section className="min-w-0">
           <h4>Proyectos ({s.projects.length})</h4>
           <ul className="m-0 grid list-none gap-1 p-0">
             {s.projects.map((p) => (
               <li key={p.id} className="min-w-0 break-words">
                 <Link className="underline" href={`/dashboard/projects/${p.id}`}>{p.name}</Link>
-                <span className="muted-small"> {p.client_name ?? "Sin cliente"}, {ESTADO_PROYECTO[p.status] ?? p.status}</span>
+                <span className="muted-small"> {canRead("clients") && `${p.client_name ?? "Sin cliente"}, `}{ESTADO_PROYECTO[p.status] ?? p.status}</span>
               </li>
             ))}
           </ul>
-        </section>
-        <section className="min-w-0">
+        </section>}
+        {canRead("leads") && <section className="min-w-0">
           <h4>Posibles clientes ({s.prospects.length})</h4>
           <ul className="m-0 grid list-none gap-1 p-0">
             {s.prospects.map((l) => (
@@ -54,28 +59,38 @@ function TarjetaSolucion({ s, abrir }: { s: Solucion; abrir: (d: Dialogo) => voi
               </li>
             ))}
           </ul>
-        </section>
-      </div>
-      <div className="card-actions">
-        <button className="button button-secondary" type="button" aria-label={`Relacionar con ${s.name}`} onClick={() => abrir({ tipo: "elegir", s })}>Relacionar</button>
-        <button className="button button-secondary" type="button" onClick={() => abrir({ tipo: "posible", s })}>Registrar posible cliente</button>
-      </div>
+        </section>}
+      </div>}
+      {(link || prospect) && <div className="card-actions">
+        {link && <button className="button button-secondary" type="button" aria-label={`Relacionar con ${s.name}`} onClick={() => abrir({ tipo: "elegir", s })}>Relacionar</button>}
+        {prospect && <button className="button button-secondary" type="button" onClick={() => abrir({ tipo: "posible", s })}>Registrar posible cliente</button>}
+      </div>}
     </article>
   );
 }
 
-function PorEmpresa({ soluciones }: { soluciones: Solucion[] }) {
+function PorEmpresa({ soluciones, query }: { soluciones: Solucion[]; query: string }) {
   const proyectos = useQuery({ queryKey: QK.projects(), queryFn: getProjects });
   const clientes = useQuery({ queryKey: QK.clients(), queryFn: getClients });
   if (proyectos.isError || clientes.isError) return <p role="alert">No se pudieron cargar las empresas.</p>;
   if (!proyectos.data || !clientes.data) return <Skeleton label="Cargando soluciones" />;
-  const todos = proyectos.data;
+  const projects = proyectos.data;
+  const byProject = new Map<number, string[]>();
+  for (const solution of soluciones) {
+    for (const project of solution.projects) {
+      const names = byProject.get(project.id) ?? [];
+      names.push(solution.name);
+      byProject.set(project.id, names);
+    }
+  }
+  const de = (id: number) => byProject.get(id)?.join(", ") ?? "";
   const grupos = [
     ...clientes.data.map((c) => ({ id: c.id as number | null, nombre: c.company_name })),
     { id: null, nombre: "Sin cliente" },
-  ].map((g) => ({ ...g, ps: todos.filter((p) => (p.client_id ?? null) === g.id) })).filter((g) => g.ps.length);
-  const de = (id: number) => soluciones.filter((s) => s.projects.some((p) => p.id === id)).map((s) => s.name).join(", ");
-  if (!grupos.length) return <p className="muted-small">Todavía no hay proyectos.</p>;
+  ].map((g) => ({ ...g, ps: projects.filter((p) => (p.client_id ?? null) === g.id
+    && [g.nombre, p.name, de(p.id)].some((text) => text.toLocaleLowerCase("es").includes(query))) }))
+    .filter((g) => g.ps.length);
+  if (!grupos.length) return <p role="status" className="muted-small">{query ? "Sin coincidencias." : "Todavía no hay proyectos."}</p>;
   return (
     <div className="grid gap-4">
       {grupos.map((g) => (
@@ -99,32 +114,61 @@ function PorEmpresa({ soluciones }: { soluciones: Solucion[] }) {
 }
 
 export default function SolucionesPage() {
+  const { canRead, canWrite } = useCommercialAccess();
+  const edit = canWrite("solutions");
+  const companies = canRead("projects") && canRead("clients");
   const q = useQuery({ queryKey: QK.solutions(), queryFn: getSolutions });
+  const [query, setQuery] = useState("");
+  const [availability, setAvailability] = useState("all");
+  const search = query.trim().toLocaleLowerCase("es");
+  const filtered = q.data?.filter((s) =>
+    (availability === "all" || (availability === "active" ? s.is_active : !s.is_active))
+    && [s.name, s.description].some((text) => text?.toLocaleLowerCase("es").includes(search)));
   const [vista, setVista] = useState<"solucion" | "empresa">("solucion");
   const [dialogo, setDialogo] = useState<Dialogo>(null);
+  const byCompany = companies && vista === "empresa";
   const cerrar = () => setDialogo(null);
   return (
     <section className="page-stack">
       <div className="section-heading">
         <div className="min-w-0">
           <h2>Soluciones</h2>
-          <p className="muted-small">Agrupa los proyectos parecidos y a quién más le pueden servir.</p>
+          <p className="muted-small">Consulta qué ofrece el equipo y qué necesidades cubre.</p>
         </div>
-        <Button onClick={() => setDialogo({ tipo: "nueva" })}><Plus size={18} aria-hidden="true" />Nueva solución</Button>
+        {edit && <Button onClick={() => setDialogo({ tipo: "nueva" })}><Plus size={18} aria-hidden="true" />Nueva solución</Button>}
       </div>
-      <div className="flex flex-wrap gap-2" role="group" aria-label="Agrupar proyectos">
-        {([["solucion", "Por solución"], ["empresa", "Por empresa"]] as const).map(([v, t]) => (
-          <button key={v} className={`button ${vista === v ? "button-primary" : "button-ghost"}`} type="button" aria-pressed={vista === v} onClick={() => setVista(v)}>{t}</button>
-        ))}
+      {companies && (
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Agrupar proyectos">
+          {([["solucion", "Por solución"], ["empresa", "Por empresa"]] as const).map(([v, t]) => (
+            <Button key={v} variant={vista === v ? "primary" : "ghost"} aria-pressed={vista === v}
+              onClick={() => { setVista(v); setQuery(""); }}>{t}</Button>
+          ))}
+        </div>
+      )}
+      <div className="filter-bar">
+        <label className="form-field">{byCompany ? "Buscar empresa, proyecto o solución" : "Buscar solución"}
+          <input type="search" value={query} placeholder={byCompany ? "Empresa, proyecto o solución" : "Nombre o descripción"}
+            onChange={(e) => setQuery(e.target.value)} />
+        </label>
+        {!byCompany && <label className="form-field">Disponibilidad
+          <select value={availability} onChange={(e) => setAvailability(e.target.value)}>
+            <option value="all">Todas</option><option value="active">En oferta</option><option value="inactive">Retiradas</option>
+          </select>
+        </label>}
+        {(query || (!byCompany && availability !== "all")) &&
+          <Button variant="link" onClick={() => { setQuery(""); setAvailability("all"); }}>Quitar filtros</Button>}
       </div>
-      {q.isError ? <p role="alert">No se pudieron cargar las soluciones.</p> : !q.data ? <Skeleton label="Cargando soluciones" />
-        : vista === "empresa" ? <PorEmpresa soluciones={q.data} />
-        : q.data.length ? q.data.map((s) => <TarjetaSolucion key={s.id} s={s} abrir={setDialogo} />)
-        : <EmptyState icon={Layers} title="Aún no hay soluciones" description="Crea una solución para relacionar los proyectos que atienden una misma necesidad." action={{ label: "Nueva solución", onClick: () => setDialogo({ tipo: "nueva" }) }} />}
-      {dialogo?.tipo === "nueva" ? <DialogoSolucion onClose={cerrar} /> : null}
-      {dialogo?.tipo === "editar" ? <DialogoSolucion solucion={dialogo.s} onClose={cerrar} /> : null}
-      {dialogo?.tipo === "elegir" ? <DialogoElegir solucion={dialogo.s} onClose={cerrar} /> : null}
-      {dialogo?.tipo === "posible" ? <DialogoPosible solucion={dialogo.s} onClose={cerrar} /> : null}
+      {q.isError ? <EmptyState icon={Layers} title="No se pudieron cargar las soluciones"
+          action={{ label: "Reintentar", onClick: () => void q.refetch() }} />
+        : !q.data ? <Skeleton label="Cargando soluciones" />
+        : byCompany ? <PorEmpresa soluciones={q.data} query={search} />
+        : filtered?.length ? filtered.map((s) => <TarjetaSolucion key={s.id} s={s} abrir={setDialogo} />)
+        : <EmptyState icon={Layers} title={q.data.length ? "Ninguna solución coincide con los filtros" : "Aún no hay soluciones"} />}
+      {edit && dialogo?.tipo === "nueva" && <DialogoSolucion onClose={cerrar} />}
+      {edit && dialogo?.tipo === "editar" && <DialogoSolucion solucion={dialogo.s} onClose={cerrar} />}
+      {edit && canRead("projects") && canRead("leads") && dialogo?.tipo === "elegir" &&
+        <DialogoElegir solucion={dialogo.s} onClose={cerrar} />}
+      {edit && canWrite("leads") && dialogo?.tipo === "posible" && <DialogoPosible solucion={dialogo.s} onClose={cerrar} />}
     </section>
   );
 }

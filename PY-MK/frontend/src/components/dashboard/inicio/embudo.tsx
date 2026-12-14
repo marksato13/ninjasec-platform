@@ -37,10 +37,10 @@ export function Embudo({ board, mode }: { board: Management; mode: Modo }) {
     stages.push({ title, icon, href, ...result });
   }
 
-  add(requests, "Solicitudes", Inbox, "/dashboard/services", (data) => ({
+  add(requests, "Solicitudes de servicio", Inbox, filteredLink("requests", scope, mode), (data) => ({
     count: data.length, detail: `${data.filter(isNew).length} por revisar`,
   }));
-  add(leads, "Leads abiertos", Target, "/dashboard/leads", (data) => ({
+  add(leads, "Leads abiertos", Target, filteredLink("leads", scope, mode), (data) => ({
     count: data.filter(isOpenLead).length, detail: `${data.filter(isNew).length} sin contactar`,
   }));
   add(clients, "Clientes activos", Building2, filteredLink("clients", scope, mode), (data) => ({
@@ -64,24 +64,34 @@ export function Embudo({ board, mode }: { board: Management; mode: Modo }) {
       count: data.length, detail: "Altos o críticos abiertos", tone: data.length ? "danger" : "success",
     }));
   }
-  if (!stages.length) return null;
+  const shortcuts = board.salesLinks.length ? (
+    <nav className={styles.salesLinks} aria-label="Accesos de Comercial">
+      {board.salesLinks.map(({ href, label }) => (
+        <Link href={href} key={href}>{label}<ArrowUpRight size={14} aria-hidden="true" /></Link>
+      ))}
+    </nav>
+  ) : null;
+  if (!stages.length) return shortcuts;
   return (
-    <section aria-label="Indicadores de la vista">
-      <ul className={styles.stages}>
-        {stages.map(({ title, icon: Icon, href, count, detail, tone }) => (
-          <li key={href}>
-            <Link href={href} className={styles.stageLink}>
-              <span className={styles.stageLabel}>
-                <Icon size={16} aria-hidden="true" style={{ color: `var(--${tone ?? "primary"})` }} />
-                {title}
-                <ArrowUpRight size={14} aria-hidden="true" className={styles.stageArrow} />
-              </span>
-              <strong className={styles.stageValue}>{count ?? "—"}</strong>
-              <span className={styles.stageDetail}>{detail}</span>
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </section>
+    <>
+      {shortcuts}
+      <section aria-label="Indicadores de la vista">
+        <ul className={styles.stages}>
+          {stages.map(({ title, icon: Icon, href, count, detail, tone }) => (
+            <li key={href}>
+              <Link href={href} className={styles.stageLink}>
+                <span className={styles.stageLabel}>
+                  <Icon size={16} aria-hidden="true" style={{ color: `var(--${tone ?? "primary"})` }} />
+                  {title}
+                  <ArrowUpRight size={14} aria-hidden="true" className={styles.stageArrow} />
+                </span>
+                <strong className={styles.stageValue}>{count ?? "—"}</strong>
+                <span className={styles.stageDetail}>{detail}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
+    </>
   );
 }

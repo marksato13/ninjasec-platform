@@ -4,6 +4,8 @@ import { type Modo, visibleEnModo } from "@/lib/modo";
 
 // Un indicador y el listado al que lleva deben usar el mismo criterio.
 export const DASHBOARD_LINKS = {
+  leads: "/dashboard/leads?status=open",
+  requests: "/dashboard/services?status=all",
   clients: "/dashboard/clients?status=active",
   projects: "/dashboard/projects?status=ongoing",
   tickets: "/dashboard/support-tickets?status=unresolved",

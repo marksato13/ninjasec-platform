@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 from app.common.alcance import clientes_visibles
 from app.common.deps.auth import CurrentUser, require_roles
 from app.common.deps.database import get_db
+from app.common.modulos_persona import exigir_destino
 from app.db.models.client import Client
 from app.db.models.client_service import ClientService
 from app.db.models.enums import RoleCode
@@ -46,6 +47,8 @@ def list_client_services(
     ),
     db: Session = Depends(get_db),
 ) -> list[ClientServiceRead]:
+    if current_user.role == RoleCode.ADMIN.value:
+        exigir_destino(db, current_user, "services")
     stmt = (
         select(ClientService)
         .join(Client, ClientService.client_id == Client.id)
@@ -64,6 +67,7 @@ def create_client_service(
     ),
     db: Session = Depends(get_db),
 ) -> ClientServiceRead:
+    exigir_destino(db, current_user, "services")
     _assert_client_in_org(payload.client_id, current_user.organization_id, db)
     _assert_service_in_org(payload.service_id, current_user.organization_id, db)
 
@@ -99,6 +103,7 @@ def update_client_service(
     ),
     db: Session = Depends(get_db),
 ) -> ClientServiceRead:
+    exigir_destino(db, current_user, "services")
     cs = Repository(db).get_by_id(ClientService, cs_id)
     if not cs:
         raise HTTPException(status_code=404, detail="Client service not found")
@@ -128,6 +133,7 @@ def delete_client_service(
     ),
     db: Session = Depends(get_db),
 ) -> None:
+    exigir_destino(db, current_user, "services")
     cs = Repository(db).get_by_id(ClientService, cs_id)
     if not cs:
         raise HTTPException(status_code=404, detail="Client service not found")

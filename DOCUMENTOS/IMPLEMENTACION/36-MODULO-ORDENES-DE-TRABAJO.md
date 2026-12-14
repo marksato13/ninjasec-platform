@@ -42,3 +42,9 @@ Sobre `develop` en `0b36810`, se ejecutó [la prueba de transiciones](../../PY-M
 | Tabla de transiciones original | ✅ Pasó | `19 passed in 0.53s` |
 | Detección de la mutación en una copia temporal de `states.py` (se sustituyó `return actor in allowed` por `return True`) | ✅ Pasó | `FAILED test_work_order_states.py::test_solo_el_tecnico_asignado_inicia[admin-False]` · `AssertionError: assert True is False` · `1 failed, 1 passed in 0.23s` |
 | Suite backend completa | ⏭️ No se ejecutó localmente | La corrección solo afecta al checklist. El resultado histórico de integración figura en los [controles del PR #167](https://github.com/marksato13/ninjasec-platform/pull/167/checks). |
+
+## Comercial · Solicitudes y cotizaciones
+
+| Pendiente | Trabajo | Evidencia |
+| --- | --- | --- |
+| ~~36-P-10~~ | Revisar versiones y vencimientos por solicitud. Exigir escritura en Órdenes para aprobar desde el panel. | ✅ [Pruebas y alcance](COMERCIAL.md) |
