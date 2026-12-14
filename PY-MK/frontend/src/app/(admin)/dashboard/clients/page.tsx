@@ -151,7 +151,7 @@ export default function ClientsPage() {
         <>
         <article className="panel filters-panel">
           <div className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr))]">
-            <input className="input" type="search" aria-label="Buscar cliente" placeholder="Buscar por empresa, sector o ciudad" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} />
+            <input className="input" type="search" aria-label="Buscar cliente" placeholder="Empresa, sector o ciudad" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} />
             <select className="input" aria-label="Estado del cliente" value={estado} onChange={(e) => setEstado(e.target.value)}>
               <option value="">Todos los estados</option>
               {STATUS_OPTIONS.map((s) => <option key={s} value={s}>{formatClientStatus(s)}</option>)}

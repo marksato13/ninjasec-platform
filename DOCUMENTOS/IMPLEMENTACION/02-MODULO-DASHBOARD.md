@@ -169,3 +169,34 @@ Se revisaron Inicio, Proyectos, Ideas de proyecto, Centro de mando, Usuarios, Ca
 ```text
 {'checked': 81, 'expected': 81, 'github_get': 2, 'phase_writes': 0, 'failures': 0, 'seconds': 26.7}
 ```
+
+### Segunda pasada móvil de 02-P-07 · 2026-12-14
+
+El recorrido ampliado incluyó las rutas de entrada del dashboard y portal con datos de prueba, tres detalles de administración y un detalle del portal. La primera pasada detectó cuatro desbordes a 320 px. La cápsula de telemetría permaneció apagada, por lo que en sus tres rutas se midió la página 404 esperada.
+
+```text
+MATRIZ 265 OBSERVACIONES 4
+[('/dashboard/hardening', 320, {'html': 18, 'body': 18, 'main': 18}), ('/dashboard/integrations', 320, {'html': 18, 'body': 18, 'main': 18}), ('/dashboard/soc-report', 320, {'html': 18, 'body': 18, 'main': 18}), ('/portal/projects/3', 320, {'.workspace-content': 5})]
+```
+
+✅ La página 404 y las fichas de equipo ahora se adaptan al ancho disponible. En NetDoctor los filtros se apilan, en Clientes se acortó la pista de búsqueda y en SGSI hay una lista de pasos hasta 920 px. El mapa sigue disponible en escritorio. Prueba dirigida a 320 px de las cuatro rutas afectadas, Clientes, NetDoctor y SGSI con teclado.
+
+```text
+✓ Compiled successfully in 8.9s
+Finished TypeScript in 12.4s ...
+✓ Generating static pages using 13 workers (65/65) in 3.0s
+VENDOR {'x': 25, 'y': 276.09375, 'width': 270, 'height': 42}
+PASOS 8
+SGSI teclado OK
+MATRIZ 7 OBSERVACIONES 0
+```
+
+✅ Recorrido complementario de 12-P-21 y 12-P-14 en Chrome. En una base desechable se convirtió una idea desde el formulario, se contrastó la vista de otro administrador y se comprobó la sincronización explícita local antes de abrir el seguimiento como cliente.
+
+```text
+IDEA_NUEVA_UI=OK CONVERSION_UI=OK RESPONSABLES=1 REPOSITORIOS=1
+RESUMEN_SIN_DESCRIPCION=OK
+SYNC_LOCAL 200
+CLIENTE_DESARROLLO_24=OK
+CLIENTE_LOCAL=OK CALENDARIO=OK LIMA_10:30-11:00
+```

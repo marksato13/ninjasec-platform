@@ -2608,11 +2608,23 @@ button.metric-card[aria-pressed="true"] .inline-meta { color: var(--brand-text);
 }
 @media (max-width: 720px) {
   .not-found-card {
-    grid-template-columns: 1fr;
+    min-width: 0;
+    width: 100%;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+    padding: clamp(12px, 4vw, 28px);
     text-align: center;
+    overflow-wrap: anywhere;
   }
-  .not-found-card .mascot-wrap {
-    margin: 0 auto;
+  .not-found-card > img {
+    max-width: 100%;
+    height: auto;
+    margin-inline: auto;
+  }
+  .not-found-card .hero-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
   }
   .hero-mascot-card {
     min-height: 320px;
