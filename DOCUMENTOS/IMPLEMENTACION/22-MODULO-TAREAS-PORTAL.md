@@ -554,6 +554,49 @@ PASÓ 1050 light inicial | alertas=1 KPI=0 enlaces=0 selectores=0 | Tab+Enter | 
 **No se ejecutó** contra datos reales. La prueba local aísla el componente.
 La integración completa se comprueba por separado en el CI del PR.
 
+### 22-P-04 · Avance de GitHub al abrir el Centro de mando · 2026-12-14
+
+**Verificado en local.** Las pruebas de interfaz amplían [12-P-19](12-MODULO-PROYECTOS.md). En el piloto de prueba, Desarrollo muestra **24 %** porque se cerraron 5 de los 21 issues de sus hitos. El avance total pondera las etapas visibles por su peso.
+
+- [x] Al abrir un proyecto con repositorio de GitHub, un administrador autorizado consulta `GET /tracking/projects/{id}/phases/github`. La caché separa los proyectos y los usuarios. La vista actualiza los hitos cada 60 segundos en primer plano. El portal, la previsualización del cliente y los proyectos completados conservan el seguimiento guardado.
+- [x] El porcentaje manual de cada etapa tiene prioridad, incluso si vale 0 %. Una etapa con issues y ninguno cerrado registra 0 %. Un hito vacío no aporta un porcentaje.
+- [x] **Actualizar hitos** vuelve a consultar sin escribir en la base. **Sincronizar con GitHub** usa el mismo cálculo y guarda el avance y la fecha cuando se leen todos los repositorios. Si falla una lectura, se informa el problema y se conserva la última lectura completa disponible o el seguimiento guardado.
+
+✅ **Pasó el backend** con Python 3.12, SQLite temporal y GitHub simulado. En `PY-MK/backend/tests/` se ejecutaron `test_tracking_github_progress.py`, `test_sincronizar_github.py` y `test_seguimiento.py`. La prueba del GET comprobó que todas sus sentencias SQL fueran `SELECT`.
+
+```text
+...............................................................          [100%]
+63 passed, 5 warnings in 33.63s
+```
+
+✅ **Pasó el frontend** con `node --test --test-isolation=none tests/tracking-github-progress.mjs tests/task-reference.mjs` en `PY-MK/frontend`. Extracto de la salida.
+
+```text
+✔ al abrir el Centro de mando, 5 de 21 son 24% sin guardar ni consultar dos veces (102.6787ms)
+✔ la lectura conserva los porcentajes manuales y distingue un hito con cero cierres (153.6186ms)
+✔ si falla GitHub se conserva la lectura completa o el avance guardado y se ofrece reintentar (123.7276ms)
+✔ sin repositorio, sin acceso, en portal o con el proyecto completado se omite la lectura (80.3684ms)
+ℹ tests 27
+ℹ suites 0
+ℹ pass 27
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4200.265
+```
+
+✅ **Pasaron** ESLint con `--max-warnings 0` sobre los tres archivos de seguimiento del frontend, TypeScript con `--noEmit --incremental false` y `git diff --check` para el cambio de seguimiento. Los tres terminaron sin salida y con código 0.
+
+✅ **Pasó la comprobación del avance en Chrome local** con la API de Ninja Tech en ejecución y respuestas simuladas de GitHub.
+
+```text
+PILOTO closed=5 total=21 percent=24 ESCRITURAS_ETAPAS=0
+NAVEGADOR_DESARROLLO 1
+```
+
+⏭️ **No se ejecutó contra GitHub real ni producción.** Los datos sintéticos permiten comprobar el cálculo y la ausencia de escrituras al abrir el Centro de mando. La disponibilidad de la aplicación de GitHub y los recuentos de repositorios reales quedan fuera de esta verificación.
+
 ## Propuesta para `22-P-01`
 
 Si se decide implementar tareas reales, el diseño mínimo viable:

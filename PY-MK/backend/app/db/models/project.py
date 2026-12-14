@@ -35,6 +35,8 @@ class Project(Base):
     )
     name: Mapped[str] = mapped_column(String(160), nullable=False)
     description: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    # NULL conserva el acceso de línea. Incluso una cadena vacía restringe el detalle al equipo.
+    admin_summary: Mapped[str | None] = mapped_column(String(240), nullable=True)
     status: Mapped[ProjectStatus] = mapped_column(
         Enum(ProjectStatus, name="project_status_enum"), default=ProjectStatus.PLANNING
     )

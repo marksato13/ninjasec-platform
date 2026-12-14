@@ -1,3 +1,5 @@
+import { IconContainer } from "./icon-container";
+import { Button } from "./button";
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
@@ -19,15 +21,13 @@ type EmptyStateProps = {
 export function EmptyState({ icon: Icon, title, description, action, children }: EmptyStateProps) {
   return (
     <div className="empty-state empty-state--rich" role="status">
-      <span className="empty-state__icon" aria-hidden="true">
-        <Icon size={20} strokeWidth={1.75} />
-      </span>
+      <IconContainer icon={Icon} />
       <p className="empty-state__title">{title}</p>
       {description ? <p className="empty-state__text">{description}</p> : null}
       {action ? (
-        <button className="button button-primary button-sm" type="button" onClick={action.onClick}>
+        <Button onClick={action.onClick}>
           {action.label}
-        </button>
+        </Button>
       ) : null}
       {children}
     </div>

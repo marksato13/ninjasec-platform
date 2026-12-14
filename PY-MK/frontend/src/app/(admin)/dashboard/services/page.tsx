@@ -4,7 +4,10 @@ import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { HomepageManager } from "@/components/dashboard/homepage-manager";
-import { FolderPlus, Inbox, Layers, Shield, ShieldCheck, Trash2, X, Zap } from "lucide-react";
+import { ServiceCard } from "@/components/ui/service-card";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { FolderPlus, Inbox, Layers, Plus, X } from "lucide-react";
 import { EmptyState } from "@/components/ui/empty-state";
 
 import {
@@ -39,16 +42,6 @@ const STATUS_CFG: Record<string, { label: string; cls: string; next: string[] }>
   CLOSED: { label: "Cerrado",     cls: "badge-archived", next: []                   },
 };
 
-// category → icon
-function serviceIcon(category?: string | null) {
-  const lower = (category ?? "").toLowerCase();
-  if (lower.includes("security") || lower.includes("segur") || lower.includes("soc"))
-    return <ShieldCheck size={20} />;
-  if (lower.includes("network") || lower.includes("red") || lower.includes("compliance"))
-    return <Zap size={20} />;
-  return <Shield size={20} />;
-}
-
 function relDate(iso?: string | null) {
   if (!iso) return "—";
   const diff = Math.floor((Date.now() - new Date(iso).getTime()) / 86400000);
@@ -78,7 +71,7 @@ export default function DashboardServicesPage() {
   const [convertForm, setConvertForm] = useState({ project_type_id: "", client_id: "", name: "" });
   const [converting, setConverting] = useState(false);
 
-  const { data: services = [] } = useQuery<ServiceItem[]>({
+  const { data: services = [], isLoading, isError, refetch } = useQuery<ServiceItem[]>({
     queryKey: QK.services(),
     queryFn: () => getServices(),
   });
@@ -91,7 +84,7 @@ export default function DashboardServicesPage() {
   const activos = services.filter((s) => s.active);
   const activosDelModo = activos.filter((s) => visibleEnModo(lineaDeArea(s.area_id, areasPorId), modo));
 
-  const { data: todasSolicitudes } = useQuery<ServiceRequestItem[]>({
+  const { data: todasSolicitudes, isError: requestError, isLoading: loadingRequests } = useQuery<ServiceRequestItem[]>({
     queryKey: QK.serviceRequests(),
     queryFn: () => getServiceRequests(),
     enabled: isAdmin,
@@ -242,125 +235,46 @@ export default function DashboardServicesPage() {
   return (
     <section className="page-stack">
       <div className="section-heading">
-        <div><p className="eyebrow">Admin</p><h2>Servicios</h2></div>
+        <h2>Servicios</h2>
         {isAdmin && (
-          <button className="button button-primary" type="button" onClick={() => setCreateOpen(true)}>
-            Nuevo servicio
-          </button>
+          <Button onClick={() => setCreateOpen(true)}><Plus size={18} aria-hidden="true" />Nuevo servicio</Button>
         )}
       </div>
 
-      {/* ── CATALOG ── */}
       {isSuperAdmin && <HomepageManager />}
-      <article className="panel">
-        <div className="panel-head">
-          <div><p className="eyebrow">Catálogo</p><h3>Servicios disponibles</h3></div>
-          <span className="muted-small">{activosDelModo.length} activos</span>
-        </div>
+      <section aria-label="Catálogo de servicios">
         <AvisoModo modo={modo} visibles={activosDelModo.length} total={activos.length} />
-
-        {services.length === 0 ? (
+        {isLoading ? <Skeleton label="Cargando catálogo" /> : isError ? (
+          <EmptyState icon={Layers} title="No se pudo cargar el catálogo" action={{ label: "Reintentar", onClick: () => void refetch() }} />
+        ) : activosDelModo.length === 0 ? (
           <EmptyState
             icon={Layers}
-            title="Aún no hay servicios"
-            description="El catálogo es lo que los clientes ven y pueden solicitar desde su portal."
+            title={services.length ? "Sin servicios activos en esta vista" : "Aún no hay servicios"}
+            description="Los clientes podrán consultar el catálogo y enviar solicitudes desde el portal."
             action={isAdmin ? { label: "Nuevo servicio", onClick: () => setCreateOpen(true) } : undefined}
           />
         ) : (
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(280px, 100%), 1fr))", gap: 14 }}>
+          <div className="card-grid">
             {activosDelModo.map((service) => (
-              <article key={service.id} style={{
-                borderLeft: "3px solid var(--security)",
-                background: "var(--panel)",
-                borderRadius: 14,
-                padding: "18px 20px",
-                display: "flex",
-                flexDirection: "column",
-                gap: 10,
-                transition: "box-shadow 0.15s ease",
-              }}
-              onMouseEnter={(e) => (e.currentTarget.style.boxShadow = "0 4px 20px rgba(0,0,0,0.15)")}
-              onMouseLeave={(e) => (e.currentTarget.style.boxShadow = "none")}
+              <ServiceCard
+                key={service.id}
+                service={service}
+                provider={<ChipLinea linea={lineaDeArea(service.area_id, areasPorId)} />}
+                onDelete={isSuperAdmin ? () => void handleDeleteService(service) : undefined}
               >
-                <div style={{ display: "flex", alignItems: "flex-start", gap: 12 }}>
-                  <div style={{
-                    width: 44, height: 44, borderRadius: 10, flexShrink: 0,
-                    background: "rgba(16,185,129,0.12)", color: "var(--security)",
-                    display: "flex", alignItems: "center", justifyContent: "center",
-                  }}>
-                    {serviceIcon(service.category)}
-                  </div>
-                  <div style={{ flex: 1 }}>
-                    <div style={{ fontWeight: 700, fontSize: "0.95rem" }}>{service.title}</div>
-                    <ChipLinea linea={lineaDeArea(service.area_id, areasPorId)} />
-                    {service.category && (
-                      <div style={{ color: "var(--security)", fontSize: "0.72rem", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.05em", marginTop: 2 }}>
-                        {service.category}
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                {service.summary && (
-                  <p style={{ color: "var(--muted)", fontSize: "0.82rem", margin: 0, lineHeight: 1.5 }}>
-                    {service.summary}
-                  </p>
+                {isAdmin ? (
+                  <Button variant="secondary" onClick={() => showRequestsFor(service.id)}>
+                    <Inbox size={18} aria-hidden="true" /> Ver solicitudes
+                    <span className="badge">{todasSolicitudes ? requestCountByService[service.id] ?? 0 : "—"}</span>
+                  </Button>
+                ) : (
+                  <Button onClick={() => setRequestService(service)}>Solicitar cotización</Button>
                 )}
-
-                {service.description && (
-                  <p style={{ fontSize: "0.8rem", margin: 0, lineHeight: 1.5, color: "var(--text)" }}>
-                    {service.description}
-                  </p>
-                )}
-
-                {service.price_label && (
-                  <div style={{
-                    padding: "8px 12px", borderRadius: 8,
-                    background: "rgba(59,130,246,0.08)", border: "1px solid rgba(59,130,246,0.2)",
-                    fontSize: "0.78rem", fontWeight: 600, color: "var(--primary)",
-                    display: "inline-flex", alignSelf: "flex-start", gap: 6,
-                  }}>
-                    💰 {service.price_label}
-                  </div>
-                )}
-
-                <div style={{ display: "flex", gap: 8, marginTop: "auto", alignItems: "center" }}>
-                  {isAdmin ? (
-                    <button
-                      className="button button-secondary"
-                      type="button"
-                      onClick={() => showRequestsFor(service.id)}
-                      style={{ flex: 1, gap: 6 }}
-                    >
-                      <Inbox size={13} /> Ver solicitudes ({requestCountByService[service.id] ?? 0})
-                    </button>
-                  ) : (
-                    <button
-                      className="button button-primary"
-                      type="button"
-                      onClick={() => setRequestService(service)}
-                      style={{ flex: 1, gap: 6 }}
-                    >
-                      <Shield size={13} /> Solicitar
-                    </button>
-                  )}
-                  {isSuperAdmin && (
-                    <button
-                      className="button button-ghost button-sm"
-                      type="button"
-                      onClick={() => handleDeleteService(service)}
-                      aria-label={`Eliminar ${service.title}`}
-                      title="Eliminar del catálogo"
-                    >
-                      <Trash2 size={14} />
-                    </button>
-                  )}
-                </div>
-              </article>
+              </ServiceCard>
             ))}
           </div>
         )}
-      </article>
+      </section>
 
       {/* ── REQUESTS (admin only) ── */}
       {isAdmin && (
@@ -384,7 +298,9 @@ export default function DashboardServicesPage() {
             </div>
           </div>
 
-          {filteredRequests.length === 0 ? (
+          {loadingRequests ? <Skeleton label="Cargando solicitudes" /> : requestError ? (
+            <p className="form-error" role="alert">No se pudieron cargar las solicitudes.</p>
+          ) : filteredRequests.length === 0 ? (
             <div className="empty-state">
               {filterStatus ? `Sin solicitudes con estado "${STATUS_CFG[filterStatus]?.label ?? filterStatus}".` : filterServiceId !== null ? "Este servicio aún no recibe solicitudes." : "No hay solicitudes recibidas aún."}
             </div>
@@ -462,7 +378,7 @@ export default function DashboardServicesPage() {
             <input
               value={convertForm.name}
               onChange={(e) => setConvertForm((f) => ({ ...f, name: e.target.value }))}
-              placeholder="Nombre del proyecto (opcional: servicio · cliente)"
+              aria-label="Nombre del proyecto (opcional)" placeholder="Nombre del proyecto (opcional)"
               maxLength={160}
             />
             <button className="button button-primary" type="button" disabled={converting || !convertForm.project_type_id} onClick={handleConvert}>
@@ -475,32 +391,37 @@ export default function DashboardServicesPage() {
       {/* ── CREATE SERVICE MODAL ── */}
       <Modal isOpen={createOpen} title="Nuevo servicio" onClose={() => setCreateOpen(false)}>
         <div className="entity-form">
-          <input
-            value={createForm.title}
-            onChange={(e) => setCreateForm((f) => ({ ...f, title: e.target.value }))}
-            placeholder="Nombre del servicio *"
-          />
-          <input
-            value={createForm.category}
-            onChange={(e) => setCreateForm((f) => ({ ...f, category: e.target.value }))}
-            placeholder="Categoría (ej: Seguridad, Networking, Compliance)"
-          />
-          <input
-            value={createForm.summary}
-            onChange={(e) => setCreateForm((f) => ({ ...f, summary: e.target.value }))}
-            placeholder="Resumen breve (máx 255 chars)"
-          />
-          <textarea
-            value={createForm.description}
-            onChange={(e) => setCreateForm((f) => ({ ...f, description: e.target.value }))}
-            placeholder="Descripción completa del servicio"
-            rows={4}
-          />
-          <input
-            value={createForm.price_label}
-            onChange={(e) => setCreateForm((f) => ({ ...f, price_label: e.target.value }))}
-            placeholder="Precio referencial (ej: Desde S/ 800/mes, Cotización a medida)"
-          />
+          <label className="form-field">Nombre del servicio *
+            <input required
+              value={createForm.title}
+              onChange={(e) => setCreateForm((f) => ({ ...f, title: e.target.value }))}
+            />
+          </label>
+          <label className="form-field">Categoría (opcional)
+            <input
+              value={createForm.category}
+              onChange={(e) => setCreateForm((f) => ({ ...f, category: e.target.value }))}
+            />
+          </label>
+          <label className="form-field">Resumen (opcional)
+            <input
+              value={createForm.summary}
+              onChange={(e) => setCreateForm((f) => ({ ...f, summary: e.target.value }))}
+            />
+          </label>
+          <label className="form-field">Descripción (opcional)
+            <textarea
+              value={createForm.description}
+              onChange={(e) => setCreateForm((f) => ({ ...f, description: e.target.value }))}
+              rows={4}
+            />
+          </label>
+          <label className="form-field">Precio referencial (opcional)
+            <input
+              value={createForm.price_label}
+              onChange={(e) => setCreateForm((f) => ({ ...f, price_label: e.target.value }))}
+            />
+          </label>
           <div style={{ display: "flex", gap: 18, flexWrap: "wrap", padding: "4px 0" }}>
             <label className="toggle-switch">
               <input
@@ -525,14 +446,10 @@ export default function DashboardServicesPage() {
               </span>
             </label>
           </div>
-          <button
-            className="button button-primary"
-            type="button"
-            disabled={createSaving || !createForm.title}
-            onClick={handleCreateService}
-          >
-            {createSaving ? "Creando..." : "Crear servicio"}
-          </button>
+          <div className="form-actions">
+            <Button variant="secondary" onClick={() => setCreateOpen(false)}>Cancelar</Button>
+            <Button loading={createSaving} disabled={!createForm.title} onClick={handleCreateService}>Crear servicio</Button>
+          </div>
         </div>
       </Modal>
 
@@ -541,29 +458,32 @@ export default function DashboardServicesPage() {
         <div className="entity-form">
           <div style={{ padding: "12px 16px", borderRadius: 10, background: "rgba(16,185,129,0.07)", border: "1px solid rgba(16,185,129,0.2)", fontSize: "0.82rem", color: "var(--muted)", marginBottom: 4 }}>
             <strong style={{ color: "var(--security)" }}>
-              {serviceIcon(requestService?.category)} {requestService?.category}
+              {requestService?.category}
             </strong>
             <p style={{ margin: "4px 0 0" }}>{requestService?.summary}</p>
           </div>
-          <input
-            value={form.name}
-            onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-            placeholder="Nombre completo *"
-            required
-          />
-          <input
-            type="email"
-            value={form.email}
-            onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
-            placeholder="Email de contacto *"
-            required
-          />
-          <textarea
-            value={form.message}
-            onChange={(e) => setForm((f) => ({ ...f, message: e.target.value }))}
-            placeholder="Cuéntanos sobre tu necesidad, empresa y contexto..."
-            rows={4}
-          />
+          <label className="form-field">Nombre completo *
+            <input
+              value={form.name}
+              onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+              required
+            />
+          </label>
+          <label className="form-field">Correo de contacto *
+            <input
+              type="email"
+              value={form.email}
+              onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
+              required
+            />
+          </label>
+          <label className="form-field">Mensaje (opcional)
+            <textarea
+              value={form.message}
+              onChange={(e) => setForm((f) => ({ ...f, message: e.target.value }))}
+              rows={4}
+            />
+          </label>
           <button
             className="button button-primary"
             type="button"
@@ -571,7 +491,6 @@ export default function DashboardServicesPage() {
             disabled={sending || !form.name || !form.email}
             style={{ gap: 6 }}
           >
-            <Shield size={14} />
             {sending ? "Enviando..." : "Enviar solicitud"}
           </button>
         </div>

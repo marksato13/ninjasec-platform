@@ -1,5 +1,7 @@
 "use client";
 
+import { ProjectVisibility } from "@/components/proyectos/project-visibility";
+
 import { ConMarca } from "@/components/ui/marca-icono";
 
 import { useEffect, useMemo, useState } from "react";
@@ -61,6 +63,7 @@ export function ProjectForm({ onCreated, client }: ProjectFormProps) {
     },
   });
 
+  const [summary, setSummary] = useState<string | null>("");
   const [organizationId, setOrganizationId] = useState<number | null>(null);
   const [currentUserId, setCurrentUserId] = useState<number | null>(null);
   const [clients, setClients] = useState<DashboardClient[]>([]);
@@ -122,6 +125,7 @@ export function ProjectForm({ onCreated, client }: ProjectFormProps) {
         product_id: parsedProductId,
         area_id: parsedAreaId,
         name: values.name,
+        admin_summary: summary,
         description: values.description?.trim() || undefined,
         status: values.status,
         start_date: values.startDate || null,
@@ -234,6 +238,7 @@ export function ProjectForm({ onCreated, client }: ProjectFormProps) {
         ))}
       </select>
       <textarea placeholder="Descripción" {...register("description")} rows={4} />
+      <ProjectVisibility summary={summary} onChange={setSummary} />
       <select aria-label="Estado" {...register("status")}>
         {statusOptions.map((option) => (
           <option key={option.value} value={option.value}>

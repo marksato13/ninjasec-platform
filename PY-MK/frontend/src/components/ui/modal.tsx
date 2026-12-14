@@ -1,5 +1,6 @@
 "use client";
 
+import { X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import type { KeyboardEvent, ReactNode } from "react";
 
@@ -7,6 +8,7 @@ type ModalProps = {
   isOpen: boolean;
   title?: ReactNode;
   focusTitle?: boolean;
+  size?: "confirm" | "simple" | "standard" | "advanced" | "detail";
   // Dónde devolver el foco al cerrar si el origen ya no lo admite. Debe ser estable
   // (useCallback): una función nueva en cada render repetiría el efecto de foco.
   getReturnFocus?: () => HTMLElement | null;
@@ -28,7 +30,7 @@ export function Modal({ isOpen, ...props }: ModalProps) {
  * se abren sobre un modal. El teclado se atiende dentro del modal y no en el
  * documento, para que Escape en una confirmación no cierre también lo de debajo.
  */
-function ModalAbierto({ title, focusTitle, getReturnFocus, backdropClassName, onClose, children, footer }: Omit<ModalProps, "isOpen">) {
+function ModalAbierto({ size = "standard", title, focusTitle, getReturnFocus, backdropClassName, onClose, children, footer }: Omit<ModalProps, "isOpen">) {
   const tituloId = useId();
   const titulo = useRef<HTMLHeadingElement>(null);
   const dialogo = useRef<HTMLDivElement>(null);
@@ -96,6 +98,7 @@ function ModalAbierto({ title, focusTitle, getReturnFocus, backdropClassName, on
       <div
         ref={dialogo}
         className="modal"
+        data-size={size}
         role="dialog"
         aria-modal="true"
         aria-labelledby={title ? tituloId : undefined}
@@ -107,9 +110,7 @@ function ModalAbierto({ title, focusTitle, getReturnFocus, backdropClassName, on
             {title ? <h3 id={tituloId} ref={titulo} tabIndex={focusTitle ? -1 : undefined}>{title}</h3> : null}
           </div>
           <button className="button button-ghost button-icon" type="button" onClick={onClose} aria-label="Cerrar">
-            <svg viewBox="0 0 24 24" className="icon" aria-hidden="true">
-              <path fill="currentColor" d="M18.3 5.7a1 1 0 0 0-1.4 0L12 10.6 7.1 5.7a1 1 0 0 0-1.4 1.4L10.6 12l-4.9 4.9a1 1 0 1 0 1.4 1.4l4.9-4.9 4.9 4.9a1 1 0 0 0 1.4-1.4L13.4 12l4.9-4.9a1 1 0 0 0 0-1.4z" />
-            </svg>
+            <X size={18} aria-hidden="true" />
           </button>
         </div>
         <div className="modal-body">{children}</div>

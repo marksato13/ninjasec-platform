@@ -1,5 +1,7 @@
 "use client";
 
+import { ProjectVisibility } from "@/components/proyectos/project-visibility";
+
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
@@ -146,6 +148,8 @@ export function DialogoPrompt({ idea, onClose }: { idea: Idea; onClose: () => vo
 export function DialogoConvertir({ idea, onClose }: { idea: Idea; onClose: () => void }) {
   const qc = useQueryClient();
   const router = useRouter();
+  const [summary, setSummary] = useState<string | null>("");
+  const [repo, setRepo] = useState("");
   const { data: tipos = [] } = useQuery({ queryKey: QK.projectTypes(), queryFn: () => getProjectTypes() });
   const { data: servicios = [] } = useQuery({ queryKey: QK.services(), queryFn: getServices });
   const { data: areas = [] } = useQuery({ queryKey: QK.areas(), queryFn: () => getAreas() });
@@ -154,6 +158,7 @@ export function DialogoConvertir({ idea, onClose }: { idea: Idea; onClose: () =>
   const poner = (k: keyof typeof f, v: string) => setF((x) => ({ ...x, [k]: v }));
   const m = useMutation({
     mutationFn: () => convertIdea(idea.id, {
+      admin_summary: summary, repository_url: repo.trim() || null,
       name: f.name, project_type_id: Number(f.tipo), service_id: num(f.service), area_id: num(f.area), client_id: num(f.client),
     }),
     onSuccess: (r) => {
@@ -168,7 +173,7 @@ export function DialogoConvertir({ idea, onClose }: { idea: Idea; onClose: () =>
   return (
     <Modal isOpen title="Convertir en proyecto" onClose={onClose}>
       <form className="entity-form" onSubmit={(e: FormEvent) => { e.preventDefault(); m.mutate(); }}>
-        <p className="muted-small">Nace en planificación y sin equipo. La idea queda enlazada y ya no se edita.</p>
+        <p className="muted-small">El proyecto comienza en planificación. La idea quedará vinculada en modo de lectura.</p>
         <label>Nombre<input value={f.name} required minLength={3} maxLength={160} onChange={(e) => poner("name", e.target.value)} /></label>
         <div className="form-grid form-grid--2">
           <label>Tipo
@@ -196,6 +201,13 @@ export function DialogoConvertir({ idea, onClose }: { idea: Idea; onClose: () =>
             </select>
           </label>
         </div>
+        <label>
+          Repositorio de GitHub (opcional)
+          <input type="url" maxLength={500} value={repo} onChange={event => setRepo(event.target.value)}
+            placeholder="https://github.com/propietario/repositorio" aria-describedby="repo-hint" />
+        </label>
+        <p className="muted-small" id="repo-hint">Al vincularlo quedarás como responsable. El Centro de mando consultará sus hitos si la aplicación de GitHub tiene acceso.</p>
+        <ProjectVisibility summary={summary} onChange={setSummary} />
         <div className="panel-actions">
           <button className="button button-primary" type="submit" disabled={m.isPending}>
             <FolderPlus size={14} aria-hidden="true" /> {m.isPending ? "Creando…" : "Crear proyecto"}

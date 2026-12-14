@@ -17,8 +17,8 @@ import { Modal } from "@/components/ui/modal";
 import { notifyError, notifySuccess, notifyWarning } from "@/lib/alerts";
 import { getProjectPlan } from "@/lib/api/project-plan";
 import {
-  cambiarFase, fijarEquipos, getPhaseSettings, getSeguimiento, publicarAvance, savePhaseSettings, syncPhaseSettings,
-  type Avance, type EstadoFase, type FaseClave, type PhaseInput, type PhaseSettings, type PhaseSyncResult, type VistaSeguimiento,
+  cambiarFase, fijarEquipos, getGitHubProgress, getPhaseSettings, getSeguimiento, publicarAvance, savePhaseSettings, syncPhaseSettings,
+  type Avance, type EstadoFase, type FaseClave, type GitHubProgress, type PhaseInput, type PhaseSettings, type PhaseSyncResult, type VistaSeguimiento,
 } from "@/lib/api/tracking";
 import { type AuthUser, getStoredUser, isAdminRole } from "@/lib/auth";
 import { phaseProgress } from "@/lib/phase-progress";
@@ -28,6 +28,8 @@ import { upcomingTasks } from "@/lib/upcoming-tasks";
 import { phaseSettingsSchema } from "@/lib/validation";
 
 const POLL_MS = 15_000;
+const GITHUB_REFRESH_MS = 60_000;
+const githubProgressKey = (id: number, userId?: number) => [...QK.trackingPhases(id), "github", userId] as const;
 
 const STYLES = `
 .tracking-view {
@@ -208,7 +210,54 @@ function ProgressRing({ value }: { value: number }) {
   );
 }
 
-function PhasePath({ phases }: { phases: VistaSeguimiento["phases"] }) {
+class IncompleteGitHubRead extends Error {}
+
+async function readGitHubProgress(id: number, signal: AbortSignal) {
+  const result = await getGitHubProgress(id, signal);
+  const total = result.repositories.length;
+  const read = result.repositories.filter((repo) => repo.status === "ok").length;
+  // Un error de consulta deja en caché la última lectura completa.
+  if (!read || read < total) {
+    throw new IncompleteGitHubRead(read
+      ? `Lectura parcial de GitHub (${read} de ${total} repositorios).`
+      : "No se pudo leer ningún repositorio de GitHub.");
+  }
+  return result;
+}
+
+function projectProgress(view: VistaSeguimiento, github?: GitHubProgress) {
+  if (!github) return view;
+  let changed = false;
+  const phases = view.phases.map((phase) => {
+    const current = github.github_phases[phase.key];
+    if (!current || phase.source === "manual") return phase;
+    changed = true;
+    return { ...phase, source: "repo" as const, percent: current.percent };
+  });
+  const weight = phases.reduce((sum, phase) => sum + (phase.weight ?? 1), 0);
+  if (!changed || !weight) return view;
+  const mean = phases.reduce((sum, phase) => sum + (phase.percent ?? 0) * (phase.weight ?? 1), 0) / weight;
+  // El backend redondea los empates al entero par.
+  const rounded = mean % 1 === 0.5 ? 2 * Math.round(mean / 2) : Math.round(mean);
+  return { ...view, phases, progress_percent: rounded };
+}
+
+function githubStatus(error: Error | null, data: GitHubProgress | undefined, updatedAt: number, now: number) {
+  if (error) {
+    let reason = "No se pudo actualizar el avance de GitHub.";
+    if (error instanceof IncompleteGitHubRead) reason = error.message;
+    if (error instanceof ApiError && error.status === 503) reason = "La aplicación de GitHub no está configurada.";
+    return reason + (data ? " Se muestra la última lectura completa." : " Se muestra el seguimiento guardado.");
+  }
+  if (!data) return "Esperando conexión con GitHub…";
+  if (!Object.keys(data.github_phases).length) return "No hay hitos con issues vinculados a estas etapas.";
+  const time = new Date(updatedAt).toISOString();
+  return <>GitHub actualizado <time dateTime={time}>{activityTime(time, now)}</time>. Sincroniza para guardar el avance.</>;
+}
+
+function PhasePath({ phases, github, linked }: {
+  phases: VistaSeguimiento["phases"]; github?: GitHubProgress; linked: boolean;
+}) {
   return (
     <section className="tracking-section">
       <h3>Recorrido de etapas</h3>
@@ -218,14 +267,20 @@ function PhasePath({ phases }: { phases: VistaSeguimiento["phases"] }) {
         <ol className="tracking-stages" aria-label="Etapas del proyecto" role="list" tabIndex={0}>
           {phases.map((phase) => {
             const { label, Icon } = PHASE_STATUS[phase.state];
-            const percent = phaseProgress(phase);
+            const counts = phase.source === "repo" ? github?.github_phases[phase.key] : undefined;
+            const percent = linked && phase.source === "linea" && !phase.tasks_total && !phase.percent
+              ? null : phaseProgress(phase);
             return (
               <li key={phase.key} className="tracking-stage" data-state={phase.state}
                 aria-current={phase.state === "current" ? "step" : undefined}>
                 <span className="tracking-inline muted-small"><Icon size={16} aria-hidden="true" /> {label}</span>
                 <strong>{phase.label}</strong>
                 {phase.description && <p className="muted-small">{phase.description}</p>}
-                {phase.source === "repo" && <span className="tag"><Github size={12} aria-hidden="true" /> Desde GitHub</span>}
+                {phase.source === "repo" && (
+                  <span className="tag"><Github size={12} aria-hidden="true" /> {linked && !counts ? "GitHub · guardado" : "Desde GitHub"}</span>
+                )}
+                {counts && <span className="muted-small">{counts.closed} de {counts.total} issues cerrados</span>}
+                {linked && phase.source === "manual" && <span className="tag">Avance manual</span>}
                 <div className="tracking-stage-progress">
                   <span>{percent === null ? "Sin tareas" : `${percent}%`}</span>
                   <div className="tracking-meter" aria-hidden="true">
@@ -370,7 +425,8 @@ function TeamActions({ view, now, onChange }: { view: VistaSeguimiento; now: num
   const [milestone, setMilestone] = useState(false);
   const [visible, setVisible] = useState(true);
   const [deviceDraft, setDeviceDraft] = useState<number[] | null>(null);
-  const canEditPhases = isAdminRole(getStoredUser()?.role ?? "");
+  const viewer = getStoredUser();
+  const canEditPhases = isAdminRole(viewer?.role ?? "");
   const editingPhases = canEditPhases && modal === "edit-phases";
   const phaseSettingsKey = QK.trackingPhases(view.id);
   const phaseSettings = useQuery({
@@ -440,9 +496,16 @@ function TeamActions({ view, now, onChange }: { view: VistaSeguimiento; now: num
     onError: fail("No se pudieron guardar los equipos"),
   });
 
-  async function refreshPhases(phases: PhaseSettings[]) {
+  async function refreshPhases(phases: PhaseSettings[], github?: GitHubProgress) {
     await cache.cancelQueries({ queryKey: phaseSettingsKey });
     cache.setQueryData(phaseSettingsKey, phases);
+    const key = githubProgressKey(view.id, viewer?.id);
+    if (github?.github_phases && viewer?.id && viewer.id === getStoredUser()?.id) {
+      cache.setQueryData(key, github);
+    } else if (!github?.github_phases) {
+      // Cambiar un rótulo también cambia qué hitos le corresponden.
+      void cache.invalidateQueries({ queryKey: key });
+    }
     await cache.invalidateQueries({ queryKey: QK.tracking(view.id) });
   }
 
@@ -458,7 +521,7 @@ function TeamActions({ view, now, onChange }: { view: VistaSeguimiento; now: num
   const syncPhases = useMutation({
     mutationFn: () => syncPhaseSettings(view.id),
     onMutate: () => cache.getQueryData<AuthUser>(QK.me())?.id,
-    onSuccess: async ({ phases, repositories }, _variables, userId) => {
+    onSuccess: async ({ phases, repositories, github_phases }, _variables, userId) => {
       const read = repositories.filter((repo) => repo.status === "ok").length;
       const results = repositories.map(repositoryResult).join(" · ");
       if (!read) {
@@ -473,7 +536,7 @@ function TeamActions({ view, now, onChange }: { view: VistaSeguimiento; now: num
       // Si el panel está cerrado, se leerá al abrirlo y no durante la sincronización.
       const sameUser = userId && userId === cache.getQueryData<AuthUser>(QK.me())?.id;
       await Promise.all([
-        refreshPhases(phases),
+        refreshPhases(phases, { repositories, github_phases }),
         sameUser && cache.invalidateQueries({
           queryKey: QK.myGitHubTasks(userId), exact: true, refetchType: "active",
         }),
@@ -704,6 +767,18 @@ export function SeguimientoVista({
     refetchInterval: POLL_MS,
   });
 
+  const viewer = modo === "equipo" && !preview && query.isSuccess && query.data.can_manage
+    && query.data.has_github_repository && query.data.status !== "completed" ? getStoredUser() : null;
+  const linked = Boolean(viewer?.id && isAdminRole(viewer.role));
+  const github = useQuery({
+    queryKey: githubProgressKey(proyectoId, viewer?.id),
+    queryFn: ({ signal }) => readGitHubProgress(proyectoId, signal),
+    enabled: linked,
+    staleTime: GITHUB_REFRESH_MS,
+    refetchInterval: GITHUB_REFRESH_MS,
+    retry: false,
+  });
+
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), POLL_MS);
     return () => clearInterval(timer);
@@ -714,7 +789,10 @@ export function SeguimientoVista({
     return <div className="state-panel" role="alert">No pudimos cargar este proyecto. Puede que ya no exista o que no tengas acceso.</div>;
   }
 
-  const view = query.data;
+  const denied = github.isError && github.error instanceof ApiError && [401, 403, 404, 422].includes(github.error.status);
+  const progress = linked && !denied ? github.data : undefined;
+  const view = projectProgress(query.data, progress);
+  const unknown = linked && !view.tasks_total && !view.progress_percent && view.phases.every((phase) => phase.source === "linea");
   const upcoming = upcomingTasks(view);
   const canManage = modo === "equipo" && view.can_manage;
   const showActions = canManage && !preview;
@@ -745,10 +823,11 @@ export function SeguimientoVista({
         </div>
         <div className="tracking-summary-side">
           <div className="tracking-total">
-            <ProgressRing value={view.progress_percent} />
+            {!unknown && <ProgressRing value={view.progress_percent} />}
             <div>
               <strong>Avance total</strong>
-              <p className="muted-small">{view.tasks_done}/{view.tasks_total} tareas terminadas</p>
+              <p className="muted-small">{linked && !view.tasks_total
+                ? "Sin tareas internas" : `${view.tasks_done}/${view.tasks_total} tareas terminadas`}</p>
               {(view.start_date || view.end_date) && (
                 <p className="muted-small">{view.start_date ?? "Sin inicio"} · {view.end_date ?? "Sin fecha de cierre"}</p>
               )}
@@ -764,7 +843,16 @@ export function SeguimientoVista({
         </div>
       </section>
 
-      <PhasePath phases={view.phases} />
+      <PhasePath phases={view.phases} github={progress} linked={linked} />
+      {linked && (
+        <div className="tracking-inline muted-small">
+          <span role="status">
+            {github.isFetching ? "Consultando hitos de GitHub…" : githubStatus(github.error, progress, github.dataUpdatedAt, now)}
+          </span>
+          <button className="button button-ghost" type="button" disabled={github.isFetching}
+            onClick={() => void github.refetch()}>{github.isError ? "Reintentar" : "Actualizar hitos"}</button>
+        </div>
+      )}
 
       {showActions && teamSummary}
       {!preview && <ProjectAlliances key={`alliances-${view.id}`} projectId={view.id} team={modo === "equipo"} />}

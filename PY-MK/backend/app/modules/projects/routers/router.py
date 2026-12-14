@@ -7,7 +7,8 @@ from sqlalchemy.orm import Session
 from app.common.accesos import de_persona
 from app.common.deps.auth import CurrentUser, require_roles
 from app.common.deps.database import get_db
-from app.common.filtro_lineas import gestiona
+from app.common.filtro_lineas import gestiona, limite
+from app.common.project_visibility import private_projects
 from app.common.modulos_persona import apagados
 from app.db.base import Base
 from app.db.models.area import Area
@@ -21,6 +22,7 @@ from app.db.models.enums import ProjectStatus, RoleCode
 from app.db.models.service import Service
 from app.db.repositories.base import Repository
 from app.modules.audit.services.audit_service import AuditService
+from app.modules.projects.schemas.project import ProjectSummary
 from app.modules.projects.schemas import (
     ProjectClientAssign,
     ProjectCreate,
@@ -58,6 +60,24 @@ def project_response(project: Project, can_view_budget: bool) -> ProjectRead:
     return result if can_view_budget else result.model_copy(update={"budget_label": None})
 
 
+@router.get("/summaries/available", response_model=list[ProjectSummary])
+def available_summaries(
+    current_user: CurrentUser = Depends(require_roles(RoleCode.ADMIN.value, RoleCode.SUPER_ADMIN.value)),
+    db: Session = Depends(get_db),
+):
+    """Solo nombre y texto aprobado, sin identificadores para abrir el detalle."""
+    if current_user.role != RoleCode.ADMIN.value or "projects" in apagados(db, current_user):
+        return []
+    p = Project.__table__.c
+    stmt = select(p.name, p.admin_summary.label("summary")).where(
+        p.organization_id == current_user.organization_id,
+        p.id.in_(private_projects(current_user.id, current_user.organization_id)),
+    )
+    if (scope := limite(db)) is not None:
+        stmt = stmt.where(p.line_id.in_(scope.lineas))
+    return db.execute(stmt.order_by(p.name, p.id)).mappings().all()
+
+
 @router.get("/", response_model=list[ProjectRead])
 def list_projects(
     current_user: CurrentUser = Depends(
@@ -90,7 +110,11 @@ def list_projects(
     if "projects" in apagados(db, current_user):
         return [ProjectRead(id=p.id, organization_id=p.organization_id, name=p.name, status="") for p in db.scalars(stmt)]
     can_view_budget = de_persona(db, current_user).puede("projects.view_budget")
-    return [project_response(item, can_view_budget) for item in db.scalars(stmt)]
+    result = [project_response(item, can_view_budget) for item in db.scalars(stmt)]
+    if current_user.role in (RoleCode.CLIENT.value, RoleCode.COLLABORATOR.value):
+        for item in result:
+            item.admin_summary = None
+    return result
 
 
 @router.post("/", response_model=ProjectRead, status_code=status.HTTP_201_CREATED)
@@ -179,6 +203,7 @@ def create_project(
 
     project = Project(
         organization_id=payload.organization_id,
+        admin_summary=payload.admin_summary,
         budget_label=payload.budget_label,
         client_id=payload.client_id,
         project_type_id=payload.project_type_id,
@@ -193,6 +218,9 @@ def create_project(
     )
     db.add(project)
     db.flush()
+    if payload.admin_summary is not None:
+        db.add(ProjectMember(project_id=project.id, user_id=current_user.id, role_in_project="Responsable"))
+        db.flush()
     # record() hace el commit: el proyecto y su auditoría se guardan juntos.
     AuditService(db).record(
         current_user.organization_id,
@@ -294,8 +322,11 @@ def get_project(
             raise HTTPException(status_code=404, detail="Project not found")
 
     can_manage_team = current_user.role in (RoleCode.SUPER_ADMIN.value, RoleCode.ADMIN.value) and gestiona(db, project)
-    return project_response(project, de_persona(db, current_user).puede("projects.view_budget")).model_copy(
-        update={"can_manage_team": can_manage_team})
+    result = project_response(project, de_persona(db, current_user).puede("projects.view_budget"))
+    result.can_manage_team = can_manage_team
+    if current_user.role in (RoleCode.CLIENT.value, RoleCode.COLLABORATOR.value):
+        result.admin_summary = None
+    return result
 
 
 @router.delete("/{project_id}")
@@ -365,6 +396,8 @@ def update_project(
         cambia_estado = False
 
     datos = payload.model_dump(exclude_unset=True, exclude={"status"})
+    if "admin_summary" in datos and current_user.role != RoleCode.SUPER_ADMIN.value:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Solo el superadmin cambia la visibilidad")
     # Enviar vacío borra lo opcional; el nombre, el tipo y el área no admiten vacío.
     datos = {k: v for k, v in datos.items() if v is not None or k not in ("name", "project_type_id", "area_id")}
     if datos.get("project_type_id") is not None and not db.scalar(select(ProjectType.id).where(
