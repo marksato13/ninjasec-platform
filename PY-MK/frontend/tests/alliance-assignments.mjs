@@ -39,7 +39,7 @@ const project = {
   ],
 };
 
-function render({ role = "partner", data = project, selected = "", error = false } = {}) {
+function render({ role = "partner", data = project, selected = "", delivery = "", error = false } = {}) {
   const key = ["project-alliances", 7, role !== "client", 25];
   const client = new QueryClient();
   client.setQueryData(key, data);
@@ -57,10 +57,15 @@ function render({ role = "partner", data = project, selected = "", error = false
   };
   // Ejercitar el onChange del filtro durante el render estático, sin tocar los formularios.
   let changed = false;
+  let deliveryChosen = false;
   function createElement(type, props, ...children) {
     if (type === "select" && selected && !changed && props?.onChange) {
       changed = true;
       props.onChange({ currentTarget: { value: selected }, target: { value: selected } });
+    }
+    if (type === "select" && props?.name === "assignment" && delivery && !deliveryChosen && props.onChange) {
+      deliveryChosen = true;
+      props.onChange({ currentTarget: { value: delivery }, target: { value: delivery } });
     }
     return React.createElement(type, props, ...children);
   }
@@ -70,6 +75,7 @@ function render({ role = "partner", data = project, selected = "", error = false
   const html = renderToStaticMarkup(React.createElement(QueryClientProvider, { client },
     React.createElement(exports.ProjectAlliances, { projectId: 7, team: role !== "client", portalViewer: { id: 25, role } })));
   if (selected) assert.ok(changed);
+  if (delivery) assert.ok(deliveryChosen);
   const rows = [...html.matchAll(/<li\b[^>]*>(.*?)<\/li>/gs)].map(([, row]) =>
     row.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim());
   return { html, rows };
@@ -121,4 +127,32 @@ test("si falla la revalidación se ocultan las filas previas y el filtro", () =>
   assert.match(html, /Reintentar/);
   assert.deepEqual(rows, []);
   assert.doesNotMatch(html, /<select|Textil|Mallas|#\d|abono/);
+});
+
+function assignmentForms(assignments, delivery) {
+  const data = { ...project, assignments, can_manage: true };
+  const { html } = render({ role: "admin", data, delivery });
+  const forms = [...html.matchAll(/<form\b[^>]*>.*?<\/form>/gs)]
+    .map(([form]) => form).filter((form) => form.includes('name="assignment"'));
+  assert.equal(forms.length, 2);
+  return forms;
+}
+
+test("elegir una entrega no cambia la liquidación aunque se reordenen los destinos", () => {
+  const [delivery, payment] = assignmentForms([...project.assignments].reverse(), "9");
+  assert.match(delivery, /<option [^>]*selected=""[^>]*>Mallas · #9/);
+  assert.match(payment, /<option [^>]*selected=""[^>]*>Selecciona una asignación/);
+});
+
+test("retirar el destino exige volver a elegir, incluso si todas las asignaciones desaparecen", () => {
+  for (const assignments of [[project.assignments[0]], []]) {
+    const [delivery, payment] = assignmentForms(assignments, "9");
+    assert.match(delivery, /role="alert".*ya no está disponible/);
+    assert.doesNotMatch(payment, /role="alert"/);
+    for (const form of [delivery, payment]) {
+      assert.match(form, /<select [^>]*name="assignment"[^>]*required/);
+      assert.match(form, /<option [^>]*selected=""[^>]*>Selecciona una asignación/);
+      if (!assignments.length) assert.match(form, /<button [^>]*disabled/);
+    }
+  }
 });
