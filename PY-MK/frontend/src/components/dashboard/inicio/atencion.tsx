@@ -1,6 +1,6 @@
 import { useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, CalendarClock, ClipboardList, Inbox, ShieldAlert, Ticket, UserPlus, type LucideIcon } from "lucide-react";
+import { AlertTriangle, Award, CalendarClock, ClipboardList, Inbox, ShieldAlert, Ticket, UserPlus, type LucideIcon } from "lucide-react";
 
 import { getSeverityLabel } from "@/lib/labels";
 import type { Modo } from "@/lib/modo";
@@ -65,10 +65,11 @@ export function priorities(board: Management, mode: Modo, today: number) {
     });
   }
   for (const alert of board.alerts?.data ?? []) {
-    const notice = workNotice(alert);
+    const notice = workNotice(alert, board.training);
     if (notice) {
       items.push({
-        id: `${notice.kind}-${alert.entity_id}`, icon: notice.kind === "quote" ? CalendarClock : ClipboardList,
+        id: `${notice.kind}-${alert.entity_id}`,
+        icon: notice.kind === "certification" ? Award : notice.kind === "quote" ? CalendarClock : ClipboardList,
         title: alert.message, detail: notice.label, href: notice.href, when: alert.created_at, rank: 2,
       });
       continue;

@@ -21,6 +21,7 @@ Resuelve el problema clásico de las bandejas de alertas: alertas zombis que nad
 | `license_expired` | 🔴 critical | Integración con `license_expires_at` anterior a hoy |
 | `critical_finding_open` | 🔴 critical / 🟡 warning | Hallazgo `critical` o `high` en estado `open` **sin ticket ni recomendación asociada** |
 | `ticket_overdue` | 🟡 warning | Ticket `open` o `in_progress` que supera `overdue_days` desde `opened_at` |
+| `certification_expiring` | 🟡 warning | Certificado aprobado, vigente y con 60 días completos restantes o menos. |
 | `critical_device_offline` | 🔴 critical | Dispositivo de criticidad `critical` en estado `offline`. Aparece en la siguiente lectura. |
 
 La severidad de `critical_finding_open` es `critical` si el hallazgo es `critical`, y `warning` si es `high`.
@@ -92,4 +93,10 @@ Devuelve el conteo de registros afectados y **deja constancia en el audit log** 
 
 ## Pendientes
 
-Quedan los avisos de certificaciones por vencer y garantías vencidas, el correo de alertas críticas y la programación de `refresh`. Ver [18-P-03 y 18-P-05 a 18-P-07](../IMPLEMENTACION/18-MODULO-ALERTAS.md).
+Quedan los avisos de garantías vencidas, el correo de alertas críticas y la programación de `refresh`. Ver [18-P-05 a 18-P-07](../IMPLEMENTACION/18-MODULO-ALERTAS.md).
+
+## Aviso de certificación por vencer · 18-P-03
+
+La campana y el panel de Inicio avisan de certificaciones aprobadas vigentes con 0 a 60 días completos restantes. El colaborador ve las suyas y los administradores las de su equipo visible. El aviso lleva a la pestaña correspondiente de Formación.
+
+El motor compartido por HTTP y WebSocket exige lectura de Formación. Filtra por organización, línea y persona activa. Una renovación aprobada de la misma persona, nombre y emisor sustituye al registro anterior. Las consultas por cliente omiten certificaciones. No se genera correo ni se copian adjuntos. El plazo coincide con `AVISO_DIAS` de Formación.

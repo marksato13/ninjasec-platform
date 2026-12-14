@@ -29,7 +29,8 @@ const shared = {
   "@/lib/labels": load("lib/labels.ts"),
   "@/lib/lineas": load("lib/lineas.ts", { "@/lib/modo": modes }),
   "@/lib/api": {},
-  "@/lib/capsulas": { capsulaActiva: () => false },
+  "@/lib/capsulas": { capsulaActiva: () => false, rutaDisponible: () => true },
+  "@/lib/hooks/use-pending-approvals": { TRAINING_PATH: "/dashboard/formacion" },
   "@/lib/query-keys": { QK: new Proxy({}, { get: (_, name) => (...args) => [name, ...args] }) },
   "next/link": ({ href, children }) => React.createElement("a", { href }, children),
   "./inicio.module.css": {},
@@ -94,6 +95,34 @@ test("Inicio no habilita consultas de negocio hasta confirmar menú y accesos", 
     assert.deepEqual(calls, ["navMe", "myAccess"]);
     assert.doesNotMatch(html, /data-metric|Ver datos|Vista de gestión/);
   }
+});
+
+test("Inicio con solo Formación muestra sus avisos sin activar consultas ni indicadores de otros módulos", () => {
+  const options = {
+    paths: ["formacion"],
+    rows: {
+      alerts: [
+        { type: "certification_expiring", entity_id: 17, entity_type: "user_certification", line_id: null,
+          severity: "warning", message: "Redes vence en 10 días.", created_at: "2026-12-14T05:00:00Z" },
+        { type: "order_unassigned", entity_id: 8, entity_type: "work_order", message: "Orden ajena", line_id: 9 },
+      ],
+      projects: [{ id: 9, name: "Proyecto ajeno", status: "active", end_date: "2025-01-01" }],
+    },
+  };
+  for (const role of ["admin", "super_admin"]) {
+    for (const mode of ["todo", "sec", "dev"]) {
+      const { html, calls } = render({ ...options, role, mode });
+      assert.deepEqual(calls, role === "admin" ? ["navMe", "myAccess"] : ["navMe"]);
+      assert.match(html, /href="\/dashboard\/formacion\?tab=equipo"/);
+      assert.match(html, /Redes vence en 10 días/);
+      assert.doesNotMatch(html, /Indicadores de la vista|data-metric|Ver datos|Orden ajena|Proyecto ajeno|Aún no tienes módulos/);
+    }
+  }
+  for (const revoked of [{ blocked: ["/dashboard/formacion"] }, { denied: ["/dashboard/formacion"] }]) {
+    const { html } = render({ ...options, ...revoked });
+    assert.doesNotMatch(html, /Redes vence|formacion|Vista de gestión/);
+  }
+  assert.doesNotMatch(render({ ...options, paths: ["formacion", "leads"] }).html, /value="operations"/);
 });
 
 test("Dirección combina ambas líneas, abre indicadores filtrados y limita la bitácora al super admin", () => {

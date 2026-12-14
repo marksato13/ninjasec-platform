@@ -4,9 +4,10 @@ import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 
 import { Goal } from "@/components/dashboard/inicio/goal";
-import { getMe, getMiAcceso, getMisMenus, getProjectTasks, getSupportTickets, getWorkOrders } from "@/lib/api";
+import { getAlerts, getMe, getMiAcceso, getMisMenus, getProjectTasks, getSupportTickets, getWorkOrders } from "@/lib/api";
 import { isOpenTicket } from "@/lib/dashboard-filters";
 import { QK } from "@/lib/query-keys";
+import { trainingDestination, workNotice } from "./gestion";
 import { Breakdown, PersonalChart, QueryNotice } from "./personal-chart";
 import s from "./personal.module.css";
 
@@ -30,13 +31,16 @@ export function PersonalDashboard() {
     return (level === "read" || level === "write")
       && !menus.data.blocked.some(path => route === path || route.startsWith(`${path}/`));
   }) ?? [];
-  return <WorkSummary viewerId={profile.data.id} visible={visible} />;
+  const training = trainingDestination(profile.data.role, menus.data, path => access.data.menus[path]);
+  return <WorkSummary viewerId={profile.data.id} visible={visible} training={training} />;
 }
 
-function WorkSummary({ viewerId, visible }: { viewerId: number; visible: string[] }) {
+function WorkSummary({ viewerId, visible, training }: { viewerId: number; visible: string[]; training: string | null }) {
   const showTasks = visible.includes(TASKS);
   const showOrders = visible.includes(ORDERS);
   const showTickets = visible.includes(TICKETS);
+  // Observar la lista de la campana sin iniciar una segunda lectura.
+  const feed = useQuery({ queryKey: QK.alerts(), queryFn: () => getAlerts(), enabled: false });
   const tasks = useQuery({
     queryKey: [...QK.myTasks(), "collaborator", viewerId],
     queryFn: () => getProjectTasks(),
@@ -64,16 +68,24 @@ function WorkSummary({ viewerId, visible }: { viewerId: number; visible: string[
   const activeTickets = showTickets && tickets.isSuccess
     ? tickets.data.filter(ticket => ticket.assigned_to === viewerId && isOpenTicket(ticket)) : undefined;
 
+  const expiring = training && feed.isSuccess ? feed.data.flatMap(alert => {
+    const notice = workNotice(alert, training);
+    return notice?.kind === "certification" ? [{
+      key: `certification-${alert.entity_id}`, href: notice.href, title: alert.message, label: notice.label, priority: 2,
+    }] : [];
+  }) : [];
+
   const queue = [
+    ...expiring,
     ...(activeTickets ?? []).map(ticket => ({
-      href: `${TICKETS}?ticket=${ticket.id}`, title: ticket.title, label: `Ticket #${ticket.id}`,
+      key: `ticket-${ticket.id}`, href: `${TICKETS}?ticket=${ticket.id}`, title: ticket.title, label: `Ticket #${ticket.id}`,
       priority: ticket.priority === "critical" ? 0 : ticket.priority === "high" ? 1 : 4,
     })),
     ...(underway ?? []).map(task => ({
-      href: `${TASKS}?tarea=${task.id}`, title: task.title, label: "Tarea en curso", priority: 2,
+      key: `task-${task.id}`, href: `${TASKS}?tarea=${task.id}`, title: task.title, label: "Tarea en curso", priority: 2,
     })),
     ...(pending ?? []).map(task => ({
-      href: `${TASKS}?tarea=${task.id}`, title: task.title, label: "Tarea pendiente", priority: 3,
+      key: `task-${task.id}`, href: `${TASKS}?tarea=${task.id}`, title: task.title, label: "Tarea pendiente", priority: 3,
     })),
   ].sort((left, right) => left.priority - right.priority).slice(0, 6);
 
@@ -104,14 +116,15 @@ function WorkSummary({ viewerId, visible }: { viewerId: number; visible: string[
             ]} />
           ) : <QueryNotice name="el listado de tickets" query={tickets} />)}
         </PersonalChart>
-      ) : <p className="state-panel">No tienes módulos de trabajo visibles.</p>}
+      ) : !expiring.length && <p className="state-panel">No tienes módulos de trabajo visibles.</p>}
       {showTasks && <Goal metric="work" label="Tareas internas pendientes o en curso" direction="max"
         value={pending && underway ? pending.length + underway.length : undefined} />}
+      {training && !feed.isSuccess && <QueryNotice name="los avisos de certificaciones" query={feed} />}
       {queue.length > 0 && (
         <section className={s.queue} aria-labelledby="retomar">
           <h3 id="retomar">Por atender</h3>
           {queue.map(item => (
-            <Link href={item.href} key={item.href} prefetch={false}>
+            <Link href={item.href} key={item.key} prefetch={false}>
               <span>{item.label}</span>
               <strong>{item.title}</strong>
             </Link>

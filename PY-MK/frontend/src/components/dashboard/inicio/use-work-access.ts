@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { commercialScope } from "@/components/commercial/access";
 import { getMe, getMiAcceso, getMisMenus } from "@/lib/api";
 import { QK } from "@/lib/query-keys";
+import { trainingDestination } from "./gestion";
 
 /** La campana y el detalle comparten los permisos que ya consultó el panel. */
 export function useWorkAccess() {
@@ -22,12 +23,13 @@ export function useWorkAccess() {
   if (role !== menus.data.role || (!supervisor && role !== levels.data?.role)) {
     return { error: true, access: null };
   }
+  const training = trainingDestination(role, menus.data, (route) => levels.data?.menus[route]);
   const path = "/dashboard/mis-ordenes";
   const level = levels.data?.menus[path];
   const assignedOnly = role === "collaborator" && (level === "read" || level === "write")
     && menus.data.staff?.includes(path) === true && !menus.data.blocked.some((p) => path === p || path.startsWith(p + "/"));
   return {
     error: false,
-    access: { ...commercialScope(profile.data, menus.data, levels.data), assignedOnly },
+    access: { ...commercialScope(profile.data, menus.data, levels.data), assignedOnly, training },
   };
 }
