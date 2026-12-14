@@ -11,18 +11,16 @@ Centro visual de generación y descarga de reportes. Agrupa todos los tipos de r
 
 ---
 
-## Tipos de reporte
+## Seis tarjetas y siete descargas
 
-| Tipo | Formato | Descripción |
-|------|---------|-------------|
-| Reporte de Seguridad | PDF | Hallazgos de revisiones, vulnerabilidades y recomendaciones |
-| Inventario de Activos | XLSX | Lista completa de dispositivos por cliente |
-| Tickets de Soporte | XLSX | Historial de tickets con tiempos de respuesta |
-| Reporte Ejecutivo | PDF | Resumen gerencial del estado de seguridad |
-| Pipeline Comercial | XLSX | Leads y estado del CRM |
-| Consolidado Cliente | PDF | Reporte 360° de un cliente específico |
-
----
+| Tarjeta | Formato | Alcance |
+|---|---|---|
+| Consolidado | PDF o Excel | Un cliente, sus revisiones y tickets del periodo y el inventario actual |
+| Inventario | Excel | Activos actuales, opcionalmente por cliente |
+| Tickets | Excel | Casos del periodo |
+| Revisiones | Excel | Revisiones del periodo |
+| Revisión individual | PDF | La revisión seleccionada y sus hallazgos |
+| Oportunidades | Excel | Prospección del periodo, independiente del filtro de cliente |
 
 ## Funcionalidades
 
@@ -44,16 +42,14 @@ Barras horizontales CSS mostrando la distribución de hallazgos por severidad (c
 
 ---
 
-## Acciones disponibles
+## Permisos y criterios de aceptación de 09-P-05
 
-| Acción | super_admin | admin |
-|--------|:-----------:|:-----:|
-| Ver todos los reportes | ✅ | ✅ |
-| Descargar PDF | ✅ | ✅ |
-| Descargar XLSX | ✅ | ✅ |
-| Filtrar por cliente | ✅ | ✅ |
-
----
+- El superadministrador ve las últimas generaciones de su organización. Un administrador ve las propias en sus líneas y módulos habilitados. El historial de cada tipo se oculta cuando la persona pierde acceso a su fuente.
+- El consolidado requiere Clientes, Inventario, Integraciones, Revisiones y Tickets. Para generarlo se requiere además `reports.export` y un cliente seleccionado.
+- En las demás tarjetas se puede consultar el tipo autorizado sin exigir acceso a todos los demás módulos. El selector de clientes requiere acceso a Clientes.
+- Una generación terminada en el servidor registra fecha, formato y una ejecución. Los dos formatos del consolidado actualizan la misma tarjeta. Una solicitud denegada o una generación fallida no actualizan la fecha.
+- Al recargar, cambiar de cliente o cambiar de perfil se vuelven a consultar las fechas pertinentes. La fecha corresponde a la última generación para ese alcance, independientemente del rango del contenido. El navegador la presenta en hora de Lima.
+- Los reportes manuales conservan su listado. Las definiciones de descargas automáticas son internas.
 
 ## Proceso de generación
 
@@ -70,4 +66,4 @@ Barras horizontales CSS mostrando la distribución de hallazgos por severidad (c
 - La revisión individual se descarga en `GET /api/v1/security-reviews/{review_id}/pdf`.
 - Las hojas de cálculo se descargan con `GET` en `/api/v1/devices/export-xlsx`, `/api/v1/support-tickets/export-xlsx`, `/api/v1/security-reviews/export-xlsx` y `/api/v1/leads/export-xlsx`.
 - El consolidado usa `GET /api/v1/reports/consolidated-pdf` o `GET /api/v1/reports/consolidated-xlsx` con el cliente seleccionado.
-- `GET /api/v1/reports/last-exports` obtiene las últimas fechas desde auditoría. El historial individual de cada ejecución figura como parcial en [09-P-05](../IMPLEMENTACION/09-MODULO-REPORTES.md).
+- `GET /api/v1/reports/last-exports` admite `client_id` opcional. Devuelve seis fechas en UTC o `null`. Ver [pruebas de 09-P-05](../IMPLEMENTACION/09-MODULO-REPORTES.md).

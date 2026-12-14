@@ -13,6 +13,7 @@ from app.common.alcance import ve_cliente
 from app.common.deps.auth import CurrentUser, require_roles
 from app.common.deps.database import get_db
 from app.db.models.client_profile import ClientProfile
+from app.modules.reports.services.exports import record_export
 from app.db.models.enums import (
     FindingSeverity,
     FindingStatus,
@@ -234,13 +235,7 @@ def export_reviews_xlsx(
     buffer.seek(0)
 
     filename = f"revisiones_{utcnow().strftime('%Y%m%d_%H%M%S')}.xlsx"
-    AuditService(db).record(
-        current_user.organization_id,
-        "security_review.export",
-        "security_reviews",
-        f"count:{len(reviews)}",
-        current_user.id,
-    )
+    record_export(db, current_user, "security_review.export", client_id, f"count:{len(reviews)}")
     return StreamingResponse(
         buffer,
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -308,13 +303,7 @@ def export_review_pdf(
         checklist_items=list(review.checklist_items or []),
         recommendations=list(review.recommendations or []),
     )
-    AuditService(db).record(
-        current_user.organization_id,
-        "security_review.exported_pdf",
-        "security_reviews",
-        str(review.id),
-        current_user.id,
-    )
+    record_export(db, current_user, "security_review.exported_pdf", review.client_id, str(review.id))
     filename = f"revision_{review.id}_{utcnow().strftime('%Y%m%d')}.pdf"
     return StreamingResponse(
         io.BytesIO(pdf_bytes),

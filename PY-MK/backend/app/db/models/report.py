@@ -7,6 +7,9 @@ from app.core.time_utils import utcnow
 from app.db.base import Base
 
 
+AUTO_TEMPLATE = "ninjatech:export:v1"
+
+
 class Report(Base):
     __tablename__ = "reports"
 
