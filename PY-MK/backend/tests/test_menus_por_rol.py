@@ -136,10 +136,11 @@ def test_sin_ediciones_el_admin_no_ve_auditoria(http_client, admin_tok):
     assert "/dashboard/users" in visibles
 
 
-def test_sin_ediciones_el_colaborador_ve_lo_que_veia(http_client, collab_tok):
+def test_colaborador_ve_inicio_personal_sin_gestion(http_client, collab_tok):
     datos = http_client.get(f"{API}/me", headers=_auth(collab_tok)).json()
     visibles = datos["staff"]
-    for oculta in ("/dashboard", "/dashboard/leads", "/dashboard/services",
+    assert "/dashboard" in visibles
+    for oculta in ("/dashboard/leads", "/dashboard/services",
                    "/dashboard/users", "/dashboard/applications", "/dashboard/reports",
                    "/dashboard/audit", "/dashboard/settings"):
         assert oculta not in visibles, oculta

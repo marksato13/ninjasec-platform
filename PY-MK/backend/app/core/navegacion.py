@@ -86,7 +86,7 @@ OPCIONES: tuple[Opcion, ...] = (
     # Sin Login nadie podria entrar al panel para deshacer el cambio.
     _pub("/login", "Login", fija=True),
     # --- Panel del equipo ---------------------------------------------------
-    _staff("/dashboard", "Dashboard", "Inicio", _ADMINS),
+    _staff("/dashboard", "Dashboard", "Inicio"),
     _staff("/dashboard/projects", "Proyectos", "Operación"),
     _staff("/dashboard/integrations", "Integraciones", "Herramientas Ninja Sec", capsula="telemetria"),
     _staff("/dashboard/devices", "Dispositivos", "Herramientas Ninja Sec"),

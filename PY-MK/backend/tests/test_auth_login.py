@@ -27,13 +27,13 @@ def test_login_admin_success(http_client, seed_data):
     assert "user" in data
 
 
-def test_login_collaborator_redirect_portal(http_client, seed_data):
+def test_login_collaborator_redirect_mi_trabajo(http_client, seed_data):
     res = http_client.post(f"{API}/auth/login", json={
         "email": "test-collab@ninjasec.local",
         "password": "testpassword123",
     })
     assert res.status_code == 200
-    assert res.json()["redirect_to"] == "/portal"
+    assert res.json()["redirect_to"] == "/dashboard"
 
 
 def test_login_wrong_password(http_client, seed_data):

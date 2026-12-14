@@ -1,36 +1,24 @@
 "use client";
 
+import { useQuery } from "@tanstack/react-query";
+import { FileText, MessageCircleQuestion, Package, Server } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
-import { MessageCircleQuestion, FileText, FolderKanban, Package, Server, Ticket } from "lucide-react";
 
-import {
-  AuthUser,
-  getDevices,
-  getMe,
-  getProjectDocs,
-  getProjects,
-  getSupportTickets,
-  ProjectDocItem,
-  ProjectItem,
-  SupportTicketItem,
-} from "@/lib/api";
-import { clearSession, getStoredToken, isPortalRole, isTokenExpired } from "@/lib/auth";
-import { esRechazoDeSesion, LOGIN_EXPIRED_PATH, SessionExpiredError } from "@/lib/session-expired";
+import { Goal } from "@/components/dashboard/inicio/goal";
+import { Breakdown, PersonalChart, QueryNotice } from "@/components/dashboard/inicio/personal-chart";
+import { PortalAccess } from "@/components/dashboard/inicio/personal-portal";
 import { ProyectoResumen } from "@/components/portal/proyecto-resumen";
 import { fecha, hace } from "@/components/portal/etiquetas";
 import s from "@/components/portal/portal.module.css";
+import { getDevices, getProjectDocs, getProjects, getSupportTickets, type AuthUser } from "@/lib/api";
+import { QK } from "@/lib/query-keys";
 
-/**
- * Inicio del portal. Responde, en este orden, lo que el cliente viene a saber:
- * en que estan sus proyectos, que necesitamos de el, y donde esta lo demas.
- *
- * No muestra un «estado de seguridad»: no tenemos un dato que lo respalde, y un «OK»
- * sin base es peor que no decir nada.
- */
-
-const CERRADOS = new Set(["closed", "resolved", "completed", "cancelled", "canceled"]);
+const CLOSED = new Set(["closed", "resolved", "completed", "cancelled", "canceled"]);
+const PROJECTS = "/portal/projects";
+const TICKETS = "/portal/tickets";
+const DOCUMENTS = "/portal/documents";
+const INVENTORY = "/portal/inventory";
+const SERVICES = "/portal/services";
 
 function saludo(): string {
   const h = Number(new Date().toLocaleString("en-US", { hour: "numeric", hour12: false, timeZone: "America/Lima" }));
@@ -44,168 +32,154 @@ function hoy(): string {
 }
 
 export function PortalShell() {
-  const router = useRouter();
-  const [user, setUser] = useState<AuthUser | null>(null);
-  const [proyectos, setProyectos] = useState<ProjectItem[] | null>(null);
-  const [tickets, setTickets] = useState<SupportTicketItem[] | null>(null);
-  const [equipos, setEquipos] = useState<number | null>(null);
-  const [documentos, setDocumentos] = useState<ProjectDocItem[] | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-
-  useEffect(() => {
-    const token = getStoredToken();
-    if (!token) {
-      router.replace("/login");
-      return;
-    }
-    if (isTokenExpired(token)) {
-      clearSession();
-      router.replace(LOGIN_EXPIRED_PATH);
-      return;
-    }
-
-    async function cargar() {
-      try {
-        const me = await getMe();
-        if (!isPortalRole(me.role)) {
-          router.replace("/dashboard");
-          return;
-        }
-        setUser(me);
-
-        const [proyRes, ticketsRes, equiposRes, docsRes] = await Promise.allSettled([
-          getProjects(),
-          getSupportTickets({}),
-          getDevices({}),
-          getProjectDocs(),
-        ]);
-        if (proyRes.status === "fulfilled") setProyectos(proyRes.value);
-        if (ticketsRes.status === "fulfilled") setTickets(ticketsRes.value);
-        if (equiposRes.status === "fulfilled") setEquipos(equiposRes.value.filter((d) => d.status === "active").length);
-        if (docsRes.status === "fulfilled") setDocumentos(docsRes.value);
-      } catch (err) {
-        if (err instanceof SessionExpiredError) return;
-        if (esRechazoDeSesion(err)) clearSession();
-        setError(err instanceof Error ? err.message : "No se pudo cargar el portal");
-      } finally {
-        setLoading(false);
-      }
-    }
-
-    cargar();
-  }, [router]);
-
-  if (loading) return <div className="state-panel">Cargando tu portal…</div>;
-  if (error) return <div className="state-panel state-error">{error}</div>;
-
-  const nombre = (user?.name || user?.full_name || "").split(" ")[0];
-  const activos = (proyectos ?? []).filter((p) => !CERRADOS.has(p.status.toLowerCase()));
-  const esperandoTe = (tickets ?? []).filter((t) => t.status === "pending");
-  const documentsToReview = (documentos ?? []).filter(
-    (doc) => doc.enabled && doc.visibility === "client" && doc.status === "active" && !doc.client_decision,
+  return (
+    <PortalAccess path="/portal">
+      {(user, visible) => <ClientSummary user={user} visible={visible} />}
+    </PortalAccess>
   );
-  const hasPendingItems = esperandoTe.length > 0 || documentsToReview.length > 0;
-  const projectNames = new Map(proyectos?.map((project) => [project.id, project.name]));
-  const abiertos = tickets?.filter((t) => !CERRADOS.has(t.status));
+}
+
+function ClientSummary({ user, visible }: { user: AuthUser; visible: string[] }) {
+  const showProjects = visible.includes(PROJECTS);
+  const showTickets = visible.includes(TICKETS);
+  const showDocs = visible.includes(DOCUMENTS);
+  const showInventory = visible.includes(INVENTORY);
+  const showServices = visible.includes(SERVICES);
+  const projects = useQuery({
+    queryKey: [...QK.projects(), "client", user.id],
+    queryFn: getProjects,
+    enabled: showProjects, gcTime: 0, retry: false,
+  });
+  const tickets = useQuery({
+    queryKey: [...QK.tickets(), "client", user.id],
+    queryFn: () => getSupportTickets(),
+    enabled: showTickets, gcTime: 0, retry: false,
+  });
+  const documents = useQuery({
+    queryKey: [...QK.projectDocs(), "client", user.id],
+    queryFn: () => getProjectDocs({ visibility: "client", status: "active" }),
+    enabled: showDocs, gcTime: 0, retry: false,
+  });
+  const devices = useQuery({
+    queryKey: [...QK.devices(), "client", user.id],
+    queryFn: () => getDevices({}),
+    enabled: showInventory, gcTime: 0, retry: false,
+  });
+
+  const name = (user.name || user.full_name || "").split(" ")[0];
+  const visibleProjects = showProjects && projects.isSuccess ? projects.data : undefined;
+  const active = visibleProjects?.filter(project => !CLOSED.has(project.status.toLowerCase()));
+  const names = new Map(visibleProjects?.map(project => [project.id, project.name]));
+  const open = showTickets && tickets.isSuccess
+    ? tickets.data.filter(ticket => !CLOSED.has(ticket.status)) : undefined;
+  const waiting = open?.filter(ticket => ticket.status === "pending");
+  const currentDocs = showDocs && documents.isSuccess
+    ? documents.data.filter(doc => doc.enabled && !doc.expired && doc.visibility === "client" && doc.status === "active")
+    : undefined;
+  const toReview = currentDocs?.filter(doc => !doc.client_decision);
+  const hasPending = Boolean(waiting?.length || toReview?.length);
+  const allRead = (!showTickets || tickets.isSuccess) && (!showDocs || documents.isSuccess);
+  const hasChart = showProjects || showTickets || showDocs;
+  const hasAside = showTickets || showDocs || showInventory || showServices;
 
   return (
     <section className="page-stack">
       <header className={s.saludo}>
-        <h2>{saludo()}{nombre ? `, ${nombre}` : ""}</h2>
+        <h2 className="[overflow-wrap:anywhere]">{saludo()}{name ? `, ${name}` : ""}</h2>
         <p>{hoy()}</p>
       </header>
+      {hasChart && (
+        <PersonalChart title="Resumen de tu cuenta">
+          {showProjects && (visibleProjects && active ? (
+            <Breakdown label="Proyectos" href={PROJECTS} empty="Todavía no tienes proyectos." groups={[
+              { label: "En curso", count: active.length, tone: "primary" },
+              { label: "Terminados", count: visibleProjects.length - active.length, tone: "muted" },
+            ]} />
+          ) : <QueryNotice name="el listado de proyectos" query={projects} />)}
+          {showTickets && (open && waiting ? (
+            <Breakdown label="Tickets abiertos" href={TICKETS} empty="No tienes tickets abiertos." groups={[
+              { label: "Por responder", count: waiting.length, tone: "warning" },
+              { label: "En atención", count: open.length - waiting.length, tone: "primary" },
+            ]} />
+          ) : <QueryNotice name="el listado de tickets" query={tickets} />)}
+          {showDocs && (currentDocs && toReview ? (
+            <Breakdown label="Entregables vigentes" href={DOCUMENTS} empty="No tienes entregables vigentes." groups={[
+              { label: "Por revisar", count: toReview.length, tone: "warning" },
+              { label: "Cambios pedidos", count: currentDocs.filter(doc => doc.client_decision === "changes_requested").length, tone: "muted" },
+              { label: "Aprobados", count: currentDocs.filter(doc => doc.client_decision === "approved").length, tone: "success" },
+            ]} />
+          ) : <QueryNotice name="el listado de entregables" query={documents} />)}
+        </PersonalChart>
+      )}
+      {showDocs && <Goal metric="client" label="Entregables por revisar" direction="max" value={toReview?.length} />}
+      {!hasChart && !hasAside && <p className={s.alDia}>No hay secciones disponibles para resumir.</p>}
 
-      <div className={s.columnas}>
-        <section className={s.bloque} aria-labelledby="tus-proyectos">
-          <div className={s.bloqueTitulo}>
-            <h3 id="tus-proyectos">Tus proyectos</h3>
-            {(proyectos?.length ?? 0) > activos.length ? <Link href="/portal/projects">Ver todos</Link> : null}
-          </div>
-          {proyectos === null ? (
-            <p className="form-error" role="alert">No se pudieron cargar tus proyectos. Recarga la página para volver a intentarlo.</p>
-          ) : activos.length === 0 ? (
-            <div className={s.vacio}>
-              <strong>No tienes proyectos en curso.</strong>
-              <span>Cuando aceptes una propuesta, aquí verás en qué fase va el trabajo y qué sigue.</span>
-              <Link className="button button-primary button-sm" href="/portal/services">
-                Ver servicios
-              </Link>
-            </div>
-          ) : (
-            activos.map((p) => <ProyectoResumen key={p.id} proyecto={p} />)
-          )}
-        </section>
-
-        <section className={s.bloque}>
-          <section className={s.bloque} aria-labelledby="pendiente">
+      <div className={active?.length && hasAside ? s.columnas : s.bloque}>
+        {active && active.length > 0 && (
+          <section className={s.bloque} aria-labelledby="tus-proyectos">
             <div className={s.bloqueTitulo}>
-              <h3 id="pendiente">Pendiente de tu lado</h3>
+              <h3 id="tus-proyectos">Tus proyectos</h3>
+              <Link href={PROJECTS}>Ver todos</Link>
             </div>
-            {tickets === null && (
-              <p className="form-error" role="alert">No se pudieron consultar los tickets pendientes.</p>
-            )}
-            {documentos === null && (
-              <p className="form-error" role="alert">No se pudieron consultar los entregables por revisar.</p>
-            )}
-            {!hasPendingItems && tickets !== null && documentos !== null && (
-              <p className={s.alDia}>No tienes tickets ni entregables pendientes.</p>
-            )}
-            {hasPendingItems && (
-              <ul className={s.pendientes}>
-                {esperandoTe.map((t) => (
-                  <li key={`ticket-${t.id}`}>
-                    <Link className={s.pendiente} href="/portal/tickets">
-                      <MessageCircleQuestion size={18} aria-hidden="true" style={{ color: "var(--warning)", flex: "none" }} />
-                      <span>
-                        Responder el ticket #{t.id}: {t.title}
-                        <small>Esperando tu respuesta, {hace(t.updated_at)}</small>
-                      </span>
-                    </Link>
-                  </li>
-                ))}
-                {documentsToReview.map((doc) => {
-                  const updatedOn = doc.updated_at || doc.created_at;
-                  const metadata = [projectNames.get(doc.project_id), updatedOn && fecha(updatedOn)].filter(Boolean).join(" · ");
-                  return (
-                    <li key={`document-${doc.id}`}>
-                      <Link className={s.pendiente} href="/portal/documents">
-                        <FileText size={18} aria-hidden="true" style={{ color: "var(--warning)", flex: "none" }} />
-                        <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>
-                          Revisar {doc.title}
-                          {metadata && <small>{metadata}</small>}
+            {active.map(project => <ProyectoResumen key={project.id} proyecto={project} />)}
+          </section>
+        )}
+
+        {hasAside && <div className={s.bloque}>
+          {(showDocs || showTickets) && (hasPending || allRead) && (
+            <section className={s.bloque} aria-labelledby="pendiente">
+              <div className={s.bloqueTitulo}>
+                <h3 id="pendiente">Pendiente de tu lado</h3>
+              </div>
+              {!hasPending ? <p className={s.alDia}>No tienes respuestas pendientes.</p> : (
+                <ul className={s.pendientes}>
+                  {waiting?.map(ticket => (
+                    <li key={`ticket-${ticket.id}`}>
+                      <Link className={s.pendiente} href={TICKETS}>
+                        <MessageCircleQuestion size={18} aria-hidden="true" className="shrink-0 text-[var(--warning)]" />
+                        <span className="min-w-0 [overflow-wrap:anywhere]">
+                          Responder el ticket #{ticket.id} · {ticket.title}
+                          <small>Esperando tu respuesta, {hace(ticket.updated_at)}</small>
                         </span>
                       </Link>
                     </li>
-                  );
-                })}
-              </ul>
-            )}
-          </section>
-
-          <section className={s.bloque} aria-labelledby="accesos">
-            <div className={s.bloqueTitulo}>
-              <h3 id="accesos">Tu cuenta</h3>
-            </div>
+                  ))}
+                  {toReview?.map(doc => {
+                    const updatedOn = doc.updated_at || doc.created_at;
+                    const metadata = [names.get(doc.project_id), updatedOn && fecha(updatedOn)].filter(Boolean).join(" · ");
+                    return (
+                      <li key={`document-${doc.id}`}>
+                        <Link className={s.pendiente} href={DOCUMENTS}>
+                          <FileText size={18} aria-hidden="true" className="shrink-0 text-[var(--warning)]" />
+                          <span className="min-w-0 [overflow-wrap:anywhere]">
+                            Revisar {doc.title}
+                            {metadata && <small>{metadata}</small>}
+                          </span>
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </section>
+          )}
+          {showInventory && <QueryNotice name="el inventario" query={devices} />}
+          {(showInventory || showServices) && (
             <div className={s.accesos}>
-              <Link className={s.acceso} href="/portal/projects">
-                <FolderKanban size={16} aria-hidden="true" /> Proyectos <strong>{proyectos?.length ?? "—"}</strong>
-              </Link>
-              <Link className={s.acceso} href="/portal/tickets">
-                <Ticket size={16} aria-hidden="true" /> Tickets abiertos <strong>{abiertos?.length ?? "—"}</strong>
-              </Link>
-              <Link className={s.acceso} href="/portal/documents">
-                <FileText size={16} aria-hidden="true" /> Documentos <strong>{documentos?.length ?? "—"}</strong>
-              </Link>
-              <Link className={s.acceso} href="/portal/inventory">
-                <Server size={16} aria-hidden="true" /> Equipos <strong>{equipos ?? "—"}</strong>
-              </Link>
-              <Link className={s.acceso} href="/portal/services" style={{ gridColumn: "1 / -1" }}>
-                <Package size={16} aria-hidden="true" /> Solicitar un servicio
-              </Link>
+              {showInventory && (
+                <Link className={s.acceso} href={INVENTORY}>
+                  <Server size={16} aria-hidden="true" /> Equipos activos
+                  {devices.isSuccess && <strong>{devices.data.filter(device => device.status === "active").length}</strong>}
+                </Link>
+              )}
+              {showServices && (
+                <Link className={s.acceso} href={SERVICES}>
+                  <Package size={16} aria-hidden="true" /> Solicitar un servicio
+                </Link>
+              )}
             </div>
-          </section>
-        </section>
+          )}
+        </div>}
       </div>
     </section>
   );

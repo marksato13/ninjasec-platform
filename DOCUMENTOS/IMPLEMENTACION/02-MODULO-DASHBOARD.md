@@ -5,7 +5,7 @@
 
 ---
 
-## Inicio vigente en `develop` · 2026-12-14
+## Antecedentes de Inicio en `develop` · 2026-12-14
 
 | Componente | Evidencia en `PY-MK/frontend/src/components/dashboard/` |
 |---|---|
@@ -111,6 +111,46 @@ Los cierres de 02-P-01 y 02-P-03 corresponden al diseño anterior. La evolución
 | ~~02-P-05~~ | ~~WebSocket / push real-time para alertas críticas (en vez de polling 60s)~~ | ✅ **Resuelto 2026-08-09**: `GET /api/v1/alerts/ws?token=...` (auth por query param, no hay header en el handshake) recalcula alertas cada 12s server-side y solo empuja si el conjunto cambió (firma sin `created_at`, para no emitir de más). Aislado por `organization_id` del token, igual que `/alerts/active` — se refactorizó la lógica común a `compute_active_alerts()`. Frontend: `lib/hooks/use-alerts-socket.ts`, con reconexión automática y fallback transparente al polling existente si no conecta (timeout 5s) o se corta — el toggle "Auto ON/OFF" sigue siendo el único control. Verificado en `tests/test_alerts_websocket.py`: token inválido cierra la conexión, admin recibe alertas reales por el socket, aislamiento cross-tenant (otra organización no ve nada). **Cambio 2026-11-30:** la autenticación va en el primer mensaje (`{"type":"auth","token":"..."}`, plazo de 5 s, cierre 4401) y usa la misma validación que las rutas HTTP. |
 | ~~02-P-06~~ | ~~13 avisos por llamadas síncronas a `setState` en `useEffect`~~ | ✅ Resuelto | Los arreglos ya están integrados: auditoría (#111), alertas (#112), documentos del portal (#161) y los últimos avisos (#210). Verificado el 2026-12-02 sobre `4c53e0e`: `eslint src --rule 'react-hooks/set-state-in-effect:error' --max-warnings=0 -f stylish` y `tsc --noEmit -p .` terminaron sin salida (código 0). La regla sigue en `warn` en la configuración; CI no admite avisos. |
 | ~~02-P-07~~ | ~~Unificar la navegación, los controles y las tarjetas del panel y el portal~~ | ✅ Implementado y verificado localmente el 2026-12-14. [Alcance y evidencia](#02-p-07--sistema-de-diseño). Pendiente de publicación. |
+| ~~02-P-08~~ | ~~Inicio por perfil, metas e indicadores filtrados~~ | ✅ Validación local con datos sintéticos. [Evidencia de Inicio](#inicio-por-perfil). |
+
+## Inicio por perfil
+
+**02-P-08 · 14 de diciembre de 2026.** [Alcance y reglas de cálculo](../PLANIFICACION/02-MODULO-DASHBOARD.md). Esta evidencia corresponde a la rama de trabajo. La ampliación de [Cloud e Infra](../PLANIFICACION/LINEAS-CLOUD-INFRA.md) sigue en planificación.
+
+- [Página de Inicio](../../PY-MK/frontend/src/app/%28admin%29/dashboard/page.tsx) y [vistas de gestión](../../PY-MK/frontend/src/components/dashboard/inicio/gestion.ts). Se verifica primero la identidad y se cruzan menús, módulos y familias permitidas. Carnalito entra a Mi trabajo.
+- [Metas](../../PY-MK/backend/app/modules/dashboard/routers/goals.py). Tabla `dashboard_goals` en la revisión `20261221_12`. GET y PUT de `/dashboard-goals` operan sobre la persona de la sesión. El umbral se puede quitar enviando `null`. Los cambios quedan auditados.
+- [Permisos y recuentos](../../PY-MK/backend/tests/test_dashboard_goals.py), [filtros por línea](../../PY-MK/frontend/tests/dashboard-filters.mjs), [gestión](../../PY-MK/frontend/tests/inicio-gestion.mjs), [vistas personales](../../PY-MK/frontend/tests/inicio-personal.mjs) y [Reportes](../../PY-MK/frontend/tests/inicio-reportes.mjs).
+
+### Evidencia local
+
+Escenario sintético de control. Un cliente activo de dos, tres proyectos abiertos en distintos estados y tres tickets por resolver de cinco. Dos de esos tickets son urgentes. El carnalito tiene dos tareas abiertas de tres propias. La cuarta, de otra persona, no aparece. Un proyecto del aliado tiene una entrega propia y una compartida por otro aliado. Solo la primera cuenta para su meta.
+
+Chrome aislado con Playwright, API FastAPI vía TestClient y SQLite desechable. Se comprobó la vista de cada perfil, la ausencia de navegación y consultas internas para roles externos, el cambio de vista de Dirección, las metas al recargar, la redirección desde `/dashboard` al portal correspondiente y el ancho de la página en ambos tamaños.
+
+```text
+Perfil: super_admin OK identidad, permisos, meta, recarga, 1440 y 390
+Perfil: admin OK identidad, permisos, meta, recarga, 1440 y 390
+Perfil: collaborator OK identidad, permisos, meta, recarga, 1440 y 390
+Perfil: client OK identidad, permisos, meta, recarga, 1440 y 390
+Perfil: partner OK identidad, permisos, meta, recarga, 1440 y 390
+Perfil: solo-dev OK identidad, permisos, meta, recarga, 1440 y 390
+Perfil: solo-sec OK identidad, permisos, meta, recarga, 1440 y 390
+1 passed, 2 warnings in 40.43s
+```
+
+| Puerta | Resultado |
+| --- | --- |
+| ✅ API, permisos por línea y listados | `214 passed, 10 warnings in 168.98s (0:02:48)` |
+| ✅ Reportes y accesos tras exigir la familia correspondiente | `66 passed, 2 warnings in 18.66s`. Es una repetición parcial, no se suma al total. |
+| ✅ Revisión del índice | `no leaks found` (Gitleaks) y `Ran 5 tests in 0.012s` (documentación). |
+| ✅ Frontend | `ℹ tests 187` · `ℹ pass 187` · `ℹ fail 0` · `ℹ skipped 0` |
+| ✅ ESLint | `node node_modules/eslint/bin/eslint.js . --max-warnings 0`, salida vacía, código 0. |
+| ✅ Compilación con webpack y caché de disco temporalmente deshabilitada | `✓ Compiled successfully in 28.5s` · `Finished TypeScript in 46s ...` · `✓ Generating static pages using 13 workers (65/65) in 4.2s` |
+| ✅ Metas y esquema local | `8 passed, 1 skipped, 2 warnings in 10.13s`. Incluye creación y reversión aisladas de la tabla de metas en SQLite. |
+| ⏭️ PostgreSQL local | Falta una base vacía desechable declarada para el ensayo completo de Alembic. |
+| ⏭️ Producción | Este cambio se presenta para revisión. No se aplicaron migraciones ni escrituras reales. |
+
+En la primera pasada se encontraron `403` al guardar la meta del aliado, `desborde (390, 3)` en el portal y `AssertionError: ('clients', 'service_families', [])` en la proyección de solo nombres. Se ajustaron la ruta de metas propias, la posición de la etiqueta para lectores de pantalla y el campo de familias cuando falta permiso. Se mantuvo el contrato del listado restringido.
 
 ## 02-P-07 — Sistema de diseño
 

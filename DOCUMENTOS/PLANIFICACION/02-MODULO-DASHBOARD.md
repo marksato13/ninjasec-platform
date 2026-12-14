@@ -1,15 +1,26 @@
-# Módulo: Dashboard Principal
+# Módulo 02 · Inicio de Ninja Tech
 
-**Ruta:** `/dashboard`
-**Acceso:** `super_admin`, `admin`
+## 02-P-08 · Un inicio por perfil
 
----
+El primer dato debe responder qué requiere atención dentro del acceso de la persona. La identidad y los permisos los devuelve el servidor. Elegir una vista, modo o URL jamás amplía ese acceso.
 
-## Inicio operativo vigente
+| Perfil | Destino y decisión | Indicador para la meta personal |
+| --- | --- | --- |
+| Super Admin | `/dashboard`. Dirección abre el embudo, gráficos y actividad de la organización. También puede abrir Comercial, Operaciones, Dev o Sec. | Máximo de tickets abiertos de prioridad alta o crítica. |
+| Admin | `/dashboard`. Con ambas familias, Operaciones tiene prioridad. Con una, se prioriza su vista técnica cuando está disponible. Se excluyen Dirección y la actividad global. | Máximo de proyectos abiertos con fecha final anterior a hoy, en hora de Lima. |
+| Carnalito | `/dashboard`. Mi trabajo agrupa las tareas, órdenes y tickets asignados a esa persona. | Máximo de tareas internas pendientes o en curso. |
+| Cliente | `/portal`. Su cuenta, los proyectos visibles, tickets y entregables publicados. | Máximo de documentos de cliente vigentes, habilitados y sin decisión. |
+| Aliado | `/portal/projects`. Proyectos con asignación vigente y entregas propias o compartidas. Las liquidaciones quedan fuera del resumen. | Mínimo de proyectos con una entrega propia. Una entrega compartida por otra persona no suma al objetivo. |
 
-El inicio muestra solicitudes, posibles clientes, clientes activos, proyectos en curso y tickets abiertos. Cada bloque usa datos reales y distingue carga, error y ausencia de resultados. La bandeja de atención reúne solicitudes nuevas, contactos y tickets sin asignar. El panel de actividad consulta los ocho eventos más recientes.
+La vista Comercial limita los leads y solicitudes nuevos, Dev los tickets sin responsable y Sec los riesgos altos o críticos abiertos. Para cada vista se exige acceso a las fuentes del indicador. Si una consulta falla se informa la falta de lectura. Solo un valor medido puede cumplir una meta, incluido el cero.
 
-La vista por línea sigue los [modos de trabajo](34-MODOS-NINJA-SEC-Y-NINJA-DEV.md). Ninja Sec muestra revisiones y riesgos. Ninja Dev muestra proyectos por estado, próximas entregas y tickets. La bandeja del inicio incorpora alertas cuando está activa la cápsula `telemetria`. La campana de la barra superior tiene su propio canal, descrito en [Alertas](18-MODULO-ALERTAS.md).
+### Cómo verificarlo
+
+1. Entrar con los cinco perfiles y con dos administradores de línea única. Comprobar en la navegación y en la red que el cliente y el aliado no monten el panel interno. Un administrador sin una fuente conserva las otras que le corresponden.
+2. Definir, modificar, recargar y quitar una meta. Es un umbral personal, por organización, persona, rol, vista y modo. No es una meta contractual de la empresa. El servidor rechaza cambios de identidad en el cuerpo de la solicitud y vuelve a validar los permisos en cada lectura y escritura.
+3. Comparar Clientes activos con el total de cartera. Conservan su estado propio. Para los indicadores de proyectos se incluyen planificación, activos y pausados. Para tickets abiertos se incluyen abiertos, en curso y pendientes. Los tres enlaces abren el listado con el filtro del indicador.
+4. Confirmar que semanas y días de reporte corresponden a Lima, incluidos los límites de domingo a lunes. Una fuente deshabilitada impide exportar el consolidado que la requiere.
+5. Revisar [los modos y sus límites](34-MODOS-NINJA-SEC-Y-NINJA-DEV.md), [el plan de líneas](LINEAS-CLOUD-INFRA.md) y [la evidencia de pruebas](../IMPLEMENTACION/02-MODULO-DASHBOARD.md). La campana se trata en [Alertas](18-MODULO-ALERTAS.md).
 
 ## Diseño anterior del tablero
 

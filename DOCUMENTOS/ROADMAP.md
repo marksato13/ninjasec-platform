@@ -4,6 +4,10 @@
 
 Entrega del 14 de diciembre de 2026. Punto de partida en [la entrega anterior](https://github.com/marksato13/ninjasec-platform/pull/416). Prioridad sugerida por impacto en el trabajo diario. El estado actual de cada cambio se consulta en su PR. Un borrador no acredita publicación.
 
+## Inicio por perfil y líneas de negocio
+
+Primero validar [02-P-08](IMPLEMENTACION/02-MODULO-DASHBOARD.md) con las cinco identidades, los dos administradores restringidos y los indicadores enlazados. La siguiente ampliación propuesta es [Cloud e Infra](PLANIFICACION/LINEAS-CLOUD-INFRA.md). Usar las líneas ya existentes y exigir permisos por línea antes de publicar sus vistas. Revisar después Auditoría y Automate, según la demanda real.
+
 ## 1. Verificar el recorrido de proyecto a entrega
 
 | Trabajo | Prueba para aceptarlo |

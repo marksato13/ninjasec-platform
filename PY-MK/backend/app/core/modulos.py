@@ -68,7 +68,7 @@ MODULOS: tuple[Modulo, ...] = (
 # Auditoría y accesos son del super_admin, a quien no se le apaga nada.
 LIBRES = frozenset({
     "auth", "navigation", "module-access", "business-lines", "organizations", "areas", "project-types", "products",
-    "doc-types", "alerts", "audit-logs", "capsulas", "",
+    "dashboard-goals", "doc-types", "alerts", "audit-logs", "capsulas", "",
 })
 
 # Con el módulo apagado, su listado sigue sirviendo para elegir por el nombre.

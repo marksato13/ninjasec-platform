@@ -70,19 +70,21 @@ export function Topbar({ user, expanded, onMenuClick }: TopbarProps) {
   const copy = resolveTitle(pathname);
   const menus = useQuery({ queryKey: QK.navMe(), queryFn: getMisMenus, staleTime: 60_000 });
   const admin = user?.role === "super_admin" || user?.role === "admin";
-  const showSettings = menus.data?.staff?.includes("/dashboard/settings") ?? admin;
+  const allowed = (path: string) => menus.isSuccess && menus.data.role === user?.role &&
+    menus.data.staff?.includes(path) && !menus.data.blocked.includes(path);
+  const showSettings = Boolean(allowed("/dashboard/settings"));
 
   return (
     <AppHeader
       home="Dashboard"
-      section={pathname !== "/dashboard" && admin ? "/dashboard" : undefined}
-      title={copy.title}
+      section={pathname !== "/dashboard" && allowed("/dashboard") ? "/dashboard" : undefined}
+      title={pathname === "/dashboard" && user?.role === "collaborator" ? "Mi trabajo" : copy.title}
       expanded={expanded}
       onToggle={onMenuClick}
       actions={
         <>
           {admin && <SelectorModo />}
-          {admin && (
+          {admin && allowed("/dashboard/reports") && (
             <Link className="button button-ghost topbar-reportes" href="/dashboard/reports">
               <FileBarChart2 size={18} aria-hidden="true" /> Reportes
             </Link>

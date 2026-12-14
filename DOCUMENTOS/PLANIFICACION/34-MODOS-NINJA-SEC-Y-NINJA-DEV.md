@@ -1,7 +1,8 @@
 # 34 - Modos Ninja Sec y Ninja Dev
 
 > Plan del 2026-11-25 · [Checklist y evidencia](../IMPLEMENTACION/34-MODOS-NINJA-SEC-Y-NINJA-DEV.md) revisados el 2026-12-14.
-> El selector y la guía están integrados. Los pasos 02 a 05 conservan diferencias de alcance.
+> El selector y la guía están integrados. Los pasos 02 a 04 conservan diferencias de alcance.
+> [Extensión planificada por línea exacta](LINEAS-CLOUD-INFRA.md) para Cloud, Infra y el resto del catálogo.
 > Depende de: `#36` (menú ordenado por flujo) y del sistema visual con temas
 > `ninja-sec` y `ninja-dev`.
 

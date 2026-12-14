@@ -4,6 +4,7 @@ from app.common.alcance import limitar
 from app.core.time_utils import utcnow
 
 from fastapi import APIRouter, Depends
+from app.common.modulos_persona import exigir_fuentes_consolidado
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -44,6 +45,7 @@ def get_dashboard_summary(
     ),
     db: Session = Depends(get_db),
 ) -> DashboardSummary:
+    exigir_fuentes_consolidado(db, current_user, con_cliente=False)
     return DashboardSummary(
         reviews=_build_review_summary(db, current_user, client_id, date_from, date_to),
         findings=_build_finding_summary(db, current_user, client_id, date_from, date_to),

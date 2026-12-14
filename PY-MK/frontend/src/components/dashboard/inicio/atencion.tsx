@@ -1,83 +1,125 @@
-"use client";
-
+import { useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, Inbox, Ticket, UserPlus } from "lucide-react";
+import { AlertTriangle, CalendarClock, Inbox, ShieldAlert, Ticket, UserPlus, type LucideIcon } from "lucide-react";
 
+import { getSeverityLabel } from "@/lib/labels";
+import type { Modo } from "@/lib/modo";
+
+import { filteredLink } from "./embudo";
 import { haceCuanto } from "./formato";
+import { deliveryDates, isUrgent, score, shortDate } from "./gestion";
+import type { Management } from "./use-management";
 import styles from "./inicio.module.css";
 
-export type Pendiente = {
-  clave: string;
-  tipo: "solicitud" | "lead" | "ticket" | "urgente" | "alerta";
-  titulo: string;
-  sub?: string | null;
-  cuando?: string | null;
+type Priority = {
+  id: string;
+  icon: LucideIcon;
+  title: string;
+  detail?: string | null;
+  when?: string | null;
+  date?: string;
   href?: string;
+  rank: number;
 };
 
-const MAXIMO = 8;
-
-function Icono({ tipo }: { tipo: Pendiente["tipo"] }) {
-  if (tipo === "urgente") return <span className={`${styles.itemIcon} ${styles.itemIconDanger}`}><AlertTriangle size={15} aria-hidden="true" /></span>;
-  if (tipo === "alerta") return <span className={`${styles.itemIcon} ${styles.itemIconWarn}`}><AlertTriangle size={15} aria-hidden="true" /></span>;
-  if (tipo === "ticket") return <span className={`${styles.itemIcon} ${styles.itemIconWarn}`}><Ticket size={15} aria-hidden="true" /></span>;
-  if (tipo === "lead") return <span className={styles.itemIcon}><UserPlus size={15} aria-hidden="true" /></span>;
-  return <span className={styles.itemIcon}><Inbox size={15} aria-hidden="true" /></span>;
+export function priorities(board: Management, mode: Modo, today: number) {
+  const items: Priority[] = [];
+  for (const s of board.requests?.data ?? []) {
+    if (s.status !== "NEW") continue;
+    items.push({
+      id: `request-${s.id}`, icon: Inbox, rank: 3,
+      title: `Revisar la solicitud de ${s.requester_name}`,
+      detail: s.message || s.requester_email, when: s.created_at, href: "/dashboard/services",
+    });
+  }
+  for (const lead of board.leads?.data ?? []) {
+    if (lead.status !== "NEW") continue;
+    items.push({
+      id: `lead-${lead.id}`, icon: UserPlus, rank: 3,
+      title: `Contactar a ${lead.contact_name}`, detail: lead.company_name || lead.email,
+      when: lead.created_at, href: "/dashboard/leads",
+    });
+  }
+  for (const t of board.tickets?.data ?? []) {
+    if (t.assigned_to && !isUrgent(t)) continue;
+    items.push({
+      id: `ticket-${t.id}`, icon: Ticket, rank: t.priority === "critical" ? 0 : isUrgent(t) ? 1 : 2,
+      title: `${t.assigned_to ? "Revisar" : "Asignar"} el ticket #${t.id} · ${t.title}`,
+      detail: `Prioridad ${getSeverityLabel(t.priority).toLowerCase()}`, when: t.opened_at ?? t.created_at,
+      href: `${filteredLink("tickets", board.scope, mode)}&ticket=${t.id}`,
+    });
+  }
+  for (const { project, day } of deliveryDates(board.projects?.data ?? [], today).overdue) {
+    items.push({
+      id: `project-${project.id}`, icon: CalendarClock, rank: 1,
+      title: project.name, detail: "Entrega vencida", date: shortDate(day), when: project.end_date,
+      href: `/dashboard/projects/${project.id}`,
+    });
+  }
+  for (const risk of board.sec?.risks?.data ?? []) {
+    const critical = score(risk) >= 20;
+    items.push({
+      id: `risk-${risk.id}`, icon: ShieldAlert, rank: critical ? 0 : 1,
+      title: risk.title, detail: `Riesgo ${critical ? "crítico" : "alto"} · ${score(risk)}`,
+      when: risk.created_at, href: "/dashboard/risks",
+    });
+  }
+  for (const alert of board.alerts?.data ?? []) {
+    items.push({
+      id: `alert-${alert.type}-${alert.entity_type}-${alert.entity_id}`, icon: AlertTriangle,
+      title: alert.message, detail: "Alerta de telemetría", when: alert.created_at,
+      rank: alert.severity === "critical" ? 0 : alert.severity === "high" ? 1 : 2,
+    });
+  }
+  return items.sort((a, b) => a.rank - b.rank || (a.when ?? "").localeCompare(b.when ?? ""));
 }
 
-export function Atencion({
-  pendientes,
-  cargando,
-  fuentesConError,
-}: {
-  pendientes: Pendiente[];
-  cargando: boolean;
-  fuentesConError: number;
-}) {
-  const visibles = pendientes.slice(0, MAXIMO);
-  const resto = pendientes.length - visibles.length;
+const LIMIT = 5;
 
+export function Atencion({ board, mode, today }: { board: Management; mode: Modo; today: number }) {
+  const [expanded, setExpanded] = useState(false);
+  const sources = [board.requests, board.leads, board.tickets, board.projects, board.sec?.risks, board.alerts];
+  if (!sources.some(Boolean)) return null;
+  const failed = sources.some((source) => source?.error);
+  const loading = sources.some((source) => source && !source.error && !source.data);
+  const items = priorities(board, mode, today);
   return (
     <section className={styles.card} aria-labelledby="atencion-titulo">
       <div className={styles.cardHead}>
         <h2 id="atencion-titulo" className={styles.cardTitle}>Requiere tu atención</h2>
-        {pendientes.length ? <span className={styles.cardMeta}>{pendientes.length} pendientes</span> : null}
+        {!failed && !loading ? <span className={styles.cardMeta}>{items.length} {items.length === 1 ? "pendiente" : "pendientes"}</span> : null}
       </div>
-
-      {fuentesConError ? (
-        <p className={styles.error} role="status">
-          {fuentesConError === 1 ? "Una fuente no se pudo cargar" : `${fuentesConError} fuentes no se pudieron cargar`}; la lista puede estar incompleta.
-        </p>
+      {failed ? <p className={styles.error} role="status">No se pudo completar la lista. Vuelve a cargar la vista.</p> : null}
+      {loading ? <p className={styles.empty} role="status">Cargando pendientes…</p> : null}
+      {!failed && !loading && !items.length ? (
+        <p className={styles.empty}>No hay pendientes en esta vista.</p>
       ) : null}
-
-      {cargando ? (
-        <p className={styles.empty}>Cargando pendientes…</p>
-      ) : visibles.length === 0 ? (
-        <p className={styles.empty}>
-          Nada pendiente. Aquí aparecen las solicitudes de servicio sin revisar, los leads sin contactar y los tickets sin asignar.
-        </p>
-      ) : (
-        <ul className={styles.list}>
-          {visibles.map((p) => {
-            const contenido = (
-              <>
-                <Icono tipo={p.tipo} />
-                <span className={styles.itemBody}>
-                  <span className={styles.itemTitle} style={{ display: "block" }}>{p.titulo}</span>
-                  {p.sub ? <span className={styles.itemSub} style={{ display: "block" }}>{p.sub}</span> : null}
-                </span>
-                <span className={styles.itemWhen}>{haceCuanto(p.cuando)}</span>
-              </>
-            );
-            return (
-              <li key={p.clave}>
-                {p.href ? <Link href={p.href} className={styles.item}>{contenido}</Link> : <div className={styles.item}>{contenido}</div>}
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      {resto > 0 ? <p className={styles.empty}>Y {resto} más en sus secciones.</p> : null}
+      <ul className={styles.list}>
+        {(expanded ? items : items.slice(0, LIMIT)).map(({ id, icon: Icon, title, detail, when, date, href, rank }) => {
+          const content = (
+            <>
+              <span className={`${styles.itemIcon} ${rank === 0 ? styles.itemIconDanger : rank < 3 ? styles.itemIconWarn : ""}`}>
+                <Icon size={16} aria-hidden="true" />
+              </span>
+              <span className={styles.itemBody}>
+                <span className={styles.itemTitle}>{title}</span>
+                {detail ? <span className={styles.itemSub}>{detail}</span> : null}
+              </span>
+              <span className={styles.itemWhen}>{date ?? haceCuanto(when)}</span>
+            </>
+          );
+          return (
+            <li key={id}>
+              {href ? <Link href={href} className={styles.item}>{content}</Link> : <div className={styles.item}>{content}</div>}
+            </li>
+          );
+        })}
+      </ul>
+      {items.length > LIMIT ? (
+        <button type="button" className={styles.showData} aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+          {expanded ? "Ver menos pendientes" : `Ver ${items.length - LIMIT} más`}
+        </button>
+      ) : null}
     </section>
   );
 }

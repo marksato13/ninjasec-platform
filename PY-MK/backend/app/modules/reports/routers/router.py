@@ -1,8 +1,9 @@
 import io
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from app.common.accesos import require_capacidad
 from app.common.alcance import limitar
+from app.common.modulos_persona import exigir_fuentes_consolidado
 from app.core.time_utils import utcnow
 
 import openpyxl
@@ -53,7 +54,7 @@ def export_consolidated_xlsx(
     current_user: CurrentUser = Depends(require_capacidad("reports.export")),
     db: Session = Depends(get_db),
 ) -> StreamingResponse:
-    # Verificar que el cliente pertenece a la org del usuario
+    exigir_fuentes_consolidado(db, current_user, con_cliente=True)
     client = db.get(Client, client_id)
     if not client or client.organization_id != current_user.organization_id:
         raise HTTPException(status_code=404, detail="Client not found")
@@ -127,6 +128,7 @@ def export_consolidated_pdf(
     current_user: CurrentUser = Depends(require_capacidad("reports.export")),
     db: Session = Depends(get_db),
 ) -> StreamingResponse:
+    exigir_fuentes_consolidado(db, current_user, con_cliente=True)
     client = db.get(Client, client_id)
     if not client or client.organization_id != current_user.organization_id:
         raise HTTPException(status_code=404, detail="Client not found")
@@ -235,6 +237,8 @@ def get_last_exports(
         AuditLog.organization_id == current_user.organization_id,
         AuditLog.action.in_([a for actions in _LAST_EXPORT_ACTIONS.values() for a in actions]),
     )
+    if current_user.role != RoleCode.SUPER_ADMIN:
+        stmt = stmt.where(AuditLog.user_id == current_user.id)
     logs = db.scalars(stmt).all()
 
     by_type: dict[str, datetime | None] = {key: None for key in _LAST_EXPORT_ACTIONS}
@@ -322,6 +326,12 @@ def run_report(
 
 def _period_label(date_from: datetime | None, date_to: datetime | None) -> str:
     fmt = "%Y-%m-%d"
+    # El panel envía inicio y fin del día limeño expresados en UTC.
+    # Conserva los filtros históricos que usaban fechas sin hora.
+    if date_from and date_from.hour == 5 and not date_from.minute and not date_from.second:
+        date_from -= timedelta(hours=5)
+    if date_to and (date_to.hour, date_to.minute, date_to.second) == (4, 59, 59):
+        date_to -= timedelta(hours=5)
     if date_from and date_to:
         return f"{date_from.strftime(fmt)} — {date_to.strftime(fmt)}"
     if date_from:

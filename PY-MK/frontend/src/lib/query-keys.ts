@@ -4,6 +4,8 @@ import { getStoredUser } from "@/lib/auth";
 // Usage: queryKey: QK.users()  |  queryClient.invalidateQueries({ queryKey: QK.users() })
 
 export const QK = {
+  dashboardGoals: (org: number | null | undefined, id: number, role: string) =>
+    ["dashboard-goals", org ?? null, id, role] as const,
   // Auth
   me:              ()                          => ["me"]                         as const,
   myProfile:       ()                          => ["me", "profile"]              as const,

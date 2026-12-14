@@ -4,14 +4,14 @@
 
 <!-- avance:inicio -->
 
-**Falta el 24,4 %** · 65 de 266 compromisos abiertos. Hay 201 cerrados (75,6 %).
+**Falta el 24,0 %** · 64 de 267 compromisos abiertos. Hay 203 cerrados (76,0 %).
 
 | Bloque | Total | Cerrados | Abiertos | Falta |
 | --- | ---: | ---: | ---: | ---: |
-| 01–22 · Operación y portal | 177 | 163 | 14 | 7,9 % |
+| 01–22 · Operación y portal | 178 | 164 | 14 | 7,9 % |
 | 23–32 · Módulos por fases | 46 | 10 | 36 | 78,3 % |
 | 33 · Entrega y automatización | 11 | 5 | 6 | 54,5 % |
-| 34–37 · Líneas de negocio, órdenes y permisos | 32 | 23 | 9 | 28,1 % |
+| 34–37 · Líneas de negocio, órdenes y permisos | 32 | 24 | 8 | 25,0 % |
 
 ## Por módulo
 
@@ -20,7 +20,7 @@ El nombre abre el checklist y la última columna abre los requisitos. La columna
 | Módulo | Cerrados / total | Falta | Pendientes | Requisitos |
 | --- | ---: | ---: | --- | --- |
 | [01 · Roles y Accesos](01-ROLES-Y-ACCESOS.md) | 20/20 | 0,0 % | — | [Plan 01](../PLANIFICACION/01-ROLES-Y-ACCESOS.md) |
-| [02 · Dashboard Principal](02-MODULO-DASHBOARD.md) | 7/7 | 0,0 % | — | [Plan 02](../PLANIFICACION/02-MODULO-DASHBOARD.md) |
+| [02 · Inicio de Ninja Tech](02-MODULO-DASHBOARD.md) | 8/8 | 0,0 % | — | [Plan 02](../PLANIFICACION/02-MODULO-DASHBOARD.md) |
 | [03 · Clientes](03-MODULO-CLIENTES.md) | 8/8 | 0,0 % | — | [Plan 03](../PLANIFICACION/03-MODULO-CLIENTES.md) |
 | [04 · Integraciones](04-MODULO-INTEGRACIONES.md) | 3/3 | 0,0 % | — | [Plan 04](../PLANIFICACION/04-MODULO-INTEGRACIONES.md) |
 | [05 · Dispositivos](05-MODULO-DISPOSITIVOS.md) | 5/5 | 0,0 % | — | [Plan 05](../PLANIFICACION/05-MODULO-DISPOSITIVOS.md) |
@@ -52,7 +52,7 @@ El nombre abre el checklist y la última columna abre los requisitos. La columna
 | [31 · Hardening Técnico Automatizado](31-MODULO-HARDENING-TECNICO.md) | 1/1 | 0,0 % | — | [Plan 31](../PLANIFICACION/31-MODULO-HARDENING-TECNICO.md) |
 | [32 · Inventario de Vulnerabilidades](32-MODULO-INVENTARIO-VULNERABILIDADES.md) | 1/2 | 50,0 % | P2 | [Plan 32](../PLANIFICACION/32-MODULO-INVENTARIO-VULNERABILIDADES.md) |
 | [33 · Entrega segura y automatización](33-PLATAFORMA-ENTREGA-Y-AUTOMATIZACION.md) | 5/11 | 54,5 % | 05, 06, 07, 09, 10, 11 | [Plan 33](../PLANIFICACION/33-PLATAFORMA-ENTREGA-Y-AUTOMATIZACION.md) |
-| [34 · Modos Ninja Sec y Ninja Dev](34-MODOS-NINJA-SEC-Y-NINJA-DEV.md) | 2/6 | 66,7 % | 02, 03, 04, 05 | [Plan 34](../PLANIFICACION/34-MODOS-NINJA-SEC-Y-NINJA-DEV.md) |
+| [34 · Modos Ninja Sec y Ninja Dev](34-MODOS-NINJA-SEC-Y-NINJA-DEV.md) | 3/6 | 50,0 % | 02, 03, 04 | [Plan 34](../PLANIFICACION/34-MODOS-NINJA-SEC-Y-NINJA-DEV.md) |
 | [35 · Ninja Dev: operación y gestión de clientes](35-NINJA-DEV-OPERACION-Y-CLIENTES.md) | 6/8 | 25,0 % | 04, 07 | [Plan 35](../PLANIFICACION/35-NINJA-DEV-OPERACION-Y-CLIENTES.md) |
 | [36 · Módulo de órdenes de trabajo](36-MODULO-ORDENES-DE-TRABAJO.md) | 7/9 | 22,2 % | 07, 08 | [Plan 36](../PLANIFICACION/36-MODULO-ORDENES-DE-TRABAJO.md) |
 | [37 · Accesos por persona y por línea](37-ACCESOS-GRANULARES.md) | 8/9 | 11,1 % | 09 | [Plan 37](../PLANIFICACION/37-ACCESOS-GRANULARES.md) |

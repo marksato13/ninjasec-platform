@@ -82,7 +82,7 @@ class AuthService:
         token = create_access_token(user.email, extra={"role": user.role_code.value, "tv": user.token_version})
         redirect_to = (
             "/dashboard"
-            if user.role_code in {RoleCode.SUPER_ADMIN, RoleCode.ADMIN}
+            if user.role_code in {RoleCode.SUPER_ADMIN, RoleCode.ADMIN, RoleCode.COLLABORATOR}
             else "/portal"
         )
         if user.role_code == RoleCode.PARTNER:

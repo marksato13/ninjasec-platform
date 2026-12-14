@@ -1,175 +1,298 @@
-/* Inicio del panel: la operacion de Ninja Tech de un vistazo.
-   Usa solo los tokens de globals.css; no define colores propios salvo las
-   dos areas, que salen de --primary (Ninja Dev) y --security (Ninja Sec). */
-
 .page {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 20px;
+  gap: 16px;
   min-width: 0;
+  container-type: inline-size;
+  font-variant-numeric: tabular-nums;
 }
 
-/* ── Cabecera ─────────────────────────────────────────────── */
-.head {
+.head,
+.views,
+.views label,
+.stageLabel,
+.chart .cardTitle,
+.showData {
   display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
+  align-items: center;
+  gap: 8px;
+}
+
+.head {
   justify-content: space-between;
-  gap: 12px 24px;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding-block: 4px;
+  overflow-wrap: anywhere;
 }
 
 .greeting {
   margin: 0;
-  font-size: 1.75rem;
+  font-size: clamp(1.35rem, 2.4vw, 1.75rem);
   font-weight: 700;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.025em;
   color: var(--text);
-  line-height: 1.15;
+  line-height: 1.2;
 }
 
-.date {
+.date,
+.notice {
   margin: 4px 0 0;
   color: var(--muted);
-  font-size: 0.92rem;
+  font-size: 0.875rem;
 }
 
-.headActions {
-  display: flex;
-  gap: 8px;
+.views {
+  padding: 3px;
+  margin: 0;
   flex-wrap: wrap;
-}
-
-/* ── Embudo: el elemento protagonista ─────────────────────── */
-.funnel {
   border: 1px solid var(--line);
-  border-radius: var(--radius-card);
+  border-radius: var(--radius-menu);
   background: var(--panel);
-  padding: 20px;
+  min-width: 0;
+  gap: 3px;
 }
 
-.funnelTitle {
-  margin: 0 0 14px;
-  font-size: 1rem;
+.views label {
+  --accent: var(--brand-text);
+  justify-content: center;
+  padding: 9px 12px;
+  font-size: 0.82rem;
   font-weight: 600;
-  color: var(--text);
+  color: var(--muted);
+  border-radius: var(--radius-control);
+  cursor: pointer;
+  min-height: 40px;
 }
 
-.funnelHint {
-  font-weight: 400;
-  color: var(--muted);
-  margin-left: 6px;
+.views label[data-view="dev"] { --accent: var(--violeta); }
+.views label[data-view="sec"] { --accent: var(--security); }
+
+.views label[data-selected="true"] {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+.views label:focus-within,
+.page a:focus-visible,
+.showData:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
 }
 
 .stages {
   list-style: none;
-  margin: 0;
-  padding: 0;
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  overflow-wrap: anywhere;
-  gap: 0;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr));
+  padding: 0;
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--panel);
 }
 
-.stage {
-  position: relative;
+.stages li {
   min-width: 0;
-}
-
-/* La flecha entre etapas: el orden del servicio es una secuencia real. */
-.stage + .stage::before {
-  content: "";
-  position: absolute;
-  left: -7px;
-  top: 50%;
-  width: 12px;
-  height: 12px;
-  border-top: 1px solid var(--line-active);
-  border-right: 1px solid var(--line-active);
-  transform: translateY(-50%) rotate(45deg);
-  pointer-events: none;
 }
 
 .stageLink {
   display: grid;
-  gap: 4px;
   height: 100%;
-  padding: 12px 18px;
-  border-radius: 12px;
+  gap: 5px;
+  padding: 16px 18px;
+  align-content: start;
   color: inherit;
   text-decoration: none;
-  transition: background-color 160ms ease;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .stageLink:hover {
-    background: var(--row-hover);
-  }
-}
-
-.stageLink:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
+  border-radius: var(--radius-card);
+  overflow-wrap: anywhere;
 }
 
 .stageLabel {
-  font-size: 0.82rem;
+  font-size: 0.8125rem;
   color: var(--muted);
+  font-weight: 500;
 }
+
+.stageLabel svg,
+.cardTitle svg {
+  flex-shrink: 0;
+}
+
+.stageArrow { margin-left: auto; }
 
 .stageValue {
-  font-size: 1.75rem;
-  font-weight: 600;
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
+  font-size: 1.875rem;
+  font-weight: 650;
+  letter-spacing: -0.04em;
+  line-height: 1.15;
   color: var(--text);
 }
 
-.stageValueEmpty {
-  color: var(--disabled);
-}
-
-.stageDetail {
-  font-size: 0.8rem;
+.stageDetail,
+.chartNote {
+  margin: 0;
   color: var(--muted);
-  min-height: 1.2em;
+  font-size: 0.8125rem;
 }
 
-.areas {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 2px;
-}
-
-.areaChip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 0.78rem;
-  color: var(--text);
-}
-
-.areaDot {
-  width: 7px;
-  height: 7px;
-  border-radius: 999px;
-  background: var(--muted);
-}
-
-.areaDotSec {
-  background: var(--security);
-}
-
-.areaDotDev {
-  background: var(--primary);
-}
-
-/* ── Rejilla inferior ─────────────────────────────────────── */
+.charts,
 .columns {
   display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
-  gap: 20px;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
   align-items: start;
+}
+
+.columns {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr));
+}
+
+.columns:empty,
+.charts:empty {
+  display: none;
+}
+
+.chart {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  padding: 18px 20px 10px;
+  min-width: 0;
+  border-radius: var(--radius-card);
+  border: 1px solid var(--line);
+  background: var(--panel);
+}
+
+.chart .cardTitle svg { color: var(--primary); }
+.chartNote { margin-top: 4px; }
+
+.bars,
+.plot {
+  margin: 15px 0 8px;
+  min-height: 122px;
+  display: grid;
+  align-items: center;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  gap: 8px;
+}
+
+.bar {
+  min-width: 0;
+  display: grid;
+  align-items: center;
+  gap: 10px;
+  grid-template-columns: 6rem minmax(0, 1fr) min-content;
+}
+
+.bar strong {
+  color: var(--text);
+  font-weight: 600;
+  min-width: 2ch;
+  text-align: right;
+}
+
+.track {
+  height: 9px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--muted) 14%, transparent);
+}
+
+.track span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+}
+
+.plot {
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.plot .bar {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 82px auto;
+  justify-items: center;
+  font-size: 0.75rem;
+  gap: 4px;
+}
+
+.plot .bar > span:first-child {
+  grid-row: 3;
+  white-space: nowrap;
+  visibility: hidden;
+}
+
+.plot .bar:first-child > span:first-child {
+  visibility: visible;
+  justify-self: start;
+}
+
+.plot .bar:nth-child(5) > span:first-child,
+.plot .bar:nth-child(8) > span:first-child {
+  visibility: visible;
+}
+
+.plot .bar:last-child > span:first-child {
+  visibility: visible;
+  justify-self: end;
+}
+
+.plot strong {
+  grid-row: 1;
+  text-align: center;
+  min-width: 0;
+}
+
+.plot .track {
+  height: 100%;
+  width: min(100%, 26px);
+  background: transparent;
+  display: flex;
+  align-items: flex-end;
+  border-radius: 3px 3px 0 0;
+}
+
+.plot .track span { width: 100%; }
+
+.showData {
+  min-height: 40px;
+  width: fit-content;
+  margin-top: auto;
+  color: var(--brand-text);
+  border: 0;
+  padding: 6px 0;
+  cursor: pointer;
+  background: transparent;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.showData[aria-expanded="true"] svg { transform: rotate(180deg); }
+
+.data {
+  width: 100%;
+  font-size: 0.8125rem;
+  text-align: left;
+  border-collapse: collapse;
+}
+
+.data th,
+.data td {
+  padding-block: 6px;
+  border-top: 1px solid var(--line);
+}
+
+.data tbody th { font-weight: 400; }
+.data tr > :last-child { text-align: right; }
+
+@media (hover: hover) {
+  .stageLink:hover,
+  .views label:hover {
+    background-color: var(--row-hover);
+    color: var(--text);
+  }
+  .showData:hover { text-decoration: underline; }
 }
 
 .card {
@@ -181,6 +304,7 @@
 }
 
 .cardHead {
+  flex-wrap: wrap;
   display: flex;
   align-items: baseline;
   justify-content: space-between;
@@ -261,6 +385,7 @@ a.item:focus-visible {
 }
 
 .itemTitle {
+  display: block;
   font-size: 0.9rem;
   color: var(--text);
   overflow: hidden;
@@ -269,6 +394,7 @@ a.item:focus-visible {
 }
 
 .itemSub {
+  display: block;
   font-size: 0.8rem;
   color: var(--muted);
   overflow: hidden;
@@ -325,7 +451,7 @@ a.item:focus-visible {
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
   gap: 8px;
 }
 
@@ -387,33 +513,36 @@ a.step:focus-visible {
   color: var(--muted);
 }
 
-/* ── Responsive ───────────────────────────────────────────── */
-@media (max-width: 1100px) {
-  .columns {
-    grid-template-columns: minmax(0, 1fr);
-  }
+@container (max-width: 875px) {
+  .views { width: 100%; }
+  .views label { flex: 1 1 auto; }
+  .stages { grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); }
+  .stageArrow { display: none; }
 }
 
-@media (max-width: 860px) {
-  .stages {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 4px;
-  }
-
-  .stage + .stage::before {
-    display: none;
-  }
+@container (max-width: 550px) {
+  .views label { flex-basis: 40%; padding: 8px 3px; gap: 5px; }
+  .stages { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stages li:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .stageLink { padding: 12px; }
+  .stageLabel { gap: 5px; align-items: flex-start; }
+  .stageValue { font-size: 1.625rem; }
+  .card, .chart, .setup { padding: 15px; }
+  .item { gap: 8px; padding: 8px 0; }
+  .itemTitle { white-space: normal; overflow-wrap: anywhere; }
+  .itemWhen { font-size: 0.75rem; }
 }
 
-@media (max-width: 480px) {
-  .stages {
-    grid-template-columns: minmax(0, 1fr);
-  }
+@container (max-width: 310px) {
+  .item { grid-template-columns: auto minmax(0, 1fr); }
+  .itemWhen { grid-column: 2; }
+  .stageLabel { flex-direction: column; }
+  .stageLink { padding: 10px; }
+  .plot .bar:nth-child(5) > span:first-child { visibility: hidden; }
+  .plot .bar:nth-child(8) > span:first-child { visibility: hidden; }
+  .plot .bar:nth-child(6) > span:first-child { visibility: visible; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .stageLink,
-  .item {
-    transition: none;
-  }
+  .item { transition: none; }
 }
