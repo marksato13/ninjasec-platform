@@ -25,9 +25,7 @@ import {
   getDashboardSummary,
   getLeads,
   getLastExports,
-  getReportRuns,
   LeadItem,
-  ReportRunItem,
 } from "@/lib/api";
 import { ReportCard } from "@/components/ui/report-card";
 import { Button } from "@/components/ui/button";
@@ -43,6 +41,14 @@ type ReportAccess = {
   leads: boolean;
   consolidated: boolean;
   exportConsolidated: boolean;
+};
+
+type ReportScope = {
+  organizationId: number | null;
+  userId: number;
+  role: string;
+  families: string[];
+  access: ReportAccess;
 };
 
 export default function DashboardReportsPage() {
@@ -90,10 +96,15 @@ export default function DashboardReportsPage() {
   const consolidated = clients && devices && reviews && tickets && integrations;
   const exportConsolidated = consolidated && (supervisor || permissions.data?.capabilities.includes("reports.export") === true);
   const access = { clients, devices, reviews, tickets, leads, consolidated, exportConsolidated };
-  return <Reports key={`${user.data.id}-${Object.values(access).join("-")}`} access={access} />;
+  const scope = {
+    organizationId: user.data.organization_id ?? null,
+    userId: user.data.id, role: user.data.role, families: nav.data.families, access,
+  };
+  return <Reports key={JSON.stringify(scope)} scope={scope} />;
 }
 
-function Reports({ access }: { access: ReportAccess }) {
+function Reports({ scope }: { scope: ReportScope }) {
+  const { access } = scope;
   const queryClient = useQueryClient();
   const [clientId, setClientId] = useState("");
   const [dateFrom, setDateFrom] = useState("");
@@ -101,33 +112,32 @@ function Reports({ access }: { access: ReportAccess }) {
   const [selectedReviewId, setSelectedReviewId] = useState<string>("");
 
   const clientQuery = useQuery<DashboardClient[]>({
-    queryKey: QK.clients(), queryFn: () => getClients(), enabled: access.clients,
+    queryKey: [...QK.clients(), scope], queryFn: () => getClients(), enabled: access.clients,
   });
   const clients = access.clients && clientQuery.isSuccess ? clientQuery.data : [];
-  const { data: runs = [] } = useQuery<ReportRunItem[]>({
-    queryKey: QK.reportRuns(), queryFn: () => getReportRuns(), enabled: access.consolidated,
+  const selectedClient = clientId ? Number(clientId) : undefined;
+  const history = useQuery({
+    queryKey: QK.lastExports({ ...scope, clientId: selectedClient }),
+    queryFn: () => getLastExports(selectedClient),
   });
-  const fullHistory = access.consolidated && access.leads;
-  const { data: lastExports = {} } = useQuery<Record<string, string | null>>({
-    queryKey: QK.lastExports(), queryFn: () => getLastExports(), enabled: fullHistory,
-  });
+  const lastExports = history.isSuccess ? history.data : undefined;
   const { status: leadsStatus, data: allLeads = [] } = useQuery<LeadItem[]>({
-    queryKey: QK.leads(), queryFn: () => getLeads(), enabled: access.leads,
+    queryKey: [...QK.leads(), scope], queryFn: () => getLeads(), enabled: access.leads,
   });
 
-  const reviewFilters = clientId ? { client_id: Number(clientId) } : undefined;
+  const reviewFilters = selectedClient ? { client_id: selectedClient } : undefined;
   const { status: reviewsStatus, data: allReviews = [] } = useQuery<SecurityReviewItem[]>({
-    queryKey: QK.reviews(reviewFilters ?? {}),
+    queryKey: [...QK.reviews(reviewFilters ?? {}), scope],
     queryFn: () => getSecurityReviews(reviewFilters),
     enabled: access.reviews,
   });
 
   const period = reportRange(dateFrom, dateTo);
-  const filters = { ...period, client_id: clientId ? Number(clientId) : undefined };
+  const filters = { ...period, client_id: selectedClient };
   const leads = access.leads ? allLeads.filter(lead => inReportRange(lead.created_at, period)) : [];
   const reviewsList = access.reviews ? allReviews.filter(review => inReportRange(review.scheduled_at, period)) : [];
   const summaryQuery = useQuery<DashboardSummaryItem>({
-    queryKey: QK.dashboardSummary(filters),
+    queryKey: [...QK.dashboardSummary(filters), scope],
     queryFn: () => getDashboardSummary(filters),
     enabled: period !== null && access.consolidated,
   });
@@ -137,11 +147,11 @@ function Reports({ access }: { access: ReportAccess }) {
   // El resumen global contiene varias fuentes. Con permisos parciales solo se
   // consulta el módulo visible, incluso si el resumen anterior sigue en caché.
   const ticketQuery = useQuery({
-    queryKey: QK.tickets(filters), queryFn: () => getSupportTickets(filters),
+    queryKey: [...QK.tickets(filters), scope], queryFn: () => getSupportTickets(filters),
     enabled: period !== null && access.tickets && !access.consolidated,
   });
   const deviceQuery = useQuery({
-    queryKey: QK.devices(reviewFilters), queryFn: () => getDevices(reviewFilters),
+    queryKey: [...QK.devices(reviewFilters), scope], queryFn: () => getDevices(reviewFilters),
     enabled: access.devices && !access.consolidated,
   });
   const tickets = access.consolidated ? summary?.tickets :
@@ -153,21 +163,14 @@ function Reports({ access }: { access: ReportAccess }) {
     execution_rate_pct: reviewsList.length ? Math.round(executed * 1000 / reviewsList.length) / 10 : 0,
   };
 
-  // Última ejecución del reporte consolidado.
-  const lastConsolidated = access.consolidated ? runs.find((r) => r.report_id === 1) ?? null : null;
-  const lastRunDate = lastConsolidated?.finished_at ?? lastConsolidated?.started_at;
-
-  function trackExport(type: string) {
-    const now = new Date().toISOString();
-    queryClient.setQueryData<Record<string, string | null>>(QK.lastExports(), (prev = {}) => ({
-      ...prev,
-      [type]: now,
-    }));
+  async function generateReport(download: Promise<void>) {
+    await download;
+    // Una consulta iniciada antes de la generación puede devolver la fecha anterior.
+    await queryClient.cancelQueries({ queryKey: QK.lastExports() });
+    void queryClient.invalidateQueries({ queryKey: QK.lastExports() });
+    void queryClient.invalidateQueries({ queryKey: QK.reportRuns() });
+    void queryClient.invalidateQueries({ queryKey: QK.reports() });
   }
-  const lastExportFor = (type: string): ReportRunItem | null => {
-    const ts = fullHistory ? lastExports[type] : null;
-    return ts ? { id: 0, report_id: 0, status: "success", finished_at: ts } : null;
-  };
 
   return (
     <section className="page-stack">
@@ -197,6 +200,13 @@ function Reports({ access }: { access: ReportAccess }) {
       ) : (
       <>
       <p className="muted-small">El periodo incluye ambos días completos en hora de Lima. Cada reporte incluye solo las fuentes habilitadas para tu perfil.</p>
+      {history.isPending && <p className="muted-small" role="status">Consultando el historial de exportaciones…</p>}
+      {history.isError && (
+        <div className="state-panel" role="alert">
+          No se pudo consultar el historial de exportaciones.
+          <Button variant="ghost" onClick={() => void history.refetch()}>Reintentar</Button>
+        </div>
+      )}
       <div className="card-grid report-grid">
         {access.consolidated && <ReportCard
           status={summaryStatus}
@@ -208,10 +218,10 @@ function Reports({ access }: { access: ReportAccess }) {
             { label: "Inventario actual",  value: summary?.inventory.total_devices ?? "—" },
             { label: "Revisiones", value: summary?.reviews.total_scheduled ?? "—" },
           ]}
-          lastRun={lastRunDate && (!fullHistory || !lastExports.consolidated || lastRunDate > lastExports.consolidated) ? lastConsolidated : lastExportFor("consolidated")}
+          lastExportAt={lastExports?.consolidated}
           disabled={!clientId || summaryStatus !== "success" || !access.exportConsolidated}
-          onPdf={!access.exportConsolidated ? undefined : async () => { await exportConsolidatedReportPdf({ ...filters, client_id: Number(clientId) }); trackExport("consolidated"); }}
-          onXlsx={!access.exportConsolidated ? undefined : async () => { await exportConsolidatedReportXlsx({ ...filters, client_id: Number(clientId) }); trackExport("consolidated"); }}
+          onPdf={!access.exportConsolidated ? undefined : () => generateReport(exportConsolidatedReportPdf({ ...filters, client_id: Number(clientId) }))}
+          onXlsx={!access.exportConsolidated ? undefined : () => generateReport(exportConsolidatedReportXlsx({ ...filters, client_id: Number(clientId) }))}
         />}
 
         {access.devices && <ReportCard
@@ -224,8 +234,8 @@ function Reports({ access }: { access: ReportAccess }) {
             { label: "Activos",   value: (summary ? summary.inventory.by_status.active ?? 0 : devices?.filter(d => d.status === "active").length) ?? "—" },
             ...(summary ? [{ label: "Consolas", value: summary.inventory.active_consoles }] : []),
           ]}
-          lastRun={lastExportFor("devices")}
-          onXlsx={async () => { await exportDevicesXlsx({ client_id: filters.client_id }); trackExport("devices"); }}
+          lastExportAt={lastExports?.devices}
+          onXlsx={() => generateReport(exportDevicesXlsx({ client_id: filters.client_id }))}
         />}
 
         {access.tickets && <ReportCard
@@ -238,8 +248,8 @@ function Reports({ access }: { access: ReportAccess }) {
             { label: "Abiertos",  value: tickets?.open_count ?? "—" },
             { label: "Resueltos o cerrados",  value: tickets?.closed_count ?? "—" },
           ]}
-          lastRun={lastExportFor("tickets")}
-          onXlsx={async () => { await exportSupportTicketsXlsx(filters); trackExport("tickets"); }}
+          lastExportAt={lastExports?.tickets}
+          onXlsx={() => generateReport(exportSupportTicketsXlsx(filters))}
         />}
 
         {access.reviews && <ReportCard
@@ -252,8 +262,8 @@ function Reports({ access }: { access: ReportAccess }) {
             { label: "Ejecutadas",  value: reviews?.total_executed ?? "—" },
             { label: "Tasa",        value: reviews ? `${reviews.execution_rate_pct}%` : "—" },
           ]}
-          lastRun={lastExportFor("reviews")}
-          onXlsx={async () => { await exportSecurityReviewsXlsx(filters); trackExport("reviews"); }}
+          lastExportAt={lastExports?.reviews}
+          onXlsx={() => generateReport(exportSecurityReviewsXlsx(filters))}
         />}
 
         {access.reviews && <ReportCard
@@ -261,20 +271,25 @@ function Reports({ access }: { access: ReportAccess }) {
           title="Informe de seguridad"
           description="Resumen ejecutivo, lista de verificación y hallazgos de una revisión."
           status={reviewsStatus}
-          lastRun={lastExportFor("review-pdf")}
+          lastExportAt={lastExports?.["review-pdf"]}
           disabled={reviewsStatus !== "success" || !reviewsList.some((item) => String(item.id) === selectedReviewId)}
-          onPdf={async () => { await exportSecurityReviewPdf(Number(selectedReviewId)); trackExport("review-pdf"); }}
+          onPdf={() => generateReport(exportSecurityReviewPdf(Number(selectedReviewId)))}
         >
           {reviewsList.length === 0 ? <p className="card-copy">Sin datos. Todavía no hay revisiones para esta selección.</p> : (
             <label className="form-field">
               Revisión
               <select value={selectedReviewId} onChange={(e) => setSelectedReviewId(e.target.value)}>
                 <option value="">Selecciona una revisión</option>
-              {reviewsList.map((r) => (
-                <option key={r.id} value={r.id}>
-                  #{r.id} · {clients.find((c) => c.id === r.client_id)?.company_name || `Cliente ${r.client_id}`}{r.findings_count != null ? ` · ${r.findings_count} hallazgo${r.findings_count !== 1 ? "s" : ""}` : ""}
-                </option>
-              ))}
+                {reviewsList.map((review) => {
+                  const name = clients.find((client) => client.id === review.client_id)?.company_name;
+                  const count = review.findings_count;
+                  return (
+                    <option key={review.id} value={review.id}>
+                      #{review.id}{name && " · " + name}
+                      {count != null && " · " + count + (count === 1 ? " hallazgo" : " hallazgos")}
+                    </option>
+                  );
+                })}
               </select>
             </label>
           )}
@@ -290,8 +305,8 @@ function Reports({ access }: { access: ReportAccess }) {
             { label: "Ganados",     value: leads.filter((l) => l.status === "CLOSED_WON").length },
             { label: "En propuesta", value: leads.filter((l) => l.status === "PROPOSAL").length },
           ]}
-          lastRun={lastExportFor("pipeline")}
-          onXlsx={async () => { await exportLeadsXlsx(period); trackExport("pipeline"); }}
+          lastExportAt={lastExports?.pipeline}
+          onXlsx={() => generateReport(exportLeadsXlsx(period))}
         />}
 
       </div>
