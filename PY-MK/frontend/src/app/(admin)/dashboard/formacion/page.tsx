@@ -4,9 +4,10 @@ import { Suspense } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 
-import { getPendingApprovalsCount } from "@/lib/api";
+import { getMisMenus } from "@/lib/api";
 import { getStoredUser } from "@/lib/auth";
 import { useMiAcceso } from "@/lib/hooks/use-mi-acceso";
+import { TRAINING_PATH, usePendingApprovals } from "@/lib/hooks/use-pending-approvals";
 import { QK } from "@/lib/query-keys";
 import { MatrizEquipo } from "@/components/formacion/matriz-equipo";
 import { MisCertificaciones } from "@/components/formacion/mis-certificaciones";
@@ -31,16 +32,13 @@ function Formacion() {
   const esAdmin = user?.role === "admin" || user?.role === "super_admin";
   const esSuper = user?.role === "super_admin";
   const { tienePermiso, nivelDeRuta } = useMiAcceso();
-  const puedeValidarCertificaciones = tienePermiso("training.verify_certifications") && nivelDeRuta("/dashboard/formacion") === "write";
+  const puedeValidarCertificaciones = tienePermiso("training.verify_certifications") && nivelDeRuta(TRAINING_PATH) === "write";
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
 
-  const pendientes = useQuery({
-    queryKey: QK.pendingApprovals(),
-    queryFn: getPendingApprovalsCount,
-    enabled: esSuper,
-  });
+  const menus = useQuery({ queryKey: QK.navMe(), queryFn: getMisMenus, staleTime: 60_000 });
+  const { count, retry } = usePendingApprovals(user, menus);
 
   const pestanias: { id: Pestania; label: string; visible: boolean }[] = [
     { id: "certificaciones", label: "Mis certificaciones", visible: true },
@@ -51,7 +49,7 @@ function Formacion() {
     { id: "niveles", label: "Niveles", visible: esAdmin },
     {
       id: "validar",
-      label: pendientes.data?.pending ? `Validar (${pendientes.data.pending})` : "Validar",
+      label: count ? `Validar (${count})` : "Validar",
       visible: esAdmin,
     },
     { id: "equipo", label: "Equipo", visible: esAdmin },
@@ -101,6 +99,14 @@ function Formacion() {
         {activa === "rutas" &&<RutasEstudio userId={user?.id} />}
         {activa === "nivel" && <MiNivel />}
         {activa === "niveles" && esAdmin && <NivelesEquipo puedeCorregir={esSuper} />}
+        {activa === "validar" && retry && (
+          <p className="muted-small" role="status">
+            No se pudo actualizar el total de validaciones pendientes.{" "}
+            <button type="button" className="button button-secondary button-sm" onClick={() => void retry()}>
+              Reintentar
+            </button>
+          </p>
+        )}
         {activa === "validar" && esAdmin && <Validar puedeValidar={esSuper} puedeValidarCertificaciones={puedeValidarCertificaciones} />}
         {activa === "equipo" && esAdmin && <MatrizEquipo />}
       </div>

@@ -7,6 +7,7 @@ import { compileFunction } from "node:vm";
 const require = createRequire(import.meta.url);
 const React = require("react");
 const { renderToStaticMarkup } = require("react-dom/server");
+const { QueryClient } = require("@tanstack/react-query");
 const ts = require("typescript");
 const h = React.createElement;
 
@@ -39,28 +40,39 @@ const staff = [
 function panel({
   role = "admin", menuRole = role, paths = staff, blocked = [], families = ["sec", "dev"],
   mode = "todo", path = "/dashboard", collapsed = false, error = false, pending = false,
-  disabled = [], options = [], selector,
+  disabled = [], options = [], selector, id = 17, count = 4, countStatus = "success",
 } = {}) {
   const calls = [];
+  const countKeys = [];
   const menu = { role: menuRole, staff: paths, blocked, families };
   const config = { superficies: { staff: { opciones: options, audiencias: ["admin", "super_admin"] } } };
   const fixtures = {
-    "@/lib/auth": { getStoredUser: () => ({ role }) },
+    "@/lib/auth": { getStoredUser: () => ({ role, id }) },
     "@/lib/role-utils": access,
     "@/lib/modo": { ...modes, useModo: () => mode },
     "@/lib/capsulas": { rutaDisponible: (href) => !disabled.includes(href) },
-    "@/lib/query-keys": { QK: { navMe: () => ["nav"], pendingApprovals: () => ["pending"], navConfig: () => ["config"] } },
     "@/lib/api": {},
     "@/lib/alerts": {},
     "next/image": () => null,
     "next/link": (props) => h("a", props),
-    "next/navigation": { usePathname: () => path },
+    "next/navigation": { usePathname: () => path, useRouter: () => ({}), useSearchParams: () => new URLSearchParams("tab=validar") },
     "@tanstack/react-query": {
       useMutation: () => ({}),
       useQueryClient: () => ({}),
-      useQuery: ({ queryKey: [key], enabled }) => {
+      useQuery: ({ queryKey, enabled }) => {
+        const [prefix, group] = queryKey;
+        if (prefix === "approvals") {
+          if (enabled !== false) {
+            calls.push("pending");
+            countKeys.push(queryKey);
+          }
+          // Una consulta deshabilitada o fallida puede devolver el total anterior.
+          return { data: { pending: count }, isSuccess: countStatus === "success" || countStatus === "refresh",
+            isError: countStatus === "error", isFetching: countStatus === "refresh", refetch: () => {} };
+        }
+        const key = group === "config" ? "config" : prefix;
         if (enabled !== false) calls.push(key);
-        return { data: { nav: menu, pending: { pending: 4 }, config }[key], isSuccess: !error && !pending, isError: error };
+        return { data: { nav: menu, config }[key], isSuccess: !error && !pending, isError: error };
       },
     },
     "./app-header": { AppHeader: ({ title, home, actions }) => h("header", null, home + " / " + title, actions) },
@@ -68,10 +80,23 @@ function panel({
     "./user-menu": { UserMenu: () => null },
     "./selector-modo": selector ?? { SelectorModo: () => null },
   };
+  fixtures["@/lib/query-keys"] = load("lib/query-keys.ts", fixtures);
+  fixtures["@/lib/hooks/use-pending-approvals"] = load("lib/hooks/use-pending-approvals.ts", fixtures);
   const { Sidebar } = load("components/dashboard/sidebar.tsx", fixtures);
   const html = renderToStaticMarkup(h(Sidebar, { isCollapsed: collapsed }));
   return {
-    html, calls,
+    html, calls, countKeys,
+    training() {
+      const modules = ["matriz-equipo", "mi-nivel", "mis-skills", "niveles-equipo", "rutas-estudio", "tecnologias"];
+      const Page = load("app/(admin)/dashboard/formacion/page.tsx", {
+        ...fixtures,
+        ...Object.fromEntries(modules.map(name => ["@/components/formacion/" + name, {}])),
+        "@/lib/hooks/use-mi-acceso": { useMiAcceso: () => ({ tienePermiso: () => true, nivelDeRuta: () => "write" }) },
+        "@/components/formacion/mis-certificaciones": { MisCertificaciones: () => "Certificaciones propias" },
+        "@/components/formacion/validar": { Validar: () => "Bandeja de validación" },
+      }).default;
+      return renderToStaticMarkup(h(Page));
+    },
     hrefs: [...html.matchAll(/href="([^"]*)"/g)].map((item) => item[1]),
     topbar() {
       const { Topbar } = load("components/dashboard/topbar.tsx", fixtures);
@@ -91,8 +116,71 @@ test("La gerencia conserva la secuencia completa sin duplicar destinos ni las ó
   assert.deepEqual(sections, ["Inicio", "Comercial", "Proyectos y trabajo", "Ninja Dev", "Ninja Sec", "Equipo", "Control"]);
   assert.match(html, /Cartera.*Posibles clientes.*Clientes.*Catálogo.*Soluciones.*Servicios.*Solicitudes y cotizaciones/);
   assert.match(html, /Proyectos y trabajo.*Ideas de proyecto.*Agenda de trabajo.*Tickets/);
-  assert.match(html, /4 certificaciones por validar/);
+  assert.match(html, /aria-label="Formación, 4 habilidades y certificaciones por validar"/);
   assert.deepEqual(calls, ["nav", "pending"]);
+});
+
+test("Formación comparte el contador con Validar y separa a dos superadministradores", () => {
+  const first = panel({ role: "super_admin", collapsed: true, count: 1 });
+  assert.match(first.html, /title="Formación, 1 habilidad o certificación por validar"/);
+  assert.match(first.html, /class="badge badge-pending" aria-hidden="true">1<\/span>/);
+  assert.match(first.training(), />Validar \(1\)</);
+  assert.equal(first.countKeys.length, 2);
+  assert.deepEqual(first.countKeys[0], first.countKeys[1]);
+  const other = panel({ role: "super_admin", id: 18 });
+  assert.notDeepEqual(first.countKeys[0], other.countKeys[0]);
+});
+
+test("El perfil, el menú y el bloqueo de Formación descartan el total incluso con caché", () => {
+  for (const scenario of [
+    { role: "admin" }, { role: "collaborator" }, { id: null }, { menuRole: "admin" },
+    { paths: ["/dashboard"] }, { blocked: ["/dashboard/formacion"] }, { disabled: ["/dashboard/formacion"] },
+    { pending: true }, { error: true },
+  ]) {
+    const view = panel({ role: "super_admin", ...scenario });
+    const page = view.training();
+    assert.doesNotMatch(view.html, /badge-pending|por validar/);
+    assert.doesNotMatch(page, /Validar \(|Reintentar/);
+    assert.deepEqual(view.countKeys, []);
+    if (scenario.role === "admin") assert.match(page, />Validar<.*Bandeja de validación/);
+    if (scenario.role === "collaborator") assert.match(page, /Certificaciones propias/);
+  }
+});
+
+test("Cero, carga y error de actualización no anuncian una cifra anterior", () => {
+  for (const scenario of [{ count: 0 }, { count: -1 }, { countStatus: "pending" }, { countStatus: "refresh" }, { countStatus: "error" }]) {
+    const view = panel({ role: "super_admin", ...scenario });
+    assert.doesNotMatch(view.html, /badge-pending|por validar/);
+    const page = view.training();
+    assert.match(page, />Validar</);
+    assert.equal(page.includes("Reintentar"), scenario.countStatus === "error");
+  }
+});
+
+test("Aprobar o rechazar habilidades y certificaciones invalida la clave que observa Formación", () => {
+  const client = new QueryClient();
+  const [key] = panel({ role: "super_admin" }).countKeys;
+  const decisions = [];
+  const { Validar } = load("components/formacion/validar.tsx", {
+    "@/lib/api": {}, "@/lib/alerts": { notifySuccess: () => {} },
+    "@/lib/query-keys": load("lib/query-keys.ts", { "@/lib/auth": {} }),
+    "@/components/ui/empty-state": { EmptyState: () => null }, "@/components/ui/marca-icono": {},
+    "./credencial": {}, "./mis-skills": {}, "./formacion.module.css": {},
+    "@tanstack/react-query": {
+      useQueryClient: () => client, useQuery: () => ({ data: [] }),
+      useMutation: ({ onSuccess }) => { decisions.push(onSuccess); return {}; },
+    },
+  });
+  renderToStaticMarkup(h(Validar, { puedeValidar: true, puedeValidarCertificaciones: true }));
+  assert.equal(decisions.length, 2);
+  for (const onSuccess of decisions) {
+    for (const status of ["approved", "rejected"]) {
+      client.setQueryData(key, { pending: 2 });
+      onSuccess({ id: 1, status });
+      assert.equal(client.getQueryState(key).isInvalidated, true);
+    }
+  }
+  client.clear();
 });
 
 test("Ocultar un hijo mantiene a sus hermanos y elimina los encabezados vacíos", () => {
