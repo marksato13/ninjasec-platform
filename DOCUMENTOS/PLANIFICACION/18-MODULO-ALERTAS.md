@@ -1,6 +1,6 @@
 # Módulo: Alertas y Notificaciones
 
-**Ruta:** widget transversal en `/dashboard` (no tiene página propia)
+**Ruta:** campana de la barra superior del panel. La bandeja de `/dashboard` incorpora alertas cuando está activa la cápsula `telemetria`.
 **Acceso:** `super_admin`, `admin`, `collaborator` · el `refresh` es exclusivo de `super_admin`
 **Backend:** `modules/alerts` · prefijo `/alerts`
 
@@ -20,7 +20,8 @@ Resuelve el problema clásico de las bandejas de alertas: alertas zombis que nad
 |---|---|---|
 | `license_expired` | 🔴 critical | Integración con `license_expires_at` anterior a hoy |
 | `critical_finding_open` | 🔴 critical / 🟡 warning | Hallazgo `critical` o `high` en estado `open` **sin ticket ni recomendación asociada** |
-| `ticket_overdue` | 🟡 warning | Ticket `open` o `in_progress` con más de **7 días** desde `opened_at` |
+| `ticket_overdue` | 🟡 warning | Ticket `open` o `in_progress` que supera `overdue_days` desde `opened_at` |
+| `critical_device_offline` | 🔴 critical | Dispositivo de criticidad `critical` en estado `offline`. Aparece en la siguiente lectura. |
 
 La severidad de `critical_finding_open` es `critical` si el hallazgo es `critical`, y `warning` si es `high`.
 
@@ -31,10 +32,10 @@ Siempre `critical` → `warning` → `info`. El orden lo impone el backend, no l
 
 ## Umbrales configurados
 
-| Constante | Valor | Significado |
+| Parámetro | Valor predeterminado | Significado |
 |---|---|---|
-| `_OVERDUE_DAYS` | 7 | Días para considerar un ticket vencido |
-| `_NO_REVIEW_DAYS` | 30 | Días sin revisión para marcar un dispositivo |
+| `overdue_days` | 7 | Días para considerar un ticket vencido |
+| `no_review_days` | 30 | Días sin revisión para marcar un dispositivo |
 | `_INACTIVE_DEVICE` | `retired`, `inactive` | Estados excluidos del barrido |
 
 ---
@@ -44,11 +45,17 @@ Siempre `critical` → `warning` → `info`. El orden lo impone el backend, no l
 ### `GET /alerts/active`
 Devuelve las alertas vigentes. Admite `client_id` opcional para acotar a un cliente. **Solo lectura, sin efectos secundarios.**
 
+### `/alerts/ws`
+La campana recibe por WebSocket la lista de alertas activas. Mientras falta la primera lista válida o se restablece la conexión usa `GET /alerts/active` cada 60 segundos.
+
+### `GET /alerts/thresholds` y `PUT /alerts/thresholds`
+Permiten consultar y actualizar los dos plazos por organización. El valor predeterminado se usa cuando falta configuración propia.
+
 ### `POST /alerts/refresh`
 Acción en **batch que sí muta datos** — por eso está restringida a `super_admin`:
 
 1. Integraciones con licencia vencida → `status = "risk"`
-2. Dispositivos cuya integración no tiene revisión cerrada en los últimos 30 días → `status = "pending_review"`
+2. Dispositivos cuya integración no tiene una revisión con `executed_at` dentro del plazo `no_review_days` → `status = "pending_review"`
 
 Devuelve el conteo de registros afectados y **deja constancia en el audit log** con la acción `alerts.refresh`.
 
@@ -58,7 +65,7 @@ Devuelve el conteo de registros afectados y **deja constancia en el audit log** 
 
 - Widget de alertas en el dashboard con conteo por severidad
 - Filtro por cliente
-- Refresco automático cada 60 s vía TanStack Query (toggle "Auto ON/OFF" persistido en `localStorage`)
+- Actualización de la caché de TanStack Query con la lista recibida por WebSocket y reconexión automática.
 - Mensajes redactados en español, listos para mostrar sin transformación en la UI
 
 ---
@@ -79,10 +86,10 @@ Devuelve el conteo de registros afectados y **deja constancia en el audit log** 
 2. Un hallazgo crítico con ticket **o** con recomendación ya no alerta — se asume gestionado.
 3. `refresh` degrada el estado de integraciones y dispositivos: es una operación con consecuencias visibles, y por eso queda auditada.
 4. El cliente **nunca** ve alertas internas: son de operación, no de cara al cliente.
-5. Los umbrales están hardcodeados como constantes del módulo — parametrizarlos por organización es una mejora futura.
+5. Cambiar los plazos afecta la siguiente consulta de tickets vencidos y la siguiente ejecución del barrido de dispositivos.
 
 ---
 
-## Limitación conocida
+## Pendientes
 
-El frontend hace **polling cada 60 s**, no hay push real. Un WebSocket eliminaría la latencia y la carga de consultas repetidas. Registrado como pendiente `02-P-05`.
+Quedan los avisos de certificaciones por vencer y garantías vencidas, el correo de alertas críticas y la programación de `refresh`. Ver [18-P-03 y 18-P-05 a 18-P-07](../IMPLEMENTACION/18-MODULO-ALERTAS.md).

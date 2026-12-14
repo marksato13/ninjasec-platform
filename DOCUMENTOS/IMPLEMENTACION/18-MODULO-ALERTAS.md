@@ -15,7 +15,7 @@
 | 2 | Alerta `license_expired` (integración con licencia vencida) | ✅ | `router.py:_license_expired_alerts` |
 | 3 | Alerta `critical_finding_open` | ✅ | `router.py:_critical_finding_alerts` |
 | 3b | Alerta `critical_device_offline` | ✅ | `router.py:_critical_device_offline_alerts` |
-| 4 | Alerta `ticket_overdue` (>7 días) | ✅ | `router.py:_ticket_overdue_alerts` |
+| 4 | Alerta `ticket_overdue` al superar `overdue_days` (7 días por defecto) | ✅ | `router.py:_ticket_overdue_alerts` |
 | 5 | Supresión: hallazgo con ticket **o** recomendación no alerta | ✅ | `router.py` → sets `ticketed` / `recommended` |
 | 6 | Orden critical → warning → info impuesto por el backend | ✅ | `router.py:53-55` |
 | 7 | Severidad derivada del nivel del hallazgo | ✅ | `critical` si CRITICAL, `warning` si HIGH |
@@ -27,7 +27,7 @@
 |---|-----------|--------|----------|
 | 9 | `POST /alerts/refresh` restringido a super_admin | ✅ | `router.py:69` |
 | 10 | Integraciones con licencia vencida → `status = "risk"` | ✅ | `router.py:85-95` |
-| 11 | Devices sin revisión >30 días → `pending_review` | ✅ | `router.py:97-125` |
+| 11 | Dispositivos sin revisión durante `no_review_days` (30 días por defecto) → `pending_review` | ✅ | `router.py:refresh_alerts` |
 | 12 | Exclusión de devices `retired` / `inactive` | ✅ | `_INACTIVE_DEVICE` |
 | 13 | Registro en audit log con conteos | ✅ | `AuditService(db).record(..., "alerts.refresh", ...)` |
 | 14 | Respuesta con `integrations_marked_risk` + `devices_marked_pending_review` | ✅ | `schemas/alert.py` |
@@ -36,8 +36,8 @@
 
 | # | Requisito | Estado | Archivos |
 |---|-----------|--------|----------|
-| 15 | Widget de alertas en el dashboard | ✅ | `components/dashboard/dashboard-widgets.tsx` |
-| 16 | Auto-refresh 60 s con toggle persistido | ✅ | `dashboard-shell.tsx` → `localStorage.ninjasec_dashboard_autorefresh` |
+| 15 | Campana de alertas en el panel | ✅ | `components/dashboard/topbar.tsx` monta `NotificationCenter` de `alerts-widget.tsx`. |
+| 16 | WebSocket con consulta de respaldo cada 60 segundos | ✅ | #291 (`56685ff`). `use-alerts-socket.ts` y `alerts-widget.tsx` sustituyen el antiguo control de actualización periódica. |
 | 17 | Mensajes ya redactados en español desde el backend | ✅ | `router.py` (f-strings en español) |
 | 18 | Alertas no visibles para el rol `client` | ✅ | `require_roles` excluye CLIENT |
 
@@ -49,7 +49,7 @@
 |---|-----------|-----------|---------|
 | ~~18-P-01~~ | ~~**WebSocket en lugar de polling**~~ | — | ✅ **Resuelto 2026-12-02**: `alerts-widget.tsx` consulta cada 60 s solo como respaldo. `use-alerts-socket.ts` actualiza la caché de React Query desde la primera lista válida y reintenta con espera creciente de 1 a 30 s. Al salir de la página o desmontar la campana, cierra el socket y cancela sus temporizadores. Ver evidencia abajo. |
 | ~~18-P-02~~ | ~~**Umbrales configurables por organización**~~ | — | ✅ **Resuelto 2026-08-09**: el motor lee `organization_alert_thresholds` mediante `get_alert_thresholds()`. Si no hay fila para la organización, usa defaults `overdue_days = 7` y `no_review_days = 30`. Validado con `tests/test_alert_thresholds.py`: defaults, update por admin, 403 para colaborador, validación positiva, aplicación sin reinicio y aislamiento multi-tenant |
-| 18-P-03 | Alerta de certificación por vencer | 🟡 Media | `user_certifications.expires_at` existe y nadie lo vigila (conecta con `17-P-05`) |
+| 18-P-03 | Alerta de certificación por vencer | 🟡 Media | `17-P-05` ya calcula `days_until_expiry` y `effective_status`. Falta incluir el aviso anticipado en `compute_active_alerts`. |
 | ~~18-P-04~~ | ~~**Alerta de dispositivo crítico caído**~~ | — | ✅ **Resuelto 2026-08-09**: nuevo helper derivado `_critical_device_offline_alerts()` (mismo patrón sin tabla `alerts` que el resto del motor) — dispositivos con `criticality == "critical"` y `status == "offline"` aparecen en `GET /alerts/active` con `severity: "critical"` en la siguiente lectura, sin esperar `/alerts/refresh`. No se toca `_INACTIVE_DEVICE` ni el mecanismo de refresh en batch. Validado con `tests/test_critical_device_alerts.py`: dispositivo crítico offline dispara la alerta, no crítico offline no la dispara, crítico pero online tampoco |
 | 18-P-05 | Alerta de garantía vencida | 🟢 Baja | Requiere el campo `warranty_expires_at`, aún no implementado |
 | 18-P-06 | Notificación por correo de alertas críticas | 🟡 Media | Hoy solo se ven entrando al dashboard. Conecta con la idea "SOC as a report" |

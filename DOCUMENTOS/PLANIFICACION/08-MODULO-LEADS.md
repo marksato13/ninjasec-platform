@@ -82,12 +82,9 @@ NUEVO → CONTACTADO → CALIFICADO → PROPUESTA → GANADO ✓
 
 ## Conversión a cliente
 
-Cuando un lead llega a `CLOSED_WON`, el proceso es:
-1. Marcar como CLOSED_WON en el Kanban
-2. Ir al módulo de Clientes y crear el cliente
-3. El lead queda como registro histórico del origen comercial
-
-> Nota: La conversión automática de lead → cliente está planificada para v0.3.0
+1. Marcar la oportunidad como ganada (`CLOSED_WON`) en el Kanban.
+2. Desde el detalle, un administrador pulsa «Convertir a cliente» si todavía no hay un cliente vinculado.
+3. `POST /api/v1/leads/{id}/convert` crea el cliente y vincula la oportunidad mediante `converted_client_id`. El registro conserva su origen comercial. Un nuevo intento sobre una oportunidad ya convertida devuelve 409.
 
 ---
 

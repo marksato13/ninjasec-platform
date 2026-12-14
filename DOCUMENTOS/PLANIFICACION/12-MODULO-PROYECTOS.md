@@ -1,7 +1,7 @@
 # Módulo: Proyectos
 
 **Ruta:** `/dashboard/projects`
-**Acceso:** `super_admin`, `admin` (completo) | `collaborator` (asignados)
+**Acceso:** `super_admin`, `admin` (según permisos) | `collaborator` (asignados)
 
 ---
 
@@ -15,11 +15,12 @@ Pipeline de proyectos activos y en planificación. Gestiona los proyectos de imp
 
 | Estado | Color | Descripción |
 |--------|-------|-------------|
-| `PLANNING` | 🔵 Azul | En planificación, no iniciado |
-| `ACTIVE` | 🟢 Verde | En ejecución |
-| `ON_HOLD` | 🟡 Amarillo | Pausado temporalmente |
-| `COMPLETED` | ⚫ Gris | Finalizado exitosamente |
-| `CANCELLED` | 🔴 Rojo | Cancelado |
+| `planning` | Principal del tema | En planificación |
+| `active` | 🟢 Verde | En ejecución |
+| `paused` | 🟡 Amarillo | En pausa |
+| `completed` | ⚫ Gris | Completado |
+
+Los valores coinciden con `ProjectStatus` y con el selector del listado desde #183. Se retiraron `on_hold` y `cancelled`.
 
 ---
 
@@ -78,7 +79,7 @@ Pipeline de proyectos activos y en planificación. Gestiona los proyectos de imp
 | Ver todos los proyectos | ✅ | ✅ | Solo asignados |
 | Crear proyecto | ✅ | ✅ | ❌ |
 | Editar proyecto | ✅ | ✅ | ❌ |
-| Actualizar estado | ✅ | ✅ | ✅ asignados |
+| Actualizar estado del proyecto | ✅ | ✅ | ❌ |
 | Asignar equipo | ✅ | ✅ | ❌ |
 | Eliminar proyecto | ✅ | ❌ | ❌ |
 
@@ -88,7 +89,7 @@ Pipeline de proyectos activos y en planificación. Gestiona los proyectos de imp
 
 - Endpoint: `GET /api/v1/projects`
 - Crear: `POST /api/v1/projects`
-- Actualizar: `PATCH /api/v1/projects/{id}`
+- Actualizar: `PUT /api/v1/projects/{id}`
 
 ## 12-P-10 · Estado de requisitos en el Centro de mando
 

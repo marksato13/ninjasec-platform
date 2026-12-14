@@ -22,7 +22,7 @@
 
 | # | Requisito | Estado | Archivos |
 |---|-----------|--------|----------|
-| 7 | Filtro por estado con 5 opciones correctas | ✅ | `projects/page.tsx` → planning / active / on_hold / completed / cancelled (corregido) |
+| 7 | Filtro por los cuatro estados de `ProjectStatus` | ✅ | `projects/page.tsx` y `backend/app/db/models/enums.py` coinciden tras #183 (`96388e0`). |
 | 8 | Filtro por tipo de proyecto | ✅ | `projects/page.tsx` → dinámico desde `projectTypes` |
 | 9 | Filtro por cliente | ✅ | `projects/page.tsx` |
 | 10 | Filtro por área | ✅ | `projects/page.tsx` |
@@ -40,11 +40,11 @@
 
 | # | Estado | Color UI |
 |---|--------|---------|
-| 15 | `planning` → Planificación | 🔵 `#3B82F6` |
-| 16 | `active` → Activo | 🟢 `var(--success)` |
-| 17 | `on_hold` → En espera | 🟡 `var(--warning)` |
-| 18 | `completed` → Completado | ⚫ `var(--muted)` |
-| 19 | `cancelled` → Cancelado | 🔴 `var(--danger)` |
+| 15 | `planning` → Planificación | `var(--primary)` |
+| 16 | `active` → Activo | `var(--success)` |
+| 17 | `paused` → En pausa | `var(--warning)` |
+| 18 | `completed` → Completado | `var(--muted)` |
+| 19 | ~~`cancelled` → Cancelado~~ | Se retiró en #183. El estado anterior `on_hold` también salió del selector. |
 
 ---
 
@@ -80,12 +80,15 @@
 | ~~12-P-04~~ | ~~Vista agrupada por estado (Kanban)~~ | ✅ **Implementado**: toggle Lista/Kanban en el header del panel. Vista Kanban con 5 columnas (planning/active/on_hold/completed/cancelled) cada una con header coloreado, contador y fondo translúcido del color del estado. Las cards de proyecto se renderizan iguales en ambos modos |
 | ~~12-P-05~~ | ~~Equipo asignado visible en cards~~ | ✅ **Implementado**: `getAllProjectMembers()` (backend ahora acepta query sin filtro), map agrupado por `project_id`. Cards muestran hasta 4 avatares circulares overlapping (color generado por `user_id * 47 % 360`) + iniciales + total de miembros |
 | ~~12-P-06~~ | ~~Migración Alembic para `budget_label`~~ | ✅ **Resuelto** (verificado 2026-08-06): `20260522_01_pending_schema_updates.py:43-44` |
-| ~~12-P-07~~ | ~~Plantillas y creación guiada~~ | ✅ **Implementado** (issue #86, 2026-08-10): `lib/project-templates.ts` — catálogo simple versionado en código (4 plantillas: Auditoría ISO 27001, Implementación SIEM/Wazuh, Revisión de seguridad perimetral, Diagnóstico de red inicial), no hay editor de plantillas desde la UI en esta fase. `project-form.tsx` gana un selector de plantilla (o "en blanco") que precarga nombre/descripción; el resto del formulario (cliente, tipo, servicio) lo sigue eligiendo el usuario porque esos catálogos son por organización. Al crear el proyecto, el checklist de la plantilla se materializa como `ProjectTask` reales (endpoint `POST /project-tasks/` ya existente, sin cambios de backend) asignadas al usuario que crea el proyecto — reasignables después desde el detalle del proyecto como cualquier tarea. De paso, se tradujeron las etiquetas de `statusOptions` de este formulario (estaban hardcodeadas en inglés: "Planning"/"Active"/"Paused"/"Completed"). **Nota:** existe un bug real y separado en el select de estado del listado (`projects/page.tsx`), que ofrece `on_hold`/`cancelled` — valores que no existen en `ProjectStatus` — documentado en el issue #91, no tocado en este cambio. |
+| ~~12-P-07~~ | ~~Plantillas y creación guiada~~ | ✅ **Implementado** (issue #86, 2026-08-10): `lib/project-templates.ts` — catálogo simple versionado en código (4 plantillas: Auditoría ISO 27001, Implementación SIEM/Wazuh, Revisión de seguridad perimetral, Diagnóstico de red inicial), no hay editor de plantillas desde la UI en esta fase. `project-form.tsx` gana un selector de plantilla (o "en blanco") que precarga nombre/descripción; el resto del formulario (cliente, tipo, servicio) lo sigue eligiendo el usuario porque esos catálogos son por organización. Al crear el proyecto, el checklist de la plantilla se materializa como `ProjectTask` reales (endpoint `POST /project-tasks/` ya existente, sin cambios de backend) asignadas al usuario que crea el proyecto — reasignables después desde el detalle del proyecto como cualquier tarea. De paso, se tradujeron las etiquetas de `statusOptions` de este formulario (estaban hardcodeadas en inglés: "Planning"/"Active"/"Paused"/"Completed"). **Nota histórica del issue #91.** El selector ofrecía `on_hold` y `cancelled`. #183 (`96388e0`) lo alineó con `ProjectStatus`. |
 | ~~12-P-08~~ | ~~Editar todos los campos del proyecto desde el panel~~ | ✅ **Implementado** (2026-12-01): nombre, tipo, área, servicio, producto, presupuesto, fechas, estado y descripción; vaciar un campo opcional lo borra; `project.updated` en auditoría. El cliente se asigna aparte y no se cambia. La línea se cambia en Configuración → Líneas y accesos |
 | ~~12-P-09~~ | ~~Relación explícita entre proyectos~~ | ✅ **Implementado** (2026-12-01): tabla `project_links` (migración `20261210_01`), `/projects/{id}/links`, seis tipos que se leen en los dos sentidos, solo admins y dentro de sus líneas. Pruebas: `tests/test_editar_y_relacionar_proyectos.py` |
-| 12-P-10 | Estado y aprobación de requisitos en el Centro de mando ([#317](https://github.com/marksato13/ninjasec-platform/issues/317)) | Resumen interno en producción. El control optativo por etapa se integró en [#321](https://github.com/marksato13/ninjasec-platform/pull/321) y se publicó mediante [#323](https://github.com/marksato13/ninjasec-platform/pull/323), fusionado a main en 1bc0674. La designación del representante del piloto queda pendiente de confirmación con el cliente. |
-
-| 12-P-11 | Equipos reutilizables y confirmación atómica | Backend verificado localmente. Publicación pendiente. |
+| ~~12-P-10~~ | ~~Estado y aprobación de requisitos en el Centro de mando~~ ([#317](https://github.com/marksato13/ninjasec-platform/issues/317)) | Resumen interno en producción. El control optativo por etapa se integró en [#321](https://github.com/marksato13/ninjasec-platform/pull/321) y se publicó mediante [#323](https://github.com/marksato13/ninjasec-platform/pull/323), fusionado a main en 1bc0674. La designación del representante del piloto queda pendiente de confirmación con el cliente. |
+| ~~12-P-11~~ | ~~Equipos reutilizables y confirmación atómica~~ | ✅ #337 (`77ce94d`) integró la selección de personas y la confirmación en una sola transacción. Ver las verificaciones de PostgreSQL y de la interfaz más abajo. |
+| ~~12-P-12~~ | ~~Casos editoriales destacados~~ | ✅ #357 (`a59f2a1`) y #366 (`1b2aacf`). La lista `approvedHighlights` sigue vacía hasta recibir autorizaciones documentadas. |
+| ~~12-P-14~~ | ~~Buzón por proyecto y conversión a tarea~~ | ✅ #376 (`6d43830`) y #404 (`9885154`). El hilo confirma la tarea al recuperar la lectura. La integración con Telegram sigue fuera de esta entrega. |
+| ~~12-P-15~~ | ~~Alianzas por proyecto~~ | ✅ #379 (`e1244d0`), #380 (`45f080b`) y #407 (`1a4444c`). Incluye contratos, entregas, liquidaciones y reparto. Se conservan las ampliaciones previstas en la planificación. |
+| ~~12-P-16~~ | ~~Subtareas de GitHub en Mis tareas~~ | ✅ #384 (`c631b21`) y #406 (`145e850`). Jerarquía por repositorio. Los pendientes derivados se detallan en la segunda tabla de este módulo. |
 
 ### Evidencia de 12-P-10
 
@@ -132,7 +135,7 @@ La comprobación reproducible vive en `PY-MK/backend/scripts/verify_project_team
 
 ## 12-P-12 · Casos editoriales destacados
 
-Implementado en rama para revisión. La portada usa exclusivamente la lista de slugs autorizados en `PY-MK/frontend/src/lib/editorial-highlights.ts`. Reutiliza `proyectosVisibles()` y proyecta slug, título, resumen y etiqueta de evidencia. La lista real queda vacía hasta contar con decisiones documentadas. El catálogo público y sus anclas siguen disponibles en /proyectos. La referencia de aprobación queda en el servidor. No se consulta la API de proyectos internos.
+Integrado en #357. La portada usa exclusivamente la lista de slugs autorizados en `PY-MK/frontend/src/lib/editorial-highlights.ts`. Reutiliza `proyectosVisibles()` y proyecta slug, título, resumen y etiqueta de evidencia. La lista real queda vacía hasta contar con decisiones documentadas. El catálogo público y sus anclas siguen disponibles en /proyectos. La referencia de aprobación queda en el servidor. No se consulta la API de proyectos internos.
 
 | Comprobación | Estado | Evidencia |
 |---|---|---|
@@ -662,18 +665,16 @@ cuando el código está mal no prueba nada.
 Viven en `tests/test_subtareas_de_github.py`, aparte, porque no tocan la
 base de datos: `leer_issues` es una lectura pura contra la API.
 
-### Pendientes que deja 12-P-16
+### Seguimiento de asignaciones de GitHub
 
-| Id | Pendiente | Por qué no entró aquí |
+| Id | Trabajo | Estado y evidencia |
 |---|---|---|
 | `12-P-17` | Estado «en curso» para los issues de GitHub | Hoy el estado se deriva de `cerrado`: solo hay `pending` y `done`. GitHub no tiene un estado intermedio nativo; habría que leerlo del campo Status del Projects v2, que es otra API (GraphQL) y otra decisión |
 | `12-P-18` | Vista de equipo: quién lleva qué | Cada persona ve solo lo suyo. Una vista de equipo cambia quién puede ver qué, así que es una decisión de permisos, no de interfaz |
-| `12-P-19` | Pruebas de frontend | No hay vitest ni jest en el repositorio. Introducir un marco de pruebas toca dependencias y CI: es una decisión propia, no un añadido de este cambio |
-| ~~`12-P-20`~~ | ~~La jerarquía en la vista de seguimiento del proyecto~~ | Implementada en la vista personal del Centro de mando. Las asignaciones del equipo completo siguen en 12-P-18. Evidencia en este módulo |
+| ~~`12-P-19`~~ | ~~Pruebas de frontend~~ | ✅ #389 (`931cbec`) incorporó `npm test` al CI antes de compilar. Se usa `node --test "tests/*.mjs"` en `PY-MK/frontend/package.json`. Las pruebas de subtareas están en `tests/github-task-families.mjs`. Ver la evidencia de [33-P-02](33-PLATAFORMA-ENTREGA-Y-AUTOMATIZACION.md). |
+| ~~`12-P-20`~~ | ~~La jerarquía en la vista de seguimiento del proyecto~~ | ✅ #398 (`e28491a`) y #401 (`839a2b9`). Implementada en la vista personal del Centro de mando. Las asignaciones del equipo completo siguen en 12-P-18. Evidencia en este módulo |
 
-El orden recomendado es `12-P-19` primero: sin pruebas de frontend, cada
-cambio de interfaz se apoya solo en que el build compile, que no comprueba
-comportamiento.
+Mantener las pruebas de asignaciones en `npm test`. Antes de ampliar la visibilidad al equipo, definir el alcance de lectura de `12-P-18`.
 
 ### 12-P-16, 12-P-20 y 22-P-08 · Identificar el padre dentro de la lista visible · 2026-12-13
 

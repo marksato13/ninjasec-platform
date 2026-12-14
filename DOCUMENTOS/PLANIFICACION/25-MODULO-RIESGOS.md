@@ -1,8 +1,8 @@
 # Módulo: Gestión de Riesgos (ISO 27005)
 
-**Ruta prevista:** `/dashboard/risks`
-**Acceso:** `super_admin`, `admin` (gestión) · `collaborator` (identificación) · `client` (mapa de calor)
-**Backend previsto:** `modules/risks`
+**Ruta** `/dashboard/risks`
+**Acceso previsto** `super_admin`, `admin` (gestión) · `collaborator` (identificación) · `client` (mapa de calor)
+**Backend** `modules/risks` · [Estado de las fases](../IMPLEMENTACION/25-MODULO-RIESGOS.md)
 
 ---
 
@@ -64,7 +64,7 @@ Relación N:N entre riesgos y controles de [[24-MODULO-CUMPLIMIENTO-SGSI]] — q
 | 3-5 | Bajo | 🟢 | Aceptable con monitoreo |
 | 1-2 | Muy bajo | ⚪ | Aceptable |
 
-El umbral de aceptación es **configurable por cliente** — no todas las organizaciones toleran lo mismo.
+P1 debe permitir que cada cliente defina su umbral de aceptación. El ajuste sigue pendiente.
 
 ---
 
@@ -78,7 +78,7 @@ El umbral de aceptación es **configurable por cliente** — no todas las organi
 | **18 Alertas** — licencia vencida | Vulnerabilidad "software sin soporte" |
 | **23 Topología** — puerto de gestión sin ACL | Vulnerabilidad de exposición |
 
-**El hallazgo técnico se convierte en riesgo de negocio automáticamente.** Ese salto es lo que un consultor cobra caro y lo que las PYMEs nunca hacen.
+La generación de riesgos candidatos a partir de hallazgos corresponde a P4.
 
 ---
 
@@ -98,7 +98,7 @@ PDF ejecutivo: top 10 riesgos, distribución por nivel, evolución del riesgo re
 
 ---
 
-## Acciones disponibles
+## Acciones previstas por rol
 
 | Acción | super_admin | admin | collaborator | client |
 |---|:---:|:---:|:---:|:---:|
@@ -129,8 +129,8 @@ PDF ejecutivo: top 10 riesgos, distribución por nivel, evolución del riesgo re
 
 | Fase | Alcance |
 |---|---|
-| **P1** | Entidades + registro CRUD + cálculo de scores + mapa de calor |
-| **P2** | Catálogos de amenazas y vulnerabilidades (seed ISO 27005 / MAGERIT) |
+| **P1** | Registro de activos y riesgos, cálculo de puntuaciones y umbral de aceptación por cliente |
+| **P2** | Catálogos de amenazas y vulnerabilidades (ISO 27005 / MAGERIT) y mapa de calor |
 | **P3** | Vínculo con controles del SGSI + riesgo residual |
 | **P4** | Generación automática de riesgos desde hallazgos críticos |
 | **P5** | Informe PDF ejecutivo + export XLSX |

@@ -1,6 +1,8 @@
 # Módulo: Documentos y Recursos
 
-**Ruta:** `/portal/documents` · `/portal/resources` · gestión desde `/dashboard/approvals`
+[Implementación y evidencia](../IMPLEMENTACION/19-MODULO-DOCUMENTOS.md) · Revisado el 2026-12-14 en `5ec0a0f`. Siguen pendientes el historial de versiones (19-P-02) y la caducidad documental (19-P-06).
+
+**Rutas** · `/dashboard/projects/[projectId]` → Documentos y `/portal/documents`.
 **Acceso:** `super_admin`, `admin`, `collaborator` (internos) · `client` (solo visibilidad `client`)
 **Backend:** `modules/docs` · prefijos `/doc-types` y `/project-docs`
 
@@ -8,9 +10,7 @@
 
 ## ¿Qué es?
 
-Repositorio documental ligado a proyectos. Cada documento es un **puntero con contexto**, no un archivo alojado: guarda título, resumen, vista previa en Markdown y el enlace real (típicamente GitHub).
-
-Esa decisión es deliberada — evita convertir la plataforma en un file server, elimina el problema de versionado duplicado y mantiene la fuente de verdad donde el equipo ya trabaja.
+Cada documento pertenece a un proyecto y cuenta con un título, un tipo y un estado. Puede incluir un resumen, una vista previa en Markdown, un enlace externo y un archivo adjunto. El equipo puede preparar un borrador desde plantilla, revisarlo y publicarlo. El cliente puede aprobar la entrega o solicitar cambios.
 
 ---
 
@@ -30,7 +30,10 @@ Esa decisión es deliberada — evita convertir la plataforma en un file server,
 |---|---|
 | `project_id` / `doc_type_id` | A qué proyecto pertenece y de qué tipo es |
 | `title` / `summary` | Identificación legible |
-| `github_url` | Enlace al archivo real |
+| `github_url` | Enlace externo opcional |
+| `file_url` / `file_name` / `file_type` / `file_size` | Ruta de descarga y datos del archivo adjunto |
+| `client_decision` / `client_decision_note` | Aprobación (`approved`) o solicitud de cambios (`changes_requested`) con su motivo |
+| `client_decision_by` / `client_decision_at` | Autor y fecha de la decisión |
 | `preview_md` | Vista previa en Markdown (máx. 4000 chars) sin salir de la plataforma |
 | `visibility` | `internal` (solo equipo) · `client` (visible en el portal) |
 | `status` | `draft` · `active` · `archived` |
@@ -39,22 +42,22 @@ Esa decisión es deliberada — evita convertir la plataforma en un file server,
 
 ---
 
-## Las dos vistas del portal
+## Dónde se trabaja
 
-| Vista | Ruta | Qué muestra |
+| Vista | Ruta | Funciones |
 |---|---|---|
-| **Documentos** | `/portal/documents` | Entregables del cliente. Iconografía por tipo de archivo (PDF rojo, Excel verde, Word azul) y creación de documentos propios |
-| **Recursos** | `/portal/resources` | Material de consulta con `visibility: internal`, filtrable por proyecto y estado, con vista previa en modal |
+| Proyecto → Documentos | `/dashboard/projects/[projectId]` | Preparar documentos desde plantilla, revisar y publicar textos, adjuntar un DOCX de hasta 10 MB, consultar su texto y descargar el original. |
+| Documentos del portal | `/portal/documents` | Buscar en título, resumen y vista previa. Filtrar por proyecto y tipo, consultar un documento, aprobarlo o pedir cambios y descargar un dossier ZIP. |
+| Configuración → Tipos de documento | `/dashboard/settings` | Consultar el catálogo y registrar tipos con nombre y alcance. |
 
----
+La antigua ruta `/portal/resources` [redirige a Proyectos](../../PY-MK/frontend/next.config.ts#L54). El acceso anterior a `/dashboard/approvals` lleva a Formación → Validar. Las acciones sobre entregables están en la ficha del proyecto.
 
-## Funcionalidades
+## Entrega y revisión
 
-- Filtros por proyecto, estado y visibilidad
-- Vista previa Markdown en modal — no obliga a abrir el enlace externo
-- Icono y color automáticos según el tipo de documento detectado en el nombre o la URL
-- Verificación por `super_admin` desde la bandeja de aprobaciones
-- Toggle `enabled` para ocultar sin destruir
+- El dossier reúne los documentos visibles con los filtros elegidos. Admite hasta 30 documentos y 50 MB de adjuntos. El índice incluye los enlaces externos.
+- El cliente debe indicar un motivo de al menos cinco caracteres al solicitar cambios.
+- Un archivo nuevo o un cambio de contenido vuelve a abrir la decisión del cliente. El registro conserva el estado actual. Recuperar una versión anterior sigue pendiente en 19-P-02.
+- La API permite consultar por proyecto, estado y visibilidad. También dispone de operaciones para verificar un documento y cambiar `enabled`.
 
 ---
 
@@ -69,9 +72,9 @@ Esa decisión es deliberada — evita convertir la plataforma en un file server,
 | Crear documento | ✅ | ✅ | ✅¹ | ❌ |
 | Editar documento | ✅ | ✅ | ✅¹ | ❌ |
 | Verificar documento | ✅ | ❌ | ❌ | ❌ |
-| Activar / desactivar | ✅ | ❌ | ❌ | ❌ |
+| Activar / desactivar | ✅ | ✅ | ✅¹ | ❌ |
 
-¹ Solo en proyectos donde el colaborador figura como miembro (`project_members`).
+¹ El colaborador debe ser miembro del proyecto con `can_publish_docs`. Los documentos comerciales se reservan a administración.
 
 ---
 
@@ -82,13 +85,14 @@ Esa decisión es deliberada — evita convertir la plataforma en un file server,
 3. Los documentos se archivan o desactivan, **nunca se borran**: el histórico del proyecto es parte del entregable.
 4. `preview_md` está limitado a 4000 caracteres — es un resumen, no el documento completo.
 5. Un documento en `draft` no se publica al cliente aunque su visibilidad sea `client`.
-6. La plataforma **no aloja archivos**: solo enlaces. Cualquier PDF de terceros se enlaza a su fuente oficial.
+6. ~~La plataforma solo admite enlaces.~~ Desde 19-P-01 se pueden adjuntar archivos del proyecto y conservar enlaces externos. Cualquier PDF de terceros se enlaza a su fuente oficial.
 
 ---
 
 ## Conexión con otros módulos
 
 - **12 — Proyectos:** todo documento cuelga de un proyecto
-- **17 — Aprobaciones:** verificación y activación
+- **17 — Aprobaciones:** contrato de verificación y activación de documentos
+- **35 — Operación de Ninja Dev:** preparación de documentos desde plantillas y acta de conformidad
 - **14 — Portal Cliente:** consumo final por el cliente
 - **20 — Configuración:** administración del catálogo `doc_types`

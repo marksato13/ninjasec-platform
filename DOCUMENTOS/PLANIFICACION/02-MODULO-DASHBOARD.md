@@ -5,7 +5,15 @@
 
 ---
 
-## ¿Qué muestra?
+## Inicio operativo vigente
+
+El inicio muestra solicitudes, posibles clientes, clientes activos, proyectos en curso y tickets abiertos. Cada bloque usa datos reales y distingue carga, error y ausencia de resultados. La bandeja de atención reúne solicitudes nuevas, contactos y tickets sin asignar. El panel de actividad consulta los ocho eventos más recientes.
+
+La vista por línea sigue los [modos de trabajo](34-MODOS-NINJA-SEC-Y-NINJA-DEV.md). Ninja Sec muestra revisiones y riesgos. Ninja Dev muestra proyectos por estado, próximas entregas y tickets. La bandeja del inicio incorpora alertas cuando está activa la cápsula `telemetria`. La campana de la barra superior tiene su propio canal, descrito en [Alertas](18-MODULO-ALERTAS.md).
+
+## Diseño anterior del tablero
+
+Los indicadores, filtros y acciones que siguen corresponden a la versión de mayo de 2026. El rediseño de #34 y #43 sustituyó las cinco pestañas y los filtros globales. Ver [evidencia del inicio actual](../IMPLEMENTACION/02-MODULO-DASHBOARD.md).
 
 El dashboard es la pantalla de mando operativo. Agrega información crítica de todos los módulos en tiempo real.
 
@@ -37,7 +45,7 @@ Lista expandida de todas las alertas activas con:
 
 ---
 
-## Interacción con roles
+### Interacción con roles en el diseño anterior
 
 | Acción | super_admin | admin |
 |--------|:-----------:|:-----:|
@@ -48,15 +56,14 @@ Lista expandida de todas las alertas activas con:
 
 ---
 
-## Filtro por cliente
+### Filtro por cliente en el diseño anterior
 
 El dropdown "Todos los clientes" permite aislar las métricas de un cliente específico.  
 Al seleccionar un cliente, los KPIs se recalculan mostrando solo sus datos.
 
 ---
 
-## Datos técnicos
+## Consultas vigentes
 
-- Las alertas se generan en el backend al consultar `/api/v1/collection/alerts`
-- La actividad reciente viene de `/api/v1/audit/logs?limit=5`
-- No hay websocket — el refresh es manual o al recargar la página
+- La actividad reciente se consulta en `GET /api/v1/audit-logs/?limit=8`.
+- La campana recibe las alertas por `/api/v1/alerts/ws` y usa `GET /api/v1/alerts/active` cada 60 segundos como respaldo.

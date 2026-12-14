@@ -1,19 +1,14 @@
 # 35 - Ninja Dev: operación y gestión de clientes
 
-> Estado: planificado el 2026-11-25, a pedido del usuario.
+> Plan del 2026-11-25 · [Estado y evidencia](../IMPLEMENTACION/35-NINJA-DEV-OPERACION-Y-CLIENTES.md) revisados el 2026-12-14.
+> Seis entregas integradas. Quedan el estimador (35-P-04) y las reglas comerciales de mantenimiento (35-P-07).
 > Depende de: `34` (modos Sec/Dev, `areas.business_line`), C1 (decisión del
 > cliente sobre documentos, PR #49) y C3 (hitos de pago, PR #50).
 > Base: la propuesta de `DOCUMENTOS/NINJA-DEV/09-MODULOS-PROPUESTOS.md`.
 
 ## Objetivo
 
-Ninja Dev entrega **software a medida** y luego lo **mantiene**. Hoy la
-plataforma sigue bien un proyecto mientras dura (fases, tareas, avances,
-entregables, pagos), pero no sabe nada de lo que queda **después**: qué
-sistema se entregó, dónde corre, qué versión tiene, qué garantía o
-mantenimiento cubre, y qué pide el cliente cuando quiere un cambio.
-
-Este documento planifica esa parte, en dos frentes:
+El proyecto recoge las fases, tareas, avances, entregables y pagos. La ficha del sistema permite seguir lo entregado después del cierre del proyecto. El trabajo tiene dos frentes.
 
 | Frente | Pregunta que responde |
 | --- | --- |
@@ -26,7 +21,7 @@ Este documento planifica esa parte, en dos frentes:
 ya existe, salvo **una tabla nueva de verdad**: el *sistema del cliente*, que
 es lo que falta para que todo lo demás tenga dónde colgarse.
 
-Fuera de alcance, a propósito:
+Fuera del alcance de este módulo en el plan original del 2026-11-25. Las capacidades de proyectos, tareas y seguimiento de GitHub se consultan en los módulos [12](12-MODULO-PROYECTOS.md) y [22](22-MODULO-TAREAS-PORTAL.md).
 
 - Sprints, tablero de tareas, estimación por puntos: se hace en **ClickUp**.
 - Integración con GitHub o con proveedores de nube por API (webhooks, leer
@@ -197,7 +192,9 @@ reales de lo anterior:
 - Solicitudes de cambio esperando estimación o esperando al cliente.
 - Proyectos con casos de aceptación observados.
 
-## Orden de trabajo y reparto
+## Orden de trabajo y reparto originales
+
+Las dependencias de esta tabla reflejan la previsión inicial. Los documentos de 35-P-06 se integraron en #203 y #218 antes del estimador de 35-P-04.
 
 Cada fila es un PR. Las T4 (tablas con `organization_id`, migraciones,
 permisos) las hace el agente principal; las pantallas (T3) las puede tomar un

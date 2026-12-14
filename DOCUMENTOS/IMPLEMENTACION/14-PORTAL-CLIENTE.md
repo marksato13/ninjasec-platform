@@ -115,7 +115,7 @@
 | ~~14-P-03~~ | ~~"Servicios contratados" como KPI real~~ | ✅ **Implementado**: `portal-shell.tsx` ahora hace `getClients()` (que para CLIENT devuelve sólo su empresa) + `getClientServices(id)`, y cuenta los que tienen `ends_at` futuro o `null`. El label del quick link también pasó de "Catálogo de servicios" a "Servicios contratados" |
 | ~~14-P-04~~ | ~~Restricción de documentos por cliente~~ | ✅ **Implementado** (auditado): el endpoint `GET /project-docs` ya filtra por `Project.client_id == profile.client_id` cuando `current_user.role == CLIENT`, además exige `Project enabled` y `visibility=CLIENT` |
 | ~~14-P-05~~ | ~~Entregables por revisar en el inicio~~ | ✅ El inicio muestra solo entregables activos y visibles para el cliente sin decisión, con enlace a Documentos. Conserva tickets, distingue errores de cada fuente de un estado vacío y no promete avisos automáticos. |
-| ~~14-P-06~~ | ~~Conservar documentos ante fallos auxiliares~~ | Implementado y validado localmente; pendiente de revisión y fusión. Fallos de proyectos o tipos conservan el listado y sus acciones, con aviso y solo filtros disponibles. Un fallo del listado o del usuario sigue mostrando error de carga. Con ambos catálogos la gestión existente conserva su funcionamiento. Ver evidencia debajo. |
+| ~~14-P-06~~ | ~~Conservar documentos ante fallos auxiliares~~ | ✅ Integrado en #334 (`39b4f62`). Regresión en `PY-MK/frontend/tests/portal-documentos.mjs`. Fallos de proyectos o tipos conservan el listado y sus acciones, con aviso y solo filtros disponibles. Un fallo del listado o del usuario sigue mostrando error de carga. Con ambos catálogos la gestión existente conserva su funcionamiento. Ver evidencia debajo. |
 
 ### 14-P-06 · Refresco de documentos (2026-12-07)
 

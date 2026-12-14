@@ -62,7 +62,7 @@
 | ~~09-P-02~~ | ~~`lastRun` para todas las cards~~ | ✅ **Implementado**: tracking en `localStorage` (key `ninjasec_last_export`) con timestamp por tipo. Cada `onPdf`/`onXlsx` envuelto en async function que llama `trackExport(type)` después del download. Cards muestran `lastRun` reactivo con `lastExportFor(type)`. 6 tipos tracked: consolidated, devices, tickets, reviews, leads, review-pdf |
 | ~~09-P-03~~ | ~~Gráfico de hallazgos sin orden garantizado~~ | ✅ **Implementado** en sesión anterior |
 | ~~09-P-04~~ | ~~Filtro de fechas no aplica a Pipeline Comercial~~ | ✅ **Implementado**: backend `GET /leads/export-xlsx` ahora acepta `date_from`/`date_to` y filtra por `lead.created_at`. Frontend pasa los filtros globales `dateFrom`/`dateTo` al `exportLeadsXlsx` |
-| 09-P-05 | Persistir `lastRun` server-side (en vez de localStorage) | Parcial. La tarjeta de Oportunidades usa la clave `pipeline` al leer la fecha de `GET /reports/last-exports` y al actualizarla después de una descarga. Sigue pendiente asociar cada tipo de exportación a un `report_id` y registrar un `ReportRun` por descarga. |
+| 09-P-05 | Persistir `lastRun` en el servidor | **Parcial.** `get_last_exports` en `backend/app/modules/reports/routers/router.py` calcula la fecha de seis tipos desde auditoría. #324 (`cb7f2b8`) alineó la clave `pipeline` en la página de reportes. El consolidado sigue buscando `report_id === 1`. Falta vincular cada tipo a su `report_id` y registrar un `ReportRun` por descarga. |
 
 Verificación de la fecha de Oportunidades (09-P-05, 2026-12-03).
 

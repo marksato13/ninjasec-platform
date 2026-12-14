@@ -1,7 +1,8 @@
 # Implementación — Módulo Inventario de Vulnerabilidades
 
-> Basado en: `PLANIFICACION/32-MODULO-INVENTARIO-VULNERABILIDADES.md`
-> Creado: 2026-08-10 · **P1 resuelto (issue #65)**
+> [Plan y alcance](../PLANIFICACION/32-MODULO-INVENTARIO-VULNERABILIDADES.md) · Creado el 2026-08-10 · Revisado el 2026-12-14 en `5ec0a0f` (33-P-12).
+
+**P1 integrada (#65).** El [inventario por dispositivo](../../PY-MK/frontend/src/app/%28admin%29/dashboard/vulnerabilities/page.tsx) corresponde a P1. P2 sigue pendiente.
 
 ---
 
@@ -11,7 +12,7 @@
 |---|-----------|--------|----------|
 | 1 | Modelo `CveInventoryCache` | ✅ | `db/models/vulnerability_inventory.py` — único por `product_key` (`vendor::modelo`) |
 | 2 | Migración Alembic | ✅ | `20260809_11_cve_cache.py`, encadenada tras `20260809_10` |
-| 3 | Cliente CIRCL (sin API key) | ✅ | `services/cve_client.py` → `search_cves_by_product()` — **llamada HTTP real**, no simulada (a diferencia de 30-P1/30-P2, CIRCL no exige key) |
+| 3 | Cliente CIRCL (sin API key) | ✅ | `services/cve_client.py` → `search_cves_by_product()` — **llamada HTTP real**, no simulada |
 | 4 | Cliente EPSS (sin API key) | ✅ | `enrich_with_epss()` — batch en una sola request por lote de CVEs |
 | 5 | Caché con TTL de 7 días | ✅ | `VulnerabilityInventoryService._cves_for_product()` |
 | 6 | Degradación ante fallo de red | ✅ | cualquier error de `httpx` devuelve lista vacía, nunca rompe el endpoint |
@@ -20,7 +21,7 @@
 
 ### Verificado con datos reales (2026-08-10)
 
-A diferencia de 30-P1/30-P2 (simulados sin API key), este entorno **sí tiene acceso real a internet** — se verificó con una llamada real, no simulada:
+La prueba del 2026-08-10 registró una respuesta externa. Esta evidencia corresponde al entorno y a la fecha indicados.
 
 ```
 GET /vulnerability-inventory/devices?client_id=<cliente con dispositivo cisco/ios>
@@ -36,6 +37,6 @@ Los tests siembran `CveInventoryCache` directamente en vez de depender de la red
 
 **Verificado**: 193 tests pasan (1 skip, 5 casos nuevos: sin CVEs en caché no aparece, ordena por EPSS no por CVSS, múltiples dispositivos se ordenan por top EPSS, caché se reutiliza sin duplicar, aislamiento entre organizaciones). Migración verificada con `alembic upgrade head` sobre Postgres limpio. `npx tsc --noEmit` sin errores; build de producción real confirma que `/dashboard/vulnerabilities` compila (1.86 kB).
 
-### 32-P2 (pendiente): Shodan
+## ⏳ P2 — Shodan
 
 Exposición pasiva de la IP pública del cliente — no implementado en esta fase.

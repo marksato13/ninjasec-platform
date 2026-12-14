@@ -1,26 +1,24 @@
 # 34 - Modos Ninja Sec y Ninja Dev
 
-> Estado: planificado el 2026-11-25, a pedido del usuario.
+> Plan del 2026-11-25 · [Checklist y evidencia](../IMPLEMENTACION/34-MODOS-NINJA-SEC-Y-NINJA-DEV.md) revisados el 2026-12-14.
+> El selector y la guía están integrados. Los pasos 02 a 05 conservan diferencias de alcance.
 > Depende de: `#36` (menú ordenado por flujo) y del sistema visual con temas
 > `ninja-sec` y `ninja-dev`.
 
 ## Objetivo
 
-La empresa tiene dos áreas con trabajo muy distinto. Hoy todo se ve mezclado:
-un super admin que está atendiendo un desarrollo ve NetDoctor, riesgos y
-vulnerabilidades, y no ve nada propio de desarrollo.
+El selector de la cabecera permite concentrarse en el trabajo de **Ninja Sec** o **Ninja Dev**, o ver **Todo**. Solo cambia la vista. Los permisos por persona y línea se especifican en el [módulo 37](37-ACCESOS-GRANULARES.md).
 
-Se añade un **selector de modo** en la cabecera del panel: **Todo · Ninja Sec ·
-Ninja Dev**. El modo cambia qué se muestra, nunca qué se puede hacer.
+## Diseño previsto
 
-## Decisiones de diseño
+Las tablas describen el objetivo original. El checklist distingue el comportamiento entregado y lo que queda pendiente.
 
 | Tema | Decisión | Por qué |
 |---|---|---|
 | Qué es el modo | Una **preferencia de vista**, no un permiso | Los permisos siguen en `require_roles` y `organization_id`. Un modo nunca abre ni cierra un endpoint |
 | Dónde se guarda | En el navegador (`localStorage`, con `try/catch`), con `Todo` por defecto | Es una comodidad por persona; no hace falta tabla |
 | Quién lo ve | Super admin y admin. El colaborador entra en el modo de su área si solo tiene una, y en `Todo` si tiene ambas | Un colaborador de Dev no necesita las herramientas de Sec |
-| Cómo se sabe el área de un proyecto | Columna nueva `areas.business_line` (`sec`, `dev` o vacía) | Hoy se adivina por el texto del slug ("sec", "dev"), y eso falla con un área llamada "Redes" |
+| Cómo se sabe el área de un proyecto | Columna nueva `areas.business_line` (`sec`, `dev` o vacía) | El texto del slug era ambiguo para un área como «Redes». Desde #239 prevalece la familia de la línea del proyecto |
 | Cómo se sabe el área de una opción del menú | Campo `linea` en cada `Opcion` de `app/core/navegacion.py`: `sec`, `dev` o `comun` | El menú ya viene del servidor; se filtra donde ya se decide qué se muestra |
 | Aspecto | El modo activa el tema `ninja-sec` (esmeralda) o `ninja-dev` (violeta) | Se nota al instante en qué modo estás |
 
@@ -54,7 +52,7 @@ se muestra la guía; solo se convierte en módulo lo que ahorra trabajo real.
 | **Documentos desde plantilla** | Propuesta, alcance, acta de kickoff y de conformidad, rellenados con los datos del proyecto | **Módulo**: reutiliza `PLANTILLAS` de `ninjasec-empresa` | L |
 | **Catálogo de stack** | Stack recomendado por tipo de proyecto | Guía | S |
 
-## Orden de trabajo
+## Orden original de trabajo
 
 1. **Datos** (T4, agente principal): migración `areas.business_line`, con
    relleno inicial desde el slug y el nombre y prueba de subida y bajada en
@@ -67,8 +65,7 @@ se muestra la guía; solo se convierte en módulo lo que ahorra trabajo real.
 5. **Filtros por modo** en Proyectos, Servicios, Clientes y Tickets (T3), con
    el área que ya devuelven los endpoints.
 6. **Guía Ninja Dev** en `/dashboard/ninja-dev` (T3), leyendo los Markdown.
-7. Después, uno por uno y con su propio PR: estimador, registro de
-   despliegues y documentos desde plantilla.
+7. El estimador, el registro de despliegues y los documentos desde plantilla se siguen en [35-P-04, 35-P-02 y 35-P-06](35-NINJA-DEV-OPERACION-Y-CLIENTES.md).
 
 ## Criterios de aceptación
 
@@ -84,6 +81,5 @@ se muestra la guía; solo se convierte en módulo lo que ahorra trabajo real.
 
 ## Fuera de alcance
 
-- Permisos distintos por área (un colaborador de Dev que no pueda ver Sec).
-  Si se necesita, es un pendiente aparte con su propia revisión de seguridad.
-- Gestión de tareas o sprints dentro de la plataforma: se hace en ClickUp.
+- La gestión de permisos se sigue en el módulo 37.
+- El plan original remitía tareas y sprints a ClickUp. El alcance actual de proyectos y tareas figura en los módulos [12](12-MODULO-PROYECTOS.md) y [22](22-MODULO-TAREAS-PORTAL.md).

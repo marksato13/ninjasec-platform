@@ -1,8 +1,8 @@
 # Módulo: Catálogo de Equipos de Red
 
-**Ruta prevista:** `/dashboard/catalog/devices`
-**Acceso:** todos los roles internos (consulta) · `super_admin` y `admin` (edición)
-**Backend previsto:** `modules/device_catalog`
+**Ruta** `/dashboard/catalog-devices`
+**Acceso previsto** todos los roles internos (consulta) · `super_admin` y `admin` (edición)
+**Backend** `modules/device_catalog` · [Estado de las fases](../IMPLEMENTACION/29-MODULO-CATALOGO-EQUIPOS.md)
 
 ---
 
@@ -103,7 +103,7 @@ Job periódico que comprueba los `url` y marca los caídos para actualizar con e
 
 ---
 
-## Acciones disponibles
+## Acciones previstas por rol
 
 | Acción | super_admin | admin | collaborator | client |
 |---|:---:|:---:|:---:|:---:|
@@ -140,6 +140,6 @@ Job periódico que comprueba los `url` y marca los caídos para actualizar con e
 
 ---
 
-## Nota sobre el origen de la idea
+## Cruce con el inventario
 
-La versión estática en GitHub Pages (JSON + Fuse.js + filtros en el navegador) sigue siendo válida **como proyecto de portafolio independiente**. Dentro de Ninja Tech el módulo justifica su lugar por una sola razón: el cruce con el inventario real de clientes. Sin ese cruce, es una wiki y no debería vivir aquí.
+La ficha ya cuenta equipos por coincidencia de marca y modelo. P3 exige además una relación persistente y alertas de fin de soporte por cliente.

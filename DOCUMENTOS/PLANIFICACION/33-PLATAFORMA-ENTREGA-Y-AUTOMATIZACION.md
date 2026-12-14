@@ -1,6 +1,6 @@
-# 33 - Plataforma de entrega segura y automatizacion asistida
+# 33 · Entrega segura y automatización
 
-> Estado: planificado el 2026-08-23.
+> Ver [el estado y las pruebas](../IMPLEMENTACION/33-PLATAFORMA-ENTREGA-Y-AUTOMATIZACION.md).
 > Alcance transversal: no crea una funcionalidad visible para clientes, pero
 > protege cada cambio de todos los modulos.
 
@@ -30,7 +30,7 @@ agente permisos de merge, despliegue o administracion de secretos.
 | Inferencia IA | Local por defecto si se desea costo de licencia cero; la capacidad del equipo es una puerta previa |
 | Runners | CI hospedado por GitHub; despliegue autoalojado y aislado solo para refs confiables |
 
-## Pendientes y criterios de aceptacion
+## Entregables y criterios de aceptación
 
 | ID | Entregable | Criterio de aceptacion |
 |---|---|---|
@@ -46,7 +46,7 @@ agente permisos de merge, despliegue o administracion de secretos.
 | `33-P-10` | Piloto de PR-Agent | PR-Agent se autoaloja, solo comenta durante dos semanas y se evalua por utilidad, falsos positivos y privacidad |
 | `33-P-11` | Pilotos de agentes locales | Continue y OpenHands se prueban aislados sin secretos ni permisos de escritura remota; se decide continuar o descartar con evidencia |
 
-## Gates obligatorios
+## Controles obligatorios
 
 ### Antes de habilitar CD
 
@@ -62,13 +62,16 @@ agente permisos de merge, despliegue o administracion de secretos.
 4. Aprobacion humana en el entorno GitHub `production`.
 5. Plan de rollback probado contra una version previa.
 
-## Orden de ejecucion
+## Orden de ejecución
 
 `33-P-01` -> `33-P-02` -> `33-P-03` -> `33-P-04` -> `33-P-05` ->
 `33-P-06` -> `33-P-08` -> `33-P-07` -> `33-P-09` -> `33-P-10` -> `33-P-11`.
 
-El trabajo local de producto, incluido `23-P-01`, puede continuar. El CD real
-queda bloqueado hasta cumplir las puertas anteriores.
+El trabajo local puede continuar. Verificar los controles anteriores antes de habilitar o ampliar un despliegue.
+
+## 33-P-12 · Mantenimiento documental
+
+El índice debe derivar sus porcentajes de las fichas y detectar duplicados, pares ausentes y cambios de estado. Esta tarea de mantenimiento se verifica fuera de las cifras de producto.
 
 ## Referencias
 

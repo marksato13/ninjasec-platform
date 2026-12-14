@@ -80,14 +80,16 @@
 |---|-----------|-------|
 | ~~10-P-01~~ | ~~Campo "Área" (Operaciones, Administración, Comercial)~~ | ✅ **Implementado**: columna DB `area VARCHAR(60)` + schemas + select en form + filtro dinámico en el listado. Áreas seedeadas para los primeros 4 colaboradores |
 | ~~10-P-02~~ | ~~Certificaciones en el perfil~~ | ✅ **Implementado**: `getUserCertifications()` cargado en background y agrupado por `user_id`. Cada card muestra contador en `card-meta` (con icono `Award`) + hasta 3 tags verdes con nombre de cert (+ "más" si hay más) |
-| ~~10-P-03~~ | ~~Foto real del colaborador~~ | ✅ **Implementado** (parcial): columna `photo_url VARCHAR(500)` + input URL en el form. `CollabAvatar` renderiza `<img>` si está set, con fallback a iniciales en caso de error de carga. Para upload de archivo (no solo URL), se necesitaría infraestructura de storage adicional (S3, etc.) |
+| ~~10-P-03~~ | ~~Foto real del colaborador~~ | ✅ `photo_url` y `CollabAvatar` permiten imagen y respaldo con iniciales. La carga de archivos se completó en `10-P-05`. |
 | ~~10-P-04~~ | ~~Collaborator podía editar cualquier perfil~~ | ✅ **Implementado** en sesión anterior |
 | ~~10-P-05~~ | ~~Upload de imagen (vs URL externa)~~ | ✅ **Resuelto 2026-08-08**: el endpoint de foto usa el storage local común, valida JPG/PNG/WEBP hasta 5 MB y sirve la imagen con autorización de tenant. `photo_url` externo sigue aceptándose sin migración |
 | ~~10-P-06~~ | ~~Migración Alembic para `area` y `photo_url`~~ | ✅ **Resuelto** (verificado 2026-08-06): `20260522_01_pending_schema_updates.py:33-36` agrega ambas columnas a `collaborator_profiles` |
 | ~~10-P-07~~ | ~~Sin estado de error visible si falla la carga de colaboradores~~ | ✅ **Resuelto 2026-08-09**: `collaborators/page.tsx` ahora destructura `error` del `useQuery` principal y renderiza `{error && <p className="form-error">Error al cargar colaboradores</p>}`. |
-| ~~10-P-08~~ | ~~Mostrar Carnalito y Carnalitos en el dashboard~~ | ✅ Implementado; ver evidencia del 2026-12-04 debajo. Textos visibles y accesibles del dashboard relativos al rol de cuenta, incluidas las etiquetas de sistema, conservando contratos y datos. Integración real y CI pendientes; no fusionado. |
+| ~~10-P-08~~ | ~~Mostrar Carnalito y Carnalitos en el dashboard~~ | ✅ Implementado; ver evidencia del 2026-12-04 debajo. Textos visibles y accesibles del dashboard relativos al rol de cuenta, incluidas las etiquetas de sistema, conservando contratos y datos. Integrado en `945f197` (#333). |
 | 10-P-09 | Evaluar el cambio de nombre técnico del rol | Pendiente de una decisión sobre el contrato de compatibilidad para integraciones, permisos, rutas y datos existentes. |
-| 10-P-10 | Directorio de Carnalitos profesional: filtros altos, dos CTA «Nuevo carnalito», vacío estrecho, «0 de 0» y modo Ninja Dev confuso | 🟡 En revisión, rama `feature/carnalitos-directorio` en borrador; evidencia del 2026-12-09 debajo. Sin cambios de backend, permisos ni datos. |
+| ~~10-P-10~~ | ~~Directorio de Carnalitos profesional: filtros altos, dos CTA «Nuevo carnalito», vacío estrecho, «0 de 0» y modo Ninja Dev confuso~~ | ✅ El borrador de `feature/carnalitos-directorio` se integró en #374 (`497ebef`). Se conserva la evidencia del 2026-12-09. |
+| ~~10-P-11~~ | ~~Ficha del directorio al crear un Carnalito~~ | ✅ #377 (`fe2f2ea`) incorpora las fichas de cuentas nuevas y existentes. Ver las pruebas de vinculación y repetición más abajo. |
+| ~~10-P-12~~ | ~~Consultar el perfil completo de un Carnalito~~ | ✅ #395 (`1d1b741`) permite abrir la ficha desde tarjetas y tabla. Ver `PY-MK/frontend/tests/collaborator-profile.mjs`. |
 
 ### Evidencia de recuperación y verificación — 2026-12-04
 

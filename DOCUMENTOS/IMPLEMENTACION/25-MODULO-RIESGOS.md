@@ -1,22 +1,23 @@
 # Implementación — Módulo Gestión de Riesgos
 
-> Basado en: `PLANIFICACION/25-MODULO-RIESGOS.md`
-> Creado: 2026-08-05 · **Estado: no iniciado**
+> [Plan y alcance](../PLANIFICACION/25-MODULO-RIESGOS.md) · Creado el 2026-08-05 · Revisado el 2026-12-14 en `5ec0a0f` (33-P-12).
+
+**P1 parcial.** El [registro de riesgos](../../PY-MK/backend/app/modules/risks/service.py) y el [mapa de calor](../../PY-MK/frontend/src/app/%28admin%29/dashboard/risks/page.tsx) están integrados. Falta el umbral de aceptación por cliente. P2 conserva su alcance cerrado. La segunda vista del riesgo residual figura como mejora en la fila 17.
 
 ---
 
-## ⏳ P1 — Registro de riesgos
+## 🟡 P1 — Registro de riesgos
 
 | # | Requisito | Estado | Notas |
 |---|-----------|--------|-------|
 | 1 | Modelo `RiskAsset` con valoración CIA | ✅ | `app/db/models/risk.py`; FK opcional `device_id` sin duplicar inventario |
 | 2 | Modelo `Risk` con cadena causal completa | ✅ | `app/db/models/risk.py`; amenaza/vulnerabilidad descriptivas en P1 (catálogos quedan en P2) |
-| 3 | Migración Alembic | ✅ | `20260809_05_risks.py`; `tests/test_risks_migration.py` verifica FK opcional y constraints; `alembic heads` → `20260809_05 (head)` |
+| 3 | Migración Alembic | ✅ | `20260809_05_risks.py`; `tests/test_risks_migration.py` verifica FK opcional y constraints. En la verificación original, `alembic heads` devolvió `20260809_05 (head)` |
 | 4 | Cálculo automático de `inherent_score` | ✅ | Servicio deriva `likelihood × impact`; `tests/test_risks.py` prueba create/update con payload arbitrario y verifica el valor persistido |
 | 5 | Cálculo de `business_value` = máx(C,I,A) | ✅ | Recalculado al crear y editar |
 | 6 | `GET/POST/PUT /risks` con guard por organización | ✅ | Incluye detalle y DELETE; acceso ajeno responde 404 |
 | 7 | Validación: residual ≤ inherente | ✅ | Servicio + constraint DB; `tests/test_risks.py` prueba create y update con respuesta 422 |
-| 8 | Umbral de aceptación configurable por cliente | ⏳ | |
+| 8 | Umbral de aceptación configurable por cliente | ⏳ | La escala del mapa de calor no permite configurar un umbral por cliente. |
 | 9 | Página `/dashboard/risks` con tabla filtrable | ✅ | Filtro por cliente; agregado junto con P2 (ver evidencia abajo) — el mapa de calor cumple el rol de "tabla filtrable" visual |
 | 10 | Formulario de alta con selección de activo | ✅ | Formulario de alta de activo y de riesgo (con selección de activo por cliente) en la misma página |
 
@@ -39,7 +40,6 @@
 - Suite completa: **166 tests pasan, 1 skip** (incluye `test_risk_catalogs.py` — 7 casos: reutilización de catálogo sin duplicar texto, aislamiento de catálogo propio entre organizaciones, rechazo de código duplicado en la misma org, actualización de asociaciones, referencia inexistente → 404, las 25 celdas del mapa ocupadas, reubicación de un riesgo entre celdas — y `test_risk_catalogs_migration.py`).
 - Smoke test manual end-to-end vía `curl`: login → crear cliente → crear activo → crear riesgo con `threat_ids`/`vulnerability_ids` del catálogo global sembrado → `GET /risks/heatmap?client_id=` refleja la celda ocupada → `PUT /risks/{id}/associations` reemplaza amenazas/vulnerabilidades reutilizando filas existentes → crear entrada de catálogo duplicada (`code` ya usado en la misma org) → `409` → referenciar `threat_ids` inexistente → `404`.
 - Página `/dashboard/risks` (nueva): formulario de alta de activos y de riesgos con selección de amenazas/vulnerabilidades del catálogo, mapa de calor interactivo y gestión del catálogo (alta rápida de amenaza/vulnerabilidad). Enlazada en el sidebar. `npx tsc --noEmit` sin errores.
-- Nota de integración: este issue tenía ramas paralelas (`feat/issue-27-backend`, `test/issue-27`, `docs/issue-27`) generadas por la cola autónoma contra un `main` anterior a que P1 quedara mergeado — reimplementaban `Risk` desde cero sin `RiskAsset`/tratamiento/residual, lo que habría revertido P1. Se descartaron esas ramas y se reconstruyó P2 manualmente **encima** del modelo P1 ya mergeado, conservando ambos.
 
 ## ⏳ P3 — Tratamiento y vínculo con controles
 
@@ -48,7 +48,7 @@
 | 19 | Modelo `RiskControl` (N:N con controles del SGSI) | ⏳ |
 | 20 | Cálculo de riesgo residual tras controles | ⏳ |
 | 21 | Plan de tratamiento con responsable y fecha | ⏳ |
-| 22 | **Aceptar riesgo: rol admin+, justificación obligatoria, audit log** | ⏳ 🔴 | |
+| 22 | **Aceptar riesgo: rol admin+, justificación obligatoria, audit log** | ⏳ 🔴 |
 | 23 | Marca de inconsistencia: `treated` sin controles | ⏳ |
 | 24 | Alerta de `review_date` vencida | ⏳ |
 
@@ -78,30 +78,8 @@
 |---|---|---|
 | 05 Dispositivos | ✅ | Activos técnicos y su criticidad |
 | 06 Revisiones | ✅ | Generación automática desde hallazgos (P4) |
-| 24 Cumplimiento | ⏳ | Vínculo riesgo ↔ control (P3) |
+| 24 Cumplimiento | ✅ | [Catálogo de controles disponible](24-MODULO-CUMPLIMIENTO-SGSI.md). El vínculo con riesgos corresponde a 25-P3. |
 | 18 Alertas | ✅ | Alerta de revisión vencida (P3) |
-
-**P1 y P2 son autónomos.** P3 necesita que exista el catálogo de controles del módulo 24.
-
----
-
-## Estimación
-
-| Fase | Esfuerzo |
-|---|---|
-| P1 | 1.5 sesiones |
-| P2 | 1.5 sesiones (el seed de catálogos es lo más largo) |
-| P3 | 1 sesión |
-| P4 | 1 sesión |
-| P5 | 1 sesión |
-
----
-
-## Orden recomendado respecto al módulo 24
-
-Construir **24-P1 → 25-P1 → 25-P2 → 24-P2 → 25-P3**.
-
-Razón: el catálogo de controles debe existir antes de poder asociarlo a riesgos, pero el registro de riesgos aporta valor por sí solo y su mapa de calor es lo más demostrable de los dos módulos en una sustentación.
 
 ---
 

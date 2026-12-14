@@ -1,8 +1,10 @@
 # Accesos por persona y por línea — contrato (37-P)
 
-## Qué cambia respecto a hoy
+[Estado y evidencia](../IMPLEMENTACION/37-ACCESOS-GRANULARES.md) · Revisión del 2026-12-14. El módulo incluye niveles, permisos finos (#340), plantillas (#344) y fecha de fin de ajustes por módulo (#341). Queda pendiente la caducidad de permisos finos.
 
-Hoy hay tres piezas sueltas: el menú por rol (solo muestra u oculta), apagar un módulo a una persona (todo o nada, `user_module_blocks`) y las familias de línea (Sec / Dev). Se unifican en **un solo cálculo de acceso efectivo**, con niveles y permisos finos:
+## Acceso efectivo
+
+El nivel efectivo combina el rol, las líneas de negocio y los ajustes personales.
 
 | Nivel | Qué permite |
 |---|---|
@@ -21,13 +23,21 @@ super_admin y cliente no entran en este cálculo: el super_admin lo tiene todo y
 
 ### Permisos finos (capacidades)
 
-Un permiso fino da algo concreto dentro de un módulo, más allá del rol. Primero:
+Los permisos finos regulan operaciones concretas dentro de cada módulo. El permiso inicial fue el de instructor.
 
 | Código | Etiqueta | Qué da | Por defecto |
 |---|---|---|---|
 | `training.instructor` | Instructor de rutas | Ver el avance del equipo, editar rutas y módulos, asignar rutas, validar avances y atender pedidos de repositorio (`/study/team`, `/study/plans/*` en escritura, `/study/progress/*/validate`, `/study/repository-access`) | admin: sí. Colaborador: no, se le puede dar |
 
 Se puede conceder o retirar por persona (ajuste personal). Requiere que el módulo esté al menos en `read`.
+
+El [PR #340](https://github.com/marksato13/ninjasec-platform/pull/340) añadió tres permisos en 37-P-07.
+
+| Código | Operación |
+|---|---|
+| `training.verify_certifications` | Validar certificaciones de colaboradores con acceso de escritura en Formación. |
+| `reports.export` | Exportar reportes consolidados en PDF y XLSX. |
+| `projects.view_budget` | Ver el importe en proyectos a los que la persona ya tiene acceso. |
 
 ## API (prefijo `/api/v1`)
 
@@ -48,6 +58,7 @@ interface MatrizAccesos {
     user_id: number; full_name: string; email: string; role_code: string; is_active: boolean;
     line_ids: number[];
     modules: Record<string, { level: Nivel; source: Origen; override: Nivel | null }>;
+    module_expirations?: Record<string, string>;
     capabilities: Record<string, { granted: boolean; source: "role" | "user"; override: boolean | null }>;
   }[];
 }
@@ -55,7 +66,9 @@ interface MatrizAccesos {
 
 ### `PUT /module-access/{user_id}/levels`
 
-Cuerpo `{ modules?: Record<string, Nivel | null>, capabilities?: Record<string, boolean | null> }`. `null` quita el ajuste personal (vuelve a mandar rol y línea). Solo lo enviado cambia. Devuelve la fila de `users` actualizada. 404 si la persona es de otra organización; 422 si el módulo o el permiso no existe, si la persona es super_admin o cliente, o si el nivel supera lo que permite su rol.
+Cuerpo `{ modules?: Record<string, Nivel | null>, module_expirations?: Record<string, string | null>, capabilities?: Record<string, boolean | null> }`. `null` quita el ajuste personal (vuelve a mandar rol y línea). Solo lo enviado cambia. Devuelve la fila de `users` actualizada. 404 si la persona es de otra organización; 422 si el módulo o el permiso no existe, si la persona es super_admin o cliente, o si el nivel supera lo que permite su rol.
+
+En 37-P-09, [`module_expirations`](../../PY-MK/frontend/src/lib/api/accesos.ts#L65) asigna a cada módulo una fecha ISO inclusiva en hora de Lima. Al día siguiente se recupera el nivel heredado vigente. Omitir la fecha conserva la actual y enviar `null` la retira sin borrar el ajuste. Esta función aún no cubre los permisos finos.
 
 ### `PUT /module-access/lines/{line_id}`
 
