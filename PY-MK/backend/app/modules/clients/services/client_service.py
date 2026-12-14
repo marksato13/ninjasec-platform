@@ -8,6 +8,8 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.common.alcance import clientes_visibles, ve_cliente
+from app.common.filtro_lineas import familias_de
+from app.common.modulos_persona import apagados
 from app.db.models.client import Client
 from app.db.models.client_profile import ClientProfile
 from app.db.models.device import Device
@@ -55,7 +57,11 @@ class ClientService:
             return
         client_ids = [c.id for c in clients]
 
-        device_counts = dict(
+        disabled = apagados(self.db, self.current_user)
+        if "clients" in disabled:
+            return
+        inventory = not ({"devices", "integrations"} & disabled) and "sec" in familias_de(self.db, self.current_user)
+        device_counts = {} if not inventory else dict(
             self.db.execute(
                 select(Integration.client_id, func.count(Device.id))
                 .join(Device, Device.integration_id == Integration.id)
@@ -63,11 +69,12 @@ class ClientService:
                 .group_by(Integration.client_id)
             ).all()
         )
-        ticket_counts = dict(
+        ticket_counts = {} if "tickets" in disabled else dict(
             self.db.execute(
                 select(SupportTicket.client_id, func.count(SupportTicket.id))
                 .where(SupportTicket.client_id.in_(client_ids))
-                .where(SupportTicket.status == TicketStatus.OPEN)
+                .where(SupportTicket.organization_id == self.current_user.organization_id,
+                       SupportTicket.status.in_([TicketStatus.OPEN, TicketStatus.PENDING, TicketStatus.IN_PROGRESS]))
                 .group_by(SupportTicket.client_id)
             ).all()
         )

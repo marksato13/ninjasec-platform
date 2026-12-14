@@ -33,8 +33,8 @@ def export_leads_xlsx(
         from datetime import datetime as _dt
         df = _dt.fromisoformat(date_from) if date_from else None
         dt = _dt.fromisoformat(date_to)   if date_to   else None
-        if dt:
-            dt = dt.replace(hour=23, minute=59, second=59)
+        if dt and date_to and len(date_to) == 10:
+            dt = dt.replace(hour=23, minute=59, second=59, microsecond=999999)
         leads = [
             lead for lead in leads
             if lead.created_at

@@ -3,18 +3,29 @@
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 
-import { getProjects, ProjectItem } from "@/lib/api";
-import { usePortalUser } from "@/components/dashboard/portal-guard";
+import { getProjects } from "@/lib/api";
 import { getAllianceProjects } from "@/lib/api/alliances";
 import { QK } from "@/lib/query-keys";
+import { Goal } from "@/components/dashboard/inicio/goal";
+import { Breakdown, PersonalChart, QueryNotice } from "@/components/dashboard/inicio/personal-chart";
+import { PortalAccess } from "@/components/dashboard/inicio/personal-portal";
 import { ProyectoResumen } from "@/components/portal/proyecto-resumen";
 import s from "@/components/portal/portal.module.css";
 
 const CERRADOS = new Set(["closed", "completed", "cancelled", "canceled"]);
 
 export default function PortalProjectsPage() {
-  const user = usePortalUser();
-  return user.role === "partner" ? <AllianceProjects viewerId={user.id} /> : <ClientProjects />;
+  return (
+    <PortalAccess path="/portal/projects">
+      {(user, visible) => user.role === "partner"
+        ? <AllianceProjects viewerId={user.id} />
+        : <ClientProjects viewerId={user.id} services={visible.includes("/portal/services")} />}
+    </PortalAccess>
+  );
+}
+
+function validCount(count?: number): count is number {
+  return count !== undefined && Number.isSafeInteger(count) && count >= 0;
 }
 
 function AllianceProjects({ viewerId }: { viewerId: number }) {
@@ -27,36 +38,47 @@ function AllianceProjects({ viewerId }: { viewerId: number }) {
     refetchOnWindowFocus: true,
     refetchInterval: 15_000,
   });
+  const entries = projects.isSuccess ? projects.data : undefined;
+  const delivered = entries?.every(project => validCount(project.own_deliveries_count))
+    ? entries.filter(project => project.own_deliveries_count).length
+    : undefined;
 
   return (
     <section className="page-stack">
       <header className={s.saludo}><h2>Mis proyectos</h2></header>
-      {projects.isPending && <p role="status">Cargando proyectos…</p>}
-      {projects.isError && <div className="state-panel" role="alert">
-        <p>No se pudieron cargar tus proyectos.</p>
-        <button type="button" className="button button-ghost" onClick={() => void projects.refetch()}>Reintentar</button>
-      </div>}
-      {projects.isSuccess && (projects.data.length ? (
-        <ul className={s.pendientes}>
-          {projects.data.map((project) => (
-            <li key={project.id}>
-              <Link className={s.proyecto} href={`/portal/projects/${project.id}`}>
-                <strong>{project.name}</strong>
-              </Link>
-            </li>
-          ))}
-        </ul>
+      <QueryNotice name="el listado de proyectos" query={projects} />
+      {entries && (entries.length ? (
+        <PersonalChart title="Entregas por proyecto">
+          {entries.map(({ id, name, assignments_count: assignments, own_deliveries_count: own, shared_deliveries_count: shared }) => {
+            const available = validCount(own) && validCount(shared);
+            return (
+              <Breakdown key={id} label={name} href={`/portal/projects/${id}`}
+                detail={validCount(assignments)
+                  ? `${assignments} ${assignments === 1 ? "asignación" : "asignaciones"}`
+                  : "Asignaciones sin confirmar"}
+                empty={available ? "Sin entregas registradas." : "Conteo de entregas no disponible."}
+                groups={available ? [
+                  { label: "Propias", count: own, tone: "primary" },
+                  { label: "Compartidas por otros", count: shared, tone: "muted" },
+                ] : undefined} />
+            );
+          })}
+        </PersonalChart>
       ) : <p className={s.vacio}>No tienes proyectos asignados.</p>)}
+      <Goal metric="partner" label="Proyectos con al menos una entrega propia" value={delivered} direction="min" />
     </section>
   );
 }
 
-function ClientProjects() {
-  const { data: items = [], isLoading, error } = useQuery<ProjectItem[]>({
-    queryKey: QK.projects(),
-    queryFn: () => getProjects(),
+function ClientProjects({ viewerId, services }: { viewerId: number; services: boolean }) {
+  const projects = useQuery({
+    queryKey: [...QK.projects(), "client", viewerId],
+    queryFn: getProjects,
+    gcTime: 0,
+    retry: false,
   });
-
+  if (!projects.isSuccess) return <QueryNotice name="el listado de proyectos" query={projects} />;
+  const items = projects.data;
   const enCurso = items.filter((p) => !CERRADOS.has(p.status.toLowerCase()));
   const cerrados = items.filter((p) => CERRADOS.has(p.status.toLowerCase()));
 
@@ -67,22 +89,13 @@ function ClientProjects() {
         <p>Toca un proyecto para ver su recorrido completo, el equipo y los avances.</p>
       </header>
 
-      {error ? (
-        <p className="form-error" role="alert">{error instanceof Error ? error.message : "No se pudieron cargar los proyectos."}</p>
-      ) : null}
-
-      {isLoading ? (
-        <div className={s.bloque}>
-          <div className={s.esqueleto} aria-hidden="true" />
-          <div className={s.esqueleto} aria-hidden="true" />
-        </div>
-      ) : items.length === 0 && !error ? (
+      {items.length === 0 ? (
         <div className={s.vacio}>
           <strong>Todavía no tienes proyectos.</strong>
           <span>Cuando una solicitud de servicio se convierta en proyecto, aparecerá aquí con su avance.</span>
-          <Link className="button button-primary button-sm" href="/portal/services">
+          {services && <Link className="button button-primary button-sm" href="/portal/services">
             Ver servicios
-          </Link>
+          </Link>}
         </div>
       ) : (
         <>

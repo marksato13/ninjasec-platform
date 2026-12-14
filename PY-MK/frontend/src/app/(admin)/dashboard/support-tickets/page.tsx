@@ -7,9 +7,9 @@ import { LinkedTasks } from "@/components/tasks/linked-tasks";
 import { positiveId } from "@/lib/task-evidence";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AvisoModo } from "@/components/dashboard/chip-linea";
-import { getAreas, getProjects } from "@/lib/api";
-import { clientesEnModo, mapaDeAreas } from "@/lib/lineas";
-import { useLineas } from "@/lib/hooks/use-lineas";
+import { isOpenTicket, lineInMode, listUrl, reportRange, ticketInMode, ticketStats, utcMillis } from "@/lib/dashboard-filters";
+import { useClientScope, useDashboardList } from "@/lib/hooks/use-dashboard-list";
+import { NOMBRE_MODO } from "@/lib/modo";
 
 import {
   createSupportTicket,
@@ -25,14 +25,13 @@ import {
   getSecurityReviews,
   getSupportTicket,
   getSupportTickets,
-  getSupportTicketStats,
+  getMisLineas,
   getUsers,
   importSupportTickets,
   SecurityReviewDetail,
   SecurityReviewItem,
   SupportTicketDetail,
   SupportTicketItem,
-  SupportTicketStats,
   TicketKind,
   updateSupportTicket,
 } from "@/lib/api";
@@ -52,19 +51,26 @@ import { QK } from "@/lib/query-keys";
 
 const statuses = ["open", "in_progress", "pending", "resolved", "closed"];
 
+const ticketViews = ["unresolved", ...statuses];
+const viewLabel = (value: string) => value === "unresolved" ? "Sin resolver" : getTicketStatusLabel(value);
+const matchesStatus = (ticket: SupportTicketItem, status: string) =>
+  status === "unresolved" ? isOpenTicket(ticket) : ticket.status === status;
+
 const SLA_HOURS: Record<string, number> = { critical: 4, high: 8, medium: 24, low: 72 };
 
 function isOverdue(ticket: SupportTicketItem): boolean {
-  if (ticket.status === "resolved" || ticket.status === "closed") return false;
+  if (!isOpenTicket(ticket)) return false;
   const sla = SLA_HOURS[ticket.priority];
   if (!sla || !ticket.opened_at) return false;
-  const hoursOpen = (Date.now() - new Date(ticket.opened_at).getTime()) / 3600000;
+  const hoursOpen = (Date.now() - utcMillis(ticket.opened_at)) / 3600000;
   return hoursOpen > sla;
 }
 
 function hoursOpen(ticket: SupportTicketItem): string {
-  if (!ticket.opened_at) return "";
-  const h = Math.floor((Date.now() - new Date(ticket.opened_at).getTime()) / 3600000);
+  if (!ticket.opened_at) return "—";
+  const end = isOpenTicket(ticket) ? Date.now() : ticket.closed_at ? utcMillis(ticket.closed_at) : NaN;
+  const h = Math.floor((end - utcMillis(ticket.opened_at)) / 3600000);
+  if (!Number.isFinite(h) || h < 0) return "—";
   if (h < 24) return `${h}h`;
   return `${Math.floor(h / 24)}d`;
 }
@@ -84,7 +90,9 @@ function TicketInbox({ requested }: { requested: number | null }) {
   const isSuperAdmin = currentUser?.role === "super_admin";
   const isAdmin      = currentUser?.role === "admin" || isSuperAdmin;
   const queryClient = useQueryClient();
-  const [activeStatus, setActiveStatus] = useState("open");
+  const params = useSearchParams();
+  const list = useDashboardList(ticketViews, "open");
+  const { mode: modo, status: activeStatus } = list;
   const [filters, setFilters] = useState({ client_id: "", priority: "", date_from: "", date_to: "" });
   const [draft, setDetail] = useState<SupportTicketDetail | null>(null);
   const fromTask = useQuery({
@@ -96,7 +104,7 @@ function TicketInbox({ requested }: { requested: number | null }) {
   const detail = draft ?? (requested && fromTask.isSuccess ? fromTask.data : null);
   function closeDetail() {
     setDetail(null);
-    if (requested) router.replace("/dashboard/support-tickets", { scroll: false });
+    if (requested) router.replace(listUrl("/dashboard/support-tickets", params.toString(), "ticket", ""), { scroll: false });
   }
   const [createOpen, setCreateOpen] = useState(false);
   const [form, setForm] = useState({ client_id: "", title: "", priority: "medium", category: "support", assigned_to: "", description: "", kind: "incidencia" as TicketKind, system_id: "" });
@@ -108,30 +116,42 @@ function TicketInbox({ requested }: { requested: number | null }) {
   const [findingPriority, setFindingPriority] = useState("medium");
   const [findingSaving, setFindingSaving] = useState(false);
 
-  const statsFilters = {
-    client_id: filters.client_id ? Number(filters.client_id) : undefined,
-    date_from: filters.date_from || undefined,
-    date_to: filters.date_to || undefined,
-  };
+  const period = reportRange(filters.date_from, filters.date_to);
   const ticketFilters = {
-    ...statsFilters,
-    ticket_status: activeStatus,
+    ...period,
+    client_id: filters.client_id ? Number(filters.client_id) : undefined,
     priority: filters.priority || undefined,
   };
-
-  const { data: ticketsTodos = [] } = useQuery<SupportTicketItem[]>({
-    queryKey: QK.tickets(ticketFilters),
+  const hasFilters = Object.values(ticketFilters).some(Boolean);
+  const ticketQuery = useQuery<SupportTicketItem[]>({
+    queryKey: QK.tickets(hasFilters ? ticketFilters : undefined),
     queryFn: () => getSupportTickets(ticketFilters),
+    enabled: period !== null,
   });
+  const clientQuery = useQuery<DashboardClient[]>({
+    queryKey: QK.clients(), queryFn: getClients, enabled: list.canReadClients,
+  });
+  const clients = list.canReadClients ? clientQuery.data ?? [] : [];
+  const lines = useQuery({ queryKey: QK.misLineas(), queryFn: getMisLineas, staleTime: 60_000 });
+  const nombreLinea = (id?: number | null) => lines.data?.find(line => line.id === id)?.name;
+  const matchesLine = lineInMode(lines.data, modo);
+  const scope = useClientScope(clients, modo, list.canReadProjects);
+  const partial = modo !== "todo" && (!list.canReadProjects || !list.canReadClients);
+  const loading = ticketQuery.isPending || (modo !== "todo" && (
+    list.accessPending || scope.pending || lines.isPending || (list.canReadClients && clientQuery.isPending)
+  ));
+  const failed = ticketQuery.isError || (modo !== "todo" && (
+    scope.error || lines.isError || (list.canReadClients && clientQuery.isError)
+  ));
 
-  // Modo Ninja Sec / Ninja Dev (plan 34). Manda la línea del ticket; sin ella, la de los
-  // proyectos de su cliente, y un cliente sin proyectos cuenta para las dos.
-  const { modo, nombre: nombreLinea, enModo } = useLineas();
-  const { data: proyectosModo } = useQuery({ queryKey: ["modo", "proyectos"], queryFn: getProjects, enabled: modo !== "todo" });
-  const { data: areasModo } = useQuery({ queryKey: QK.areas(), queryFn: getAreas, enabled: modo !== "todo" });
-  const clienteEnModo = clientesEnModo(proyectosModo, mapaDeAreas(areasModo), modo);
-  // El listado no filtra por tipo en la API: se filtra aquí.
-  const tickets = ticketsTodos.filter((t) => (t.line_id ? enModo(t.line_id) : clienteEnModo(t.client_id)) && (!kindFilter || (t.kind ?? "incidencia") === kindFilter));
+  // Una lectura para toda la bandeja. Los totales, las pestañas y las filas comparten filtros.
+  const all = !period || loading || failed ? [] : ticketQuery.data ?? [];
+  const inMode = all.filter(ticket => ticketInMode(ticket, matchesLine, scope.matches));
+  const filtered = kindFilter ? inMode.filter(ticket => (ticket.kind ?? "incidencia") === kindFilter) : inMode;
+  const tickets = filtered.filter(ticket => matchesStatus(ticket, activeStatus));
+  const stats = !period || loading || failed ? null : ticketStats(filtered);
+  // La descarga acepta solo un estado por solicitud y no filtra por tipo ni por línea.
+  const exportFilters = { ...ticketFilters, ticket_status: activeStatus === "unresolved" ? undefined : activeStatus };
 
   // Nombres de los sistemas para la etiqueta de cada fila, y los del cliente elegido al crear.
   const { data: todosLosSistemas } = useQuery({ queryKey: QK.clientSystems(), queryFn: () => getClientSystems() });
@@ -159,19 +179,9 @@ function TicketInbox({ requested }: { requested: number | null }) {
     else notifySuccess("Tickets eliminados");
   }
 
-  const { data: clients = [] } = useQuery<DashboardClient[]>({
-    queryKey: QK.clients(),
-    queryFn: () => getClients(),
-  });
-
   const { data: users = [] } = useQuery<DashboardUser[]>({
     queryKey: QK.users(),
     queryFn: () => getUsers(),
-  });
-
-  const { data: stats } = useQuery<SupportTicketStats>({
-    queryKey: ["ticket-stats", statsFilters],
-    queryFn: () => getSupportTicketStats(statsFilters),
   });
 
   // ── From-finding: data sources ────────────────────────────────────────────
@@ -192,8 +202,7 @@ function TicketInbox({ requested }: { requested: number | null }) {
     try {
       await createTicketFromFinding(findingId, { priority: findingPriority });
       notifySuccess("Ticket creado desde hallazgo");
-      queryClient.invalidateQueries({ queryKey: QK.tickets(ticketFilters) });
-      queryClient.invalidateQueries({ queryKey: ["ticket-stats", statsFilters] });
+      load();
       setFromFindingOpen(false);
       setFindingReviewId(null);
       setFindingId(null);
@@ -206,7 +215,7 @@ function TicketInbox({ requested }: { requested: number | null }) {
   }
 
   function load() {
-    queryClient.invalidateQueries({ queryKey: QK.tickets(ticketFilters) });
+    queryClient.invalidateQueries({ queryKey: QK.ticketsAll() });
   }
 
   function clientName(clientId: number) {
@@ -219,9 +228,21 @@ function TicketInbox({ requested }: { requested: number | null }) {
 
   return (
     <section className="page-stack">
-      <div className="section-heading"><div><p className="eyebrow">Admin</p><h2>Bandeja de tickets</h2><AvisoModo modo={modo} visibles={tickets.length} total={ticketsTodos.length} /></div></div>
+      <div className="section-heading">
+        <div>
+          <h2>Bandeja de tickets</h2>
+          {list.localLine ? (
+            <button className="button button-ghost button-sm" type="button" onClick={list.clearLine}>
+              Quitar filtro de {NOMBRE_MODO[modo]}
+            </button>
+          ) : <AvisoModo modo={modo} visibles={inMode.length} total={all.length} />}
+          {partial && !list.accessPending && (
+            <p className="muted-small" role="status">El filtro de línea considera solo las fuentes disponibles con tu acceso.</p>
+          )}
+        </div>
+      </div>
 
-      {/* KPI strip (P-02 stats) */}
+      {/* El resumen abarca todos los estados. */}
       {stats ? (
         <div className="metrics-grid">
           <article className="metric-card panel">
@@ -231,14 +252,14 @@ function TicketInbox({ requested }: { requested: number | null }) {
             </div>
             <strong style={{ fontSize: "2rem" }}>{stats.total}</strong>
             <span className="muted-small">
-              {stats.open_count} abiertos · {stats.closed_count} cerrados
+              {stats.open_count} sin resolver · {stats.closed_count} resueltos o cerrados
             </span>
           </article>
 
           <article className="metric-card panel">
             <div className="row-center">
               <AlertTriangle size={16} style={{ color: "var(--warning)", opacity: 0.7 }} />
-              <span className="eyebrow m-0">Abiertos</span>
+              <span className="eyebrow m-0">Sin resolver</span>
             </div>
             <strong style={{ fontSize: "2rem", color: stats.open_count > 0 ? "var(--warning)" : "var(--success)" }}>
               {stats.open_count}
@@ -252,7 +273,7 @@ function TicketInbox({ requested }: { requested: number | null }) {
           <article className="metric-card panel">
             <div className="row-center">
               <CheckCircle2 size={16} style={{ color: "var(--success)", opacity: 0.7 }} />
-              <span className="eyebrow m-0">Cerrados</span>
+              <span className="eyebrow m-0">Resueltos o cerrados</span>
             </div>
             <strong style={{ fontSize: "2rem", color: "var(--success)" }}>{stats.closed_count}</strong>
             <span className="muted-small">
@@ -275,33 +296,42 @@ function TicketInbox({ requested }: { requested: number | null }) {
 
       <article className="panel filters-panel">
         <div className="filtros-tickets">
-          <label>Cliente<select value={filters.client_id} onChange={(e) => setFilters((current) => ({ ...current, client_id: e.target.value }))}><option value="">Todos</option>{clients.map((client) => <option key={client.id} value={client.id}>{client.company_name}</option>)}</select></label>
+          <label>Cliente<select value={filters.client_id} disabled={!list.canReadClients} onChange={(e) => setFilters((current) => ({ ...current, client_id: e.target.value }))}><option value="">Todos</option>{clients.map((client) => <option key={client.id} value={client.id}>{client.company_name}</option>)}</select></label>
           <label>Prioridad<select value={filters.priority} onChange={(e) => setFilters((current) => ({ ...current, priority: e.target.value }))}><option value="">Todas</option>{["low", "medium", "high", "critical"].map((item) => <option key={item} value={item}>{getSeverityLabel(item)}</option>)}</select></label>
           <label>Tipo<select value={kindFilter} onChange={(e) => setKindFilter(e.target.value as "" | TicketKind)}><option value="">Incidencias y cambios</option><option value="incidencia">Solo incidencias</option><option value="cambio">Solo solicitudes de cambio</option></select></label>
-          <label>Desde<input type="date" value={filters.date_from} onChange={(e) => setFilters((current) => ({ ...current, date_from: e.target.value }))} /></label>
-          <label>Hasta<input type="date" value={filters.date_to} onChange={(e) => setFilters((current) => ({ ...current, date_to: e.target.value }))} /></label>
+          <label>Desde<input type="date" aria-invalid={!period} max={filters.date_to || undefined} value={filters.date_from} onChange={(e) => setFilters((current) => ({ ...current, date_from: e.target.value }))} /></label>
+          <label>Hasta<input type="date" aria-invalid={!period} min={filters.date_from || undefined} value={filters.date_to} onChange={(e) => setFilters((current) => ({ ...current, date_to: e.target.value }))} /></label>
         </div>
         <div className="panel-actions">
           <button className="button button-primary" type="button" onClick={() => setCreateOpen(true)}>Crear ticket</button>
           <button className="button button-secondary" type="button" onClick={() => setFromFindingOpen(true)}>Desde hallazgo</button>
-          {isAdmin && <button className="button button-ghost" type="button" onClick={() => exportSupportTicketsXlsx(ticketFilters).catch((err) => notifyError("No se pudo exportar", err instanceof Error ? err.message : undefined))}>Exportar XLSX</button>}
+          {isAdmin && <button className="button button-ghost" type="button" disabled={!period} onClick={() => exportSupportTicketsXlsx(exportFilters).catch((err) => notifyError("No se pudo exportar", err instanceof Error ? err.message : undefined))}>Exportar XLSX</button>}
           {isAdmin && <label className="button button-secondary">Importar XLSX<input hidden type="file" accept=".xlsx,.xls" onChange={async (e) => { if (!e.target.files?.[0]) return; try { const result = await importSupportTickets(e.target.files[0]); notifySuccess(`Importados: ${result.created}`); load(); } catch (err) { notifyError("No se pudo importar", err instanceof Error ? err.message : undefined); } }} /></label>}
         </div>
+        {isAdmin && (!exportFilters.ticket_status || kindFilter || modo !== "todo") && (
+          <p className="muted-small">
+            El Excel incluye {exportFilters.ticket_status ? `el estado «${viewLabel(activeStatus)}»` : "todos los estados"}, todas las líneas y ambos tipos de ticket.
+          </p>
+        )}
       </article>
-      <div className="tab-list">
-        {statuses.map((s) => {
-          const count = tickets.filter((t) => t.status === s).length;
-          const overdueCount = tickets.filter((t) => t.status === s && isOverdue(t)).length;
+      <div className="tab-list" role="group" aria-label="Estado del ticket">
+        {ticketViews.map((s) => {
+          const matching = filtered.filter(ticket => matchesStatus(ticket, s));
+          const count = matching.length;
+          const overdueCount = matching.filter(isOverdue).length;
           return (
-            <button key={s} className={`tab ${activeStatus === s ? "tab-active" : ""}`} type="button" onClick={() => setActiveStatus(s)}>
-              {getTicketStatusLabel(s)}
+            <button key={s} className={`tab ${activeStatus === s ? "tab-active" : ""}`} type="button" aria-pressed={activeStatus === s} onClick={() => list.setStatus(s)}>
+              {viewLabel(s)}
               {count > 0 && <span className="pill" style={{ marginLeft: 6 }}>{count}</span>}
-              {overdueCount > 0 && <span style={{ marginLeft: 6, fontSize: "0.75rem", fontWeight: 700 }}>{overdueCount} {overdueCount === 1 ? "vencido" : "vencidos"}</span>}
+              {overdueCount > 0 && <span style={{ marginLeft: 6, fontSize: "0.75rem", fontWeight: 700 }}>{overdueCount} fuera de plazo</span>}
             </button>
           );
         })}
       </div>
 
+      <p className="muted-small">
+        «Sin resolver» reúne los abiertos, en progreso y pendientes. El plazo por prioridad es de {SLA_HOURS.critical} h para crítica, {SLA_HOURS.high} h para alta, {SLA_HOURS.medium} h para media y {SLA_HOURS.low} h para baja.
+      </p>
       {isSuperAdmin && (
         <BulkActionBar
           count={bulk.count}
@@ -312,17 +342,21 @@ function TicketInbox({ requested }: { requested: number | null }) {
       )}
       <article className="panel">
         <div className="table-like">
+          {stats && <p className="muted-small" role="status">{viewLabel(activeStatus)} · {tickets.length} {tickets.length === 1 ? "ticket" : "tickets"}</p>}
           <div className="table-row table-row-tickets table-head">
             {isSuperAdmin ? (
               <input type="checkbox" checked={bulk.allSelected} onChange={bulk.toggleAll} aria-label="Seleccionar todos los tickets" />
             ) : <span />}
-            <span>ID</span><span>Título</span><span>Cliente</span><span>Prioridad</span><span>SLA</span><span>Estado</span>
+            <span>ID</span><span>Título</span><span>Cliente</span><span>Prioridad</span><span>Tiempo abierto</span><span>Estado</span>
           </div>
-          {tickets.length === 0 ? (
+          {!period ? <p className="form-error" role="alert">La fecha final debe ser igual o posterior a la inicial.</p>
+            : failed ? <p className="form-error" role="alert">No se pudieron cargar los tickets o sus líneas.</p>
+            : loading ? <p role="status">Cargando tickets…</p>
+            : tickets.length === 0 ? (
             <EmptyState
               icon={Inbox}
-              title="Bandeja al día"
-              description={`No hay tickets con estado «${getTicketStatusLabel(activeStatus)}». Crea uno a mano o a partir de un hallazgo.`}
+              title="Sin coincidencias"
+              description={`No hay tickets en «${viewLabel(activeStatus)}» con los filtros elegidos.`}
               action={{ label: "Crear ticket", onClick: () => setCreateOpen(true) }}
             />
           ) : (
@@ -355,7 +389,7 @@ function TicketInbox({ requested }: { requested: number | null }) {
                   <span><span className={`badge ${getStatusBadgeClass(ticket.priority)}`}>{getSeverityLabel(ticket.priority)}</span></span>
                   <span style={{ display: "flex", alignItems: "center", gap: 4 }}>
                     {overdue ? (
-                      <span className="badge badge-rejected" style={{ fontSize: "0.68rem" }}>Vencido {hoursOpen(ticket)}</span>
+                      <span className="badge badge-rejected" style={{ fontSize: "0.68rem" }}>Fuera de plazo · {hoursOpen(ticket)}</span>
                     ) : (
                       <span className="muted-small">{hoursOpen(ticket)}</span>
                     )}
@@ -457,7 +491,7 @@ function TicketInbox({ requested }: { requested: number | null }) {
       <Modal isOpen={!!detail} title={detail ? `Ticket #${detail.id}` : "Detalle"} onClose={closeDetail}>
         {detail ? <div className="page-stack">
           <strong className="[overflow-wrap:anywhere]">{detail.title}</strong>
-          {isAdmin && detail.kind === "incidencia" && (
+          {isAdmin && list.canReadProjects && detail.kind === "incidencia" && (
             <IncidentProject key={detail.id} ticketId={detail.id} clientId={detail.client_id} />
           )}
           <LinkedTasks kind="ticket" id={detail.id} expanded={requested === detail.id} />

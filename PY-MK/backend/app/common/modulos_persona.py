@@ -46,6 +46,15 @@ def menus_sin_acceso(db: Session, user: CurrentUser) -> list[str]:
     return sorted(menus.union(*(v for f, v in MENUS_DE_FAMILIA.items() if f not in fam)))
 
 
+def exigir_fuentes_consolidado(db: Session, user: CurrentUser, *, con_cliente: bool) -> None:
+    """Un informe compuesto requiere todas sus fuentes, incluso si se pide por URL."""
+    required = {"reviews", "devices", "integrations", "tickets"}
+    if con_cliente:
+        required.add("clients")
+    if required & apagados(db, user) or "sec" not in familias_de(db, user):
+        raise HTTPException(403, "El consolidado requiere acceso a todos los módulos incluidos.")
+
+
 def exigir(db: Session, user: CurrentUser, request: Request) -> None:
     modulo = modulo_de(request.method, request.scope["path"])
     if modulo is None or user.role not in accesos.AJUSTABLES:

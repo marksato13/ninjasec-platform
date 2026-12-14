@@ -4,7 +4,7 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field, StringConstraints
-from sqlalchemy import or_, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.common.deps.auth import CurrentUser, get_current_user
@@ -91,9 +91,31 @@ def _assignment(db, project, assignment_id):
 
 
 @router.get("/projects")
-def my_projects(actor: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)):
+def my_projects(with_counts: bool = False, actor: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)):
     if actor.role != RoleCode.PARTNER:
         raise HTTPException(403, "Ruta de aliados externos")
+    if with_counts:
+        a, d = AllianceAssignment, AllianceDelivery
+        own = a.user_id == actor.id
+        authorized = select(a.project_id).where(
+            a.organization_id == actor.organization_id, own
+        ).correlate(None)
+        # Incluye asignaciones sin entregas y cuenta una sola vez la entrega propia
+        # aunque se haya compartido. Mantiene fuera del resumen toda liquidación.
+        rows = db.execute(
+            select(
+                Project.id, Project.name,
+                func.count(a.id.distinct()).filter(own).label("assignments_count"),
+                func.count(d.id).filter(own).label("own_deliveries_count"),
+                func.count(d.id).filter(a.user_id != actor.id, d.shared.is_(True))
+                .label("shared_deliveries_count"),
+            ).select_from(Project).join(a, a.project_id == Project.id)
+            .outerjoin(d, and_(d.assignment_id == a.id, d.organization_id == actor.organization_id))
+            .where(Project.organization_id == actor.organization_id,
+                   Project.id.in_(authorized), a.organization_id == actor.organization_id)
+            .group_by(Project.id, Project.name).order_by(Project.id)
+        )
+        return [dict(row) for row in rows.mappings()]
     items = db.execute(
         select(Project.id, Project.name).join(AllianceAssignment, AllianceAssignment.project_id == Project.id)
         .where(Project.organization_id == actor.organization_id,

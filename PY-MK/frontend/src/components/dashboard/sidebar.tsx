@@ -80,7 +80,7 @@ const navGroups: NavGroup[] = [
     label: "Inicio",
     staffAllowed: true,
     items: [
-      { label: "Dashboard", href: "/dashboard", icon: IC(BarChart3), adminOnly: true },
+      { label: "Dashboard", href: "/dashboard", icon: IC(BarChart3) },
     ],
   },
   {
@@ -175,7 +175,6 @@ export function Sidebar({ isOpen = false, isCollapsed = false, onClose }: Sideba
   const role = user?.role ?? "";
 
   const isAdmin = role === "super_admin" || role === "admin";
-  const isCollaborator = role === "collaborator";
   const isSuperAdmin = role === "super_admin";
   // El modo filtra solo para quien puede elegirlo; el resto ve su menu completo.
   const modoElegido = useModo();
@@ -186,19 +185,16 @@ export function Sidebar({ isOpen = false, isCollapsed = false, onClose }: Sideba
     enabled: isSuperAdmin,
   });
 
-  // Lo que se muestra lo decide el servidor (menus editables por rol). Mientras
-  // no llega, o si falla, se usa la regla que estaba escrita aqui: el menu
-  // nunca se queda vacio por un fallo de red.
-  const { data: misMenus } = useQuery({
+  // Esperar el menú efectivo evita mostrar accesos durante la carga o tras un error.
+  const menus = useQuery({
     queryKey: QK.navMe(),
     queryFn: getMisMenus,
     staleTime: 60_000,
   });
-  const visiblesDelServidor = misMenus?.staff ?? null;
-
-  const visibleGroups = visiblesDelServidor
-    ? navGroups
-    : navGroups.filter((g) => isAdmin || (isCollaborator && g.staffAllowed));
+  const visiblesDelServidor = menus.isSuccess && menus.data.role === role
+    ? menus.data.staff?.filter(path => !menus.data.blocked.includes(path)) ?? []
+    : [];
+  const visibleGroups = navGroups;
 
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>(() =>
     navGroups.reduce((acc, g) => { acc[g.id] = true; return acc; }, {} as Record<string, boolean>),
@@ -236,18 +232,12 @@ export function Sidebar({ isOpen = false, isCollapsed = false, onClose }: Sideba
 
       {/* Nav */}
       <nav className="sidebar-nav" aria-label="Navegación principal">
+        {menus.isError && <button className="button" onClick={() => menus.refetch()}>Reintentar menú</button>}
         {visibleGroups.map((group) => {
           const isExpanded = isCollapsed ? true : expandedGroups[group.id];
 
-          // Filtrar items: collaborator no ve los adminOnly, admin no ve Auditoría (solo super_admin)
           const items = group.items.filter((item) => {
-            if (visiblesDelServidor) {
-              if (!visiblesDelServidor.includes(item.href)) return false;
-            } else {
-              if (isCollaborator && item.adminOnly) return false;
-              if (!isCollaborator && item.colaborador) return false;
-              if (item.href === "/dashboard/audit" && !isSuperAdmin) return false;
-            }
+            if (!visiblesDelServidor.includes(item.href)) return false;
             // Pantallas de una capsula apagada: no se pintan. La pagina
             // ademas devuelve notFound(), porque esconder el menu no basta.
             if (!rutaDisponible(item.href)) return false;
@@ -275,18 +265,18 @@ export function Sidebar({ isOpen = false, isCollapsed = false, onClose }: Sideba
               )}
               {isExpanded && (
                 <div className="sidebar-group-items">
-                  {items.map((item) => (
+                  {items.map(({ label, ...item }) => (
                     <Link
                       key={item.href}
                       onClick={onClose}
                       aria-current={pathname === item.href ? "page" : undefined}
                       href={item.href}
                       className={`nav-item ${pathname === item.href || (item.href !== "/dashboard" && pathname.startsWith(item.href)) ? "nav-item-active" : ""}`}
-                      aria-label={item.label}
-                      title={isCollapsed ? item.label : undefined}
+                      aria-label={(item.href === "/dashboard" && role === "collaborator" ? "Mi trabajo" : label)}
+                      title={isCollapsed ? (item.href === "/dashboard" && role === "collaborator" ? "Mi trabajo" : label) : undefined}
                     >
                       <span className="nav-item-icon-wrap">{item.icon}</span>
-                      {!isCollapsed && <strong>{item.label}</strong>}
+                      {!isCollapsed && <strong>{(item.href === "/dashboard" && role === "collaborator" ? "Mi trabajo" : label)}</strong>}
                       {item.href === "/dashboard/formacion" && (pendingApprovals?.pending ?? 0) > 0 && (
                         <span className="badge badge-pending" aria-label={`${pendingApprovals?.pending} certificaciones por validar`}>
                           {pendingApprovals?.pending}

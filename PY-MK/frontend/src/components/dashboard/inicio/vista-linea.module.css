@@ -1,146 +1,111 @@
-.vista {
-  --linea: var(--primary);
-  padding: 18px 20px 20px;
+.view {
+  --accent: var(--violeta);
+  min-width: 0;
+  padding: 18px 20px 12px;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--radius-card);
   background: var(--panel);
+  overflow-wrap: anywhere;
 }
 
-.vista[data-linea="sec"] {
-  --linea: var(--security, #10b981);
+.view[data-linea="sec"] {
+  --accent: var(--security);
 }
 
-.vista[data-linea="dev"] {
-  --linea: var(--violeta);
+.view h2,
+.view h3,
+.view p {
+  margin: 0;
 }
 
-.titulo {
-  margin: 0 0 14px;
-  color: var(--linea);
+.view h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
   font-size: 1rem;
-  font-weight: 600;
+  color: var(--accent);
 }
 
-.rejilla {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
-  gap: 20px 28px;
+.view h3 {
+  margin: 12px 0 4px;
+  font-size: 0.9rem;
 }
 
-.bloque h3 {
-  margin: 0 0 10px;
-  color: var(--muted);
+.view p,
+.figure small {
+  display: block;
   font-size: 0.8125rem;
-  font-weight: 600;
-}
-
-.nota {
-  margin: 0;
   color: var(--muted);
-  font-size: 0.875rem;
 }
 
-.barras,
-.lista {
-  list-style: none;
-  margin: 0;
-  padding: 0;
+.view p {
+  padding: 6px 0;
 }
 
-.barras li {
-  display: grid;
-  grid-template-columns: 96px 1fr 2.5ch;
+.figure,
+.dates a,
+.view summary {
+  display: flex;
   align-items: center;
   gap: 10px;
-  padding: 4px 0;
+  min-height: 42px;
+  padding: 8px 2px;
   font-size: 0.875rem;
+  color: var(--text);
 }
 
-.barraNombre {
-  color: var(--muted);
-}
-
-.barraPista {
-  block-size: 6px;
-  border-radius: 3px;
-  background: var(--row-hover);
-  overflow: hidden;
-}
-
-.barraValor {
-  display: block;
-  block-size: 100%;
-  border-radius: 3px;
-  background: var(--linea);
-}
-
-.barraNumero {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-  font-weight: 600;
-}
-
-.lista li {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 6px 0;
+.figure {
   border-bottom: 1px solid var(--line);
-  font-size: 0.875rem;
 }
 
-.lista li:last-child {
+.figure:last-child {
   border-bottom: 0;
 }
 
-.lista a {
-  color: var(--text);
-  text-decoration: none;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.figure span,
+.dates span {
+  flex: 1;
 }
 
-.lista a:hover {
-  text-decoration: underline;
-}
-
-.cuando {
-  color: var(--muted);
-  white-space: nowrap;
+.figure strong,
+.dates time {
   font-variant-numeric: tabular-nums;
-}
-
-.vencido {
-  color: var(--danger);
   white-space: nowrap;
-  font-weight: 600;
 }
 
-.cifra {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
+.figure svg {
+  color: var(--muted);
+  flex-shrink: 0;
+}
+
+.dates {
+  list-style: none;
+  padding: 0;
   margin: 0;
 }
 
-.cifra a {
-  color: var(--text);
-  font-size: 2rem;
-  font-weight: 700;
-  line-height: 1;
-  text-decoration: none;
-  font-variant-numeric: tabular-nums;
+.dates time {
+  font-weight: 600;
+  color: var(--accent);
 }
 
-.cifra span {
-  color: var(--muted);
-  font-size: 0.875rem;
+.view summary {
+  display: list-item;
+  color: var(--brand-text);
+  cursor: pointer;
 }
 
-.lista a:focus-visible,
-.cifra a:focus-visible {
-  outline: 2px solid var(--focus);
+.view a:focus-visible,
+.view summary:focus-visible {
+  outline: 2px solid var(--primary);
   outline-offset: 2px;
-  border-radius: 3px;
+}
+
+@media (hover:hover) {
+  .view a:hover,
+  .view summary:hover {
+    background: var(--row-hover);
+    color: var(--accent);
+  }
 }

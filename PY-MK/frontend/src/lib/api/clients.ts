@@ -14,6 +14,7 @@ export type DashboardClient = {
   notes?: string | null;
   devices_count?: number;
   open_tickets_count?: number;
+  service_families?: ("sec" | "dev" | null)[] | null;
 };
 
 export type ClientSiteItem = {

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { Suspense, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import {
@@ -28,7 +28,9 @@ import { FolderKanban, LayoutGrid, List as ListIcon } from "lucide-react";
 import { EmptyState } from "@/components/ui/empty-state";
 import { AvisoModo } from "@/components/dashboard/chip-linea";
 import { lineaDeProyecto, mapaDeAreas, proyectoEnModo } from "@/lib/lineas";
-import { useModo } from "@/lib/modo";
+import { NOMBRE_MODO } from "@/lib/modo";
+import { isOpenProject } from "@/lib/dashboard-filters";
+import { useDashboardList } from "@/lib/hooks/use-dashboard-list";
 
 import { confirmDelete, notifyError, notifySuccess } from "@/lib/alerts";
 import { getStoredUser } from "@/lib/auth";
@@ -44,12 +46,25 @@ import { getProjectStatusLabel } from "@/lib/labels";
 // inicio al volver. Cuelga de QK.projects() para que las invalidaciones sigan llegando.
 const CLAVE = [...QK.projects(), "pagina"] as const;
 
+const PROJECT_FILTERS = ["ongoing", "planning", "active", "paused", "completed"];
+
 export default function DashboardProjectsPage() {
+  return <Suspense fallback={<p role="status">Cargando proyectos…</p>}><ProjectsRoute /></Suspense>;
+}
+
+function ProjectsRoute() {
+  const list = useDashboardList(PROJECT_FILTERS, "all");
+  if (list.accessPending) return <p role="status">Consultando acceso a proyectos…</p>;
+  if (!list.canReadProjects) return <p role="alert">No se puede consultar el listado de proyectos con tu acceso actual.</p>;
+  return <ProjectList list={list} />;
+}
+
+function ProjectList({ list }: { list: ReturnType<typeof useDashboardList> }) {
   const [error, setError] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
   const [ventana, setVentana] = useState<{ que: "ver" | "editar" | "equipo"; id: number } | null>(null);
   const cerrar = () => setVentana(null);
-  const [statusFilter, setStatusFilter] = useState("all");
+  const { status: statusFilter, mode: modo } = list;
   const [viewMode, setViewMode] = useState<"list" | "kanban">("list");
   const [typeFilter, setTypeFilter] = useState("all");
   const [clientFilter, setClientFilter] = useState("all");
@@ -74,10 +89,10 @@ export default function DashboardProjectsPage() {
     queryFn: async () => {
       const [projects, clients, areas, types, services, products] = await Promise.all([
         getProjects(),
-        getClients(),
+        list.canReadClients ? getClients() : [],
         getAreas(),
         getProjectTypes(),
-        getServices(),
+        list.canReadServices ? getServices() : [],
         getProducts(),
       ]);
       return { projects, clients, areas, types, services, products };
@@ -121,10 +136,10 @@ export default function DashboardProjectsPage() {
       notifyError("No se pudo actualizar", err instanceof Error ? err.message : undefined);
     }
   }
-  const clients = data?.clients ?? emptyClients;
+  const clients = list.canReadClients ? data?.clients ?? emptyClients : emptyClients;
   const areas = data?.areas ?? emptyAreas;
   const projectTypes = data?.types ?? emptyTypes;
-  const services = data?.services ?? emptyServices;
+  const services = list.canReadServices ? data?.services ?? emptyServices : emptyServices;
   const products = data?.products ?? emptyProducts;
 
 
@@ -182,12 +197,11 @@ export default function DashboardProjectsPage() {
   }
 
   // Modo Ninja Sec / Ninja Dev (plan 34): solo filtra la vista.
-  const modo = useModo();
   const areasPorId = mapaDeAreas(data?.areas);
   const itemsDelModo = items.filter((item) => proyectoEnModo(item, areasPorId, modo));
 
   const filteredItems = itemsDelModo.filter((item) => {
-    const statusMatch = statusFilter === "all" ? true : item.status === statusFilter;
+    const statusMatch = statusFilter === "ongoing" ? isOpenProject(item) : statusFilter === "all" || item.status === statusFilter;
     const typeMatch = typeFilter === "all" ? true : String(item.project_type_id || "") === typeFilter;
     const clientMatch = clientFilter === "all" ? true : String(item.client_id || "") === clientFilter;
     const areaMatch = areaFilter === "all" ? true : String(item.area_id || "") === areaFilter;
@@ -200,7 +214,11 @@ export default function DashboardProjectsPage() {
         <div>
           <p className="eyebrow">Admin</p>
           <h2>Proyectos</h2>
-          <AvisoModo modo={modo} visibles={itemsDelModo.length} total={items.length} />
+          {list.localLine ? (
+            <button className="button button-ghost button-sm" type="button" onClick={list.clearLine}>
+              Quitar filtro de {NOMBRE_MODO[modo]}
+            </button>
+          ) : <AvisoModo modo={modo} visibles={itemsDelModo.length} total={items.length} />}
         </div>
       </div>
 
@@ -224,10 +242,15 @@ export default function DashboardProjectsPage() {
           <div className="panel-head">
             <div>
               <h3>Proyectos con acceso</h3>
+              {!isLoading && !loadError && <p className="muted-small" role="status">
+                {filteredItems.length} {filteredItems.length === 1 ? "proyecto" : "proyectos"}
+                {statusFilter === "ongoing" && " en planificación, activos o en pausa"}
+              </p>}
             </div>
             <div className="panel-actions">
-              <select aria-label="Todos los estados" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
+              <select aria-label="Estado del proyecto" value={statusFilter} onChange={(event) => list.setStatus(event.target.value)}>
                 <option value="all">Todos los estados</option>
+                <option value="ongoing">En curso</option>
                 <option value="planning">Planificación</option>
                 <option value="active">Activo</option>
                 <option value="paused">En pausa</option>
@@ -286,7 +309,7 @@ export default function DashboardProjectsPage() {
               )}
             </div>
           </div>
-          {error || loadError ? <p className="form-error">{error || loadError}</p> : null}
+          {error || loadError ? <p className="form-error" role="alert">{error || loadError}</p> : null}
           {(() => {
             const renderCard = (item: ProjectItem) => (
               <TarjetaProyecto
@@ -314,7 +337,7 @@ export default function DashboardProjectsPage() {
               return <div className="empty-state">Cargando proyectos...</div>;
             }
             if (loadError) return null;
-            if (filteredItems.length === 0 && itemsDelModo.length > 0) {
+            if (filteredItems.length === 0 && items.length > 0) {
               return <div className="empty-state">Ningún proyecto coincide con los filtros.</div>;
             }
             if (filteredItems.length === 0) {

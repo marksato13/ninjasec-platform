@@ -34,6 +34,7 @@ class ClientRead(ORMModel):
     notes: str | None = None
     devices_count: int = 0
     open_tickets_count: int = 0
+    service_families: list[str | None] | None = None
 
 
 class ClientAccessRead(ORMModel):
