@@ -17,7 +17,7 @@ type TopbarProps = {
 };
 
 const topbarTitles: Record<string, { title: string }> = {
-  "/dashboard":                    { title: "Dashboard" },
+  "/dashboard":                    { title: "Resumen" },
   "/dashboard/ninja-dev":          { title: "Guía Ninja Dev" },
   "/dashboard/panel-dev":          { title: "Panel Ninja Dev" },
   "/dashboard/sistemas":           { title: "Sistemas" },
@@ -31,8 +31,8 @@ const topbarTitles: Record<string, { title: string }> = {
   "/dashboard/leads":              { title: "Posibles clientes" },
   "/dashboard/soluciones":         { title: "Soluciones" },
   "/dashboard/ideas":              { title: "Ideas de proyecto" },
-  "/dashboard/work-windows":       { title: "Ventanas de trabajo" },
-  "/dashboard/work-requests":      { title: "Solicitudes" },
+  "/dashboard/work-windows":       { title: "Agenda de trabajo" },
+  "/dashboard/work-requests":      { title: "Solicitudes y cotizaciones" },
   "/dashboard/quotes":             { title: "Cotización" },
   "/dashboard/work-orders":        { title: "Órdenes de trabajo" },
   "/dashboard/mis-ordenes":        { title: "Mis órdenes" },
@@ -76,7 +76,7 @@ export function Topbar({ user, expanded, onMenuClick }: TopbarProps) {
 
   return (
     <AppHeader
-      home="Dashboard"
+      home={user?.role === "collaborator" ? "Mi trabajo" : "Inicio"}
       section={pathname !== "/dashboard" && allowed("/dashboard") ? "/dashboard" : undefined}
       title={pathname === "/dashboard" && user?.role === "collaborator" ? "Mi trabajo" : copy.title}
       expanded={expanded}
