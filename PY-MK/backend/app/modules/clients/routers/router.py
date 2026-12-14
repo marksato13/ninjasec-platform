@@ -14,7 +14,7 @@ from app.db.models.service import Service
 
 from app.common.deps.auth import CurrentUser, require_roles
 from app.common.deps.database import get_db
-from app.common.modulos_persona import apagados
+from app.common.modulos_persona import apagados, exigir_destino
 from app.db.models.enums import RoleCode
 from app.modules.clients.schemas import (
     ClientAccessCandidate,
@@ -191,6 +191,7 @@ def list_client_access(
     ),
     db: Session = Depends(get_db),
 ) -> list[ClientAccessRead]:
+    exigir_destino(db, current_user, "users")
     return ClientService(db, current_user).list_access(client_id)
 
 
@@ -202,6 +203,7 @@ def list_client_access_candidates(
     ),
     db: Session = Depends(get_db),
 ) -> list[ClientAccessCandidate]:
+    exigir_destino(db, current_user, "users")
     return ClientService(db, current_user).list_access_candidates(client_id)
 
 
@@ -218,6 +220,7 @@ def grant_client_access(
     ),
     db: Session = Depends(get_db),
 ) -> ClientAccessRead:
+    exigir_destino(db, current_user, "users", editar=True)
     return ClientService(db, current_user).grant_access(client_id, payload)
 
 
@@ -230,6 +233,7 @@ def revoke_client_access(
     ),
     db: Session = Depends(get_db),
 ) -> dict[str, str]:
+    exigir_destino(db, current_user, "users", editar=True)
     ClientService(db, current_user).revoke_access(client_id, user_id)
     return {"message": "Acceso retirado"}
 

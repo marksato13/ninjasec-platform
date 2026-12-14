@@ -214,3 +214,44 @@ test("Los perfiles que no administran el panel nunca reciben vistas de gestión"
     assert.deepEqual(managementAccess(role, menus, () => "write", "todo").views, []);
   }
 });
+
+test("Un solo módulo Comercial abre su acceso sin consultar los demás", () => {
+  for (const [section, label] of [
+    ["work-requests", "Solicitudes y cotizaciones"], ["ideas", "Ideas de proyecto"], ["soluciones", "Soluciones"],
+  ]) {
+    for (const mode of ["todo", "dev", "sec"]) {
+      const { html, calls } = render({ paths: [section], mode });
+      assert.deepEqual(calls, ["navMe", "myAccess"]);
+      assert.match(html, /value="sales"/);
+      assert.match(html, /aria-label="Accesos de Comercial"/);
+      assert.ok(html.includes(`href="/dashboard/${section}">${label}`));
+      assert.doesNotMatch(html, /Indicadores de la vista|Aún no tienes módulos|data-metric/);
+    }
+  }
+});
+
+test("Comercial excluye accesos bloqueados y distingue la bandeja de servicios de las cotizaciones", () => {
+  const { html, calls } = render({
+    paths: ["services", "leads", "clients", "ideas", "work-requests", "soluciones"],
+    blocked: ["/dashboard/ideas"], denied: ["/dashboard/soluciones"], mode: "dev",
+    rows: {
+      misLineas: [{ id: 5, family: "dev" }, { id: 8, family: "sec" }],
+      serviceRequests: [
+        { id: 32, line_id: 5, requester_name: "Mar", status: "NEW" },
+        { id: 33, line_id: 8, requester_name: "Otra línea", status: "NEW" },
+      ],
+      leads: [{ id: 40, line_id: 5, contact_name: "Lía", status: "NEW" }],
+    },
+  });
+  assert.match(html, /Solicitudes de servicio/);
+  assert.match(html, /Revisar la solicitud de servicio de Mar/);
+  assert.match(html, /services\?status=all&amp;request=32/);
+  assert.match(html, /leads\?status=NEW/);
+  assert.match(html, /href="\/dashboard\/work-requests">Solicitudes y cotizaciones/);
+  assert.match(html, /href="\/dashboard\/clients">Clientes/);
+  assert.doesNotMatch(html, /dashboard\/ideas|dashboard\/soluciones|Otra línea|request=33/);
+  assert.ok(!calls.includes("workRequests") && !calls.includes("quotes"));
+  const denied = render({ paths: ["work-requests"], denied: ["/dashboard/work-requests"] });
+  assert.doesNotMatch(denied.html, /Accesos de Comercial|value="sales"/);
+  assert.deepEqual(denied.calls, ["navMe", "myAccess"]);
+});

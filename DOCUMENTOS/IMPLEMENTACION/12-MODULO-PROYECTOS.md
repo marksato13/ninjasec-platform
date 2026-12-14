@@ -1141,3 +1141,9 @@ NODE=0 LINT=0 TSC=0 DIFF=0
 ```
 
 ⏭️ Sin escrituras de prueba sobre producción. [Pruebas del candidato integrado](33-PLATAFORMA-ENTREGA-Y-AUTOMATIZACION.md#pruebas-de-equipo-documentos-y-trazabilidad).
+
+## Comercial · Ideas de proyecto
+
+| Pendiente | Trabajo | Evidencia |
+| --- | --- | --- |
+| ~~12-P-23~~ | Buscar por título, problema, servicio o tecnología. Preservar vínculos ocultos y validar permisos de destino antes de crear proyectos. | ✅ [Pruebas y alcance](COMERCIAL.md) |

@@ -1,12 +1,15 @@
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.common.deps.auth import CurrentUser, get_current_user_optional, require_roles
 from app.common.deps.database import get_db
-from app.common.modulos_persona import apagados
+from app.common.filtro_lineas import familias_de, limite
+from app.common.modulos_persona import apagados, exigir_destino
 from app.common.rate_limit import rate_limit
+from app.db.models.area import Area
+from app.db.models.business_line import BusinessLine
 from app.db.models.client import Client
 from app.db.models.client_profile import ClientProfile
 from app.db.models.project import Project
@@ -18,6 +21,7 @@ from app.db.models.enums import ProjectStatus, RoleCode, ServiceRequestStatus
 from app.db.repositories.base import Repository
 from app.modules.audit.services.audit_service import AuditService
 from app.modules.services.schemas import (
+    ServiceArea,
     ServiceCreate,
     ServiceRead,
     ServiceRequestConvert,
@@ -53,6 +57,32 @@ def list_services(
     return [ServiceRead.model_validate(item) for item in db.scalars(stmt).all()]
 
 
+def _assign_area(db: Session, user: CurrentUser, service: Service, area_id: int) -> None:
+    area = db.scalar(select(Area).where(Area.id == area_id, or_(
+        Area.organization_id == user.organization_id, Area.organization_id.is_(None))))
+    if area is None:
+        raise HTTPException(404, "Área no encontrada")
+    if not area.is_active:
+        raise HTTPException(409, "Esa área está desactivada")
+    scope = limite(db)
+    if scope and service.line_id is not None and service.line_id not in scope.lineas:
+        raise HTTPException(404, "Servicio no encontrado")
+    if scope and (not scope.lineas or (area.business_line and area.business_line not in familias_de(db, user))):
+        raise HTTPException(403, "El área no pertenece a tus líneas")
+    lines = select(BusinessLine).where(
+        BusinessLine.organization_id == user.organization_id, BusinessLine.is_active.is_(True))
+    if service.line_id is not None:
+        line = db.scalar(lines.where(BusinessLine.id == service.line_id))
+        if not line or (line.family and area.business_line and line.family != area.business_line):
+            raise HTTPException(409, "La línea del servicio y el área no coinciden")
+    elif area.business_line:
+        # No mover solicitudes históricas a otra línea por una deducción ambigua.
+        candidates = list(db.scalars(lines.where(BusinessLine.family == area.business_line).limit(2)))
+        if len(candidates) == 1 and (not scope or candidates[0].id in scope.lineas):
+            service.line_id = candidates[0].id
+    service.area_id = area.id
+
+
 @router.post("/", response_model=ServiceRead, status_code=status.HTTP_201_CREATED)
 def create_service(
     payload: ServiceCreate,
@@ -63,6 +93,8 @@ def create_service(
 ) -> ServiceRead:
     # La organizacion sale de la sesion; lo que envie el cuerpo se ignora.
     service = Service(**payload.model_dump(), organization_id=current_user.organization_id)
+    if payload.area_id is not None:
+        _assign_area(db, current_user, service, payload.area_id)
     db.add(service)
     # flush y no commit: record() confirma el alta y su auditoria juntas.
     db.flush()
@@ -73,6 +105,28 @@ def create_service(
         str(service.id),
         current_user.id,
     )
+    db.refresh(service)
+    return ServiceRead.model_validate(service)
+
+
+@router.patch("/{service_id}/area", response_model=ServiceRead)
+def assign_service_area(
+    service_id: int,
+    payload: ServiceArea,
+    current_user: CurrentUser = Depends(require_roles(RoleCode.SUPER_ADMIN.value, RoleCode.ADMIN.value)),
+    db: Session = Depends(get_db),
+) -> ServiceRead:
+    """Completa un servicio sin área sin reclasificar los que ya se utilizan."""
+    service = db.scalar(select(Service).where(
+        Service.id == service_id, Service.organization_id == current_user.organization_id).with_for_update())
+    if service is None:
+        raise HTTPException(404, "Servicio no encontrado")
+    if service.area_id is not None:
+        raise HTTPException(409, "El servicio ya tiene un área. Actualiza el catálogo.")
+    _assign_area(db, current_user, service, payload.area_id)
+    db.flush()
+    AuditService(db).record(current_user.organization_id, "service.area_assigned", "services",
+                            str(service.id), current_user.id, metadata_json=f'{{"area_id":{service.area_id}}}')
     db.refresh(service)
     return ServiceRead.model_validate(service)
 
@@ -203,6 +257,8 @@ def convert_service_request(
     el servicio y el area de la solicitud, la enlaza y la cierra. Igual que el alta
     manual de proyectos: sin colaboradores el proyecto nace en `planning`.
     """
+    exigir_destino(db, current_user, "projects", editar=True)
+    exigir_destino(db, current_user, "clients")
     req = db.scalar(select(ServiceRequest).where(ServiceRequest.id == request_id).with_for_update())
     service = db.get(Service, req.service_id) if req else None
     if not req or not service or service.organization_id != current_user.organization_id:

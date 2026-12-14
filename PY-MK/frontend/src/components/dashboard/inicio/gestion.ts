@@ -9,6 +9,15 @@ export const VIEW_NAMES: Record<View, string> = {
   direction: "Dirección", sales: "Comercial", operations: "Operaciones", dev: "Ninja Dev", sec: "Ninja Sec",
 };
 
+const salesModules = [
+  { href: "/dashboard/leads", label: "Posibles clientes" },
+  { href: "/dashboard/soluciones", label: "Soluciones" },
+  { href: "/dashboard/ideas", label: "Ideas de proyecto" },
+  { href: "/dashboard/services", label: "Servicios" },
+  { href: "/dashboard/clients", label: "Clientes" },
+  { href: "/dashboard/work-requests", label: "Solicitudes y cotizaciones" },
+];
+
 export function managementAccess(
   role: string, menus: MisMenus, levelFor: (path: string) => NivelAcceso | undefined, mode: Modo,
 ) {
@@ -21,10 +30,12 @@ export function managementAccess(
   const supervisor = role === "super_admin";
   const sec = mode !== "dev" && menus.families.includes("sec");
   const dev = mode !== "sec" && menus.families.includes("dev");
+  const salesLinks = salesModules.filter(({ href }) => allowed(href));
   const access = {
-    services: allowed("/dashboard/services"),
-    leads: allowed("/dashboard/leads"),
-    clients: allowed("/dashboard/clients"),
+    salesLinks,
+    services: salesLinks.some(link => link.href === "/dashboard/services"),
+    leads: salesLinks.some(link => link.href === "/dashboard/leads"),
+    clients: salesLinks.some(link => link.href === "/dashboard/clients"),
     projects: allowed("/dashboard/projects"),
     tickets: allowed("/dashboard/support-tickets"),
     windows: allowed("/dashboard/work-windows"),
@@ -40,7 +51,7 @@ export function managementAccess(
   const views: View[] = [];
   if (menus.role === role && (role === "admin" || supervisor) && visible("/dashboard")) {
     const operations = access.projects || access.tickets;
-    const sales = access.services || access.leads || access.clients;
+    const sales = salesLinks.length > 0;
     const security = sec && (operations || access.reviews || access.risks || access.inventory);
     const development = dev && (operations || access.deployments);
     if (supervisor && (sales || operations || security || development || access.audit)) views.push("direction");

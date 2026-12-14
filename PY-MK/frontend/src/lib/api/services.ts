@@ -1,6 +1,6 @@
 import { request } from "./client";
 
-/** area_id: el backend aún no lo expone en ServiceRead; mientras falte, el servicio cuenta para los dos modos. */
+/** El área puede completarse después del alta, antes de convertir una solicitud. */
 export type ServiceItem = { id: number; title: string; slug: string; area_id?: number | null; category?: string | null; summary?: string | null; description?: string | null; price_label?: string | null; is_public?: boolean; active: boolean };
 export type ServiceRequestItem = { id: number; service_id: number; requester_name: string; requester_email: string; status: string; request_type?: string | null; message?: string | null; created_at?: string | null; client_id?: number | null; project_id?: number | null; line_id?: number | null };
 
@@ -8,8 +8,12 @@ export async function getServices(): Promise<ServiceItem[]> {
   return request<ServiceItem[]>("/services/");
 }
 
-export async function createService(payload: { title: string; slug: string; category?: string | null; summary?: string | null; description?: string | null; price_label?: string | null; is_public?: boolean; active?: boolean }): Promise<ServiceItem> {
+export async function createService(payload: { title: string; slug: string; area_id?: number | null; category?: string | null; summary?: string | null; description?: string | null; price_label?: string | null; is_public?: boolean; active?: boolean }): Promise<ServiceItem> {
   return request<ServiceItem>("/services/", { method: "POST", body: JSON.stringify(payload) });
+}
+
+export async function assignServiceArea(serviceId: number, areaId: number): Promise<ServiceItem> {
+  return request<ServiceItem>(`/services/${serviceId}/area`, { method: "PATCH", body: JSON.stringify({ area_id: areaId }) });
 }
 
 export async function deleteService(serviceId: number): Promise<{ message: string }> {

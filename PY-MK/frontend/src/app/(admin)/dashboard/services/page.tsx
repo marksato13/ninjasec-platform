@@ -1,22 +1,29 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useCommercialAccess } from "@/components/commercial/access";
+import { DateLabel } from "@/components/ui/date-label";
+import { lineInMode, listMode } from "@/lib/dashboard-filters";
+import { Suspense, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { HomepageManager } from "@/components/dashboard/homepage-manager";
 import { ServiceCard } from "@/components/ui/service-card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { FolderPlus, Inbox, Layers, Plus, X } from "lucide-react";
+import { FolderPlus, Inbox, Layers, Plus } from "lucide-react";
 import { EmptyState } from "@/components/ui/empty-state";
 
 import {
+  assignServiceArea,
   createService,
   convertServiceRequest,
-  createServiceRequest,
   DashboardClient,
   deleteService,
+  getAreas,
   getClients,
+  getMisLineas,
+  getMisMenus,
   getProjectTypes,
   getServiceRequests,
   getServices,
@@ -26,140 +33,172 @@ import {
   updateServiceRequestStatus,
 } from "@/lib/api";
 import { confirmDelete, notifyError, notifySuccess } from "@/lib/alerts";
-import { getStoredUser } from "@/lib/auth";
-import { useLineas } from "@/lib/hooks/use-lineas";
+import { ApiError } from "@/lib/session-expired";
 import { QK } from "@/lib/query-keys";
 import { Modal } from "@/components/ui/modal";
-import { AvisoModo, ChipLinea } from "@/components/dashboard/chip-linea";
-import { getAreas } from "@/lib/api";
+import { ChipLinea } from "@/components/dashboard/chip-linea";
 import { lineaDeArea, mapaDeAreas } from "@/lib/lineas";
-import { useModo, visibleEnModo } from "@/lib/modo";
+import { NOMBRE_MODO, useModo, visibleEnModo } from "@/lib/modo";
 
-// ── Status config ─────────────────────────────────────────────────────────────
-const STATUS_CFG: Record<string, { label: string; cls: string; next: string[] }> = {
-  NEW:    { label: "Nuevo",       cls: "badge-pending",  next: ["REVIEW", "CLOSED"] },
-  REVIEW: { label: "En revisión", cls: "badge-draft",    next: ["CLOSED"]           },
-  CLOSED: { label: "Cerrado",     cls: "badge-archived", next: []                   },
-};
+const emptyService = { title: "", areaId: "", category: "", summary: "", description: "", price_label: "", is_public: true, active: true };
 
-function relDate(iso?: string | null) {
-  if (!iso) return "—";
-  const diff = Math.floor((Date.now() - new Date(iso).getTime()) / 86400000);
-  if (diff === 0) return "hoy";
-  if (diff === 1) return "ayer";
-  if (diff < 30)  return `hace ${diff}d`;
-  return `hace ${Math.floor(diff / 30)}m`;
+function areaError(err: unknown) {
+  if (err instanceof ApiError && [403, 404, 409].includes(err.status)) return err.message;
+  return "Comprueba que el área esté activa y vuelve a intentarlo.";
 }
 
-// ── Page ──────────────────────────────────────────────────────────────────────
-export default function DashboardServicesPage() {
-  const currentUser  = getStoredUser();
-  const isSuperAdmin = currentUser?.role === "super_admin";
-  const isAdmin      = currentUser?.role === "admin" || isSuperAdmin;
-  const queryClient  = useQueryClient();
+const statuses = [
+  { id: "all", label: "Todas" },
+  { id: "NEW", label: "Nuevas" },
+  { id: "REVIEW", label: "En revisión" },
+  { id: "CLOSED", label: "Cerradas" },
+];
 
-  const [requestService, setRequestService] = useState<ServiceItem | null>(null);
-  const [form, setForm] = useState({ name: "", email: "", message: "" });
-  const [sending, setSending] = useState(false);
-  const [filterStatus, setFilterStatus] = useState("");
-  const [filterServiceId, setFilterServiceId] = useState<number | null>(null);
-  const requestsRef = useRef<HTMLElement>(null);
+export default function DashboardServicesPage() {
+  return <Suspense fallback={<Skeleton label="Cargando servicios" />}><ServiceWorkspace /></Suspense>;
+}
+
+function ServiceWorkspace() {
+  const { canWrite, canRead, viewer } = useCommercialAccess();
+  const canManage = canWrite("services");
+  const isSuperAdmin = canManage && viewer.role === "super_admin";
+  const canConvert = canManage && canWrite("projects") && canRead("clients");
+  const queryClient = useQueryClient();
+  const params = useSearchParams();
+  const router = useRouter();
+  const preferred = useModo();
+  const mode = listMode(preferred, params.get("line"));
+  const serviceId = params.get("service") ?? "";
+  const requestId = params.get("request") ?? "";
+  const status = statuses.find((s) => s.id === params.get("status"))?.id ?? "all";
+  const inbox = params.has("status") || !!requestId || !!serviceId;
+  const [query, setQuery] = useState("");
+  const [publication, setPublication] = useState("active");
+  const [updating, setUpdating] = useState(false);
+
+  function navigate(state: string, service = "", keepLine = true) {
+    const target = new URLSearchParams();
+    if (state) target.set("status", state);
+    if (service) target.set("service", service);
+    if (keepLine && mode !== preferred) target.set("line", mode);
+    if (inbox !== Boolean(state) || requestId) setQuery("");
+    router.push(target.size ? `/dashboard/services?${target}` : "/dashboard/services", { scroll: false });
+  }
+
   const [createOpen, setCreateOpen]   = useState(false);
-  const [createForm, setCreateForm]   = useState({ title: "", category: "", summary: "", description: "", price_label: "", is_public: true, active: true });
+  const [createForm, setCreateForm] = useState(emptyService);
+  const [assignment, setAssignment] = useState<{ serviceId: number; areaId: string } | null>(null);
+  const [assigning, setAssigning] = useState(false);
   const [createSaving, setCreateSaving] = useState(false);
   const [convertReq, setConvertReq] = useState<ServiceRequestItem | null>(null);
   const [convertForm, setConvertForm] = useState({ project_type_id: "", client_id: "", name: "" });
   const [converting, setConverting] = useState(false);
 
-  const { data: services = [], isLoading, isError, refetch } = useQuery<ServiceItem[]>({
-    queryKey: QK.services(),
-    queryFn: () => getServices(),
+  const catalog = useQuery({ queryKey: QK.services(), queryFn: getServices });
+  const areas = useQuery({ queryKey: QK.areas(), queryFn: getAreas, enabled: !inbox || (canManage && !!assignment) });
+  const menus = useQuery({
+    queryKey: QK.navMe(), queryFn: getMisMenus, staleTime: 60_000,
+    enabled: canManage && (createOpen || !!assignment),
+  });
+  const lines = useQuery({ queryKey: QK.misLineas(), queryFn: getMisLineas, enabled: mode !== "todo" });
+  const queue = useQuery({ queryKey: QK.serviceRequests(), queryFn: getServiceRequests });
+  const types = useQuery<ProjectTypeItem[]>({
+    queryKey: QK.projectTypes(), queryFn: getProjectTypes, enabled: canConvert && !!convertReq,
+  });
+  const clients = useQuery<DashboardClient[]>({
+    queryKey: QK.clients(), queryFn: getClients, enabled: canConvert && !!convertReq && !convertReq.client_id,
   });
 
-  // Modo Ninja Sec / Ninja Dev (plan 34). El servicio toma la línea de su área;
-  // mientras el backend no devuelva area_id, cuenta para las dos.
-  const modo = useModo();
-  const { data: areas } = useQuery({ queryKey: QK.areas(), queryFn: getAreas, enabled: isAdmin });
-  const areasPorId = mapaDeAreas(areas);
-  const activos = services.filter((s) => s.active);
-  const activosDelModo = activos.filter((s) => visibleEnModo(lineaDeArea(s.area_id, areasPorId), modo));
+  const services = catalog.data ?? [];
+  const areaMap = mapaDeAreas(areas.data);
+  const serviceMap = new Map(services.map((s) => [s.id, s]));
+  const serviceName = (id: number) => serviceMap.get(id)?.title ?? `Servicio #${id}`;
+  const inScope = lineInMode(lines.data, mode);
+  const requests = (queue.data ?? []).filter((r) => inScope(r.line_id))
+    .sort((a, b) => b.id - a.id);
+  const countByService = new Map<number, number>();
+  for (const req of requests) countByService.set(req.service_id, (countByService.get(req.service_id) ?? 0) + 1);
 
-  const { data: todasSolicitudes, isError: requestError, isLoading: loadingRequests } = useQuery<ServiceRequestItem[]>({
-    queryKey: QK.serviceRequests(),
-    queryFn: () => getServiceRequests(),
-    enabled: isAdmin,
-  });
+  const search = query.trim().toLocaleLowerCase("es");
+  const matches = (...fields: (string | null | undefined)[]) => !search || fields.some((v) => v?.toLocaleLowerCase("es").includes(search));
+  const listed = services.filter((s) => visibleEnModo(lineaDeArea(s.area_id, areaMap), mode)
+    && (publication === "all" || (publication === "active" ? s.active : !s.active))
+    && matches(s.title, s.category, s.summary));
+  const selected = requests.filter((r) => (!serviceId || String(r.service_id) === serviceId)
+    && (!requestId || String(r.id) === requestId) && matches(`#${r.id}`, r.requester_name, r.requester_email, serviceName(r.service_id)));
+  const filtered = selected.filter((r) => status === "all" || r.status === status);
+  const scoped = mode !== "todo";
+  const lineError = scoped && lines.isError;
+  const ready = queue.isSuccess && (!scoped || lines.isSuccess);
 
-  const { nombre: nombreLinea, enModo } = useLineas();
-  const requests = useMemo(() => (todasSolicitudes ?? []).filter((r) => enModo(r.line_id)), [todasSolicitudes, enModo]);
+  const activeAreas = areas.isSuccess && menus.isSuccess && menus.data.role === viewer.role ? areas.data.filter((a) =>
+    a.is_active && (!a.business_line || menus.data.families.includes(a.business_line))) : [];
+  const available = (id: string) => activeAreas.some((area) => area.id === Number(id));
 
-  const { data: projectTypes = [] } = useQuery<ProjectTypeItem[]>({
-    queryKey: QK.projectTypes(),
-    queryFn: () => getProjectTypes(),
-    enabled: isAdmin && !!convertReq,
-  });
-
-  const { data: clients = [] } = useQuery<DashboardClient[]>({
-    queryKey: QK.clients(),
-    queryFn: () => getClients(),
-    enabled: isAdmin && !!convertReq && !convertReq.client_id,
-  });
-
-  const serviceMap = useMemo(() => {
-    const m: Record<number, string> = {};
-    services.forEach((s) => { m[s.id] = s.title; });
-    return m;
-  }, [services]);
-
-  const filteredRequests = useMemo(() =>
-    requests.filter((r) => (!filterStatus || r.status === filterStatus) && (filterServiceId === null || r.service_id === filterServiceId)),
-  [requests, filterStatus, filterServiceId]);
-
-  const requestCountByService = useMemo(() => {
-    const m: Record<number, number> = {};
-    requests.forEach((r) => { m[r.service_id] = (m[r.service_id] ?? 0) + 1; });
-    return m;
-  }, [requests]);
-
-  function showRequestsFor(serviceId: number) {
-    setFilterServiceId(serviceId);
-    requestsRef.current?.scrollIntoView({ block: "start" });
+  function areaSelector(value: string, onChange: (id: string) => void, optional = false) {
+    if (areas.isError || menus.isError) return (
+      <div role="alert">
+        No se pudieron cargar las áreas. <Button variant="link" onClick={() => { void areas.refetch(); void menus.refetch(); }}>Reintentar</Button>
+      </div>
+    );
+    if (areas.isPending || menus.isPending) return <Skeleton label="Cargando áreas" />;
+    if (!activeAreas.length) return <p role="status">No hay áreas activas disponibles para tu perfil. Para convertir solicitudes se necesita una.</p>;
+    return (
+      <label className="form-field">Área del servicio {optional ? "(opcional)" : "*"}
+        <select required={!optional} value={value} onChange={(e) => onChange(e.target.value)}>
+          <option value="">{optional ? "Asignar después" : "Selecciona un área"}</option>
+          {activeAreas.map((area) => <option key={area.id} value={area.id}>
+            {area.name}{area.business_line && ` · ${NOMBRE_MODO[area.business_line]}`}
+          </option>)}
+        </select>
+        {optional && !value && <span className="muted-small">Puedes asignarla antes de convertir una solicitud en proyecto.</span>}
+      </label>
+    );
   }
 
-  // KPIs
-  const newCount    = requests.filter((r) => r.status === "NEW").length;
-  const reviewCount = requests.filter((r) => r.status === "REVIEW").length;
+  function assignButton(id: number) {
+    if (!canManage || !serviceMap.has(id) || serviceMap.get(id)?.area_id) return null;
+    return (
+      <Button variant="secondary" className="button-sm" aria-label={`Asignar área a ${serviceName(id)}`}
+        onClick={() => setAssignment({ serviceId: id, areaId: "" })}>Asignar área</Button>
+    );
+  }
 
-  async function handleRequest() {
-    if (!requestService || !form.name || !form.email) return;
-    setSending(true);
+  async function handleAssignArea() {
+    if (!canManage || assigning || !assignment || !available(assignment.areaId)) return;
+    setAssigning(true);
     try {
-      const created = await createServiceRequest({
-        service_id:      requestService.id,
-        requester_name:  form.name,
-        requester_email: form.email,
-        message:         form.message || null,
-        request_type:    requestService.category || null,
-      });
-      queryClient.setQueryData<ServiceRequestItem[]>(QK.serviceRequests(), (prev = []) => [created, ...prev]);
-      notifySuccess("Solicitud enviada", `Nos pondremos en contacto a ${form.email}`);
-      setRequestService(null);
-      setForm({ name: "", email: "", message: "" });
+      const saved = await assignServiceArea(assignment.serviceId, Number(assignment.areaId));
+      queryClient.setQueryData<ServiceItem[]>(QK.services(), (rows) =>
+        rows?.map((service) => service.id === saved.id ? saved : service));
+      void queryClient.invalidateQueries({ queryKey: QK.serviceRequests() });
+      void queryClient.invalidateQueries({ queryKey: QK.services() });
+      setAssignment(null);
+      notifySuccess("Área asignada", `${saved.title} quedó en ${areaMap.get(saved.area_id ?? 0)?.name ?? "el área elegida"}.`);
     } catch (err) {
-      notifyError("No se pudo enviar", err instanceof Error ? err.message : undefined);
+      if (err instanceof ApiError && (err.status === 409 || err.status === 404)) {
+        void queryClient.invalidateQueries({ queryKey: QK.services() });
+        void queryClient.invalidateQueries({ queryKey: QK.serviceRequests() });
+      }
+      void areas.refetch();
+      notifyError("No se pudo asignar el área", areaError(err));
     } finally {
-      setSending(false);
+      setAssigning(false);
     }
   }
 
   async function handleCreateService() {
-    if (!createForm.title || !currentUser) return;
+    if (!canManage || createSaving || createForm.title.trim().length < 2 ||
+      (createForm.areaId && !available(createForm.areaId))) return;
+    const slug = createForm.title.trim().normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    if (slug.length < 2) return notifyError("El nombre debe incluir al menos dos letras o números.");
     setCreateSaving(true);
-    const slug = createForm.title.toLowerCase().replace(/\s+/g, "-").replace(/[^a-z0-9-]/g, "");
     try {
       const created = await createService({
-        title:       createForm.title,
+        title:       createForm.title.trim(),
         slug,
+        area_id: createForm.areaId ? Number(createForm.areaId) : null,
         category:    createForm.category || null,
         summary:     createForm.summary || null,
         description: createForm.description || null,
@@ -168,18 +207,23 @@ export default function DashboardServicesPage() {
         active:      createForm.active,
       });
       queryClient.setQueryData<ServiceItem[]>(QK.services(), (prev = []) => [...prev, created]);
+      setPublication(created.active ? "active" : "inactive");
+      setQuery("");
       notifySuccess("Servicio creado");
       void queryClient.invalidateQueries({ queryKey: QK.managedHighlights() });
       setCreateOpen(false);
-      setCreateForm({ title: "", category: "", summary: "", description: "", price_label: "", is_public: true, active: true });
+      setCreateForm(emptyService);
     } catch (err) {
-      notifyError("No se pudo crear", err instanceof Error ? err.message : undefined);
+      if (createForm.areaId) void areas.refetch();
+      notifyError("No se pudo crear el servicio", createForm.areaId ? areaError(err)
+        : "Revisa el nombre del servicio y vuelve a intentarlo.");
     } finally {
       setCreateSaving(false);
     }
   }
 
   async function handleDeleteService(service: ServiceItem) {
+    if (!isSuperAdmin) return;
     const confirmed = await confirmDelete({ title: `¿Eliminar "${service.title}"?`, text: "Se eliminará del catálogo." });
     if (!confirmed) return;
     try {
@@ -194,19 +238,24 @@ export default function DashboardServicesPage() {
   }
 
   async function handleStatusChange(req: ServiceRequestItem, newStatus: string) {
+    if (!canManage || updating || req.project_id || req.status === "CLOSED") return;
+    setUpdating(true);
     try {
       const updated = await updateServiceRequestStatus(req.id, newStatus);
       queryClient.setQueryData<ServiceRequestItem[]>(QK.serviceRequests(), (prev = []) =>
         prev.map((r) => r.id === req.id ? updated : r)
       );
+      void queryClient.invalidateQueries({ queryKey: QK.serviceRequests() });
       notifySuccess("Estado actualizado");
     } catch (err) {
       notifyError("No se pudo actualizar", err instanceof Error ? err.message : undefined);
+    } finally {
+      setUpdating(false);
     }
   }
 
   async function handleConvert() {
-    if (!convertReq || !convertForm.project_type_id) return;
+    if (!canConvert || converting || !convertReq || !convertForm.project_type_id) return;
     if (!convertReq.client_id && !convertForm.client_id) {
       notifyError("Falta el cliente", "La solicitud llegó del formulario público: elige a qué cliente pertenece.");
       return;
@@ -221,7 +270,8 @@ export default function DashboardServicesPage() {
       queryClient.setQueryData<ServiceRequestItem[]>(QK.serviceRequests(), (prev = []) =>
         prev.map((r) => r.id === updated.id ? updated : r)
       );
-      queryClient.invalidateQueries({ queryKey: QK.projects() });
+      void queryClient.invalidateQueries({ queryKey: QK.projects() });
+      void queryClient.invalidateQueries({ queryKey: QK.serviceRequests() });
       notifySuccess("Proyecto creado", `La solicitud quedó enlazada al proyecto #${updated.project_id}.`);
       setConvertReq(null);
       setConvertForm({ project_type_id: "", client_id: "", name: "" });
@@ -236,143 +286,181 @@ export default function DashboardServicesPage() {
     <section className="page-stack">
       <div className="section-heading">
         <h2>Servicios</h2>
-        {isAdmin && (
-          <Button onClick={() => setCreateOpen(true)}><Plus size={18} aria-hidden="true" />Nuevo servicio</Button>
-        )}
+        {canManage && !inbox && <Button onClick={() => setCreateOpen(true)}><Plus size={18} aria-hidden="true" />Nuevo servicio</Button>}
       </div>
 
-      {isSuperAdmin && <HomepageManager />}
-      <section aria-label="Catálogo de servicios">
-        <AvisoModo modo={modo} visibles={activosDelModo.length} total={activos.length} />
-        {isLoading ? <Skeleton label="Cargando catálogo" /> : isError ? (
-          <EmptyState icon={Layers} title="No se pudo cargar el catálogo" action={{ label: "Reintentar", onClick: () => void refetch() }} />
-        ) : activosDelModo.length === 0 ? (
-          <EmptyState
-            icon={Layers}
-            title={services.length ? "Sin servicios activos en esta vista" : "Aún no hay servicios"}
-            description="Los clientes podrán consultar el catálogo y enviar solicitudes desde el portal."
-            action={isAdmin ? { label: "Nuevo servicio", onClick: () => setCreateOpen(true) } : undefined}
-          />
-        ) : (
-          <div className="card-grid">
-            {activosDelModo.map((service) => (
-              <ServiceCard
-                key={service.id}
-                service={service}
-                provider={<ChipLinea linea={lineaDeArea(service.area_id, areasPorId)} />}
-                onDelete={isSuperAdmin ? () => void handleDeleteService(service) : undefined}
-              >
-                {isAdmin ? (
-                  <Button variant="secondary" onClick={() => showRequestsFor(service.id)}>
-                    <Inbox size={18} aria-hidden="true" /> Ver solicitudes
-                    <span className="badge">{todasSolicitudes ? requestCountByService[service.id] ?? 0 : "—"}</span>
-                  </Button>
-                ) : (
-                  <Button onClick={() => setRequestService(service)}>Solicitar cotización</Button>
-                )}
-              </ServiceCard>
-            ))}
-          </div>
-        )}
-      </section>
+      <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Vista de servicios">
+        <Button variant={!inbox ? "primary" : "ghost"} aria-pressed={!inbox} onClick={() => navigate("")}>
+          <Layers size={18} aria-hidden="true" />Catálogo
+        </Button>
+        <Button variant={inbox ? "primary" : "ghost"} aria-pressed={inbox} onClick={() => navigate("all")}>
+          <Inbox size={18} aria-hidden="true" />Solicitudes recibidas
+          <span className="tabular-nums">{ready ? requests.length : "—"}</span>
+        </Button>
+        {mode !== preferred && <Button variant="link" onClick={() => navigate(inbox ? "all" : "", "", false)}>
+          Ver todas las líneas
+        </Button>}
+        {scoped && <span className="muted-small">Vista {NOMBRE_MODO[mode]}</span>}
+      </div>
 
-      {/* ── REQUESTS (admin only) ── */}
-      {isAdmin && (
-        <article className="panel" ref={requestsRef} style={{ scrollMarginTop: 80 }}>
-          <div className="panel-head">
-            <div><p className="eyebrow">Gestión</p><h3>Solicitudes recibidas</h3><AvisoModo modo={modo} visibles={requests.length} total={todasSolicitudes?.length ?? 0} /></div>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center" }}>
-              {filterServiceId !== null && (
-                <button className="button button-ghost button-sm" type="button" onClick={() => setFilterServiceId(null)} style={{ gap: 6 }}>
-                  {serviceMap[filterServiceId] ?? "Servicio"} <X size={12} aria-label="Quitar filtro" />
-                </button>
-              )}
-              {newCount > 0 && <span className="badge badge-pending">{newCount} nuevas</span>}
-              {reviewCount > 0 && <span className="badge badge-draft">{reviewCount} en revisión</span>}
-              <select aria-label="Estado de la solicitud" value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)} style={{ fontSize: "0.82rem" }}>
-                <option value="">Todos</option>
-                <option value="NEW">Nuevo</option>
-                <option value="REVIEW">En revisión</option>
-                <option value="CLOSED">Cerrado</option>
+      {!inbox && isSuperAdmin && <HomepageManager />}
+      {!inbox ? (
+        <section aria-label="Catálogo de servicios" className="grid gap-4">
+          <div className="filter-bar">
+            <label className="form-field">Buscar servicio
+              <input type="search" placeholder="Nombre, categoría o resumen" value={query} onChange={(e) => setQuery(e.target.value)} />
+            </label>
+            <label className="form-field">Disponibilidad
+              <select value={publication} onChange={(e) => setPublication(e.target.value)}>
+                <option value="active">Activos</option><option value="inactive">Inactivos</option><option value="all">Todos</option>
               </select>
-            </div>
+            </label>
           </div>
-
-          {loadingRequests ? <Skeleton label="Cargando solicitudes" /> : requestError ? (
-            <p className="form-error" role="alert">No se pudieron cargar las solicitudes.</p>
-          ) : filteredRequests.length === 0 ? (
-            <div className="empty-state">
-              {filterStatus ? `Sin solicitudes con estado "${STATUS_CFG[filterStatus]?.label ?? filterStatus}".` : filterServiceId !== null ? "Este servicio aún no recibe solicitudes." : "No hay solicitudes recibidas aún."}
-            </div>
+          {catalog.isError || (scoped && areas.isError) ? (
+            <EmptyState icon={Layers} title="No se pudo cargar el catálogo"
+              action={{ label: "Reintentar", onClick: () => { void catalog.refetch(); void areas.refetch(); } }} />
+          ) : catalog.isPending || (scoped && areas.isPending) ? <Skeleton label="Cargando catálogo" /> : !listed.length ? (
+            <EmptyState icon={Layers} title={services.length ? "Ningún servicio coincide con los filtros" : "Aún no hay servicios"}
+              action={services.length ? { label: "Quitar filtros", onClick: () => { setQuery(""); setPublication("all"); } } : undefined} />
           ) : (
-            <div className="table-like">
-              <div className="table-row table-head !grid-cols-[minmax(0,1fr)_150px_minmax(0,1.2fr)_100px_90px_190px] max-[1100px]:!hidden">
-                <span>Solicitante</span>
-                <span>Servicio</span>
-                <span>Mensaje</span>
-                <span>Estado</span>
-                <span>Fecha</span>
-                <span>Acción</span>
-              </div>
-              {filteredRequests.map((req) => {
-                const cfg  = STATUS_CFG[req.status] ?? { label: req.status, cls: "badge-draft", next: [] };
-                return (
-                  <div className="table-row items-center [overflow-wrap:anywhere] !grid-cols-[minmax(0,1fr)_150px_minmax(0,1.2fr)_100px_90px_190px] max-[1100px]:!grid-cols-1" key={req.id}>
-                    <span>
-                      <div style={{ fontWeight: 600, fontSize: "0.85rem" }}>{req.requester_name}</div>
-                      <div style={{ color: "var(--muted)", fontSize: "0.73rem" }}>{req.requester_email}</div>
-                    </span>
-                    <span style={{ fontSize: "0.82rem" }}>{serviceMap[req.service_id] ?? `#${req.service_id}`}{nombreLinea(req.line_id) ? <><br /><span className="tag">{nombreLinea(req.line_id)}</span></> : null}</span>
-                    <span className="muted-small">
-                      {req.message || "—"}
-                    </span>
-                    <span><span className={`badge ${cfg.cls}`}>{cfg.label}</span></span>
-                    <span style={{ color: "var(--muted)", fontSize: "0.75rem" }}>{relDate(req.created_at)}</span>
-                    <span style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
-                      {req.project_id ? (
-                        <Link className="button button-sm button-secondary" href={`/dashboard/projects/${req.project_id}`}>
-                          Proyecto #{req.project_id}
-                        </Link>
-                      ) : (
-                        <button type="button" className="button button-sm button-primary" style={{ gap: 4 }}
-                          onClick={() => { setConvertReq(req); setConvertForm({ project_type_id: "", client_id: "", name: "" }); }}
-                        >
-                          <FolderPlus size={12} /> Convertir en proyecto
-                        </button>
-                      )}
-                      {!req.project_id && cfg.next.map((ns) => (
-                        <button key={ns} type="button"
-                          className={`button button-sm ${ns === "CLOSED" ? "button-ghost" : "button-secondary"}`}
-                          onClick={() => handleStatusChange(req, ns)}
-                        >
-                          {STATUS_CFG[ns]?.label ?? ns}
-                        </button>
-                      ))}
-                    </span>
-                  </div>
-                );
-              })}
+            <div className="card-grid">
+              {listed.map((service) => (
+                <ServiceCard key={service.id} service={service}
+                  provider={<>
+                    <ChipLinea linea={lineaDeArea(service.area_id, areaMap)} />
+                    {service.area_id && areaMap.has(service.area_id) && <span className="badge">{areaMap.get(service.area_id)?.name}</span>}
+                    {!service.active ? <span className="badge">Inactivo</span> : !service.is_public && <span className="badge">Solo interno</span>}
+                  </>}
+                  onDelete={isSuperAdmin ? () => void handleDeleteService(service) : undefined}>
+                  {assignButton(service.id)}
+                  <Button variant="secondary" aria-label={`Ver solicitudes de ${service.title}`} onClick={() => navigate("all", String(service.id))}>
+                    <Inbox size={18} aria-hidden="true" /> Ver solicitudes
+                    <span className="badge">{ready ? countByService.get(service.id) ?? 0 : "—"}</span>
+                  </Button>
+                </ServiceCard>
+              ))}
+            </div>
+          )}
+        </section>
+      ) : queue.isError || lineError || catalog.isError ? (
+        <EmptyState icon={Inbox} title="No se pudieron cargar las solicitudes"
+          action={{ label: "Reintentar", onClick: () => {
+            if (lineError) void lines.refetch();
+            if (catalog.isError) void catalog.refetch();
+            if (queue.isError) void queue.refetch();
+          } }} />
+      ) : !ready || catalog.isPending ? <Skeleton label="Cargando solicitudes" /> : (
+        <article className="panel grid min-w-0 gap-4" aria-label="Solicitudes recibidas">
+          <div className="filter-bar">
+            <label className="form-field">Buscar solicitud
+              <input type="search" placeholder="Número, nombre, correo o servicio" value={query} onChange={(e) => setQuery(e.target.value)} />
+            </label>
+            <label className="form-field">Servicio
+              <select value={serviceId} onChange={(e) => navigate(status, e.target.value)}>
+                <option value="">Todos los servicios</option>
+                {services.filter((s) => countByService.has(s.id) || String(s.id) === serviceId)
+                  .map((s) => <option value={s.id} key={s.id}>{s.title}</option>)}
+              </select>
+            </label>
+            {(status !== "all" || serviceId || requestId || query) && <Button variant="link" onClick={() => { setQuery(""); navigate("all"); }}>Quitar filtros</Button>}
+          </div>
+          {requestId ? <p role="status">Solicitud #{requestId}</p> : (
+            <div role="group" aria-label="Estado de la solicitud" className="flex flex-wrap gap-2">
+              {statuses.map(({ id, label }) => (
+                <Button key={id} variant={id === status ? "primary" : "ghost"} aria-pressed={id === status}
+                  onClick={() => navigate(id, serviceId)}>
+                  {label} <span className="tabular-nums">{id === "all" ? selected.length : selected.filter((r) => r.status === id).length}</span>
+                </Button>
+              ))}
+            </div>
+          )}
+          {!filtered.length ? (
+            <EmptyState icon={Inbox} title={requests.length || requestId || serviceId ? "Ninguna solicitud coincide con los filtros" : "Aún no hay solicitudes"} />
+          ) : (
+            <div className="data-table min-w-0">
+              <table className="[overflow-wrap:anywhere]">
+                <caption className="sr-only">Solicitudes recibidas</caption>
+                <thead className="max-[1260px]:sr-only"><tr>
+                  <th scope="col">Solicitante</th><th scope="col">Servicio</th><th scope="col">Estado</th>
+                  <th scope="col">Fecha</th>{(canManage || canRead("projects")) && <th scope="col">Seguimiento</th>}
+                </tr></thead>
+                <tbody>{filtered.map((req) => {
+                  const open = !req.project_id && (req.status === "NEW" || req.status === "REVIEW");
+                  return (
+                    <tr key={req.id}>
+                      <td><strong>#{req.id} · {req.requester_name}</strong><div className="muted-small">{req.requester_email}</div></td>
+                      <td>
+                        {serviceName(req.service_id)}
+                        {req.message && <details className="mt-1" open={!!requestId}><summary className="cursor-pointer">Mensaje<span className="sr-only"> de la solicitud #{req.id}</span></summary>
+                          <p className="whitespace-pre-line">{req.message}</p>
+                        </details>}
+                      </td>
+                      <td data-label="Estado">
+                        {req.status === "NEW" ? <span className="badge badge-pending">Nueva</span>
+                          : req.status === "REVIEW" ? <span className="badge badge-draft">En revisión</span>
+                          : <span className="badge badge-archived">{req.status === "CLOSED" ? "Cerrada" : req.status}</span>}
+                      </td>
+                      <td data-label="Fecha"><DateLabel value={req.created_at} /></td>
+                      {(canManage || canRead("projects")) && <td>
+                        <div className="flex flex-wrap gap-2" role="group" aria-label={`Seguimiento de la solicitud #${req.id}`}>
+                          {req.project_id && canRead("projects") && (
+                            <Link href={`/dashboard/projects/${req.project_id}`} className="underline">Proyecto #{req.project_id}</Link>
+                          )}
+                          {canManage && open && <>
+                            {req.status === "NEW" && <Button className="button-sm" variant="secondary" disabled={updating}
+                              onClick={() => handleStatusChange(req, "REVIEW")}>Revisar</Button>}
+                            {assignButton(req.service_id)}
+                            {canConvert && serviceMap.get(req.service_id)?.area_id && (
+                              <Button className="button-sm" disabled={updating} onClick={() => { setConvertReq(req); setConvertForm({ project_type_id: "", client_id: "", name: "" }); }}>
+                                <FolderPlus size={16} aria-hidden="true" /> Convertir en proyecto
+                              </Button>
+                            )}
+                            <Button className="button-sm" variant="ghost" disabled={updating} onClick={() => handleStatusChange(req, "CLOSED")}>Cerrar</Button>
+                          </>}
+                        </div>
+                      </td>}
+                    </tr>
+                  );
+                })}</tbody>
+              </table>
             </div>
           )}
         </article>
       )}
 
-      {/* ── CONVERT REQUEST MODAL ── */}
-      <Modal isOpen={!!convertReq} title="Convertir solicitud en proyecto" onClose={() => setConvertReq(null)}>
-        {convertReq && (
+      {canManage && assignment && serviceMap.has(assignment.serviceId) && !serviceMap.get(assignment.serviceId)?.area_id && (
+        <Modal isOpen size="simple" title="Asignar área" onClose={() => { if (!assigning) setAssignment(null); }}>
+          <div className="entity-form">
+            <p>El área se asigna una sola vez a <strong>{serviceName(assignment.serviceId)}</strong> y se usará en todas sus solicitudes.</p>
+            {areaSelector(assignment.areaId, (areaId) => setAssignment({ ...assignment, areaId }))}
+            <div className="form-actions">
+              <Button variant="secondary" disabled={assigning} onClick={() => setAssignment(null)}>Cancelar</Button>
+              <Button loading={assigning} disabled={!available(assignment.areaId)} onClick={handleAssignArea}>Guardar área</Button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      {/* Conversión a proyecto */}
+      <Modal isOpen={canConvert && !!convertReq} title="Convertir solicitud en proyecto" onClose={() => setConvertReq(null)}>
+        {canConvert && convertReq && (
           <div className="entity-form">
             <p className="muted-small" style={{ margin: 0 }}>
-              {convertReq.requester_name} pidió <strong>{serviceMap[convertReq.service_id] ?? `el servicio #${convertReq.service_id}`}</strong>.
+              {convertReq.requester_name} pidió <strong>{serviceName(convertReq.service_id)}</strong>.
               El proyecto se crea en planificación, con el área del servicio, y la solicitud queda cerrada y enlazada.
             </p>
+            {(types.isError || (!convertReq.client_id && clients.isError)) &&
+              <p role="alert">No se pudo cargar la información del proyecto. Cierra el formulario y vuelve a intentarlo.</p>}
+            {types.isSuccess && !types.data.some((t) => t.is_active) && <p role="status">No hay tipos de proyecto activos.</p>}
+            {!convertReq.client_id && clients.isSuccess && !clients.data.length && <p role="status">Registra primero al cliente en Comercial.</p>}
             <select aria-label="Tipo de proyecto" value={convertForm.project_type_id} onChange={(e) => setConvertForm((f) => ({ ...f, project_type_id: e.target.value }))}>
               <option value="">Tipo de proyecto *</option>
-              {projectTypes.filter((t) => t.is_active).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+              {types.data?.filter((t) => t.is_active).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
             </select>
             {!convertReq.client_id && (
               <select aria-label="Cliente" value={convertForm.client_id} onChange={(e) => setConvertForm((f) => ({ ...f, client_id: e.target.value }))}>
                 <option value="">Cliente * (llegó del formulario público)</option>
-                {clients.map((c) => <option key={c.id} value={c.id}>{c.company_name}</option>)}
+                {clients.data?.map((c) => <option key={c.id} value={c.id}>{c.company_name}</option>)}
               </select>
             )}
             <input
@@ -381,44 +469,47 @@ export default function DashboardServicesPage() {
               aria-label="Nombre del proyecto (opcional)" placeholder="Nombre del proyecto (opcional)"
               maxLength={160}
             />
-            <button className="button button-primary" type="button" disabled={converting || !convertForm.project_type_id} onClick={handleConvert}>
+            <button className="button button-primary" type="button" disabled={converting || !types.isSuccess || !convertForm.project_type_id ||
+              (!convertReq.client_id && (!clients.isSuccess || !convertForm.client_id)) ||
+              (!!convertForm.name.trim() && convertForm.name.trim().length < 3)} onClick={handleConvert}>
               {converting ? "Creando proyecto…" : "Crear proyecto"}
             </button>
           </div>
         )}
       </Modal>
 
-      {/* ── CREATE SERVICE MODAL ── */}
-      <Modal isOpen={createOpen} title="Nuevo servicio" onClose={() => setCreateOpen(false)}>
+      {/* Alta de servicio */}
+      <Modal isOpen={canManage && createOpen} title="Nuevo servicio" onClose={() => setCreateOpen(false)}>
         <div className="entity-form">
           <label className="form-field">Nombre del servicio *
             <input required
-              value={createForm.title}
+              minLength={2} maxLength={120} value={createForm.title}
               onChange={(e) => setCreateForm((f) => ({ ...f, title: e.target.value }))}
             />
           </label>
+          {canManage && createOpen && areaSelector(createForm.areaId, (areaId) => setCreateForm((prev) => ({ ...prev, areaId })), true)}
           <label className="form-field">Categoría (opcional)
             <input
-              value={createForm.category}
+              maxLength={80} value={createForm.category}
               onChange={(e) => setCreateForm((f) => ({ ...f, category: e.target.value }))}
             />
           </label>
           <label className="form-field">Resumen (opcional)
             <input
-              value={createForm.summary}
+              maxLength={255} value={createForm.summary}
               onChange={(e) => setCreateForm((f) => ({ ...f, summary: e.target.value }))}
             />
           </label>
           <label className="form-field">Descripción (opcional)
             <textarea
-              value={createForm.description}
+              maxLength={1000} value={createForm.description}
               onChange={(e) => setCreateForm((f) => ({ ...f, description: e.target.value }))}
               rows={4}
             />
           </label>
           <label className="form-field">Precio referencial (opcional)
             <input
-              value={createForm.price_label}
+              maxLength={80} value={createForm.price_label}
               onChange={(e) => setCreateForm((f) => ({ ...f, price_label: e.target.value }))}
             />
           </label>
@@ -448,51 +539,9 @@ export default function DashboardServicesPage() {
           </div>
           <div className="form-actions">
             <Button variant="secondary" onClick={() => setCreateOpen(false)}>Cancelar</Button>
-            <Button loading={createSaving} disabled={!createForm.title} onClick={handleCreateService}>Crear servicio</Button>
+            <Button loading={createSaving} disabled={createForm.title.trim().length < 2 ||
+              (!!createForm.areaId && !available(createForm.areaId))} onClick={handleCreateService}>Crear servicio</Button>
           </div>
-        </div>
-      </Modal>
-
-      {/* ── REQUEST MODAL ── */}
-      <Modal isOpen={!!requestService} title={`Solicitar: ${requestService?.title ?? ""}`} onClose={() => setRequestService(null)}>
-        <div className="entity-form">
-          <div style={{ padding: "12px 16px", borderRadius: 10, background: "rgba(16,185,129,0.07)", border: "1px solid rgba(16,185,129,0.2)", fontSize: "0.82rem", color: "var(--muted)", marginBottom: 4 }}>
-            <strong style={{ color: "var(--security)" }}>
-              {requestService?.category}
-            </strong>
-            <p style={{ margin: "4px 0 0" }}>{requestService?.summary}</p>
-          </div>
-          <label className="form-field">Nombre completo *
-            <input
-              value={form.name}
-              onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-              required
-            />
-          </label>
-          <label className="form-field">Correo de contacto *
-            <input
-              type="email"
-              value={form.email}
-              onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
-              required
-            />
-          </label>
-          <label className="form-field">Mensaje (opcional)
-            <textarea
-              value={form.message}
-              onChange={(e) => setForm((f) => ({ ...f, message: e.target.value }))}
-              rows={4}
-            />
-          </label>
-          <button
-            className="button button-primary"
-            type="button"
-            onClick={handleRequest}
-            disabled={sending || !form.name || !form.email}
-            style={{ gap: 6 }}
-          >
-            {sending ? "Enviando..." : "Enviar solicitud"}
-          </button>
         </div>
       </Modal>
     </section>

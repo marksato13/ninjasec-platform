@@ -29,6 +29,8 @@ const areas = lines.mapaDeAreas([{ id: 1, business_line: "dev" }, { id: 2, busin
 
 test("Inicio enlaza solo clientes activos, proyectos en curso y tickets sin resolver", () => {
   assert.deepEqual(DASHBOARD_LINKS, {
+    requests: "/dashboard/services?status=all",
+    leads: "/dashboard/leads?status=open",
     clients: "/dashboard/clients?status=active",
     projects: "/dashboard/projects?status=ongoing",
     tickets: "/dashboard/support-tickets?status=unresolved",

@@ -7,6 +7,7 @@ import {
   createProspect, createSolution, getClients, getLeads, getProjects, setSolutionItems, updateSolution, type Solucion,
 } from "@/lib/api";
 import { notifyError, notifySuccess } from "@/lib/alerts";
+import { useCommercialAccess } from "@/components/commercial/access";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { QK } from "@/lib/query-keys";
@@ -129,19 +130,21 @@ const cambiar = (s: Set<number>, id: number) => {
 export function DialogoElegir({ solucion, onClose }: { solucion: Solucion; onClose: () => void }) {
   const proyectos = useQuery({ queryKey: QK.projects(), queryFn: getProjects });
   const leads = useQuery({ queryKey: QK.leads(), queryFn: getLeads });
-  const clientes = useQuery({ queryKey: QK.clients(), queryFn: getClients });
+  const { canRead } = useCommercialAccess();
+  const showClients = canRead("clients");
+  const clientes = useQuery({ queryKey: QK.clients(), queryFn: getClients, enabled: showClients });
   const [ps, setPs] = useState(() => new Set(solucion.projects.map((p) => p.id)));
   const [ls, setLs] = useState(() => new Set(solucion.prospects.map((p) => p.id)));
   const m = useGuardar(
     () => setSolutionItems(solucion.id, { project_ids: [...ps], lead_ids: [...ls] }), "Relación guardada", onClose,
   );
-  const empresa = new Map((clientes.data ?? []).map((c) => [c.id, c.company_name]));
+  const empresa = new Map((showClients && clientes.isSuccess ? clientes.data : []).map((c) => [c.id, c.company_name]));
   return (
     <Modal isOpen title={`Qué pertenece a ${solucion.name}`} onClose={onClose}>
-      {proyectos.data && leads.data ? (
+      {proyectos.isSuccess && leads.isSuccess ? (
         <form className="grid gap-4" onSubmit={(e: FormEvent) => { e.preventDefault(); if (!m.isPending) m.mutate(); }}>
           <Casillas titulo="Proyectos" marcadas={ps} alternar={(id) => setPs((s) => cambiar(s, id))}
-            filas={proyectos.data.map((p) => ({ id: p.id, texto: `${p.name} (${p.client_id ? empresa.get(p.client_id) ?? "cliente" : "sin cliente"})` }))} />
+            filas={proyectos.data.map((p) => ({ id: p.id, texto: showClients ? `${p.name} (${p.client_id ? empresa.get(p.client_id) ?? "cliente" : "sin cliente"})` : p.name }))} />
           <Casillas titulo="Posibles clientes" marcadas={ls} alternar={(id) => setLs((s) => cambiar(s, id))}
             filas={leads.data.map((l) => ({ id: l.id, texto: l.company_name ? `${l.company_name} (${l.contact_name})` : l.contact_name }))} />
           <div className="form-actions">

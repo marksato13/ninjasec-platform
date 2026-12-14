@@ -80,6 +80,27 @@
   outline-offset: 2px;
 }
 
+.salesLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+.salesLinks a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  padding: 4px 8px;
+  border-radius: var(--radius-control);
+  color: var(--brand-text);
+  font-weight: 600;
+  font-size: .875rem;
+  overflow-wrap: anywhere;
+}
+
+.salesLinks a:hover { background: var(--primary-soft); }
+
 .stages {
   list-style: none;
   display: grid;

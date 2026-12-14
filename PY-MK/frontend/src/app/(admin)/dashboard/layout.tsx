@@ -4,7 +4,7 @@ import { useSidebar } from "@/components/dashboard/use-sidebar";
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 
-import { AvisoSoloLectura } from "@/components/dashboard/aviso-solo-lectura";
+import { CommercialGuard } from "@/components/commercial/access";
 import { DashboardGuard } from "@/components/dashboard/dashboard-guard";
 import { RutaPermitida } from "@/components/dashboard/ruta-permitida";
 import { Sidebar } from "@/components/dashboard/sidebar";
@@ -43,8 +43,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
           <Topbar user={topbarUser} onMenuClick={sidebar.toggle} expanded={sidebar.expanded} />
           <div id="workspace-content" tabIndex={-1} className="workspace-content">
             <RutaPermitida>
-              <AvisoSoloLectura />
-              {children}
+              <CommercialGuard>{children}</CommercialGuard>
             </RutaPermitida>
           </div>
         </section>

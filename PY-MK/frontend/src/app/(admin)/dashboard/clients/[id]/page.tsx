@@ -36,7 +36,7 @@ import {
   updateClientService,
   deleteClientService,
 } from "@/lib/api";
-import { getStoredUser, isAdminRole } from "@/lib/auth";
+import { useCommercialAccess } from "@/components/commercial/access";
 import { consolaConectada, estadoConsola, fechaCorta } from "@/lib/consolas";
 import { AvisoSimulado } from "@/components/ui/aviso-simulado";
 import { capsulaActiva } from "@/lib/capsulas";
@@ -74,10 +74,19 @@ const tabs: { key: TabKey; label: string }[] = [
 export default function ClientDetailPage() {
   const params = useParams();
   const clientId = Number(params?.id);
-  const [activeTab, setActiveTab] = useState<TabKey>("resumen");
-  // El servidor solo deja editar la ficha y ver los accesos a administración.
-  const sessionUser = getStoredUser();
-  const puedeEditar = sessionUser ? isAdminRole(sessionUser.role) : false;
+  const [selectedTab, setActiveTab] = useState<TabKey>("resumen");
+  const { canRead, canWrite, has } = useCommercialAccess();
+  const puedeEditar = canWrite("clients");
+  const visible: Record<TabKey, boolean> = {
+    resumen: true, info: true, sites: true, contacts: true,
+    services: canRead("services"), projects: canRead("projects"),
+    access: puedeEditar && canWrite("users"), integrations: TELEMETRIA && canRead("integrations"),
+    inventory: canRead("devices"), sistemas: canRead("systems"),
+    tickets: canRead("tickets"), reviews: canRead("reviews"),
+  };
+  const activeTab = visible[selectedTab] ? selectedTab : "resumen";
+  const canExport = has("reports.export") && canRead("reports") && canRead("integrations")
+    && visible.reviews && visible.inventory && visible.tickets;
   const [exportingPdf, setExportingPdf]       = useState(false);
   const [deviceTypeFilter, setDeviceTypeFilter] = useState("");
   const [ticketStatusFilter, setTicketStatusFilter] = useState("");
@@ -92,49 +101,49 @@ export default function ClientDetailPage() {
   const { data: sites = [], isError: sitesError } = useQuery<ClientSiteItem[]>({
     queryKey: QK.clientSites(clientId),
     queryFn: () => getClientSites(clientId),
-    enabled: !!clientId,
+    enabled: !!client && activeTab === "sites",
   });
 
   const { data: contacts = [], isError: contactsError } = useQuery<ClientContactItem[]>({
     queryKey: QK.clientContacts(clientId),
     queryFn: () => getClientContacts(clientId),
-    enabled: !!clientId,
+    enabled: !!client && activeTab === "contacts",
   });
 
   const { data: clientServices = [], isError: clientServicesError } = useQuery<ClientServiceItem[]>({
     queryKey: QK.clientServices(clientId),
     queryFn: () => getClientServices(clientId),
-    enabled: !!clientId,
+    enabled: !!client && visible.services && (activeTab === "resumen" || activeTab === "services"),
   });
 
   const { data: integrations = [], isError: integrationsError } = useQuery<IntegrationItem[]>({
     queryKey: QK.integrations(clientId),
     queryFn: () => getIntegrations(clientId),
-    enabled: !!clientId && TELEMETRIA,
+    enabled: !!client && visible.integrations && (activeTab === "resumen" || activeTab === "integrations"),
   });
 
   const { data: devices = [], isError: devicesError } = useQuery<DeviceItem[]>({
     queryKey: QK.devices({ client_id: clientId }),
     queryFn: () => getDevices({ client_id: clientId }),
-    enabled: !!clientId,
+    enabled: !!client && visible.inventory && (activeTab === "resumen" || activeTab === "inventory"),
   });
 
   const { data: tickets = [], isError: ticketsError } = useQuery<SupportTicketItem[]>({
     queryKey: QK.tickets({ client_id: clientId }),
     queryFn: () => getSupportTickets({ client_id: clientId }),
-    enabled: !!clientId,
+    enabled: !!client && visible.tickets && (activeTab === "resumen" || activeTab === "tickets"),
   });
 
   const { data: reviews = [], isError: reviewsError } = useQuery<SecurityReviewItem[]>({
     queryKey: QK.reviews({ client_id: clientId }),
     queryFn: () => getSecurityReviews({ client_id: clientId }),
-    enabled: !!clientId,
+    enabled: !!client && activeTab === "reviews",
   });
 
   const { data: services = [], isError: servicesError } = useQuery<ServiceItem[]>({
     queryKey: QK.services(),
     queryFn: () => getServices(),
-    enabled: !!clientId,
+    enabled: !!client && activeTab === "services",
   });
 
   // Local override states for inline editing (mutations still use local state)
@@ -284,7 +293,7 @@ export default function ClientDetailPage() {
         <div className="panel-actions">
           <Link className="button button-ghost" href="/dashboard/clients">Volver</Link>
           <span className={`badge ${getStatusBadgeClass(client.commercial_status)}`}>{formatClientStatus(client.commercial_status)}</span>
-          <button
+          {canExport && <button
             className="button button-secondary"
             type="button"
             onClick={handleExportPdf}
@@ -293,12 +302,12 @@ export default function ClientDetailPage() {
           >
             <FileBarChart2 size={14} />
             {exportingPdf ? "Generando…" : "Descargar PDF"}
-          </button>
+          </button>}
         </div>
       </div>
 
       <div className="tab-list">
-        {tabs.filter((tab) => tab.key !== "access" || puedeEditar).map((tab) => (
+        {tabs.filter((tab) => visible[tab.key]).map((tab) => (
           <button key={tab.key} className={`tab ${activeTab === tab.key ? "tab-active" : ""}`} type="button" aria-pressed={activeTab === tab.key} onClick={() => setActiveTab(tab.key)}>
             {tab.label}
           </button>
@@ -307,11 +316,11 @@ export default function ClientDetailPage() {
 
       {activeTab === "resumen" ? (() => {
         const hoy = new Date().toLocaleDateString("en-CA");
-        const fallos = [devicesError && "los equipos", ticketsError && "los tickets", clientServicesError && "los servicios"].filter(Boolean).join(", ");
-        const openTickets = tickets.filter((t) => t.status === "open" || t.status === "in_progress" || t.status === "pending");
+        const fallos = [visible.inventory && devicesError && "los equipos", visible.tickets && ticketsError && "los tickets", visible.services && clientServicesError && "los servicios"].filter(Boolean).join(", ");
+        const openTickets = (visible.tickets ? tickets : []).filter((t) => t.status === "open" || t.status === "in_progress" || t.status === "pending");
         const activeIntegrations = integrations.filter(consolaConectada).length;
-        const pendingDevices = devices.filter((d) => d.status === "pending_review").length;
-        const expiredServices = activeClientServices.filter((s) => s.ends_at && s.ends_at < hoy).length;
+        const pendingDevices = (visible.inventory ? devices : []).filter((d) => d.status === "pending_review").length;
+        const expiredServices = (visible.services ? activeClientServices : []).filter((s) => s.ends_at && s.ends_at < hoy).length;
         const hasIssues = openTickets.length > 0 || pendingDevices > 0 || expiredServices > 0;
         return (
           <>
@@ -331,8 +340,10 @@ export default function ClientDetailPage() {
                 {expiredServices > 0 && `${expiredServices} servicio${expiredServices > 1 ? "s" : ""} vencido${expiredServices > 1 ? "s" : ""}`}
               </div>
             )}
+            {!visible.inventory && !visible.tickets && !visible.services && !visible.integrations &&
+              <p className="muted-small">Consulta la información del cliente, sus sedes y contactos en las pestañas.</p>}
             <div className="metrics-grid">
-              <article className="metric-card panel">
+              {visible.inventory && <article className="metric-card panel">
                 <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                   <Server size={16} style={{ color: "var(--primary)", opacity: 0.7 }} />
                   <span className="eyebrow" style={{ margin: 0 }}>Equipos registrados</span>
@@ -343,9 +354,9 @@ export default function ClientDetailPage() {
                 <span style={{ color: pendingDevices > 0 ? "var(--warning)" : "var(--muted)", fontSize: "0.8rem", fontWeight: pendingDevices > 0 ? 600 : 400 }}>
                   {devicesError ? "Sin datos" : pendingDevices > 0 ? `${pendingDevices} pendientes de revisión` : "Sin pendientes"}
                 </span>
-              </article>
+              </article>}
 
-              <article className="metric-card panel">
+              {visible.tickets && <article className="metric-card panel">
                 <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                   <Ticket size={16} style={{ color: "var(--warning)", opacity: 0.7 }} />
                   <span className="eyebrow" style={{ margin: 0 }}>Tickets abiertos</span>
@@ -356,9 +367,9 @@ export default function ClientDetailPage() {
                 <span style={{ color: "var(--muted)", fontSize: "0.8rem" }}>
                   {ticketsError ? "Sin datos" : openTickets.length === 0 ? "Sin incidencias abiertas" : `${openTickets.filter((t) => t.priority === "critical" || t.priority === "high").length} de alta prioridad`}
                 </span>
-              </article>
+              </article>}
 
-              {TELEMETRIA && (
+              {visible.integrations && (
               <article className="metric-card panel">
                 <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                   <Shield size={16} style={{ color: "var(--security)", opacity: 0.7 }} />
@@ -373,7 +384,7 @@ export default function ClientDetailPage() {
               </article>
               )}
 
-              <article className="metric-card panel">
+              {visible.services && <article className="metric-card panel">
                 <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                   <TrendingUp size={16} style={{ color: "var(--success)", opacity: 0.7 }} />
                   <span className="eyebrow" style={{ margin: 0 }}>Servicios contratados</span>
@@ -384,7 +395,7 @@ export default function ClientDetailPage() {
                 <span style={{ color: expiredServices > 0 ? "var(--danger)" : "var(--muted)", fontSize: "0.8rem", fontWeight: expiredServices > 0 ? 600 : 400 }}>
                   {clientServicesError ? "Sin datos" : expiredServices > 0 ? `${expiredServices} vencido${expiredServices > 1 ? "s" : ""}` : `${activeClientServices.length - expiredServices} activo${activeClientServices.length - expiredServices !== 1 ? "s" : ""}`}
                 </span>
-              </article>
+              </article>}
             </div>
 
             {openTickets.length > 0 && (
@@ -558,9 +569,9 @@ export default function ClientDetailPage() {
         );
       })() : null}
 
-      {activeTab === "sistemas" ? <SistemasLista clientId={clientId} /> : null}
+      {activeTab === "sistemas" ? <SistemasLista clientId={clientId} readOnly={!puedeEditar || !canWrite("systems") || !visible.projects} /> : null}
 
-      {activeTab === "projects" ? <ClientProjects key={client.id} client={client} isAdmin={puedeEditar} /> : null}
+      {activeTab === "projects" ? <ClientProjects key={client.id} client={client} isAdmin={puedeEditar && canWrite("projects") && canRead("services")} /> : null}
 
       {activeTab === "tickets" ? (() => {
         const filteredTickets = tickets.filter((t) => {

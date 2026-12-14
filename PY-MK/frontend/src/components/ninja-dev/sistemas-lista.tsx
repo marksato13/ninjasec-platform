@@ -27,10 +27,11 @@ import s from "./ninja-dev.module.css";
 type Props = {
   /** Fija la lista a un cliente (pestaña Sistemas de la ficha del cliente). */
   clientId?: number;
+  readOnly?: boolean;
 };
 
 /** 35-P-01: sistemas que Ninja Dev entregó o mantiene, con sus entornos y avisos. */
-export function SistemasLista({ clientId }: Props) {
+export function SistemasLista({ clientId, readOnly = false }: Props) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const [filtroCliente, setFiltroCliente] = useState("");
@@ -48,7 +49,7 @@ export function SistemasLista({ clientId }: Props) {
   const { data: projects = [] } = useQuery<ProjectItem[]>({
     queryKey: QK.projects(),
     queryFn: getProjects,
-    enabled: !!data?.can_manage,
+    enabled: !readOnly && !!data?.can_manage,
   });
 
   const nombreCliente = useMemo(() => {
@@ -102,7 +103,7 @@ export function SistemasLista({ clientId }: Props) {
               <option key={k} value={k}>{ESTADO_SISTEMA[k].label}</option>
             ))}
           </select>
-          {data?.can_manage && (
+          {!readOnly && data?.can_manage && (
             <button className="button button-primary" type="button" onClick={() => setAltaOpen(true)} style={{ gap: 6 }}>
               <Plus size={14} /> Registrar sistema
             </button>
@@ -126,7 +127,7 @@ export function SistemasLista({ clientId }: Props) {
           <p style={{ margin: "6px 0 0" }}>
             {filtroEstado || filtroCliente
               ? "Ningún sistema con estos filtros."
-              : data?.can_manage
+              : !readOnly && data?.can_manage
               ? "Aún no hay sistemas registrados. Registra el primero cuando un proyecto Ninja Dev salga a producción."
               : "No hay sistemas en tus proyectos."}
           </p>
@@ -168,7 +169,7 @@ export function SistemasLista({ clientId }: Props) {
         </div>
       )}
 
-      <Modal isOpen={altaOpen} title="Registrar sistema" onClose={() => setAltaOpen(false)}>
+      <Modal isOpen={!readOnly && altaOpen} title="Registrar sistema" onClose={() => setAltaOpen(false)}>
         <FormSistema clientId={clientId} clients={clients} projects={projects} saving={saving} onSubmit={crear} />
       </Modal>
     </article>

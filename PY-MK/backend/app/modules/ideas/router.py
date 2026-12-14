@@ -21,7 +21,7 @@ from sqlalchemy.orm import Session
 from app.common.deps.auth import CurrentUser, require_roles
 from app.common.deps.database import get_db
 from app.common.filtro_lineas import limite
-from app.common.modulos_persona import apagados
+from app.common.modulos_persona import exigir_destino
 from app.db.models.area import Area
 from app.db.models.client import Client
 from app.db.models.enums import ProjectStatus, RoleCode
@@ -142,6 +142,8 @@ def _comprobar(db: Session, user: CurrentUser, p: IdeaIn, actual: int | None = N
     """La línea que ya tiene se conserva aunque después se apague."""
     if p.line_id is not None and p.line_id != actual and p.line_id not in {x.id for x in lineas_de(db, user)}:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Línea no encontrada")
+    if "service_id" in p.model_fields_set and (p.service_id is not None or isinstance(p, IdeaUpdate)):
+        exigir_destino(db, user, "services")
     if p.service_id is not None:
         _servicio(db, user, p.service_id)
 
@@ -201,8 +203,10 @@ def convertir(idea_id: int, payload: ConvertirIn, user: CurrentUser = Depends(_A
 
     La ruta es del módulo Ideas, pero crea un proyecto: también hace falta ese módulo.
     """
-    if "projects" in apagados(db, user):
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "No tienes acceso a este módulo")
+    exigir_destino(db, user, "projects", editar=True)
+    exigir_destino(db, user, "services")
+    if payload.client_id is not None:
+        exigir_destino(db, user, "clients")
     idea = _idea(db, user, idea_id)
     if idea.project_id is not None:
         raise HTTPException(status.HTTP_409_CONFLICT, "Esta idea ya es un proyecto")

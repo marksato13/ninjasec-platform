@@ -6,7 +6,7 @@ Entrega del 14 de diciembre de 2026. Punto de partida en [la entrega anterior](h
 
 ## Inicio por perfil y líneas de negocio
 
-Primero validar [02-P-08](IMPLEMENTACION/02-MODULO-DASHBOARD.md) con las cinco identidades, los dos administradores restringidos y los indicadores enlazados. La siguiente ampliación propuesta es [Cloud e Infra](PLANIFICACION/LINEAS-CLOUD-INFRA.md). Usar las líneas ya existentes y exigir permisos por línea antes de publicar sus vistas. Revisar después Auditoría y Automate, según la demanda real.
+Inicio por perfil [02-P-08](IMPLEMENTACION/02-MODULO-DASHBOARD.md) quedó integrado en `develop` mediante [#422](https://github.com/marksato13/ninjasec-platform/pull/422) con [CI posterior correcto](https://github.com/marksato13/ninjasec-platform/actions/runs/49313427996). Revisar ahora los [permisos y recorridos de Comercial](IMPLEMENTACION/COMERCIAL.md). La siguiente ampliación propuesta es [Cloud e Infra](PLANIFICACION/LINEAS-CLOUD-INFRA.md). Usar las líneas ya existentes y exigir permisos por línea antes de publicar sus vistas. Revisar después Auditoría y Automate, según la demanda real.
 
 ## 1. Verificar el recorrido de proyecto a entrega
 

@@ -12,7 +12,7 @@ import {
   type EstadoIdea, type Idea,
 } from "@/lib/api";
 import { notifyError, notifySuccess } from "@/lib/alerts";
-import { getStoredUser } from "@/lib/auth";
+import { useCommercialAccess } from "@/components/commercial/access";
 import { Modal } from "@/components/ui/modal";
 import { ConMarca } from "@/components/ui/marca-icono";
 import { QK } from "@/lib/query-keys";
@@ -28,9 +28,11 @@ const fallo = (titulo: string) => (e: unknown) => notifyError(titulo, e instance
 
 export function DialogoIdea({ idea, onClose }: { idea?: Idea; onClose: () => void }) {
   const qc = useQueryClient();
-  const superAdmin = getStoredUser()?.role === "super_admin";
+  const { viewer, canRead } = useCommercialAccess();
+  const superAdmin = viewer.role === "super_admin";
+  const showServices = canRead("services");
   const { data: lineas = [] } = useQuery({ queryKey: QK.misLineas(), queryFn: getMisLineas });
-  const { data: servicios = [] } = useQuery({ queryKey: QK.services(), queryFn: getServices });
+  const { data: servicios = [] } = useQuery({ queryKey: QK.services(), queryFn: getServices, enabled: showServices });
   const [f, setF] = useState({
     title: idea?.title ?? "", problem: idea?.problem ?? "", stack: idea?.stack ?? "",
     status: idea?.status ?? ("new" as EstadoIdea),
@@ -41,9 +43,10 @@ export function DialogoIdea({ idea, onClose }: { idea?: Idea; onClose: () => voi
     mutationFn: () => {
       const d = {
         title: f.title, problem: f.problem.trim() || null, stack: f.stack.trim() || null,
-        status: f.status, line_id: num(f.line), service_id: num(f.service),
+        status: f.status, line_id: num(f.line),
       };
-      return idea ? updateIdea(idea.id, d) : createIdea({ ...d, prompt: null });
+      if (idea) return updateIdea(idea.id, showServices ? { ...d, service_id: num(f.service) } : d);
+      return createIdea({ ...d, prompt: null, service_id: showServices ? num(f.service) : null });
     },
     onSuccess: () => {
       notifySuccess("Idea guardada");
@@ -67,12 +70,12 @@ export function DialogoIdea({ idea, onClose }: { idea?: Idea; onClose: () => voi
               {lineas.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
             </select>
           </label>
-          <label>Servicio
+          {showServices && <label>Servicio
             <select value={f.service} onChange={(e) => poner("service", e.target.value)}>
               <option value="">Por definir</option>
               {servicios.map((s) => <option key={s.id} value={s.id}>{s.title}</option>)}
             </select>
-          </label>
+          </label>}
           <label>Estado
             <select value={f.status} onChange={(e) => poner("status", e.target.value)}>
               {Object.entries(ESTADOS_IDEA).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
@@ -100,10 +103,13 @@ export function DialogoIdea({ idea, onClose }: { idea?: Idea; onClose: () => voi
 
 export function DialogoPrompt({ idea, onClose }: { idea: Idea; onClose: () => void }) {
   const qc = useQueryClient();
+  const { canWrite, canRead } = useCommercialAccess();
+  const showServices = canRead("services");
+  const readOnly = !canWrite("ideas") || !!idea.project_id;
   const lineas = useQuery({ queryKey: QK.misLineas(), queryFn: getMisLineas });
-  const servicios = useQuery({ queryKey: QK.services(), queryFn: getServices });
+  const servicios = useQuery({ queryKey: QK.services(), queryFn: getServices, enabled: showServices });
   const propuesto = promptPara({
-    ...idea, linea: lineas.data?.find((l) => l.id === idea.line_id), servicio: servicios.data?.find((s) => s.id === idea.service_id)?.title,
+    ...idea, linea: lineas.data?.find((l) => l.id === idea.line_id), servicio: showServices ? servicios.data?.find((s) => s.id === idea.service_id)?.title : undefined,
   });
   const [editado, setEditado] = useState<string | null>(idea.prompt);
   const texto = editado ?? propuesto;
@@ -128,10 +134,10 @@ export function DialogoPrompt({ idea, onClose }: { idea: Idea; onClose: () => vo
     <Modal isOpen title="Prompt para investigar con Claude" onClose={onClose}>
       <div className="entity-form">
         <p className="muted-small">Se copia fuera de la plataforma: no escribas datos de clientes.</p>
-        <label>Prompt<textarea rows={16} maxLength={4000} value={texto} readOnly={!!idea.project_id} onChange={(e) => setEditado(e.target.value)} /></label>
+        <label>Prompt<textarea rows={16} maxLength={4000} value={texto} readOnly={readOnly} onChange={(e) => setEditado(e.target.value)} /></label>
         <div className="panel-actions">
           <button className="button button-primary" type="button" onClick={copiar}><Copy size={14} aria-hidden="true" /> Copiar</button>
-          {idea.project_id ? null : (
+          {readOnly ? null : (
             <>
               <button className="button button-secondary" type="button" disabled={m.isPending || (editado ?? null) === idea.prompt} onClick={() => m.mutate()}>Guardar cambios</button>
               {editado !== null ? (
@@ -148,18 +154,19 @@ export function DialogoPrompt({ idea, onClose }: { idea: Idea; onClose: () => vo
 export function DialogoConvertir({ idea, onClose }: { idea: Idea; onClose: () => void }) {
   const qc = useQueryClient();
   const router = useRouter();
+  const showClients = useCommercialAccess().canRead("clients");
   const [summary, setSummary] = useState<string | null>("");
   const [repo, setRepo] = useState("");
   const { data: tipos = [] } = useQuery({ queryKey: QK.projectTypes(), queryFn: () => getProjectTypes() });
   const { data: servicios = [] } = useQuery({ queryKey: QK.services(), queryFn: getServices });
   const { data: areas = [] } = useQuery({ queryKey: QK.areas(), queryFn: () => getAreas() });
-  const { data: clientes = [] } = useQuery({ queryKey: QK.clients(), queryFn: () => getClients() });
+  const { data: clientes = [] } = useQuery({ queryKey: QK.clients(), queryFn: () => getClients(), enabled: showClients });
   const [f, setF] = useState({ name: idea.title, tipo: "", service: idea.service_id ? String(idea.service_id) : "", area: "", client: "" });
   const poner = (k: keyof typeof f, v: string) => setF((x) => ({ ...x, [k]: v }));
   const m = useMutation({
     mutationFn: () => convertIdea(idea.id, {
       admin_summary: summary, repository_url: repo.trim() || null,
-      name: f.name, project_type_id: Number(f.tipo), service_id: num(f.service), area_id: num(f.area), client_id: num(f.client),
+      name: f.name, project_type_id: Number(f.tipo), service_id: num(f.service), area_id: num(f.area), client_id: showClients ? num(f.client) : null,
     }),
     onSuccess: (r) => {
       notifySuccess("Proyecto creado");
@@ -194,12 +201,12 @@ export function DialogoConvertir({ idea, onClose }: { idea: Idea; onClose: () =>
               {areas.filter((x) => x.is_active).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
             </select>
           </label>
-          <label>Cliente
+          {showClients && <label>Cliente
             <select value={f.client} onChange={(e) => poner("client", e.target.value)}>
               <option value="">Sin cliente (interno)</option>
               {clientes.map((x) => <option key={x.id} value={x.id}>{x.company_name}</option>)}
             </select>
-          </label>
+          </label>}
         </div>
         <label>
           Repositorio de GitHub (opcional)

@@ -217,3 +217,9 @@ tests\test_menus_por_rol.py .......................                      [100%]
 | Diff, índice | Pasó | `DIFF_EXIT=0` |
 | pytest backend | No se ejecutó | El cambio solo toca el frontend y las pruebas. |
 | Semgrep y Trivy | No se ejecutó localmente | Los ejecutables no están en el PATH. Quedan a cargo del CI del PR. |
+
+## Comercial · Servicios y soluciones
+
+| Pendiente | Trabajo | Evidencia |
+| --- | --- | --- |
+| ~~11-P-10~~ | Separar catálogo y solicitudes. Asignar un área activa una sola vez, convertir en proyecto y restringir las relaciones según acceso. | ✅ [Pruebas y alcance](COMERCIAL.md) |
