@@ -97,3 +97,35 @@ En ambos PR, GitHub registró `SUCCESS` en `Backend tests`, `Cerrar issue de la 
 - 2026-08-24: el overlay de staging elimina HTTP, HTTP/3 y el puerto de PostgreSQL; usa nombres, red y volumenes exclusivos, certificados locales e integraciones externas vacias. `docker compose config --quiet` y las aserciones de aislamiento pasan localmente sin leer ningun archivo de entorno.
 - 2026-08-24: `m4rk` arranco el proyecto Compose `ninjasec-staging` desde el SHA de `main` `714a2b265d7a9e95f45dbc40f5f67177637a32fb`, validado por CI. Caddy, frontend, backend y PostgreSQL quedaron sanos; `GET /health`, `/login` y el healthcheck interno del backend respondieron HTTP 200. PostgreSQL no publica puertos en el host, el acceso HTTPS se limita al origen administrativo aprobado y las tablas de usuarios, clientes, organizaciones e integraciones quedaron vacias. Seed, Google, Redis, AbuseIPDB, VirusTotal y GreyNoise permanecieron deshabilitados. No se mostraron secretos ni se habilitaron runner, Tunnel, CD, backup o restauracion.
 - No se activaron workflows, runners, agentes, despliegues ni servicios de pago.
+
+### 2026-12-13 · Preparación de la publicación de Ninja Tech
+
+Evidencia parcial de `33-P-07` y `33-P-08`. Mark autorizó la publicación a través
+de un PR de `develop` a `main`. Codex verificó cada integración y la recuperación.
+La conciliación conserva los dos historiales de la portada de #363 y #364.
+El código de la aplicación queda en el estado probado de #407. El retiro de
+`/solucion` proviene de #358, ya integrado en `develop`.
+
+| PR | Commit revisado | CI del PR | Commit de develop | CI posterior |
+| --- | --- | --- | --- | --- |
+| #403 | `dc2f2e9ad0` | 8/8 SUCCESS | `19632c247d` | [success](https://github.com/marksato13/ninjasec-platform/actions/runs/49192115051) |
+| #404 | `66b2e9e09d` | 8/8 SUCCESS | `9885154688` | [success](https://github.com/marksato13/ninjasec-platform/actions/runs/49198317513) |
+| #405 | `be9a3ca9bc` | 8/8 SUCCESS | `a24627d6fa` | [success](https://github.com/marksato13/ninjasec-platform/actions/runs/49200173358) |
+| #406 | `6a6a779205` | 8/8 SUCCESS | `145e85084f` | [success](https://github.com/marksato13/ninjasec-platform/actions/runs/49202013180) |
+| #407 | `c71b87cb00` | 8/8 SUCCESS | `1a4444c731` | [success](https://github.com/marksato13/ninjasec-platform/actions/runs/49203822522) |
+
+En cada push se ejecutaron seis controles. El contrato OpenAPI se omitió por
+su condición de ejecución exclusiva en PR. GitFlow comprueba el origen en PR.
+
+Restauración de prueba en PostgreSQL temporal aislado, sin modificar la base activa.
+Salida de la comprobación de revisión y recuentos agregados
+
+```text
+GZIP_VERIFICADO=/respaldos/ninjasec-20261213-214132.sql.gz
+RESTAURACION_AISLADA=OK REVISION=20261221_04 TABLAS_USUARIOS_PROYECTOS=COINCIDEN
+RED=none
+```
+
+No se ejecutó el ensayo adicional de migraciones sobre la copia restaurada.
+La revisión automática de permisos se quedó sin créditos. Esta evidencia
+no acredita un despliegue ni cierra las puertas de producción.
