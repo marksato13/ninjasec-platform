@@ -245,3 +245,21 @@ OK 390 read mocked PUT 0 errors 0
 ```
 
 ⏭️ No se crearon tareas de prueba, aprobaciones ni documentos en producción. Las operaciones de escritura se prueban con datos sintéticos. La integración con GitHub de un usuario depende de su cuenta, cada concesión y el estado del repositorio.
+
+## 33-P-02 · Prueba de aislamiento del portal · 2026-12-14
+
+El [caso de Playwright](../../qa/e2e/portal/aislamiento.spec.ts) exige dos organizaciones distintas y una ficha propia en cada lista. Cada cuenta lee su ficha con 200. Las consultas cruzadas devuelven 404 en los dos sentidos. Una respuesta vacía, inválida o sin permisos ya no permite omitir la prueba.
+
+Cada caso del CI prepara su segunda empresa en el Compose efímero mediante [una fixture externa al backend](../../qa/fixtures/portal_ci.py). El reintento crea otra identidad y las credenciales temporales solo viajan por entrada estándar al proceso local. No altera la semilla compartida. Fuera de CI el modo predeterminado exige una segunda empresa ya configurada, sin crearla. El modo de preparación solo corresponde a un Compose de QA desechable con siembra activa, `NINJASEC_BASE_URL=http://localhost:3018` y `NINJASEC_QA_DISPOSABLE=1`.
+
+❌ El control de tipos inicial señaló `e2e/dashboard/carnalitos.spec.ts(35,3): error TS2322`. Se corrigió el tipo del resultado de `storageState()` en vez de ocultar el error con una conversión a `never`.
+
+✅ `npm run typecheck` sin diagnósticos, descubrimiento de Playwright y verificación local de la fixture con dos perfiles ficticios y la API en SQLite aislada. Se verificó también el rechazo sin marca de QA.
+
+```text
+> tsc --noEmit -p tsconfig.json
+Total: 4 tests in 1 file
+2 passed, 2 warnings in 11.03s
+```
+
+⏭️ No se levantó Docker local por espacio limitado. La ejecución completa de Playwright contra el Compose desechable corresponde al CI del PR. No se usa la base publicada.
