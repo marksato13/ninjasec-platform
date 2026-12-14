@@ -134,7 +134,7 @@ ESLINT_EXIT=0
 | ~~17-P-03~~ | ~~Aprobación en lote~~ | — | ✅ 2026-12-14 · Formación → Validar permite seleccionar hasta 20 solicitudes pendientes, confirmar una vez, seguir el avance y reintentar únicamente los fallos transitorios. Se excluyen las propias y se respeta el alcance de quien revisa. Ver evidencia al final. |
 | ~~17-P-04~~ | ~~**Re-verificación al editar**~~ | — | ✅ **Resuelto 2026-08-06** junto con `21-P-01` — mismo fix, `app/common/verification.py` |
 | ~~17-P-05~~ | ~~**Expiración automática de certificaciones**~~ | — | ✅ **Resuelto 2026-08-06** junto con `21-P-02` — mismo fix, campos derivados en el schema |
-| 17-P-06 | Notificación al declarante | 🟢 Baja | El colaborador no se entera de la resolución |
+| ~~17-P-06~~ | ~~Notificación al declarante~~ | — | ✅ La campana enlaza a la pestaña propia una vez resuelta la solicitud. Evidencia al final. |
 
 ---
 
@@ -208,3 +208,28 @@ La revisión inicial reprodujo un POST con estado aprobado mientras se redactaba
 TSC_EXIT=0
 ESLINT_EXIT=0
 ```
+
+## 17-P-06 · Avisos propios de Formación · 2026-12-14
+
+El cálculo de [alertas](../../PY-MK/backend/app/modules/alerts/routers/router.py) se comparte entre HTTP y WebSocket. Exige titular, misma organización, perfil de personal activo, acceso a Formación y resolución con fecha y revisor. La ventana es de siete días, sin fechas futuras. Cada aviso abre la pestaña propia y actualiza solo el recurso afectado, incluso si la persona también gestiona un equipo. No publica el motivo del rechazo.
+
+✅ [Backend](../../PY-MK/backend/tests/test_personal_review_alerts.py) con SQLite de prueba, aprobaciones individuales y en lote, vencimientos y WebSocket. [Campana](../../PY-MK/frontend/tests/avisos-validacion.mjs), suite de frontend, TypeScript y ESLint.
+
+```text
+======================= 27 passed, 2 warnings in 13.13s =======================
+ℹ tests 305
+ℹ pass 305
+ℹ fail 0
+ℹ skipped 0
+TSC_EXIT=0
+ESLINT_EXIT=0
+```
+
+✅ Playwright con datos sintéticos y sin llamadas de red, navegación con teclado.
+
+```text
+390px light | Enter, Tab, Escape | enlaces propios y de equipo separados | una llamada por aviso para raíz y mine del titular | sin permisos: 0 enlaces | desborde 0px | red 0 | errores 0
+1440px dark | Enter, Tab, Escape | enlaces propios y de equipo separados | una llamada por aviso para raíz y mine del titular | sin permisos: 0 enlaces | desborde 0px | red 0 | errores 0
+```
+
+⏭️ No se enviaron notificaciones externas ni se usaron sesiones reales. La entrega se limita a la campana.
