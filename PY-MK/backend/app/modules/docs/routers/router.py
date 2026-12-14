@@ -23,7 +23,9 @@ from app.db.models.enums import (
     RoleCode,
 )
 from app.db.models.project import Project
-from app.db.models.project_doc import ProjectDoc
+from app.db.models.project_doc import ProjectDoc, ProjectDocVersion
+from app.modules.docs import history
+from app.modules.docs.schemas.project_doc import DocumentVersionRead, RestoreVersion
 from app.db.models.project_member import ProjectMember
 from app.modules.acceptance.acta import acta_vigente, tipo_de_acta
 from app.modules.audit.services.audit_service import AuditService
@@ -63,25 +65,22 @@ def _comercial(db: Session, doc_type_id: int) -> bool:
     return db.scalar(select(DocType.name).where(DocType.id == doc_type_id)) in TIPOS_COMERCIALES
 
 
-def _reabrir_decision(doc: ProjectDoc) -> None:
-    """Una version nueva del documento anula la decision del cliente sobre la anterior."""
-    doc.client_decision = None
-    doc.client_decision_note = None
-    doc.client_decision_by = None
-    doc.client_decision_at = None
-
-
 def _get_accessible_doc(
-    db: Session, doc_id: int, current_user: CurrentUser, *, write: bool = False
+    db: Session, doc_id: int, current_user: CurrentUser, *, write: bool = False, lock: bool = False
 ) -> tuple[ProjectDoc, Project]:
-    row = db.execute(
+    stmt = (
         select(ProjectDoc, Project)
         .join(Project, Project.id == ProjectDoc.project_id)
         .where(ProjectDoc.id == doc_id)
-    ).one_or_none()
+    )
+    if lock or write:
+        stmt = stmt.with_for_update(of=ProjectDoc).execution_options(populate_existing=True)
+    row = db.execute(stmt).one_or_none()
     if not row:
         raise HTTPException(status_code=404, detail="Document not found")
     doc, project = row
+    if project.organization_id != current_user.organization_id:
+        raise HTTPException(404, "Documento no disponible")
     if current_user.role in (RoleCode.SUPER_ADMIN.value, RoleCode.ADMIN.value):
         if project.organization_id != current_user.organization_id:
             raise HTTPException(status_code=404, detail="Document not found")
@@ -173,7 +172,9 @@ def list_project_docs(
     current_user: CurrentUser = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> list[ProjectDocRead]:
-    stmt = select(ProjectDoc).join(Project, Project.id == ProjectDoc.project_id)
+    stmt = select(ProjectDoc).join(Project, Project.id == ProjectDoc.project_id).where(
+        Project.organization_id == current_user.organization_id
+    )
     if project_id:
         stmt = stmt.where(Project.id == project_id)
 
@@ -210,7 +211,7 @@ def list_project_docs(
             raise HTTPException(status_code=400, detail="Invalid status") from exc
         stmt = stmt.where(ProjectDoc.status == status_value)
 
-    return [ProjectDocRead.model_validate(item) for item in db.scalars(stmt).all()]
+    return [history.present(item, current_user) for item in db.scalars(stmt).all()]
 
 
 @router.post(
@@ -251,6 +252,7 @@ def create_project_doc(
         project_id=payload.project_id,
         doc_type_id=payload.doc_type_id,
         title=payload.title,
+        expires_on=payload.expires_on,
         summary=payload.summary,
         github_url=payload.github_url,
         preview_md=payload.preview_md,
@@ -271,11 +273,11 @@ def create_project_doc(
         str(doc.id),
         current_user.id,
         metadata_json=json.dumps(
-            {"project_id": doc.project_id, "doc_type_id": doc.doc_type_id},
+            {"project_id": doc.project_id, "doc_type_id": doc.doc_type_id, "version": doc.version},
             ensure_ascii=True,
         ),
     )
-    return ProjectDocRead.model_validate(doc)
+    return history.present(doc, current_user)
 
 
 class DesdePlantillaIn(BaseModel):
@@ -325,38 +327,38 @@ def create_from_template(
         metadata_json=json.dumps({"project_id": project.id, "template": payload.template}),
     )
     db.refresh(doc)
-    return ProjectDocRead.model_validate(doc)
+    return history.present(doc, current_user)
 
 
 @router.post("/project-docs/{doc_id}/file", response_model=ProjectDocRead)
 async def upload_project_doc_file(
     doc_id: int,
     file: UploadFile = File(...),
+    expected_version: int | None = Query(default=None, ge=1),
     current_user: CurrentUser = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> ProjectDocRead:
     doc, project = _get_accessible_doc(db, doc_id, current_user, write=True)
+    history.check_version(doc, expected_version)
     saved = await storage.save(
         file, f"organizations/{project.organization_id}/documents", DOCUMENT_TYPES
     )
+    history.advance(db, doc, project.organization_id)
     doc.file_url = f"/api/v1/project-docs/{doc.id}/download"
     doc.file_key = saved.key
     doc.file_name = saved.original_name
     doc.file_type = saved.content_type
     doc.file_size = saved.size
     doc.updated_by = current_user.id
-    _reabrir_decision(doc)  # archivo nuevo: el cliente lo vuelve a revisar
-    db.commit()
-    db.refresh(doc)
     AuditService(db).record(
         project.organization_id,
         "project_doc.file_uploaded",
         "project_docs",
         str(doc.id),
         current_user.id,
-        metadata_json=json.dumps({"storage_key": saved.key}, ensure_ascii=True),
+        metadata_json=json.dumps({"project_id": project.id, "version": doc.version}),
     )
-    return ProjectDocRead.model_validate(doc)
+    return history.present(doc, current_user)
 
 @router.post("/project-docs/{doc_id}/client-decision", response_model=ProjectDocRead)
 def decide_project_doc(
@@ -371,7 +373,10 @@ def decide_project_doc(
     cliente y no borradores); el resto es 404. Una aprobacion es definitiva
     hasta que el equipo sube una version nueva.
     """
-    doc, project = _get_accessible_doc(db, doc_id, current_user)
+    doc, project = _get_accessible_doc(db, doc_id, current_user, lock=True)
+    history.check_version(doc, payload.expected_version)
+    if history.expired(doc):
+        raise HTTPException(409, "El documento venció. Solicita una versión vigente.")
     if doc.client_decision == "approved":
         raise HTTPException(status_code=409, detail="Este documento ya está aprobado.")
 
@@ -379,17 +384,15 @@ def decide_project_doc(
     doc.client_decision_note = payload.note
     doc.client_decision_by = current_user.id
     doc.client_decision_at = utcnow()
-    db.commit()
-    db.refresh(doc)
     AuditService(db).record(
         project.organization_id,
         "project_doc.client_approved" if payload.decision == "approved" else "project_doc.client_changes_requested",
         "project_docs",
         str(doc.id),
         current_user.id,
-        metadata_json=json.dumps({"project_id": project.id}, ensure_ascii=True),
+        metadata_json=json.dumps({"project_id": project.id, "version": doc.version}, ensure_ascii=True),
     )
-    return ProjectDocRead.model_validate(doc)
+    return history.present(doc, current_user)
 
 
 @router.get("/project-docs/{doc_id}/download")
@@ -414,26 +417,13 @@ def update_project_doc(
     current_user: CurrentUser = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> ProjectDocRead:
-    doc = db.scalar(select(ProjectDoc).where(ProjectDoc.id == doc_id))
-    if not doc:
-        raise HTTPException(status_code=404, detail="Document not found")
-
-    if current_user.role in (RoleCode.SUPER_ADMIN.value, RoleCode.ADMIN.value):
-        project = db.scalar(select(Project).where(Project.id == doc.project_id))
-        if not project or project.organization_id != current_user.organization_id:
-            raise HTTPException(status_code=404, detail="Document not found")
-    else:
-        # Antes `project` quedaba sin asignar en esta rama: el cambio se guardaba y
-        # la auditoria fallaba con 500. Y lo ajeno es 404, no 403.
-        member = _get_project_member(db, doc.project_id, current_user.id)
-        if not member or not member.can_publish_docs or _comercial(db, doc.doc_type_id):
-            raise HTTPException(status_code=404, detail="Document not found")
-        project = db.scalar(select(Project).where(Project.id == doc.project_id))
-
-    updates = payload.model_dump(exclude_unset=True)
-    # Si cambia el contenido, el cliente tiene que revisarlo otra vez.
-    if updates.keys() & {"title", "summary", "github_url", "preview_md"}:
-        _reabrir_decision(doc)
+    doc, project = _get_accessible_doc(db, doc_id, current_user, write=True)
+    history.check_version(doc, payload.expected_version)
+    updates = payload.model_dump(exclude_unset=True, exclude={"expected_version"})
+    if any(updates[k] is None for k in ("title", "enabled") if k in updates):
+        raise HTTPException(422, "El título y el estado son obligatorios.")
+    if any(k in history.CONTENT and getattr(doc, k) != v for k, v in updates.items()):
+        history.advance(db, doc, project.organization_id)
     if "visibility" in updates:
         try:
             updates["visibility"] = DocVisibility(updates["visibility"])
@@ -449,9 +439,6 @@ def update_project_doc(
         setattr(doc, field, value)
     doc.updated_by = current_user.id
     db.add(doc)
-    db.commit()
-    db.refresh(doc)
-
     AuditService(db).record(
         project.organization_id,
         "project_doc.updated",
@@ -459,11 +446,11 @@ def update_project_doc(
         str(doc.id),
         current_user.id,
         metadata_json=json.dumps(
-            {"project_id": doc.project_id, "doc_type_id": doc.doc_type_id},
+            {"project_id": doc.project_id, "doc_type_id": doc.doc_type_id, "version": doc.version},
             ensure_ascii=True,
         ),
     )
-    return ProjectDocRead.model_validate(doc)
+    return history.present(doc, current_user)
 
 
 @router.post("/project-docs/{doc_id}/verify", response_model=ProjectDocRead)
@@ -473,14 +460,9 @@ def verify_project_doc(
     current_user: CurrentUser = Depends(require_roles(RoleCode.SUPER_ADMIN.value)),
     db: Session = Depends(get_db),
 ) -> ProjectDocRead:
-    doc = db.scalar(select(ProjectDoc).where(ProjectDoc.id == doc_id))
-    if not doc:
-        raise HTTPException(status_code=404, detail="Document not found")
-
-    project = db.scalar(select(Project).where(Project.id == doc.project_id))
-    if not project or project.organization_id != current_user.organization_id:
-        raise HTTPException(status_code=404, detail="Document not found")
-
+    doc, project = _get_accessible_doc(db, doc_id, current_user, write=True)
+    if history.expired(doc):
+        raise HTTPException(409, "No se puede verificar un documento vencido.")
     if payload.status is not None:
         try:
             doc.status = DocStatus(payload.status)
@@ -511,7 +493,7 @@ def verify_project_doc(
             ensure_ascii=True,
         ),
     )
-    return ProjectDocRead.model_validate(doc)
+    return history.present(doc, current_user)
 
 
 @router.post("/project-docs/{doc_id}/toggle", response_model=ProjectDocRead)
@@ -553,4 +535,48 @@ def toggle_project_doc(
             ensure_ascii=True,
         ),
     )
-    return ProjectDocRead.model_validate(doc)
+    return history.present(doc, current_user)
+
+
+@router.get("/project-docs/{doc_id}/versions", response_model=list[DocumentVersionRead])
+def previous_versions(
+    doc_id: int,
+    current_user: CurrentUser = Depends(require_roles("super_admin", "admin")),
+    db: Session = Depends(get_db),
+):
+    doc, project = _get_accessible_doc(db, doc_id, current_user)
+    return db.scalars(select(ProjectDocVersion).where(
+        ProjectDocVersion.document_id == doc.id,
+        ProjectDocVersion.organization_id == project.organization_id,
+    ).order_by(ProjectDocVersion.version.desc())).all()
+
+
+@router.post("/project-docs/{doc_id}/versions/{version}/restore", response_model=ProjectDocRead)
+def restore_version(
+    doc_id: int,
+    version: int,
+    payload: RestoreVersion,
+    current_user: CurrentUser = Depends(require_roles("super_admin", "admin")),
+    db: Session = Depends(get_db),
+):
+    doc, project = _get_accessible_doc(db, doc_id, current_user, write=True)
+    history.check_version(doc, payload.expected_version)
+    saved = db.scalar(select(ProjectDocVersion).where(
+        ProjectDocVersion.document_id == doc.id, ProjectDocVersion.organization_id == project.organization_id,
+        ProjectDocVersion.version == version,
+    ))
+    if not saved:
+        raise HTTPException(404, "Versión no disponible")
+    if saved.file_key and not storage.resolve(saved.file_key).is_file():
+        raise HTTPException(409, "El archivo de esa versión ya no está disponible.")
+    history.advance(db, doc, project.organization_id)
+    for key in history.CONTENT:
+        setattr(doc, key, getattr(saved, key))
+    doc.status = DocStatus.DRAFT
+    doc.visibility = DocVisibility.INTERNAL
+    doc.updated_by = current_user.id
+    AuditService(db).record(
+        project.organization_id, "project_doc.restored", "project_docs", str(doc.id), current_user.id,
+        metadata_json=json.dumps({"project_id": project.id, "restored_from": version, "version": doc.version}),
+    )
+    return history.present(doc, current_user)
