@@ -1161,7 +1161,7 @@ El [panel de Alianzas](../../PY-MK/frontend/src/components/tracking/project-alli
 ✅ Pasaron las pruebas de API con SQLite aislado en `test_alliances`, `test_alliance_portal`, `test_alliance_profit`, `test_accesos_niveles` y `test_editar_y_relacionar_proyectos`.
 
 ```text
-60 passed, 8 warnings in 36.25s
+62 passed, 8 warnings in 27.79s
 ```
 
 ✅ Pasaron `node --test --test-isolation=none tests/alliance-assignments.mjs tests/profit-agreement.mjs tests/settlement-amount.mjs`, TypeScript sin emisión, ESLint de los archivos modificados y `git diff --check`. Node emitió el aviso `MODULE_TYPELESS_PACKAGE_JSON`. Las [pruebas de la interfaz](../../PY-MK/frontend/tests/alliance-assignments.mjs) cubren la señal ausente o denegada, el filtro de asignación, la vista del cliente y la pérdida de acceso.
