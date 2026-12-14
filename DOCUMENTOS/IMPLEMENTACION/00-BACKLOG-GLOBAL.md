@@ -4,11 +4,11 @@
 
 <!-- avance:inicio -->
 
-**Falta el 22,6 %** · 62 de 274 compromisos abiertos. Hay 212 cerrados (77,4 %).
+**Falta el 22,2 %** · 61 de 275 compromisos abiertos. Hay 214 cerrados (77,8 %).
 
 | Bloque | Total | Cerrados | Abiertos | Falta |
 | --- | ---: | ---: | ---: | ---: |
-| 01–22 · Operación y portal | 184 | 171 | 13 | 7,1 % |
+| 01–22 · Operación y portal | 185 | 173 | 12 | 6,5 % |
 | 23–32 · Módulos por fases | 46 | 10 | 36 | 78,3 % |
 | 33 · Entrega y automatización | 11 | 5 | 6 | 54,5 % |
 | 34–37 · Líneas de negocio, órdenes y permisos | 33 | 26 | 7 | 21,2 % |
@@ -27,10 +27,10 @@ El nombre abre el checklist y la última columna abre los requisitos. La columna
 | [06 · Revisiones de Seguridad](06-MODULO-REVISIONES.md) | 5/5 | 0,0 % | — | [Plan 06](../PLANIFICACION/06-MODULO-REVISIONES.md) |
 | [07 · Tickets de Soporte](07-MODULO-TICKETS.md) | 5/5 | 0,0 % | — | [Plan 07](../PLANIFICACION/07-MODULO-TICKETS.md) |
 | [08 · Leads / CRM Pipeline](08-MODULO-LEADS.md) | 8/8 | 0,0 % | — | [Plan 08](../PLANIFICACION/08-MODULO-LEADS.md) |
-| [09 · Reportes](09-MODULO-REPORTES.md) | 4/5 | 20,0 % | 05 | [Plan 09](../PLANIFICACION/09-MODULO-REPORTES.md) |
+| [09 · Reportes](09-MODULO-REPORTES.md) | 5/5 | 0,0 % | — | [Plan 09](../PLANIFICACION/09-MODULO-REPORTES.md) |
 | [10 · Colaboradores](10-MODULO-COLABORADORES.md) | 11/12 | 8,3 % | 09 | [Plan 10](../PLANIFICACION/10-MODULO-COLABORADORES.md) |
 | [11 · Servicios](11-MODULO-SERVICIOS.md) | 10/10 | 0,0 % | — | [Plan 11](../PLANIFICACION/11-MODULO-SERVICIOS.md) |
-| [12 · Proyectos](12-MODULO-PROYECTOS.md) | 22/22 | 0,0 % | — | [Plan 12](../PLANIFICACION/12-MODULO-PROYECTOS.md) |
+| [12 · Proyectos](12-MODULO-PROYECTOS.md) | 23/23 | 0,0 % | — | [Plan 12](../PLANIFICACION/12-MODULO-PROYECTOS.md) |
 | [13 · Usuarios](13-MODULO-USUARIOS.md) | 5/5 | 0,0 % | — | [Plan 13](../PLANIFICACION/13-MODULO-USUARIOS.md) |
 | [14 · Portal Cliente](14-PORTAL-CLIENTE.md) | 6/6 | 0,0 % | — | [Plan 14](../PLANIFICACION/14-PORTAL-CLIENTE.md) |
 | [15 · Postulaciones (Reclutamiento)](15-MODULO-POSTULACIONES.md) | 6/7 | 14,3 % | 04 | [Plan 15](../PLANIFICACION/15-MODULO-POSTULACIONES.md) |

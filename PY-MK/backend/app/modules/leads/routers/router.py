@@ -12,6 +12,7 @@ from app.common.deps.auth import CurrentUser, get_current_user_optional, require
 from app.common.deps.database import get_db
 from app.common.email import avisar_lead_nuevo
 from app.common.rate_limit import rate_limit
+from app.modules.reports.services.exports import record_export
 from app.db.models.enums import RoleCode
 from app.modules.leads.schemas import LeadConvertido, LeadCreate, LeadInfoUpdate, LeadRead, LeadUpdate
 from app.modules.leads.services.lead_service import LeadService
@@ -93,6 +94,7 @@ def export_leads_xlsx(
     wb.save(buffer)
     buffer.seek(0)
     filename = f"pipeline_{utcnow().strftime('%Y%m%d_%H%M%S')}.xlsx"
+    record_export(db, current_user, "lead.export", None, f"count:{len(leads)}")
     return StreamingResponse(
         buffer,
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

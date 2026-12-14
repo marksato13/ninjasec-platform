@@ -168,7 +168,7 @@ def test_matriz_solo_super_admin_y_de_su_organizacion(http_client, db, e):
     m = r.json()
     assert m["levels"] == ["none", "read", "write"]
     assert {u["user_id"] for u in m["users"]} == {e.u[AD], e.u[CO]}
-    assert {x["code"] for x in m["capabilities"]} == {"training.instructor", "training.verify_certifications", "projects.view_budget", "quotes.review", "reports.export"}
+    assert {x["code"] for x in m["capabilities"]} == {"training.instructor", "training.verify_certifications", "projects.view_budget", "projects.alliance_finances", "quotes.review", "reports.export"}
     assert all(x["group"] for x in m["modules"]) and len(m["lines"]) == 1
     assert http_client.get(f"{API}/module-access/matrix", headers=e.h[AD]).status_code == 403
     # Lo de otra organización no existe para él.
