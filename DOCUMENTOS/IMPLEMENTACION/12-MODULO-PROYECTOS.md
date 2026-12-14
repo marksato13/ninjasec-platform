@@ -1147,3 +1147,55 @@ NODE=0 LINT=0 TSC=0 DIFF=0
 | Pendiente | Trabajo | Evidencia |
 | --- | --- | --- |
 | ~~12-P-23~~ | Buscar por título, problema, servicio o tecnología. Preservar vínculos ocultos y validar permisos de destino antes de crear proyectos. | ✅ [Pruebas y alcance](COMERCIAL.md) |
+
+## 12-P-24 · Finanzas de Alianzas · 2026-12-14
+
+| Pendiente | Trabajo | Evidencia |
+| --- | --- | --- |
+| ~~12-P-24~~ | ~~Separar las finanzas de la administración de aliados, asignaciones y entregas~~ | ✅ Implementado y verificado en local con datos de prueba. [Requisitos](../PLANIFICACION/12-MODULO-PROYECTOS.md#12-p-24--finanzas-de-alianzas). |
+
+El servidor comprueba `projects.alliance_finances` y `projects.view_budget` para el administrador. El primero se concede por rol y puede revocarse. Si falta alguno, se conservan las tareas administrativas autorizadas y se bloquean las consultas y escrituras financieras del proyecto. Los aliados y las personas con asignación contractual conservan únicamente su alcance propio.
+
+El [panel de Alianzas](../../PY-MK/frontend/src/components/tracking/project-alliances.tsx) exige `can_view_finances` explícito. El equipo abre **Finanzas** para mostrar las liquidaciones que recibió con el detalle. Solo entonces se monta el reparto si corresponde. En lectura, el equipo autorizado puede ver las liquidaciones sin formularios ni gestión del reparto. La [clave de consulta](../../PY-MK/frontend/src/lib/query-keys.ts) incluye el rol, la identidad, el proyecto y la vista. Una actualización fallida del detalle retira los importes en pantalla.
+
+✅ Pasaron las pruebas de API con SQLite aislado en `test_alliances`, `test_alliance_portal`, `test_alliance_profit`, `test_accesos_niveles` y `test_editar_y_relacionar_proyectos`.
+
+```text
+60 passed, 8 warnings in 36.25s
+```
+
+✅ Pasaron `node --test --test-isolation=none tests/alliance-assignments.mjs tests/profit-agreement.mjs tests/settlement-amount.mjs`, TypeScript sin emisión, ESLint de los archivos modificados y `git diff --check`. Node emitió el aviso `MODULE_TYPELESS_PACKAGE_JSON`. Las [pruebas de la interfaz](../../PY-MK/frontend/tests/alliance-assignments.mjs) cubren la señal ausente o denegada, el filtro de asignación, la vista del cliente y la pérdida de acceso.
+
+```text
+ℹ tests 21
+ℹ suites 0
+ℹ pass 21
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2574.6449
+FOCUSED_EXIT=0
+TSC_EXIT=0
+ESLINT_EXIT=0
+DIFF_EXIT=0
+```
+
+✅ Pasaron once escenarios de renderizado estático con los componentes reales de Alianzas y reparto, React Query y datos sintéticos. Las primeras columnas indican usuario, proyecto y rol. El recuento corresponde a los observadores de la consulta de reparto. Las dos últimas cifras indican si el HTML contiene liquidaciones y costos.
+
+```text
+25 7 admin inicial | observadores de reparto=0 | liquidación=0 | costos=0
+25 7 admin abrir | observadores de reparto=1 | liquidación=1 | costos=1
+25 7 admin sin permiso | observadores de reparto=0 | liquidación=0 | costos=0
+25 7 admin abrir error de detalle | observadores de reparto=0 | liquidación=0 | costos=0
+25 7 admin abrir error de reparto | observadores de reparto=1 | liquidación=1 | costos=0
+25 7 admin abrir solo lectura | observadores de reparto=0 | liquidación=1 | costos=0
+26 7 admin solo caché anterior | observadores de reparto=0 | liquidación=0 | costos=0
+25 8 admin solo caché anterior | observadores de reparto=0 | liquidación=0 | costos=0
+25 7 partner solo caché anterior | observadores de reparto=0 | liquidación=0 | costos=0
+25 7 partner inicial | observadores de reparto=1 | liquidación=1 | costos=1
+25 7 partner error de detalle | observadores de reparto=0 | liquidación=0 | costos=0
+SSR_EXIT=0
+```
+
+⏭️ No se ejecutó la prueba de navegador. El entorno restringido devolvió `PermissionError: [WinError 5] Acceso denegado` y la revisión automática no pudo autorizar Edge por falta de créditos. Quedaron sin comprobar la navegación por teclado, la presentación en móvil y escritorio y las solicitudes de red en vivo. No se registraron pagos ni se verificó producción.

@@ -141,3 +141,39 @@ def test_profit_versions_and_double_counted_cost(http_client, mundo, project_pro
     for _, partner in partners:
         own, = history(http_client, path, partner)
         assert own["id"] == latest["id"]
+
+
+@pytest.mark.parametrize("permission", ["projects.alliance_finances", "projects.view_budget"])
+def test_finance_revocation_preserves_deliveries_and_own_payment(
+    db, http_client, mundo, org, project_profit, permission,
+):
+    path, partners = project_profit
+    base = path.removesuffix("/profit")
+    admin = mundo["h"]
+    supervisor = _usuario(db, org, RoleCode.SUPER_ADMIN, "super-ally@example.test")
+    root = _auth(create_access_token(supervisor.email))
+    change = f"{API}/module-access/{mundo['admin'].id}/levels"
+    payload = terms(*(pid for pid, _ in partners))
+    draft = post(http_client, path + "/agreements", admin, payload)
+    confirm = f"{path}/{draft['id']}/confirm"
+    assignment = history(http_client, base, admin)["assignments"][0]["id"]
+    payment = {"assignment_id": assignment, "concept": "Hito 1", "currency": "PEN", "amount_minor": 250}
+    post(http_client, base + "/settlements", admin, payment)
+    post(http_client, base + "/deliveries", admin, {
+        "assignment_id": assignment, "title": "Informe", "shared": True,
+    })
+    assert http_client.put(change, json={"capabilities": {permission: False}}, headers=root).status_code == 200
+    view = history(http_client, base, admin)
+    assert view["can_manage"] and not view["can_view_finances"]
+    assert not view["settlements"] and view["deliveries"][0]["title"] == "Informe"
+    assert http_client.get(path, headers=admin).status_code == 403
+    for url, data in [(base + "/settlements", payment), (path + "/agreements", payload), (confirm, None)]:
+        assert http_client.post(url, headers=admin, json=data).status_code == 403
+    own = history(http_client, base, partners[0][1])
+    assert own["can_view_finances"] and own["settlements"][0]["amount_minor"] == 250
+    assert not history(http_client, base, partners[1][1])["settlements"]
+    assert history(http_client, base, root)["can_view_finances"]
+    assert http_client.put(change, json={"capabilities": {permission: None}}, headers=root).status_code == 200
+    restored = history(http_client, base, admin)
+    assert restored["can_view_finances"] and len(restored["settlements"]) == 1
+    assert history(http_client, path, admin) == [draft]
