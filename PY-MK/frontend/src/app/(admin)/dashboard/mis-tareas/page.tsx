@@ -32,6 +32,7 @@ export default function MisTareasPage() {
   const [creating, setCreating] = useState(false);
   const me = useQuery({ queryKey: QK.me(), queryFn: getMe });
   const admin = me.data?.role === "admin" || me.data?.role === "super_admin";
+  const canReadTasks = me.isSuccess && Boolean(me.data.id) && (admin || me.data.role === "collaborator");
   const qc = useQueryClient();
 
   const mover = useMutation({
@@ -51,12 +52,13 @@ export default function MisTareasPage() {
   const { data: assignments = [], isLoading, error } = useQuery({
     queryKey: QK.myTasks(),
     queryFn:  () => getProjectTasks(),
+    enabled: canReadTasks,
   });
 
   const github = useQuery({
     queryKey: QK.myGitHubTasks(me.data?.id),
     queryFn: getMyGitHubTasks,
-    enabled: Boolean(me.data?.id) && me.data?.role !== "client",
+    enabled: canReadTasks,
     staleTime: 60_000,
     retry: false,
   });
@@ -87,6 +89,23 @@ export default function MisTareasPage() {
   );
   const partial = Boolean(github.data?.unavailable_repositories);
   const totalIssues = groups.reduce((count, group) => count + group.items.length, 0);
+
+  // Una recarga fallida puede conservar el último perfil y ambas listas en caché.
+  if (me.isError || me.isPending) {
+    return (
+      <section className="page-stack">
+        <h2>Mis tareas</h2>
+        {me.isError ? (
+          <div className="panel" role="alert">
+            No pudimos comprobar tu perfil.{" "}
+            <button type="button" className="button button-ghost" disabled={me.isFetching}
+              onClick={() => void me.refetch()}>Reintentar</button>
+          </div>
+        ) : <p role="status">Cargando perfil…</p>}
+      </section>
+    );
+  }
+  if (!canReadTasks) return null;
 
   const tasks = admin && showTeam ? assignments : assignments.filter((task) => task.assigned_user_id === me.data?.id);
   const filtered = tasks.filter((t) =>
@@ -150,11 +169,11 @@ export default function MisTareasPage() {
           </div>
         </div>
 
-        {(error || me.error) && <p className="form-error">Error al cargar tareas</p>}
+        {error && <p className="form-error">Error al cargar tareas</p>}
 
-        {isLoading || me.isPending ? (
+        {isLoading ? (
           <div className="empty-state">Cargando tareas…</div>
-        ) : error || me.error ? null : filtered.length === 0 ? (
+        ) : error ? null : filtered.length === 0 ? (
           <div className="empty-state">
             <ListChecks size={28} style={{ opacity: 0.35, margin: "0 auto 8px", display: "block" }} />
             No tienes tareas{statusFilter ? " con ese estado" : ""} todavía.
@@ -214,7 +233,7 @@ export default function MisTareasPage() {
               {totalIssues} {totalIssues === 1 ? "issue" : "issues"}{partial ? " · Parcial" : ""}
             </span>
           )}
-          <button ref={refreshIssues} type="button" className="button" disabled={!me.data || github.isFetching}
+          <button ref={refreshIssues} type="button" className="button" disabled={github.isFetching}
             onClick={() => void github.refetch()}>
             Actualizar issues
           </button>
