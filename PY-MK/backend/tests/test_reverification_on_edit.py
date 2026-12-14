@@ -54,7 +54,7 @@ def test_editar_nivel_aprobado_revoca_la_verificacion(
     assert res.status_code == 200, res.text
 
     body = res.json()
-    assert body["level"] == "experto"
+    assert body["level"] == "5"  # Nivel canónico de la etiqueta histórica «experto».
     assert body["status"] == "pending", (
         "Se elevo una capacidad ya aprobada sin pasar por nueva revision"
     )

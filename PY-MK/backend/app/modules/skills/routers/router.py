@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.common.deps.auth import CurrentUser, get_current_user, require_roles
 from app.common.deps.database import get_db
+from app.common.skill_levels import display_level
 from app.common.verification import revoke_verification_if_changed
 from app.db.models.enums import RoleCode, SkillStatus
 from app.db.models.skill import Skill
@@ -192,9 +193,12 @@ def update_user_skill(
 
     # 21-P-01 / 17-P-04 — `level` es el vector directo del problema:
     # se aprueba "basico" y se edita a "experto" sin nueva revision.
+    # Cambiar solo la representación de una etiqueta equivalente conserva la decisión.
+    previous = display_level(user_skill.level)
+    changed = payload.level is not None and payload.level != previous
     revoked = revoke_verification_if_changed(
         user_skill,
-        {"level": payload.level} if payload.level is not None else {},
+        {"level": payload.level} if changed else {},
         material_fields=("level",),
         pending_value=SkillStatus.PENDING,
     )
@@ -202,9 +206,6 @@ def update_user_skill(
     if payload.level is not None:
         user_skill.level = payload.level
     db.add(user_skill)
-    db.commit()
-    db.refresh(user_skill)
-
     AuditService(db).record(
         current_user.organization_id,
         "user_skill.updated",
@@ -216,6 +217,7 @@ def update_user_skill(
                 "user_id": user_skill.user_id,
                 "skill_id": user_skill.skill_id,
                 "verification_revoked": bool(revoked),
+                "level_changed": changed,
                 "changed_fields": revoked,
             },
             ensure_ascii=True,
