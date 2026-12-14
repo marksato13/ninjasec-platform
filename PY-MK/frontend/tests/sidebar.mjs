@@ -10,7 +10,7 @@ const { renderToStaticMarkup } = require("react-dom/server");
 const ts = require("typescript");
 const h = React.createElement;
 
-function load(file, fixtures = {}) {
+function load(file, fixtures = {}, browser = {}) {
   const source = readFileSync(new URL(`../src/${file}`, import.meta.url), "utf8");
   const { outputText } = ts.transpileModule(source, {
     fileName: file,
@@ -20,7 +20,8 @@ function load(file, fixtures = {}) {
     },
   });
   const exports = {};
-  compileFunction(outputText, ["require", "exports"])((name) => fixtures[name] ?? require(name), exports);
+  const compile = compileFunction(outputText, ["require", "exports", "window", "document"]);
+  compile((name) => fixtures[name] ?? require(name), exports, browser.window, browser.document);
   return exports;
 }
 
@@ -38,7 +39,7 @@ const staff = [
 function panel({
   role = "admin", menuRole = role, paths = staff, blocked = [], families = ["sec", "dev"],
   mode = "todo", path = "/dashboard", collapsed = false, error = false, pending = false,
-  disabled = [], options = [],
+  disabled = [], options = [], selector,
 } = {}) {
   const calls = [];
   const menu = { role: menuRole, staff: paths, blocked, families };
@@ -62,8 +63,10 @@ function panel({
         return { data: { nav: menu, pending: { pending: 4 }, config }[key], isSuccess: !error && !pending, isError: error };
       },
     },
-    "./app-header": { AppHeader: ({ title, home }) => h("header", null, home + " / " + title) },
-    "./alerts-widget": {}, "./user-menu": {}, "./selector-modo": {},
+    "./app-header": { AppHeader: ({ title, home, actions }) => h("header", null, home + " / " + title, actions) },
+    "./alerts-widget": { NotificationCenter: () => null },
+    "./user-menu": { UserMenu: () => null },
+    "./selector-modo": selector ?? { SelectorModo: () => null },
   };
   const { Sidebar } = load("components/dashboard/sidebar.tsx", fixtures);
   const html = renderToStaticMarkup(h(Sidebar, { isCollapsed: collapsed }));
@@ -167,4 +170,87 @@ test("El editor reúne grupos intercalados sin fusionar los controles por rol", 
   assert.equal((html.match(/>Comercial</g) ?? []).length, 1);
   assert.equal((html.match(/type="checkbox"/g) ?? []).length, 6);
   assert.match(html, /Servicios para Admin.*Clientes para Admin.*Usuarios para Admin/);
+});
+
+// Comparte el almacén de una pestaña entre varios perfiles sin leer el del equipo.
+function modeSession({ blocked = false } = {}) {
+  const saved = new Map([["ninjatech_modo", "sec"]]);
+  const browser = {
+    window: {
+      localStorage: {
+        getItem(key) {
+          if (blocked) throw new Error("Almacenamiento restringido");
+          return saved.get(key);
+        },
+        setItem(key, value) {
+          if (blocked) throw new Error("Almacenamiento restringido");
+          saved.set(key, value);
+        },
+      },
+    },
+    document: { documentElement: { dataset: {} } },
+  };
+  let unmount;
+  const store = load("lib/modo.ts", {
+    react: { useSyncExternalStore: (_subscribe, current) => current() },
+  }, browser);
+  const selector = load("components/dashboard/selector-modo.tsx", {
+    "@/lib/modo": store,
+    "./selector-modo.module.css": {},
+    react: { ...React, useEffect: (mount) => { unmount = mount(); } },
+  });
+  function enter(options) {
+    unmount?.();
+    unmount = undefined;
+    return panel({ ...options, selector }).topbar();
+  }
+  const lines = load("lib/lineas.ts", { "@/lib/modo": store });
+  const filters = load("lib/dashboard-filters.ts", { "@/lib/modo": store, "@/lib/lineas": lines });
+  return { store, lines, filters, enter, saved };
+}
+
+test("La preferencia Sec se suspende para el carnalito, sin ocultar su proyecto Dev ni perder el filtro explícito", () => {
+  const { store, lines, filters, enter, saved } = modeSession();
+  const project = { line_id: 5, line_family: "dev" };
+  assert.equal(store.useModo(), "todo");
+  assert.match(enter({ role: "admin" }), /Modo del panel/);
+  assert.equal(store.useModo(), "sec");
+  assert.equal(lines.proyectoEnModo(project, new Map(), store.useModo()), false);
+  assert.doesNotMatch(enter({ role: "collaborator", families: ["dev"] }), /Modo del panel/);
+  assert.equal(store.useModo(), "todo");
+  assert.equal(lines.proyectoEnModo(project, new Map(), store.useModo()), true);
+  assert.equal(filters.listMode(store.useModo(), "dev"), "dev");
+  assert.equal(filters.listUrl("/dashboard/projects", "line=dev&status=ongoing", "line", ""), "/dashboard/projects?status=ongoing");
+  assert.equal(saved.get("ninjatech_modo"), "sec");
+  enter({ role: "admin" });
+  assert.equal(store.useModo(), "sec");
+});
+
+test("Sin selector por rol, línea única o menú pendiente e incoherente, el modo efectivo es Todo", () => {
+  const { enter, store, saved } = modeSession();
+  enter({ role: "super_admin" });
+  store.setModo("dev");
+  assert.equal(saved.get("ninjatech_modo"), "dev");
+  for (const options of [
+    { role: "collaborator" }, { role: "client" }, { role: "partner" },
+    { families: ["sec"] }, { families: ["dev"] }, { families: [] },
+    { pending: true }, { error: true }, { menuRole: "super_admin" },
+  ]) {
+    assert.doesNotMatch(enter(options), /Modo del panel/);
+    assert.equal(store.useModo(), "todo");
+  }
+  assert.match(enter({ role: "super_admin" }), /Modo del panel/);
+  assert.equal(store.useModo(), "dev");
+});
+
+test("Si el almacenamiento está restringido se conserva en memoria la elección de administración", () => {
+  const { enter, store } = modeSession({ blocked: true });
+  enter({ role: "admin" });
+  assert.equal(store.useModo(), "todo");
+  store.setModo("dev");
+  assert.equal(store.useModo(), "dev");
+  enter({ role: "collaborator" });
+  assert.equal(store.useModo(), "todo");
+  enter({ role: "admin" });
+  assert.equal(store.useModo(), "dev");
 });

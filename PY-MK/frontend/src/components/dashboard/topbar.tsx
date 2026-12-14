@@ -73,6 +73,9 @@ export function Topbar({ user, expanded, onMenuClick }: TopbarProps) {
   const allowed = (path: string) => menus.isSuccess && menus.data.role === user?.role &&
     menus.data.staff?.includes(path) && !menus.data.blocked.includes(path);
   const showSettings = Boolean(allowed("/dashboard/settings"));
+  // Con una sola familia se mantienen visibles las asignaciones de otras líneas (#239).
+  const showMode = admin && menus.isSuccess && menus.data.role === user?.role &&
+    menus.data.staff != null && menus.data.families.includes("sec") && menus.data.families.includes("dev");
 
   return (
     <AppHeader
@@ -83,7 +86,7 @@ export function Topbar({ user, expanded, onMenuClick }: TopbarProps) {
       onToggle={onMenuClick}
       actions={
         <>
-          {admin && <SelectorModo />}
+          {showMode && <SelectorModo />}
           {admin && allowed("/dashboard/reports") && (
             <Link className="button button-ghost topbar-reportes" href="/dashboard/reports">
               <FileBarChart2 size={18} aria-hidden="true" /> Reportes
