@@ -37,7 +37,7 @@ function find(node, type, label) {
   }
 }
 
-function scenario({ access = "write", tab = "skills", error, level = "Senior", empty = false, userId = 7 } = {}) {
+function scenario({ access = "write", tab = "skills", error, level = "Senior", empty = false, userId = 7, disabled = [] } = {}) {
   const calls = [], reads = [], refreshed = [], errors = [], states = [];
   const user = { id: userId, role: "collaborator" };
   const path = "/dashboard/formacion";
@@ -70,6 +70,7 @@ function scenario({ access = "write", tab = "skills", error, level = "Senior", e
       return [states[i], next => { states[i] = next; }];
     } },
     "@/lib/auth": { getStoredUser: () => user },
+    "@/lib/capsulas": { rutaDisponible: href => !disabled.includes(href) },
     "@/lib/api": api,
     "@/lib/alerts": { notifySuccess: () => {}, notifyError: text => errors.push(text) },
     "@/lib/hooks/use-mi-acceso": { useMiAcceso: () => ({ nivelDeRuta: () => access, tienePermiso: () => false }) },
@@ -154,6 +155,21 @@ test("Solo lectura conserva datos propios sin controles para declarar, modificar
     assert.ok(!view.reads.some(key => key[0] === "skills"));
     assert.doesNotMatch(scenario({ tab, empty: true, access: "read" }).html(), /Registrar certificación|Declarar habilidad/);
     assert.doesNotMatch(scenario({ tab, access: "none" }).html(), /Linux|Certificado de prueba/);
+  }
+});
+
+test("Desactivar la cápsula de Formación oculta los datos previos y detiene las consultas personales", () => {
+  for (const tab of ["skills", "certificaciones"]) {
+    const disabled = [];
+    const view = scenario({ tab, disabled });
+    assert.match(view.html(), tab === "skills" ? /Linux/ : /Certificado de prueba/);
+    const previousReads = view.reads.length;
+    disabled.push("/dashboard/formacion");
+    const html = view.html();
+    assert.match(html, /role="alert".*Reintentar/);
+    assert.doesNotMatch(html, /Linux|Certificado de prueba|Registrar certificación|Declarar habilidad|<select|<input|<form/);
+    assert.ok(!view.reads.slice(previousReads).some(([key]) => ["skills", "user-skills", "certifications"].includes(key)));
+    assert.deepEqual(view.calls, []);
   }
 });
 
