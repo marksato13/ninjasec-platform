@@ -8,7 +8,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
 
 const require = createRequire(import.meta.url);
-const { MutationCache, QueryClient, QueryClientProvider } = require("@tanstack/react-query");
+const reactQuery = require("@tanstack/react-query");
+const { MutationObserver, QueryClient, QueryClientProvider } = reactQuery;
 const runtime = require("react/jsx-runtime");
 
 function load(file, fixtures) {
@@ -30,10 +31,13 @@ const lists = [QK.myTasks(), QK.portalProjectTasks(9)];
 const other = [QK.portalProjectTasks(8), QK.tracking(8), QK.projectInbox(8, true), QK.myGitHubTasks(22)];
 
 function inbox(createProjectMessageTask) {
-  let click, settled;
+  const clicks = new Map();
+  const observers = [];
+  const refs = [];
+  const effects = [];
+  let mutationIndex, refIndex, result;
   const cache = new QueryClient({
     defaultOptions: { queries: { staleTime: 60_000 } },
-    mutationCache: new MutationCache({ onSettled: (_, error) => settled(error) }),
   });
   for (const key of [...lists, ...other, QK.tracking(9)]) cache.setQueryData(key, []);
   const message = { body: "Entrega", task_id: null, created_at: "2026-12-12T15:03:00Z" };
@@ -46,22 +50,47 @@ function inbox(createProjectMessageTask) {
     cache.setQueryData(key, data);
   }
 
-  // Ejecutar el botón del buzón con la mutación y la caché reales, sin un navegador.
+  // El render estático no conserva hooks ni ejecuta efectos. Mantener los observadores
+  // reales de TanStack y las referencias entre lecturas para simular el sondeo.
   const { ProjectInbox } = load("../src/components/tracking/project-inbox.tsx", {
+    react: {
+      ...React,
+      useRef: (current) => refs[refIndex++] ??= { current },
+      useEffect: (effect) => effects.push(effect),
+    },
+    "@tanstack/react-query": {
+      ...reactQuery,
+      useMutation(options) {
+        const observer = observers[mutationIndex++] ??= new MutationObserver(cache, options);
+        observer.setOptions(options);
+        return {
+          ...observer.getCurrentResult(),
+          mutate: (id) => { result = observer.mutate(id).then(() => null, (error) => error); },
+        };
+      },
+    },
     "@/lib/query-keys": { QK },
     "@/lib/api/tracking": { createProjectMessageTask },
     "./project-inbox.module.css": {},
     "react/jsx-runtime": {
       ...runtime,
       jsx(type, props, key) {
-        if (type === "button" && props["aria-label"] === "Crear tarea para mí desde el mensaje 44") click = props.onClick;
+        const match = type === "button" && props["aria-label"]?.match(/^Crear tarea para mí desde el mensaje (\d+)$/);
+        if (match) clicks.set(Number(match[1]), props.onClick);
         return runtime.jsx(type, props, key);
       },
     },
   });
-  renderToStaticMarkup(React.createElement(QueryClientProvider, { client: cache },
-    React.createElement(ProjectInbox, { projectId: 9, team: true })));
-  return { cache, convert: () => new Promise((resolve) => { settled = resolve; click(); }) };
+  function render() {
+    mutationIndex = refIndex = 0;
+    clicks.clear();
+    const html = renderToStaticMarkup(React.createElement(QueryClientProvider, { client: cache },
+      React.createElement(ProjectInbox, { projectId: 9, team: true })));
+    for (const effect of effects.splice(0)) effect();
+    return html;
+  }
+  render();
+  return { cache, render, convert(id = 44) { clicks.get(id)(); return result; } };
 }
 
 test("tras convertir y reintentar, Mis tareas y el proyecto muestran la tarea una sola vez sin esperar un minuto", async () => {
@@ -119,6 +148,54 @@ test("una conversión fallida conserva las consultas previas", async () => {
   assert.equal(await convert(), failure);
   assert.deepEqual(cache.getQueryData(team), original);
   for (const query of cache.getQueryCache().getAll()) assert.equal(query.state.isInvalidated, false);
+});
+
+test("una lectura del mismo mensaje recupera la respuesta perdida y actualiza las tres vistas una sola vez", async () => {
+  const failure = new Error("Respuesta perdida");
+  let posts = 0;
+  const { cache, convert, render } = inbox(async () => { posts++; throw failure; });
+  const team = QK.projectInbox(9, true);
+  const confirm = (key, id, task_id) => {
+    const next = structuredClone(cache.getQueryData(key));
+    next.pages[1].find((message) => message.id === id).task_id = task_id;
+    cache.setQueryData(key, next);
+    return render();
+  };
+
+  assert.equal(await convert(), failure);
+  assert.match(render(), /No pudimos crear la tarea/);
+  assert.match(confirm(QK.projectInbox(8, true), 44, 120), /No pudimos crear la tarea/);
+  assert.match(confirm(QK.projectInbox(9, false), 44, 121), /No pudimos crear la tarea/);
+  assert.match(confirm(team, 45, 122), /No pudimos crear la tarea/);
+  for (const query of cache.getQueryCache().getAll()) assert.equal(query.state.isInvalidated, false);
+
+  const html = confirm(team, 44, 123);
+  assert.match(html, /Tarea #123 vinculada al mensaje/);
+  assert.doesNotMatch(html, /No pudimos crear la tarea|Crear tarea para mí desde el mensaje 44/);
+  for (const queryKey of [...lists, QK.tracking(9)]) {
+    assert.equal(cache.getQueryState(queryKey).isInvalidated, true, JSON.stringify(queryKey));
+    await cache.fetchQuery({ queryKey, queryFn: async () => [{ id: 123 }] });
+  }
+  confirm(team, 43, 124);
+  for (const query of cache.getQueryCache().getAll()) assert.equal(query.state.isInvalidated, false);
+  assert.equal(posts, 1);
+});
+
+test("recuperar una tarea anterior conserva el aviso de otra conversión fallida", async () => {
+  const failure = new Error("Respuesta perdida");
+  const { cache, convert, render } = inbox(async () => { throw failure; });
+  assert.equal(await convert(44), failure);
+  render();
+  assert.equal(await convert(45), failure);
+  const team = QK.projectInbox(9, true);
+  const data = structuredClone(cache.getQueryData(team));
+  data.pages[1][1].task_id = 123;
+  cache.setQueryData(team, data);
+  const html = render();
+  assert.match(html, /Tarea #123 vinculada/);
+  assert.match(html, /No pudimos crear la tarea/);
+  assert.match(html, /Crear tarea para mí desde el mensaje 45/);
+  assert.equal(cache.getQueryState(QK.myTasks()).isInvalidated, true);
 });
 
 test("el portal vuelve a consultar las tareas activas y permite reintentar tras un error", async () => {
