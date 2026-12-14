@@ -142,18 +142,57 @@ test("Mis tareas marca como parcial cada recuento por hito hasta recuperar todos
   }
 });
 
+function tasksWithStatus(status) {
+  // El render estático selecciona el estado mediante el control real de la página.
+  const { default: FilteredTasks } = load(tasksPage, tasksFixtures, (type, props, ...children) => {
+    if (type === "select" && props["aria-label"] === "Filtrar por estado" && props.value === "") {
+      props.onChange({ target: { value: status } });
+    }
+    return React.createElement(type, props, ...children);
+  });
+  return FilteredTasks;
+}
+
+test("Mis tareas conserva el repositorio del padre y quita la sangría si el filtro lo oculta", () => {
+  const client = new QueryClient();
+  client.setQueryData(QK.me(), { id: 22, role: "collaborator" });
+  client.setQueryData(QK.myTasks(), []);
+  const parent = { ...githubIssue(44, "Entrega", "done"), title: "Diseño", url: "https://github.com/uno/web/issues/44" };
+  const child = {
+    ...githubIssue(45, "Entrega"), parent_number: 44, parent_title: parent.title,
+    url: "https://github.com/uno/web/issues/45",
+  };
+  const external = { ...child, repository_id: 10, url: "https://github.com/dos/web/issues/45" };
+  const key = QK.myGitHubTasks(22);
+  client.setQueryData(key, { issues: [external, child, parent], unavailable_repositories: 0 });
+  const links = (html) => [...html.matchAll(/<a\b[^>]*href="([^"]+)"/g)].map(([, href]) => href);
+  const html = render(client, GitHubTasksPage);
+  assert.deepEqual(links(html), [parent.url, child.url, external.url]);
+  const [, localRow, externalRow] = html.match(/<li\b[^>]*>.*?<\/li>/gs);
+  assert.match(localRow, /Parte de uno\/web#44 · Diseño/);
+  assert.match(localRow, /\btarea-sub\b/);
+  assert.match(externalRow, /Parte de dos\/web#44 · Diseño/);
+  assert.doesNotMatch(externalRow, /\btarea-sub\b/);
+
+  const filtered = render(client, tasksWithStatus("pending"));
+  assert.deepEqual(links(filtered), [child.url, external.url]);
+  assert.match(filtered, /Parte de uno\/web#44 · Diseño/);
+  assert.match(filtered, /Parte de dos\/web#44 · Diseño/);
+  assert.doesNotMatch(filtered, /\btarea-sub\b/);
+
+  client.setQueryData(key, { issues: [parent, { ...child, milestone: null }], unavailable_repositories: 0 });
+  const separate = render(client, GitHubTasksPage);
+  assert.deepEqual(links(separate), [parent.url, child.url]);
+  assert.match(separate, /Parte de uno\/web#44 · Diseño/);
+  assert.doesNotMatch(separate, /\btarea-sub\b/);
+});
+
 test("En curso filtra las tareas internas sin mostrar un falso cero de issues", () => {
   const client = new QueryClient();
   const me = { id: 22, role: "collaborator" };
   client.setQueryData(QK.me(), me);
   client.setQueryData(QK.myTasks(), [{ ...tasks[0], status: "in_progress" }, tasks[1]]);
-  // El render estático selecciona el estado mediante el control real de la página.
-  const { default: FilteredTasks } = load(tasksPage, tasksFixtures, (type, props, ...children) => {
-    if (type === "select" && props["aria-label"] === "Filtrar por estado" && props.value === "") {
-      props.onChange({ target: { value: "in_progress" } });
-    }
-    return React.createElement(type, props, ...children);
-  });
+  const FilteredTasks = tasksWithStatus("in_progress");
   for (const unavailable of [0, 1]) {
     client.setQueryData(QK.myGitHubTasks(me.id), {
       issues: [githubIssue(44, "Entrega")], unavailable_repositories: unavailable,
@@ -440,4 +479,58 @@ test("una lista de próximas tareas vacía descarta los títulos anteriores en a
 
 test("sin next_tasks ambas vistas conservan los títulos antiguos sin inventar números", () => {
   checkUpcoming({ next_up: [title, "Revisar el informe"] }, [title, "Revisar el informe"]);
+});
+
+function cachedAssignments() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnMount: false } } });
+  client.setQueryData(QK.myTasks(), tasks);
+  client.setQueryData(QK.myGitHubTasks(22), {
+    issues: [{
+      repository_id: 1, project_id: 9, project_name: "Piloto", number: 44, title: "Revisar el portal",
+      url: "https://github.com/acme/web/issues/44", status: "pending", branch: "feature/44", milestone: "Entrega",
+    }],
+    unavailable_repositories: 0,
+  });
+  return client;
+}
+
+function checkAssignmentsHidden(html) {
+  const text = textContent(html);
+  assert.doesNotMatch(text, /Tarea #123|Entrega del buzón|Total interno|\d+ tareas? internas?/);
+  assert.doesNotMatch(text, /Nueva tarea|Actualizar issues|acme\/web#44|Revisar el portal|\d+ issues?\b/);
+  assert.doesNotMatch(html, /<select\b|github\.com\/acme\/web\/issues\/44/);
+}
+
+test("mientras carga el perfil se omiten métricas, asignaciones y acciones de Mis tareas", () => {
+  const html = render(cachedAssignments(), GitHubTasksPage);
+  checkAssignmentsHidden(html);
+  assert.match(textContent(html), /cargando|consultando|verificando/i);
+});
+
+test("si falla la segunda lectura del perfil se oculta la caché hasta recuperar el perfil", async () => {
+  const client = cachedAssignments();
+  const profile = { id: 22, role: "admin" };
+  client.setQueryData(QK.me(), profile);
+  const initial = textContent(render(client, GitHubTasksPage));
+  for (const value of ["Nueva tarea", "Total interno", "Tarea #123", "acme/web#44"]) assert.ok(initial.includes(value));
+
+  await assert.rejects(client.fetchQuery({
+    queryKey: QK.me(), queryFn: async () => { throw new Error("503"); },
+  }), /503/);
+  assert.deepEqual(client.getQueryData(QK.me()), profile);
+  const failed = render(client, GitHubTasksPage);
+  checkAssignmentsHidden(failed);
+  assert.match(failed, /role="alert"/);
+  assert.match(failed, /<button\b[^>]*>Reintentar<\/button>/);
+
+  client.setQueryData(QK.me(), profile);
+  assert.equal(textContent(render(client, GitHubTasksPage)), initial);
+});
+
+test("los roles externos no ven las asignaciones anteriores aunque se conserve el mismo identificador", () => {
+  const client = cachedAssignments();
+  for (const role of ["client", "partner"]) {
+    client.setQueryData(QK.me(), { id: 22, role });
+    checkAssignmentsHidden(render(client, GitHubTasksPage));
+  }
 });

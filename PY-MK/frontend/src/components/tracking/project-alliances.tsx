@@ -13,36 +13,57 @@ import { ProjectProfit } from "./project-profit";
 
 import styles from "./project-alliances.module.css";
 
-function ActionForm({ name, action, busy, children }: {
+type DestinationField = {
+  name: string;
+  label: string;
+  placeholder: string;
+  options: { id: number; label: string }[];
+};
+
+function ActionForm({ name, action, busy, fields = [], children }: {
   name: string;
   action: (data: FormData, form: HTMLFormElement) => void;
   busy: boolean;
+  fields?: DestinationField[];
   children: ReactNode;
 }) {
+  const [choices, setChoices] = useState<Record<string, string | null>>({});
+  // Una actualización puede retirar el destino. No adoptar el primer aliado ni reactivarlo al volver.
+  const removed = fields.find((field) => choices[field.name] &&
+    !field.options.some((option) => String(option.id) === choices[field.name]));
+  if (removed) setChoices({ ...choices, [removed.name]: null });
+
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    action(new FormData(event.currentTarget), event.currentTarget);
+    const data = new FormData(event.currentTarget);
+    if (busy || fields.some((field) => !choices[field.name] || data.get(field.name) !== choices[field.name])) return;
+    action(data, event.currentTarget);
   }
 
   return (
-    <form onSubmit={submit}>
+    <form onSubmit={submit} onReset={() => setChoices({})}>
       <fieldset disabled={busy}>
         <legend>{name}</legend>
+        {fields.map((field) => (
+          <div key={field.name}>
+            <label>{field.label}
+              <select name={field.name} required value={choices[field.name] ?? ""}
+                onChange={(event) => setChoices({ ...choices, [field.name]: event.currentTarget.value })}>
+                <option value="">{field.placeholder}</option>
+                {field.options.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
+              </select>
+            </label>
+            {choices[field.name] === null && (
+              <p role="alert" className="form-error">La selección ya no está disponible. Vuelve a elegir.</p>
+            )}
+          </div>
+        ))}
         {children}
-        <button className="button button-primary" type="submit">{name}</button>
+        <button className="button button-primary" type="submit" disabled={fields.some((field) => !field.options.length)}>
+          {name}
+        </button>
       </fieldset>
     </form>
-  );
-}
-
-function AssignmentField({ assignments }: { assignments: AllianceProject["assignments"] }) {
-  return (
-    <label>Asignación
-      <select name="assignment" required defaultValue="">
-        <option value="" disabled>Selecciona una asignación</option>
-        {assignments.map((item) => <option key={item.id} value={item.id}>{item.partner_name} · #{item.id}</option>)}
-      </select>
-    </label>
   );
 }
 
@@ -155,6 +176,11 @@ export function ProjectAlliances({ projectId, team, portalViewer }: { projectId:
 
   if (!team && project && !project.deliveries.some((item) => item.shared)) return null;
 
+  const assignmentFields: DestinationField[] = [{
+    name: "assignment", label: "Asignación", placeholder: "Selecciona una asignación",
+    options: (project?.assignments ?? []).map(({ id, partner_name }) => ({ id, label: `${partner_name} · #${id}` })),
+  }];
+
   return (
     <section aria-labelledby={headingId} className={styles.panel}>
       <h3 id={headingId}>{team ? "Alianzas del proyecto" : "Entregas de aliados"}</h3>
@@ -177,67 +203,59 @@ export function ProjectAlliances({ projectId, team, portalViewer }: { projectId:
           )}
           {canManage && (
             <>
-              <div className={styles.forms}>
+              <div className={styles.forms} key={projectId}>
                 <ActionForm name="Registrar aliado" busy={mutation.isPending} action={(data, form) => {
                   save("/alliances/partners", { name: String(data.get("name")).trim() }, form);
                 }}>
                   <label>Nombre del aliado<input name="name" required maxLength={120} /></label>
                 </ActionForm>
                 {project.partners.length > 0 && (
-                  <ActionForm name="Asignar persona" busy={mutation.isPending} action={(data, form) => {
+                  <ActionForm name="Asignar persona" busy={mutation.isPending} fields={[
+                    {
+                      name: "partner", label: "Aliado", placeholder: "Selecciona un aliado",
+                      options: project.partners.map(({ id, name }) => ({ id, label: name })),
+                    },
+                    {
+                      name: "user", label: "Colaborador", placeholder: "Selecciona un colaborador",
+                      options: (users.data ?? []).filter((user) => user.is_active && ["collaborator", "partner"].includes(user.role_code))
+                        .map((user) => ({ id: user.id, label: `${user.full_name} · ${user.email}` })),
+                    },
+                  ]} action={(data, form) => {
                     save(`${path}/assignments`, { partner_id: Number(data.get("partner")), user_id: Number(data.get("user")) }, form);
                   }}>
-                    <label>Aliado
-                      <select name="partner" required defaultValue="">
-                        <option value="" disabled>Selecciona un aliado</option>
-                        {project.partners.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-                      </select>
-                    </label>
-                    <label>Colaborador
-                      <select name="user" required defaultValue="">
-                        <option value="" disabled>Selecciona un colaborador</option>
-                        {users.data?.filter((user) => user.is_active && ["collaborator", "partner"].includes(user.role_code))
-                          .map((user) => <option key={user.id} value={user.id}>{user.full_name} · {user.email}</option>)}
-                      </select>
-                    </label>
                     {users.isPending && <p role="status">Cargando colaboradores…</p>}
                     {users.isError && <button type="button" className="button button-ghost" onClick={() => void users.refetch()}>Reintentar colaboradores</button>}
                   </ActionForm>
                 )}
-                {project.assignments.length > 0 && (
-                  <>
-                    <ActionForm name="Registrar entrega" busy={mutation.isPending} action={(data, form) => {
-                      save(`${path}/deliveries`, { assignment_id: Number(data.get("assignment")), title: String(data.get("title")).trim(), shared: data.has("shared") }, form);
-                    }}>
-                      <AssignmentField assignments={project.assignments} />
-                      <label>Título<input name="title" required maxLength={160} /></label>
-                      <label className={styles.toggle}><input name="shared" type="checkbox" /> Visible al cliente</label>
-                    </ActionForm>
-                    <ActionForm name="Registrar liquidación" busy={mutation.isPending} action={(data, form) => {
-                      const amount = parseSettlementAmount(String(data.get("amount") ?? ""));
-                      if ("error" in amount) {
-                        setAmountError(amount.error);
-                        amountInput.current?.focus();
-                        return;
-                      }
-                      setAmountError(null);
-                      save(`${path}/settlements`, { assignment_id: Number(data.get("assignment")), concept: String(data.get("concept")).trim(), amount_minor: amount.amountMinor, currency: String(data.get("currency")) }, form);
-                    }}>
-                      <AssignmentField assignments={project.assignments} />
-                      <label>Concepto<input name="concept" required maxLength={160} /></label>
-                      <label>Moneda
-                        <select name="currency" required><option value="PEN">PEN</option><option value="USD">USD</option></select>
-                      </label>
-                      <label>Importe
-                        <input ref={amountInput} name="amount" inputMode="decimal" required placeholder="0,01"
-                          aria-invalid={Boolean(amountError)} aria-describedby={amountError ? amountErrorId : undefined}
-                          onInvalid={() => setAmountError("Ingresa el importe.")}
-                          onChange={() => setAmountError(null)} />
-                      </label>
-                      {amountError && <p id={amountErrorId} role="alert" className="form-error">{amountError}</p>}
-                    </ActionForm>
-                  </>
-                )}
+                {!project.assignments.length && <p role="status">Asigna a una persona para registrar entregas y liquidaciones.</p>}
+                <ActionForm name="Registrar entrega" fields={assignmentFields} busy={mutation.isPending} action={(data, form) => {
+                  save(`${path}/deliveries`, { assignment_id: Number(data.get("assignment")), title: String(data.get("title")).trim(), shared: data.has("shared") }, form);
+                }}>
+                  <label>Título<input name="title" required maxLength={160} /></label>
+                  <label className={styles.toggle}><input name="shared" type="checkbox" /> Visible al cliente</label>
+                </ActionForm>
+                <ActionForm name="Registrar liquidación" fields={assignmentFields} busy={mutation.isPending} action={(data, form) => {
+                  const amount = parseSettlementAmount(String(data.get("amount") ?? ""));
+                  if ("error" in amount) {
+                    setAmountError(amount.error);
+                    amountInput.current?.focus();
+                    return;
+                  }
+                  setAmountError(null);
+                  save(`${path}/settlements`, { assignment_id: Number(data.get("assignment")), concept: String(data.get("concept")).trim(), amount_minor: amount.amountMinor, currency: String(data.get("currency")) }, form);
+                }}>
+                  <label>Concepto<input name="concept" required maxLength={160} /></label>
+                  <label>Moneda
+                    <select name="currency" required><option value="PEN">PEN</option><option value="USD">USD</option></select>
+                  </label>
+                  <label>Importe
+                    <input ref={amountInput} name="amount" inputMode="decimal" required placeholder="0,01"
+                      aria-invalid={Boolean(amountError)} aria-describedby={amountError ? amountErrorId : undefined}
+                      onInvalid={() => setAmountError("Ingresa el importe.")}
+                      onChange={() => setAmountError(null)} />
+                  </label>
+                  {amountError && <p id={amountErrorId} role="alert" className="form-error">{amountError}</p>}
+                </ActionForm>
               </div>
               <p role="status">{mutation.isPending ? "Guardando…" : mutation.isSuccess ? "Registro guardado." : ""}</p>
               {mutation.isError && <p role="alert">No se pudo guardar. {mutation.error.message}</p>}

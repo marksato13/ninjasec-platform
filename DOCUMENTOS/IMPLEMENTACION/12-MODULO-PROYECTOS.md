@@ -216,6 +216,46 @@ mensajes. Prueba local: `56 passed in 70.27s` en los inventarios y el buzón.
 El caso HTTP específico de borrado con historial devolvió 409 y la prueba
 focalizada terminó con `1 passed in 4.18s`. Sin ejecutar un reinicio de datos real.
 
+### 12-P-14 · Confirmar la tarea al releer el mensaje · 2026-12-13
+
+- [x] Si se pierde la respuesta al crear una tarea, la siguiente lectura del hilo del equipo puede confirmar el vínculo. Se actualizan seguimiento, Mis tareas y la lista del proyecto una sola vez por recuperación. El buzón evita repetir la escritura automáticamente, conserva un error independiente de envío y descarta los avisos al cambiar de proyecto o de vista. La recuperación depende de que el hilo siga abierto y devuelva el mensaje.
+
+**Falló antes del ajuste** en la base `e28491a`. Reproducción con datos ficticios.
+
+```text
+HEAD | 15 s | Tarea #123 vinculada | No pudimos crear la tarea. Vuelve a intentarlo.
+HEAD | 30 s | {'posts': [[9, 44]], 'gets': 3, 'invalidations': []} | red 0
+```
+
+**Pasó después del ajuste** en la copia aislada del frontend con las dependencias locales.
+Se ejecutó `node --test "tests/*.mjs"`, ESLint sobre los dos archivos con
+`--max-warnings 0` y `tsc --noEmit`. La prueba de navegador usa React Query
+y datos simulados a 390 px con reloj acelerado.
+
+```text
+✔ un cambio rechazado conserva las consultas y permite reintentar (163.0669ms)
+ℹ tests 75
+ℹ suites 0
+ℹ pass 75
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5627.4411
+SUITE_EXIT=0
+ESLINT_EXIT=0
+TSC_EXIT=0
+Chromium 159.0.8154.6
+Tras error de creación y de envío ['No pudimos enviar el mensaje. Vuelve a intentarlo.', 'No pudimos crear la tarea. Vuelve a intentarlo.']
+15 s | Tarea #123 vinculada al mensaje. | No pudimos enviar el mensaje. Vuelve a intentarlo.
+30 s | {'posts': [[9, 44]], 'gets': 3, 'invalidations': [['tracking', 9], ['portal-my-tasks'], ['portal-project-tasks', 9, 22]]}
+Cambio de proyecto y vista de cliente | alertas 0 | invalidaciones adicionales 0 | red 0
+PLAYWRIGHT_EXIT=0
+```
+
+**No se ejecutó** contra datos reales. La prueba local aísla el componente.
+La integración completa se comprueba por separado en el CI del PR.
+
 ### 12-P-14 · Actualizar las listas al crear una tarea desde el buzón · 2026-12-13
 
 - [x] Al crear una tarea desde un mensaje se marcan para actualizar «Mis tareas» y la lista del proyecto, junto con el buzón y el seguimiento. Al volver a esas vistas dentro del minuto de caché se consultan los datos actualizados.
@@ -297,6 +337,53 @@ PYTEST_EXIT=0
 ⏭️ No se probó en producción ni con clientes reales. Los duplicados del servidor se comprueban en la prueba de API separada.
 
 ## 12-P-15 · Alianzas por proyecto
+
+### 12-P-15 · Confirmar el destino de cada registro · 2026-12-13
+
+- [x] Los formularios conservan la elección por identificador. Si desaparece un destino, el formulario exige que se vuelva a elegir. Las entregas y liquidaciones conservan sus borradores cuando la lista queda vacía. Guardar una reinicia únicamente su formulario.
+
+**Falló antes del ajuste** en la base `e28491a`. Reproducción con datos ficticios.
+
+```text
+390 px | #9 Mallas retirada → selecciones ['8', '8'] | envíos simulados [('deliveries', 8), ('settlements', 8)] | red 0
+1440 px | vacía → formularios visibles [False, False] | al volver título='' importe='' selecciones=['', '']
+```
+
+**Pasó después del ajuste** en la copia aislada del frontend con las dependencias locales.
+Se ejecutó `node --test "tests/*.mjs"`, ESLint sobre los dos archivos con
+`--max-warnings 0` y `tsc --noEmit`. La prueba de navegador usa React Query
+y datos simulados.
+
+```text
+✔ un cambio rechazado conserva las consultas y permite reintentar (103.0518ms)
+ℹ tests 75
+ℹ suites 0
+ℹ pass 75
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3242.5274
+SUITE_EXIT=0
+ESLINT_EXIT=0
+TSC_EXIT=0
+Chrome 158.0.8127.108
+390 px | #9 retirada → selecciones ['', ''], desborde [0, 0]
+390 px | reordenar conserva #9 | retirada y retorno sin asignar, 0 envíos | #8 explícita, fallo conserva borrador, reintento y liquidación USD 12550 céntimos, reinicios independientes
+390 px | vacía, formularios visibles [True, True], botones bloqueados
+390 px | al volver título='Informe de avance' importe='125,50' selecciones=['', ''] | red 0 | errores 0
+390 px | destinos distintos [8,9] y [9,8] → solo se borra #9 y se mantienen los otros campos
+1440 px | #9 retirada → selecciones ['', ''], desborde [0, 0]
+1440 px | reordenar conserva #9 | retirada y retorno sin asignar, 0 envíos | #8 explícita, fallo conserva borrador, reintento y liquidación USD 12550 céntimos, reinicios independientes
+1440 px | vacía, formularios visibles [True, True], botones bloqueados
+1440 px | al volver título='Informe de avance' importe='125,50' selecciones=['', ''] | red 0 | errores 0
+1440 px | destinos distintos [8,9] y [9,8] → solo se borra #9 y se mantienen los otros campos
+1440 px | Asignar persona: retiro individual y doble sin envío ni reactivación, elección explícita {'partner_id': 2, 'user_id': 4} | red 0, errores 0
+CHROME_EXIT=0
+```
+
+**No se ejecutó** contra datos reales. La prueba local aísla el componente.
+La integración completa se comprueba por separado en el CI del PR.
 
 ### 12-P-15 · Comprobación del importe de liquidación · 2026-12-12
 
@@ -587,6 +674,48 @@ base de datos: `leer_issues` es una lectura pura contra la API.
 El orden recomendado es `12-P-19` primero: sin pruebas de frontend, cada
 cambio de interfaz se apoya solo en que el build compile, que no comprueba
 comportamiento.
+
+### 12-P-16, 12-P-20 y 22-P-08 · Identificar el padre dentro de la lista visible · 2026-12-13
+
+- [x] Mis tareas y el Centro de mando muestran el repositorio y el número del padre como contexto de cada subtarea. La sangría se aplica solo si el padre ya apareció en la misma lista del proyecto, repositorio e hito después de filtrar. Si pertenece a otra persona o quedó fuera del filtro, se conserva la referencia sin añadir enlaces ni alterar el orden de navegación.
+
+**Falló antes del ajuste** en la base `7cc570c`. Reproducción con datos ficticios.
+
+```text
+390 dark | uno/web#45 → Parte de #44 · Diseño | dos/web#45 → Parte de #44 · Diseño | referencias distintas=1 | enlaces=3 ajenos=0 desborde=0 red=0 errores=0
+✖ el Centro de mando solo aplica sangría bajo el padre del mismo repositorio e hito (20.3856ms)
+✖ una subtarea sin hito conserva el contexto del padre externo sin crearle un enlace (7.8078ms)
+✖ Mis tareas conserva el repositorio del padre y quita la sangría si el filtro lo oculta (38.8855ms)
+```
+
+**Pasó después del ajuste** en la copia aislada del frontend con las dependencias locales.
+Se ejecutó `node --test "tests/*.mjs"`, ESLint sobre los archivos modificados con
+`--max-warnings 0` y `tsc --noEmit`. La prueba de navegador usa React Query
+y datos simulados.
+
+```text
+✔ un cambio rechazado conserva las consultas y permite reintentar (372.1152ms)
+ℹ tests 95
+ℹ suites 0
+ℹ pass 95
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 11924.911
+SUITE_EXIT=0
+ESLINT_EXIT=0
+TSC_EXIT=0
+Chrome 158.0.8127.108 final
+Contexto Parte de uno/web#44 · Diseño | Parte de dos/web#44 · Diseño | otro hito Parte de uno/web#44 · Diseño
+390 dark Centro | referencias distintas=2 | sangría=uno/web#45 (10px) | enlaces=4 Tab+ShiftTab | desborde=0 red=0 errores=0
+390 dark Mis tareas | referencias distintas=2 | sangría=uno/web#45 (10px) | enlaces=4 Tab+ShiftTab | Pendientes enlaces=3 sangrías=0 | desborde=0 red=0 errores=0
+1050 light Centro | referencias distintas=2 | sangría=uno/web#45 (16px) | enlaces=4 Tab+ShiftTab | desborde=0 red=0 errores=0
+1050 light Mis tareas | referencias distintas=2 | sangría=uno/web#45 (16px) | enlaces=4 Tab+ShiftTab | Pendientes enlaces=3 sangrías=0 | desborde=0 red=0 errores=0
+```
+
+**No se ejecutó** contra datos reales. La prueba local aísla el componente.
+La integración completa se comprueba por separado en el CI del PR.
 
 ### 12-P-20 · Issues personales en el Centro de mando · 2026-12-13
 
