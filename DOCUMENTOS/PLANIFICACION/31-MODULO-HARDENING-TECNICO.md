@@ -1,12 +1,12 @@
 # Planificación — Módulo Hardening Técnico Automatizado
 
-> Creado: 2026-08-10 (issue #64, a partir de `DOCUMENTOS/HISTORICO/ideas-roadmap-networking-2026-08-09.md` sección 2.5)
+> [Estado de la implementación](../IMPLEMENTACION/31-MODULO-HARDENING-TECNICO.md) · Issue #64 · Creado el 2026-08-10.
 
 ---
 
 ## Objetivo
 
-Verificación técnica **automática** de hardening, cruzando datos reales de integraciones y eventos (módulo 30) contra un catálogo de reglas estilo CIS Benchmarks. Complementa al módulo 24 (SGSI ISO 27001), que es la Declaración de Aplicabilidad que un consultor completa **a mano** — este módulo verifica lo que sí se puede verificar con datos técnicos reales, y es honesto sobre lo que no.
+Evaluar el hardening técnico con las integraciones y los eventos del módulo 30. El catálogo se inspira en CIS Benchmarks y complementa la Declaración de Aplicabilidad del módulo 24. El resultado depende de la calidad de la evidencia. Los datos simulados solo sirven para demostraciones.
 
 ## Principio rector
 
@@ -29,5 +29,5 @@ Verificación técnica **automática** de hardening, cruzando datos reales de in
 
 | Depende de | Estado |
 |---|---|
-| 30-P1 Esquema normalizado (ECS-lite) | ✅ |
-| 04 Integraciones | ✅ |
+| 30-P1 Esquema común (ECS-lite) | ✅ Formato disponible en la simulación. |
+| 04 Integraciones | 🟡 Conectores simulados y sujetos a la disponibilidad de la cápsula de telemetría. |

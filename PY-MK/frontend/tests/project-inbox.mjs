@@ -71,6 +71,7 @@ function inbox(createProjectMessageTask) {
     },
     "@/lib/query-keys": { QK },
     "@/lib/api/tracking": { createProjectMessageTask },
+    "./project-meeting": require("../src/components/tracking/project-meeting.ts"),
     "./project-inbox.module.css": {},
     "react/jsx-runtime": {
       ...runtime,
@@ -232,4 +233,115 @@ test("el portal vuelve a consultar las tareas activas y permite reintentar tras 
   await new Promise((resolve) => setImmediate(resolve));
   assert.deepEqual(cache.getQueryData(queryKey), tasks);
   assert.match(render(), /Tarea #123/);
+});
+
+test("solo el equipo compone avisos y ambos lados leen la misma tarjeta con enlace y calendario", () => {
+  const meeting = require("../src/components/tracking/project-meeting.ts");
+  const body = meeting.meetingText({
+    subject: "Revisión del alcance", day: "2099-12-31", time: "23:45",
+    duration: "45", medium: "Microsoft Teams", link: "https://example.org/sala",
+  });
+  const message = { id: 1, from_team: true, created_at: "2026-12-14T15:03:00Z", body, task_id: null };
+  const cache = new QueryClient();
+  const { ProjectInbox } = load("../src/components/tracking/project-inbox.tsx", {
+    "@/lib/query-keys": { QK }, "@/lib/api/tracking": {}, "./project-inbox.module.css": {},
+    "./project-meeting": meeting,
+  });
+
+  for (const team of [true, false]) {
+    cache.setQueryData(QK.projectInbox(9, team), {
+      pages: [[message, { ...message, id: 2, from_team: false }, { ...message, id: 3, body: body.replace("https:", "http:") }]],
+      pageParams: [null],
+    });
+    const html = renderToStaticMarkup(React.createElement(QueryClientProvider, { client: cache },
+      React.createElement(ProjectInbox, { projectId: 9, team })));
+    assert.equal(html.includes("Aviso de reunión"), team);
+    assert.equal(html.includes("Crear tarea para mí"), team);
+    assert.ok(html.includes(team ? "Responder al cliente" : "Escribir al equipo"));
+    assert.match(html, /El equipo y el cliente comparten este buzón/);
+    assert.equal(html.match(/Añadir al calendario/g)?.length, 1);
+    assert.equal(html.match(/<a href=/g)?.length, 1);
+    assert.match(html, /href="https:\/\/example.org\/sala" target="_blank" rel="noopener noreferrer"/);
+    assert.match(html, /31 de diciembre de 2099/);
+    assert.match(html, /45 min · Microsoft Teams/);
+    assert.equal(html.match(/Reunión de proyecto/g)?.length, 2);
+  }
+});
+
+test("en solo lectura se conservan el hilo, las tareas vinculadas y el calendario sin ofrecer escrituras", () => {
+  const meeting = require("../src/components/tracking/project-meeting.ts");
+  const body = meeting.meetingText({
+    subject: "Revisión de la entrega", day: "2099-12-31", time: "10:30",
+    duration: "30", medium: "Sala virtual", link: "https://example.org/sala",
+  });
+  const notice = { id: 2, from_team: true, created_at: "2026-12-14T15:03:00Z", body, task_id: null };
+  const cache = new QueryClient();
+  cache.setQueryData(QK.projectInbox(9, true), {
+    pages: [[{ ...notice, id: 1, body: "Entrega confirmada", task_id: 123 }, notice]],
+    pageParams: [null],
+  });
+  const { ProjectInbox } = load("../src/components/tracking/project-inbox.tsx", {
+    "@/lib/query-keys": { QK }, "@/lib/api/tracking": {}, "./project-inbox.module.css": {},
+    "./project-meeting": meeting,
+  });
+  const html = renderToStaticMarkup(React.createElement(QueryClientProvider, { client: cache },
+    React.createElement(ProjectInbox, { projectId: 9, team: true, readOnly: true })));
+  assert.match(html, /Entrega confirmada/);
+  assert.match(html, /Tarea #123 vinculada/);
+  assert.match(html, /Revisión de la entrega/);
+  assert.match(html, /href="https:\/\/example.org\/sala"/);
+  assert.match(html, /Añadir al calendario/);
+  assert.doesNotMatch(html, /<form|<textarea|Enviar mensaje|Aviso de reunión|Crear tarea para mí/);
+});
+
+test("el equipo conoce quién verá los mensajes y avisos antes de publicarlos", () => {
+  const cache = new QueryClient();
+  cache.setQueryData(QK.projectInbox(9, true), { pages: [[]], pageParams: [null] });
+  const state = [];
+  let index, openMeeting;
+  const { ProjectInbox } = load("../src/components/tracking/project-inbox.tsx", {
+    "@/lib/query-keys": { QK }, "@/lib/api/tracking": {}, "./project-inbox.module.css": {},
+    "./project-meeting": require("../src/components/tracking/project-meeting.ts"),
+    react: {
+      ...React,
+      useState(initial) {
+        const slot = index++;
+        state[slot] ??= initial;
+        return [state[slot], (value) => { state[slot] = value; }];
+      },
+    },
+    "react/jsx-runtime": {
+      ...runtime,
+      jsxs(type, props, key) {
+        if (type === "button" && props.children.includes(" Aviso de reunión")) openMeeting = props.onClick;
+        return runtime.jsxs(type, props, key);
+      },
+    },
+  });
+  for (const hasClient of [false, true]) {
+    state.length = 0;
+    const render = () => {
+      index = 0;
+      openMeeting = undefined;
+      return renderToStaticMarkup(React.createElement(QueryClientProvider, { client: cache },
+        React.createElement(ProjectInbox, { projectId: 9, team: true, hasClient })));
+    };
+    const message = render();
+    assert.ok(message.includes(hasClient ? "Responder al cliente" : "Escribir al equipo"));
+    assert.match(message, /<textarea[^>]+aria-describedby=/);
+    openMeeting();
+    const meeting = render();
+    assert.match(meeting, /<fieldset[^>]+aria-describedby=/);
+    assert.match(meeting, /Publicar aviso de reunión/);
+    assert.match(meeting, /sin enviar invitaciones externas ni crear una sala/);
+    for (const html of [message, meeting]) {
+      if (hasClient) {
+        assert.match(html, /El equipo y el cliente comparten este buzón/);
+      } else {
+        assert.match(html, /solo el equipo ve este buzón/);
+        assert.match(html, /Si se asigna un cliente, también podrá leer el historial/);
+        assert.doesNotMatch(html, /Responder al cliente|El cliente verá|el cliente comparten/);
+      }
+    }
+  }
 });

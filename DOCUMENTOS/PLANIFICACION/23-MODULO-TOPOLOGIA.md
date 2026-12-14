@@ -1,8 +1,10 @@
 # Módulo: Topología de Red y Config Visualizer
 
-**Ruta prevista:** `/dashboard/devices` (pestaña "Topología") · `/dashboard/clients/[id]`
-**Acceso:** `super_admin`, `admin`, `collaborator` · `client` con vista degradada (sin IPs)
-**Backend:** `modules/devices` — **ya implementado**, falta la UI
+**Ruta** `/dashboard/devices`, pestañas de topología y configuración.
+
+**Alcance** [Cuatro fases integradas](../IMPLEMENTACION/23-MODULO-TOPOLOGIA.md) en `5ec0a0f` (revisión del 2026-12-14).
+
+**Acceso al panel** `super_admin`, `admin` y `collaborator`, según sus permisos. La vista para clientes y la entrada desde la ficha del cliente formaban parte de la propuesta inicial.
 
 ---
 
@@ -11,15 +13,15 @@
 Diagrama de red automático por cliente. Dos vías de alimentación:
 
 1. **Manual/API** — conexiones declaradas en `device_connections` (ya operativo)
-2. **Config Visualizer** — el usuario sube un `running-config` y el parser deduce interfaces, VLANs, troncales y enlaces, generando la topología sola
+2. **Config Visualizer** — el usuario abre un `running-config` de Cisco IOS. El parser identifica interfaces, VLAN y troncales. El equipo revisa y confirma los enlaces propuestos antes de crearlos
 
 Resuelve un problema real y caro: en las PYMEs peruanas **nadie tiene el diagrama de red actualizado**. Existe en la cabeza del técnico que se fue o en un Visio de hace tres años.
 
 ---
 
-## ⚠️ Estado real: el backend ya existe
+## Componentes
 
-Verificado en código el 2026-08-05:
+La comprobación inicial del 2026-08-05 cubría el backend. Las dos últimas filas incorporan la interfaz y el parser entregados después.
 
 | Componente | Estado | Archivo |
 |---|---|---|
@@ -29,10 +31,8 @@ Verificado en código el 2026-08-05:
 | `TopologyService.build()` (nodes + edges + clusters) | ✅ | `services/topology_service.py` |
 | CRUD `/device-connections` | ✅ | `routers/connections.py` |
 | Cliente API TypeScript tipado | ✅ | `frontend/src/lib/api/topology.ts` |
-| **Componente visual** | ❌ | **no existe** |
-| **Parser de configuraciones** | ❌ | **no existe** |
-
-**Traducción:** el módulo está al ~50%. Falta la parte visible y el parser.
+| ~~Componente visual pendiente~~ | ✅ | `frontend/src/components/devices/network-topology.tsx:129` y #63 |
+| ~~Parser de configuraciones pendiente~~ | ✅ | `frontend/src/lib/config-parser/index.ts:2` y `9091922` |
 
 ---
 
@@ -51,7 +51,7 @@ Verificado en código el 2026-08-05:
 
 Restricción `uq_device_connection_triplet` sobre (source, target, link_type) — evita enlaces duplicados del mismo tipo.
 
-### `device_configs` (nueva, para el Config Visualizer)
+### `device_configs` (Config Visualizer)
 
 | Campo | Descripción |
 |---|---|
@@ -108,7 +108,9 @@ Los `clusters` agrupan por sede — permiten dibujar cajas por local sin lógica
 
 ---
 
-## Acciones disponibles
+## Matriz de acciones propuesta
+
+La matriz recoge los requisitos originales. Para el alcance entregado, véanse las notas de permisos y los límites del [checklist](../IMPLEMENTACION/23-MODULO-TOPOLOGIA.md).
 
 | Acción | super_admin | admin | collaborator | client |
 |---|:---:|:---:|:---:|:---:|
@@ -140,15 +142,15 @@ Parsear todos los vendors es un proyecto de años — NAPALM y los parsers de An
 | Fase | Alcance |
 |---|---|
 | **P1** | UI del diagrama sobre el backend ya existente. **Cero parser.** |
-| **P2** | Parser Cisco IOS: interfaces, VLANs, trunk/access, IP, rutas estáticas |
-| **P3** | Resumen ejecutivo + alertas de higiene + export PDF |
-| **P4** | Segundo vendor (MikroTik o pfSense XML) sobre parser modular |
+| **P2** | Editor de conexiones, con alta, arrastre y eliminación |
+| **P3** | Parser Cisco IOS para interfaces, VLAN, trunk/access, IP y rutas estáticas |
+| **P4** | Resumen ejecutivo, alertas, revisión de enlaces y exportación |
 
-**P1 es la mejor relación valor/esfuerzo de todo el roadmap:** el backend ya está hecho, solo falta pintar.
+La propuesta inicial agrupaba el parser en P2 y el resumen en P3. El editor pasó a P2 y desplazó esas entregas a P3 y P4. El segundo parser previsto originalmente para P4 (MikroTik o pfSense XML) sigue como ampliación sin programar. Reconocer el fabricante y analizar su configuración son capacidades distintas.
 
 ---
 
-## Decisión técnica pendiente
+## Decisión de diagramación
 
 | Opción | A favor | En contra |
 |---|---|---|
@@ -156,7 +158,7 @@ Parsear todos los vendors es un proyecto de años — NAPALM y los parsers de An
 | **Mermaid.js** | Declarativo, ya se renderiza en muchos contextos | Poco interactivo, layout limitado |
 | **D3.js** | Control total | Mucho más código para el mismo resultado |
 
-**Recomendación: React Flow.** El requisito de "clic en nodo → ficha del activo" descarta a Mermaid.
+~~Elegir librería de diagramación.~~ Se eligió React Flow (`@xyflow/react`) para abrir la ficha al seleccionar un nodo. La decisión de 23-P1 no determina el alcance del editor de arquitectura del módulo 27.
 
 ---
 

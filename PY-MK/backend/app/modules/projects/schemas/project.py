@@ -1,6 +1,6 @@
 from datetime import date, datetime
 
-from pydantic import ValidationInfo, field_validator
+from pydantic import Field, ValidationInfo, field_validator
 
 from app.common.schemas.base import ORMModel
 
@@ -25,9 +25,16 @@ class ProjectRead(ORMModel):
     line_name: str | None = None
     line_family: str | None = None
     can_manage_team: bool = False
+    admin_summary: str | None = None
+
+
+class ProjectSummary(ORMModel):
+    name: str
+    summary: str
 
 
 class ProjectCreate(ORMModel):
+    admin_summary: str | None = Field(default=None, max_length=240)
     organization_id: int
     # Sin cliente es un proyecto interno: nadie lo ve en el portal hasta asignarlo.
     client_id: int | None = None
@@ -49,6 +56,8 @@ class ProjectClientAssign(ORMModel):
 
 class ProjectUpdate(ORMModel):
     """Solo se tocan los campos enviados. El cliente no se cambia aquí."""
+
+    admin_summary: str | None = Field(default=None, max_length=240)
 
     name: str | None = None
     description: str | None = None

@@ -4,6 +4,8 @@ import type { CSSProperties } from "react";
 import { useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, Search, SearchX, SlidersHorizontal, Trash2, Users, X } from "lucide-react";
+import { Avatar } from "@/components/ui/avatar";
+import { DropdownMenu } from "@/components/ui/dropdown-menu";
 import { ConMarca } from "@/components/ui/marca-icono";
 import { CollaboratorProfileDialog } from "@/components/directorio/collaborator-profile";
 import d from "@/components/directorio/directorio.module.css";
@@ -28,8 +30,6 @@ import { QK } from "@/lib/query-keys";
 import { CollaboratorForm } from "@/components/forms/collaborator-form";
 import {
   formatDashboardRoleLabel,
-  getAvatarHue,
-  getInitials,
   getRoleBadgeClass,
 } from "@/lib/role-utils";
 import { Modal } from "@/components/ui/modal";
@@ -202,10 +202,10 @@ export default function DashboardCollaboratorsPage() {
         type="button"
         aria-haspopup="dialog"
         aria-label={`Ver perfil completo de ${name}, ficha ${profile.id}`}
-        className={d.viewProfile}
+        className={viewMode === "cards" ? "button button-primary" : d.viewProfile}
         onClick={() => setViewProfileId(profile.id)}
       >
-        Ver perfil completo
+        Ver perfil
       </button>
     );
   }
@@ -317,36 +317,13 @@ export default function DashboardCollaboratorsPage() {
     }
   }
 
-  // ── Render helpers ───────────────────────────────────────────────────────
-  function CollabAvatar({ profile, size = 40 }: { profile: CollaboratorProfile; size?: number }) {
-    const user   = usersById[profile.user_id];
-    const name   = user?.full_name || profile.full_name || user?.email || String(profile.user_id);
-    const color  = availColor(profile.availability_status);
+  function deleteMenu(profile: CollaboratorProfile, name: string) {
     return (
-      <div style={{ position: "relative", flexShrink: 0 }}>
-        {profile.photo_url ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={resolvePhotoUrl(profile.photo_url) ?? ""}
-            alt={name}
-            style={{ width: size, height: size, borderRadius: 12, objectFit: "cover", display: "block" }}
-            onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }}
-          />
-        ) : (
-          <div
-            className="avatar"
-            style={{ "--avatar-hue": getAvatarHue(name), width: size, height: size, fontSize: size * 0.38 } as CSSProperties}
-          >
-            {getInitials(name)}
-          </div>
-        )}
-        <span style={{
-          position: "absolute", bottom: 0, right: 0,
-          width: size * 0.28, height: size * 0.28,
-          borderRadius: "50%", background: color,
-          border: "2px solid var(--bg)",
-        }} />
-      </div>
+      <DropdownMenu label={"Acciones de " + name}>
+        <button type="button" className="danger-action" onClick={() => handleDelete(profile.id)}>
+          <Trash2 size={16} aria-hidden="true" />Eliminar
+        </button>
+      </DropdownMenu>
     );
   }
 
@@ -541,11 +518,11 @@ export default function DashboardCollaboratorsPage() {
 
             return (
               <article
-                className="card collaborator-card"
+                className="card person-card"
                 key={profile.id}
               >
                 <div className="card-header">
-                  <CollabAvatar profile={profile} size={42} />
+                  <Avatar name={name} size="lg" photo={resolvePhotoUrl(profile.photo_url)} />
                   <div className="card-title">
                     <strong>{name}</strong>
                     <span className="card-subtitle">{user?.email || "Sin email"}</span>
@@ -591,7 +568,7 @@ export default function DashboardCollaboratorsPage() {
                           ? { background: "rgba(148,163,184,0.12)", color: "var(--muted)", border: "1px solid rgba(148,163,184,0.25)", textDecoration: "line-through" }
                           : { background: "rgba(52,211,153,0.16)", color: "var(--success)", border: "1px solid rgba(52,211,153,0.3)" }}
                       >
-                        <Award size={10} style={{ marginRight: 4 }} />
+                        <Award size={16} style={{ marginRight: 8 }} />
                         {c.name.length > 22 ? c.name.slice(0, 22) + "…" : c.name}
                         {c.is_expired && " · vencida"}
                       </span>
@@ -628,11 +605,7 @@ export default function DashboardCollaboratorsPage() {
                       Editar
                     </button>
                   )}
-                  {isSuperAdmin && (
-                    <button className="button button-destructive button-sm" type="button" onClick={() => handleDelete(profile.id)}>
-                      Eliminar
-                    </button>
-                  )}
+                  {isSuperAdmin && deleteMenu(profile, name)}
                 </div>
               </article>
             );
@@ -674,7 +647,7 @@ export default function DashboardCollaboratorsPage() {
                   {isSuperAdmin ? (
                     <input type="checkbox" checked={bulk.isSelected(profile.id)} onChange={() => bulk.toggle(profile.id)} aria-label={`Seleccionar ${name}`} />
                   ) : <span />}
-                  <CollabAvatar profile={profile} size={28} />
+                  <Avatar name={name} size="sm" photo={resolvePhotoUrl(profile.photo_url)} />
                   <span>
                     <div style={{ fontWeight: 600, fontSize: "0.85rem" }}>{name}</div>
                     <div style={{ color: "var(--muted)", fontSize: "0.73rem" }}>{user?.email}</div>
@@ -691,7 +664,7 @@ export default function DashboardCollaboratorsPage() {
                     {(isAdmin || (isCollaborator && profile.user_id === currentUser?.id)) && (
                       <button className="button button-secondary button-sm" type="button" onClick={() => openEdit(profile)}>Editar</button>
                     )}
-                    {isSuperAdmin && <button className="button button-destructive button-sm" type="button" onClick={() => handleDelete(profile.id)}>Eliminar</button>}
+                    {isSuperAdmin && deleteMenu(profile, name)}
                   </span>
                 </div>
               );
@@ -729,28 +702,28 @@ export default function DashboardCollaboratorsPage() {
       {/* ── EDIT MODAL ── */}
       <Modal isOpen={!!editProfile} title={`Editar — ${usersById[editProfile?.user_id ?? 0]?.full_name ?? "Carnalito"}`} onClose={() => setEditProfile(null)}>
         <div className="entity-form">
-          <label className="grid min-w-0 gap-1 text-sm">
+          <label className="form-field">
             Cargo / posición
             <input value={editForm.position_title} onChange={(e) => setEditForm((f) => ({ ...f, position_title: e.target.value }))} />
           </label>
-          <label className="grid min-w-0 gap-1 text-sm">
+          <label className="form-field">
             Disponibilidad
             <select value={editForm.availability_status} onChange={(e) => setEditForm((f) => ({ ...f, availability_status: e.target.value }))}>
               <option value="">Disponibilidad</option>
-              <option value="available">● Disponible</option>
-              <option value="busy">● Ocupado</option>
-              <option value="partial">● Parcial</option>
-              <option value="off">● No disponible</option>
+              <option value="available">Disponible</option>
+              <option value="busy">Ocupado</option>
+              <option value="partial">Parcial</option>
+              <option value="off">No disponible</option>
           </select>
           </label>
-          <label className="grid min-w-0 gap-1 text-sm">
+          <label className="form-field">
             Seniority
             <select value={editForm.seniority} onChange={(e) => setEditForm((f) => ({ ...f, seniority: e.target.value }))}>
               <option value="">Seniority</option>
               {["Junior", "Mid", "Senior", "Lead", "Principal"].map((s) => <option key={s} value={s}>{s}</option>)}
           </select>
           </label>
-          <label className="grid min-w-0 gap-1 text-sm">
+          <label className="form-field">
             Área
             <select value={editForm.area} onChange={(e) => setEditForm((f) => ({ ...f, area: e.target.value }))}>
               <option value="">Área — sin asignar</option>
@@ -761,8 +734,9 @@ export default function DashboardCollaboratorsPage() {
               <option value="Seguridad">Seguridad</option>
           </select>
           </label>
-          <div style={{ gridColumn: "1 / -1", display: "flex", alignItems: "center", gap: 10 }}>
-            <label className="grid min-w-0 gap-1 text-sm">
+          <div className="stack-row">
+            {editProfile && <Avatar name={usersById[editProfile.user_id]?.full_name || editProfile.full_name || "Carnalito"} size="xxl" photo={resolvePhotoUrl(editForm.photo_url)} />}
+            <label className="form-field">
               Foto de perfil
               <input
                 type="file"
@@ -773,19 +747,22 @@ export default function DashboardCollaboratorsPage() {
             </label>
             {uploadingPhoto && <span className="muted-small">Subiendo...</span>}
           </div>
-          <label className="grid min-w-0 gap-1 text-sm">
+          <label className="form-field">
             URL de foto
             <input value={editForm.photo_url} onChange={(e) => setEditForm((f) => ({ ...f, photo_url: e.target.value }))} placeholder="URL de foto (https://...)" />
           </label>
-          <label className="grid min-w-0 gap-1 text-sm">
+          <label className="form-field">
             Skills
             <input value={editForm.skills_json} onChange={(e) => setEditForm((f) => ({ ...f, skills_json: e.target.value }))} placeholder="Skills (separadas por coma: Python, AWS, Cisco)" />
           </label>
-          <label className="grid min-w-0 gap-1 text-sm">
+          <label className="form-field">
             Bio / descripción profesional
             <textarea value={editForm.bio} onChange={(e) => setEditForm((f) => ({ ...f, bio: e.target.value }))} rows={3} />
           </label>
-          <button className="button button-primary" type="button" onClick={saveEdit}>Guardar cambios</button>
+          <div className="form-actions">
+            <button className="button button-secondary" type="button" onClick={() => setEditProfile(null)}>Cancelar</button>
+            <button className="button button-primary" type="button" onClick={saveEdit}>Guardar cambios</button>
+          </div>
         </div>
       </Modal>
 

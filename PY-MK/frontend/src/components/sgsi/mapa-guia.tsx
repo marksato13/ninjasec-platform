@@ -9,7 +9,7 @@
  * detalle. Para adaptarlo a otro proceso basta con cambiar los datos.
  */
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useState, useSyncExternalStore } from "react";
 import {
   Background,
   Controls,
@@ -22,7 +22,7 @@ import {
   type NodeProps,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { ExternalLink, Info, X } from "lucide-react";
+import { ChevronDown, ExternalLink, Info, X } from "lucide-react";
 
 import {
   CAPAS,
@@ -31,7 +31,9 @@ import {
   type Capa,
   type NodoGuia,
   type Origen,
+  type VistaGuia,
 } from "@/lib/sgsi/guia-datos";
+import styles from "./mapa-guia.module.css";
 
 const COLOR_CAPA: Record<Capa, string> = {
   entrada: "var(--warning)",
@@ -90,15 +92,96 @@ function NodoMapa({ data }: NodeProps) {
 
 const TIPOS_NODO = { guia: NodoMapa };
 
+const SMALL_SCREEN = "(max-width: 920px)";
+
+function subscribeScreen(onChange: () => void) {
+  const media = window.matchMedia(SMALL_SCREEN);
+  media.addEventListener("change", onChange);
+  return () => media.removeEventListener("change", onChange);
+}
+
 export function MapaGuiaSgsi() {
   const [vistaId, setVistaId] = useState(VISTAS[0].id);
-  const [activo, setActivo] = useState<NodoGuia | null>(null);
+  const mobile = useSyncExternalStore(
+    subscribeScreen,
+    () => window.matchMedia(SMALL_SCREEN).matches,
+    () => true,
+  );
 
   const vista = useMemo(
     () => VISTAS.find((v) => v.id === vistaId) ?? VISTAS[0],
     [vistaId],
   );
 
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+      {/* Pestañas de vista */}
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+        {VISTAS.map((v) => (
+          <button
+            key={v.id}
+            type="button"
+            aria-pressed={v.id === vistaId}
+            onClick={() => setVistaId(v.id)}
+            className={v.id === vistaId ? "button button-primary" : "button button-ghost"}
+            style={{ fontSize: 13 }}
+          >
+            {v.titulo}
+          </button>
+        ))}
+        <span style={{ fontSize: 12, color: "var(--muted)", marginLeft: 4 }}>
+          {vista.proposito}
+        </span>
+      </div>
+
+      {mobile ? <StepList key={vista.id} vista={vista} /> : <GuideMap key={vista.id} vista={vista} />}
+    </div>
+  );
+}
+
+function StepList({ vista }: { vista: VistaGuia }) {
+  return (
+    <ol className={styles.steps} role="list" aria-label={vista.titulo}>
+      {vista.nodos.map((step) => {
+        const links = vista.aristas.filter((edge) => edge.desde === step.id);
+        return (
+          <li key={step.id}>
+            <details className={styles.step}>
+              <summary className={styles.summary}>
+                <span className={styles.layer}>
+                  <span aria-hidden style={{ background: COLOR_CAPA[step.capa] }} />
+                  {CAPAS[step.capa].titulo}
+                </span>
+                <strong>{step.titulo}</strong>
+                <span>{step.resumen}</span>
+                <ChevronDown className={styles.chevron} size={20} aria-hidden />
+              </summary>
+              <div className={styles.detail}>
+                <StepDetail activo={step} mobile />
+                {links.length > 0 && (
+                  <>
+                    <h4>Pasos relacionados</h4>
+                    <ul>
+                      {links.map((link) => (
+                        <li key={link.hacia}>
+                          {vista.nodos.find((node) => node.id === link.hacia)?.titulo}
+                          {link.etiqueta && ` (${link.etiqueta})`}
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                )}
+              </div>
+            </details>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+function GuideMap({ vista }: { vista: VistaGuia }) {
+  const [activo, setActivo] = useState<NodoGuia | null>(null);
   const { nodes, edges } = useMemo(() => {
     // Se reparten por capa: eje Y según la capa, eje X según el orden dentro
     // de ella. Así el dibujo se lee de arriba abajo como el proceso real.
@@ -143,28 +226,7 @@ export function MapaGuiaSgsi() {
   );
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-      {/* Pestañas de vista */}
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-        {VISTAS.map((v) => (
-          <button
-            key={v.id}
-            type="button"
-            onClick={() => {
-              setVistaId(v.id);
-              setActivo(null);
-            }}
-            className={v.id === vistaId ? "button button-primary" : "button button-ghost"}
-            style={{ fontSize: 13 }}
-          >
-            {v.titulo}
-          </button>
-        ))}
-        <span style={{ fontSize: 12, color: "var(--muted)", marginLeft: 4 }}>
-          {vista.proposito}
-        </span>
-      </div>
-
+    <>
       {/* Leyenda de capas */}
       <div style={{ display: "flex", gap: 16, flexWrap: "wrap" }}>
         {ORDEN_CAPA.map((capa) => (
@@ -252,90 +314,7 @@ export function MapaGuiaSgsi() {
               {CAPAS[activo.capa].titulo}
             </span>
 
-            {activo.detalle.split("\n\n").map((parrafo, i) => (
-              <p
-                key={i}
-                style={{ fontSize: 12.5, color: "var(--muted)", lineHeight: 1.6, marginTop: 10 }}
-              >
-                {parrafo}
-              </p>
-            ))}
-
-            {activo.norma && (
-              <p style={{ fontSize: 11.5, color: "var(--muted)", marginTop: 12, display: "flex", gap: 6 }}>
-                <Info size={13} style={{ flexShrink: 0, marginTop: 2 }} />
-                {activo.norma}
-              </p>
-            )}
-
-            {activo.entregables && activo.entregables.length > 0 && (
-              <>
-                <h4 style={{ fontSize: 12, color: "var(--text)", marginTop: 16, marginBottom: 6 }}>
-                  Qué sale de aquí
-                </h4>
-                <ul style={{ margin: 0, paddingLeft: 18, fontSize: 12, color: "var(--muted)" }}>
-                  {activo.entregables.map((e) => (
-                    <li key={e} style={{ marginBottom: 3 }}>{e}</li>
-                  ))}
-                </ul>
-              </>
-            )}
-
-            <h4 style={{ fontSize: 12, color: "var(--text)", marginTop: 16, marginBottom: 8 }}>
-              Con qué se hace
-            </h4>
-            {activo.herramientas.map((h) => (
-              <div
-                key={h.nombre}
-                style={{
-                  padding: 10,
-                  borderRadius: 10,
-                  border: "1px solid var(--line)",
-                  marginBottom: 8,
-                }}
-              >
-                <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-                  <strong style={{ fontSize: 12.5, color: "var(--text)" }}>{h.nombre}</strong>
-                  <span
-                    style={{
-                      padding: "1px 7px",
-                      borderRadius: 99,
-                      fontSize: 10,
-                      background: `${COLOR_ORIGEN[h.origen]}1f`,
-                      color: COLOR_ORIGEN[h.origen],
-                    }}
-                  >
-                    {ORIGEN_ETIQUETA[h.origen]}
-                  </span>
-                  {h.url && (
-                    <a
-                      href={h.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      style={{ color: "var(--primary)", lineHeight: 0 }}
-                      aria-label={`Abrir ${h.nombre}`}
-                    >
-                      <ExternalLink size={12} />
-                    </a>
-                  )}
-                </div>
-                <p style={{ fontSize: 11.5, color: "var(--muted)", margin: "6px 0 0", lineHeight: 1.5 }}>
-                  {h.papel}
-                </p>
-                {h.limite && (
-                  <p
-                    style={{
-                      fontSize: 11,
-                      color: "var(--warning)",
-                      margin: "6px 0 0",
-                      lineHeight: 1.5,
-                    }}
-                  >
-                    ⚠ {h.limite}
-                  </p>
-                )}
-              </div>
-            ))}
+            <StepDetail activo={activo} />
           </aside>
         )}
       </div>
@@ -346,6 +325,98 @@ export function MapaGuiaSgsi() {
           norma lo respalda.
         </p>
       )}
-    </div>
+    </>
+  );
+}
+
+function StepDetail({ activo, mobile = false }: { activo: NodoGuia; mobile?: boolean }) {
+  return (
+    <>
+      {activo.detalle.split("\n\n").map((parrafo, i) => (
+        <p
+          key={i}
+          style={{ fontSize: "var(--guide-text, 12.5px)", color: "var(--muted)", lineHeight: 1.6, marginTop: 10 }}
+        >
+          {parrafo}
+        </p>
+      ))}
+
+      {activo.norma && (
+        <p style={{ fontSize: "var(--guide-text, 11.5px)", color: "var(--muted)", marginTop: 12, display: "flex", gap: 6 }}>
+          <Info size={13} style={{ flexShrink: 0, marginTop: 2 }} />
+          {activo.norma}
+        </p>
+      )}
+
+      {activo.entregables && activo.entregables.length > 0 && (
+        <>
+          <h4 style={{ fontSize: "var(--guide-text, 12px)", color: "var(--text)", marginTop: 16, marginBottom: 6 }}>
+            Qué sale de aquí
+          </h4>
+          <ul style={{ margin: 0, paddingLeft: 18, fontSize: "var(--guide-text, 12px)", color: "var(--muted)" }}>
+            {activo.entregables.map((e) => (
+              <li key={e} style={{ marginBottom: 3 }}>{e}</li>
+            ))}
+          </ul>
+        </>
+      )}
+
+      <h4 style={{ fontSize: "var(--guide-text, 12px)", color: "var(--text)", marginTop: 16, marginBottom: 8 }}>
+        Con qué se hace
+      </h4>
+      {activo.herramientas.map((h) => (
+        <div
+          key={h.nombre}
+          style={{
+            padding: 10,
+            borderRadius: 10,
+            border: "1px solid var(--line)",
+            marginBottom: 8,
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+            <strong style={{ fontSize: "var(--guide-text, 12.5px)", color: "var(--text)" }}>{h.nombre}</strong>
+            <span
+              style={{
+                padding: "1px 7px",
+                borderRadius: 99,
+                fontSize: "var(--guide-tag, 10px)",
+                background: `color-mix(in srgb, ${COLOR_ORIGEN[h.origen]} 12%, transparent)`,
+                color: COLOR_ORIGEN[h.origen],
+              }}
+            >
+              {ORIGEN_ETIQUETA[h.origen]}
+            </span>
+            {h.url && (
+              <a
+                href={h.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={mobile ? styles.toolLink : undefined}
+                style={{ color: "var(--primary)", lineHeight: 0 }}
+                aria-label={`Abrir ${h.nombre}`}
+              >
+                <ExternalLink size={mobile ? 17 : 12} aria-hidden />
+              </a>
+            )}
+          </div>
+          <p style={{ fontSize: "var(--guide-text, 11.5px)", color: "var(--muted)", margin: "6px 0 0", lineHeight: 1.5 }}>
+            {h.papel}
+          </p>
+          {h.limite && (
+            <p
+              style={{
+                fontSize: "var(--guide-note, 11px)",
+                color: "var(--warning)",
+                margin: "6px 0 0",
+                lineHeight: 1.5,
+              }}
+            >
+              ⚠ {h.limite}
+            </p>
+          )}
+        </div>
+      ))}
+    </>
   );
 }

@@ -24,19 +24,21 @@ Sin `etapas`, se usa el hito cuyo título coincide con el nombre de la etapa en 
 
 ## Mis tareas
 
-`tareas` habilita que el panel de NinjaTech muestre a cada persona los issues del
-repositorio que tiene asignados. Es opcional y va en la raíz de `ninjatech.json`:
+En la raíz de `ninjatech.json`, combina `tareas` con `etapas` si también sincronizas hitos.
 
 ```json
-"tareas": {
-  "habilitadas": true,
-  "ramas": { "44": "chore/44-piloto-mis-tareas" }
+{
+  "tareas": {
+    "habilitadas": true,
+    "etiqueta_en_curso": "En curso",
+    "ramas": { "44": "chore/44-piloto-mis-tareas" }
+  }
 }
 ```
 
-`habilitadas` es obligatorio y booleano: sin él, o en `false`, no se leen issues.
-`ramas` es opcional y dice qué rama trabaja cada issue; la clave es el número del
-issue como texto y el valor, un nombre de rama de hasta 200 caracteres. Solo se
-devuelven los issues asignados a la persona que mira, y la lectura es de solo lectura.
+- Solo el booleano `true` habilita la lectura de las asignaciones del usuario vinculado.
+- Si omites `etiqueta_en_curso`, se busca «En curso». Para usar otra etiqueta, escribe su nombre completo, por ejemplo `"In progress"`. Se ignoran mayúsculas y espacios exteriores. Un valor vacío o no textual desactiva la detección.
+- Un issue abierto con la etiqueta se muestra en curso. Los demás abiertos figuran pendientes. Un cierre siempre prevalece y solo los cierres suman al avance del hito. No se consulta el campo Status de GitHub Projects.
+- `ramas` es opcional. Cada clave es un número de issue como texto y el valor es el nombre de su rama, de hasta 200 caracteres.
 
-Las dos claves conviven: un repositorio puede declarar `tareas` y `etapas` a la vez.
+La integración solo lee GitHub. Puedes comprobar los tres estados con un issue de prueba asignado a tu cuenta, primero sin etiqueta, luego con ella y finalmente cerrado.

@@ -2,7 +2,6 @@
   --linea: var(--primary);
   padding: 18px 20px 20px;
   border: 1px solid var(--line);
-  border-top: 2px solid var(--linea);
   border-radius: 12px;
   background: var(--panel);
 }
@@ -18,13 +17,13 @@
 .titulo {
   margin: 0 0 14px;
   color: var(--linea);
-  font-size: 0.95rem;
-  font-weight: 700;
+  font-size: 1rem;
+  font-weight: 600;
 }
 
 .rejilla {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
   gap: 20px 28px;
 }
 

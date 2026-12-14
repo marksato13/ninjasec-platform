@@ -1,6 +1,11 @@
 "use client";
 
 import Link from "next/link";
+import { Building2, Layers, Plus } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
+import { IconContainer } from "@/components/ui/icon-container";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 
@@ -18,9 +23,10 @@ type Dialogo = { tipo: "nueva" } | { tipo: "editar" | "elegir" | "posible"; s: S
 
 function TarjetaSolucion({ s, abrir }: { s: Solucion; abrir: (d: Dialogo) => void }) {
   return (
-    <article className="panel">
-      <div className="panel-head flex-wrap">
-        <div className="min-w-0">
+    <article className="card">
+      <div className="card-header flex-wrap">
+        <IconContainer icon={Layers} />
+        <div className="min-w-0 flex-1">
           <h3 className="break-words">{s.name}{s.is_active ? "" : " (ya no se ofrece)"}</h3>
           {s.description ? <p className="muted-small break-words">{s.description}</p> : null}
         </div>
@@ -50,7 +56,7 @@ function TarjetaSolucion({ s, abrir }: { s: Solucion; abrir: (d: Dialogo) => voi
           </ul>
         </section>
       </div>
-      <div className="mt-4 flex flex-wrap gap-2">
+      <div className="card-actions">
         <button className="button button-secondary" type="button" aria-label={`Relacionar con ${s.name}`} onClick={() => abrir({ tipo: "elegir", s })}>Relacionar</button>
         <button className="button button-secondary" type="button" onClick={() => abrir({ tipo: "posible", s })}>Registrar posible cliente</button>
       </div>
@@ -62,7 +68,7 @@ function PorEmpresa({ soluciones }: { soluciones: Solucion[] }) {
   const proyectos = useQuery({ queryKey: QK.projects(), queryFn: getProjects });
   const clientes = useQuery({ queryKey: QK.clients(), queryFn: getClients });
   if (proyectos.isError || clientes.isError) return <p role="alert">No se pudieron cargar las empresas.</p>;
-  if (!proyectos.data || !clientes.data) return <p className="muted-small">Cargando…</p>;
+  if (!proyectos.data || !clientes.data) return <Skeleton label="Cargando soluciones" />;
   const todos = proyectos.data;
   const grupos = [
     ...clientes.data.map((c) => ({ id: c.id as number | null, nombre: c.company_name })),
@@ -75,7 +81,7 @@ function PorEmpresa({ soluciones }: { soluciones: Solucion[] }) {
       {grupos.map((g) => (
         <article className="panel" key={g.id ?? "sin"}>
           <div className="panel-head flex-wrap">
-            <h3 className="min-w-0 break-words">{g.nombre}</h3>
+            <h3 className="inline-meta"><Building2 size={16} aria-hidden="true" />{g.nombre}</h3>
             <span className="muted-small">Proyectos: {g.ps.length}</span>
           </div>
           <ul className="m-0 grid list-none gap-1 p-0">
@@ -98,23 +104,23 @@ export default function SolucionesPage() {
   const [dialogo, setDialogo] = useState<Dialogo>(null);
   const cerrar = () => setDialogo(null);
   return (
-    <section className="grid gap-4">
-      <div className="panel-head flex-wrap">
+    <section className="page-stack">
+      <div className="section-heading">
         <div className="min-w-0">
           <h2>Soluciones</h2>
           <p className="muted-small">Agrupa los proyectos parecidos y a quién más le pueden servir.</p>
         </div>
-        <button className="button button-primary" type="button" onClick={() => setDialogo({ tipo: "nueva" })}>Nueva solución</button>
+        <Button onClick={() => setDialogo({ tipo: "nueva" })}><Plus size={18} aria-hidden="true" />Nueva solución</Button>
       </div>
       <div className="flex flex-wrap gap-2" role="group" aria-label="Agrupar proyectos">
         {([["solucion", "Por solución"], ["empresa", "Por empresa"]] as const).map(([v, t]) => (
           <button key={v} className={`button ${vista === v ? "button-primary" : "button-ghost"}`} type="button" aria-pressed={vista === v} onClick={() => setVista(v)}>{t}</button>
         ))}
       </div>
-      {q.isError ? <p role="alert">No se pudieron cargar las soluciones.</p> : !q.data ? <p className="muted-small">Cargando…</p>
+      {q.isError ? <p role="alert">No se pudieron cargar las soluciones.</p> : !q.data ? <Skeleton label="Cargando soluciones" />
         : vista === "empresa" ? <PorEmpresa soluciones={q.data} />
         : q.data.length ? q.data.map((s) => <TarjetaSolucion key={s.id} s={s} abrir={setDialogo} />)
-        : <p className="muted-small">Crea la primera, por ejemplo «Portafolios para arquitectos», y relaciona sus proyectos.</p>}
+        : <EmptyState icon={Layers} title="Aún no hay soluciones" description="Crea una solución para relacionar los proyectos que atienden una misma necesidad." action={{ label: "Nueva solución", onClick: () => setDialogo({ tipo: "nueva" }) }} />}
       {dialogo?.tipo === "nueva" ? <DialogoSolucion onClose={cerrar} /> : null}
       {dialogo?.tipo === "editar" ? <DialogoSolucion solucion={dialogo.s} onClose={cerrar} /> : null}
       {dialogo?.tipo === "elegir" ? <DialogoElegir solucion={dialogo.s} onClose={cerrar} /> : null}

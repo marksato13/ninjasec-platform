@@ -7,6 +7,7 @@ import {
   createProspect, createSolution, getClients, getLeads, getProjects, setSolutionItems, updateSolution, type Solucion,
 } from "@/lib/api";
 import { notifyError, notifySuccess } from "@/lib/alerts";
+import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { QK } from "@/lib/query-keys";
 
@@ -29,7 +30,7 @@ function useGuardar(fn: () => Promise<Solucion>, aviso: string, alTerminar: () =
 }
 
 function Campo({ etiqueta, children }: { etiqueta: string; children: ReactNode }) {
-  return <label className="grid min-w-0 gap-1"><span className="muted-small">{etiqueta}</span>{children}</label>;
+  return <label className="form-field"><span className="form-label">{etiqueta}</span>{children}</label>;
 }
 
 export function DialogoSolucion({ solucion, onClose }: { solucion?: Solucion; onClose: () => void }) {
@@ -44,10 +45,10 @@ export function DialogoSolucion({ solucion, onClose }: { solucion?: Solucion; on
     "Solución guardada", onClose,
   );
   return (
-    <Modal isOpen title={solucion ? "Editar solución" : "Nueva solución"} onClose={onClose}>
-      <form className="grid gap-3" onSubmit={(e: FormEvent) => { e.preventDefault(); m.mutate(); }}>
-        <Campo etiqueta="Nombre">
-          <input list="soluciones-sugeridas" value={name} minLength={3} maxLength={120} required onChange={(e) => setName(e.target.value)} />
+    <Modal isOpen size="simple" title={solucion ? "Editar solución" : "Nueva solución"} onClose={onClose}>
+      <form className="grid gap-3" onSubmit={(e: FormEvent) => { e.preventDefault(); if (!m.isPending) m.mutate(); }}>
+        <Campo etiqueta="Nombre *">
+          <input className="suggestions" list="soluciones-sugeridas" value={name} minLength={3} maxLength={120} required onChange={(e) => setName(e.target.value)} />
         </Campo>
         <datalist id="soluciones-sugeridas">{SUGERIDAS.map((s) => <option key={s} value={s} />)}</datalist>
         <Campo etiqueta="Qué resuelve (opcional)">
@@ -58,7 +59,10 @@ export function DialogoSolucion({ solucion, onClose }: { solucion?: Solucion; on
             <input type="checkbox" checked={activa} onChange={(e) => setActiva(e.target.checked)} /> Se sigue ofreciendo
           </label>
         ) : null}
-        <button className="button button-primary" type="submit" disabled={m.isPending}>Guardar solución</button>
+        <div className="form-actions">
+          <Button variant="secondary" onClick={onClose}>Cancelar</Button>
+          <Button type="submit" loading={m.isPending}>Guardar solución</Button>
+        </div>
       </form>
     </Modal>
   );
@@ -77,14 +81,17 @@ export function DialogoPosible({ solucion, onClose }: { solucion: Solucion; onCl
   const sinContacto = !f.email.trim() && !f.phone.trim();
   return (
     <Modal isOpen title={`Posible cliente: ${solucion.name}`} onClose={onClose}>
-      <form className="grid gap-3" onSubmit={(e: FormEvent) => { e.preventDefault(); m.mutate(); }}>
-        <Campo etiqueta="Nombre de la persona"><input value={f.contact_name} minLength={2} maxLength={150} required onChange={poner("contact_name")} /></Campo>
+      <form className="grid gap-3" onSubmit={(e: FormEvent) => { e.preventDefault(); if (!m.isPending) m.mutate(); }}>
+        <Campo etiqueta="Nombre de la persona *"><input value={f.contact_name} minLength={2} maxLength={150} required onChange={poner("contact_name")} /></Campo>
         <Campo etiqueta="Empresa (opcional)"><input value={f.company_name} maxLength={150} onChange={poner("company_name")} /></Campo>
         <Campo etiqueta="Correo"><input type="email" value={f.email} onChange={poner("email")} /></Campo>
         <Campo etiqueta="Teléfono"><input type="tel" value={f.phone} maxLength={50} onChange={poner("phone")} /></Campo>
         <Campo etiqueta="Qué necesita (opcional)"><textarea rows={3} maxLength={1000} value={f.message} onChange={poner("message")} /></Campo>
         {sinContacto ? <p className="muted-small">Escribe un correo o un teléfono.</p> : null}
-        <button className="button button-primary" type="submit" disabled={m.isPending || sinContacto}>Registrar posible cliente</button>
+        <div className="form-actions">
+          <Button variant="secondary" onClick={onClose}>Cancelar</Button>
+          <Button type="submit" loading={m.isPending} disabled={sinContacto}>Registrar posible cliente</Button>
+        </div>
       </form>
     </Modal>
   );
@@ -93,16 +100,21 @@ export function DialogoPosible({ solucion, onClose }: { solucion: Solucion; onCl
 function Casillas({ titulo, filas, marcadas, alternar }: {
   titulo: string; filas: { id: number; texto: string }[]; marcadas: Set<number>; alternar: (id: number) => void;
 }) {
+  const [query, setQuery] = useState("");
+  const visible = filas.filter(({ texto }) => texto.toLocaleLowerCase("es").includes(query.trim().toLocaleLowerCase("es")));
   return (
     <fieldset className="m-0 min-w-0 border-0 p-0">
       <legend>{titulo}</legend>
+      {filas.length > 8 && (
+        <input type="search" aria-label={"Buscar en " + titulo} placeholder="Buscar por nombre" value={query} onChange={(event) => setQuery(event.target.value)} />
+      )}
       <div className="grid max-h-56 gap-1 overflow-y-auto">
-        {filas.length ? filas.map((f) => (
+        {visible.length ? visible.map((f) => (
           <label key={f.id} className="flex min-w-0 items-start gap-2 break-words">
             <input type="checkbox" checked={marcadas.has(f.id)} onChange={() => alternar(f.id)} />
             <span className="min-w-0">{f.texto}</span>
           </label>
-        )) : <p className="muted-small">No hay ninguno todavía.</p>}
+        )) : <p className="muted-small">{filas.length ? "Sin coincidencias" : "No hay ninguno todavía."}</p>}
       </div>
     </fieldset>
   );
@@ -127,12 +139,15 @@ export function DialogoElegir({ solucion, onClose }: { solucion: Solucion; onClo
   return (
     <Modal isOpen title={`Qué pertenece a ${solucion.name}`} onClose={onClose}>
       {proyectos.data && leads.data ? (
-        <form className="grid gap-4" onSubmit={(e: FormEvent) => { e.preventDefault(); m.mutate(); }}>
+        <form className="grid gap-4" onSubmit={(e: FormEvent) => { e.preventDefault(); if (!m.isPending) m.mutate(); }}>
           <Casillas titulo="Proyectos" marcadas={ps} alternar={(id) => setPs((s) => cambiar(s, id))}
             filas={proyectos.data.map((p) => ({ id: p.id, texto: `${p.name} (${p.client_id ? empresa.get(p.client_id) ?? "cliente" : "sin cliente"})` }))} />
           <Casillas titulo="Posibles clientes" marcadas={ls} alternar={(id) => setLs((s) => cambiar(s, id))}
             filas={leads.data.map((l) => ({ id: l.id, texto: l.company_name ? `${l.company_name} (${l.contact_name})` : l.contact_name }))} />
-          <button className="button button-primary" type="submit" disabled={m.isPending}>Guardar relación</button>
+          <div className="form-actions">
+          <Button variant="secondary" onClick={onClose}>Cancelar</Button>
+          <Button type="submit" loading={m.isPending}>Guardar relación</Button>
+        </div>
         </form>
       ) : proyectos.isError || leads.isError ? <p role="alert">No se pudieron cargar las listas. Cierra y vuelve a intentarlo.</p>
         : <p className="muted-small">Cargando…</p>}

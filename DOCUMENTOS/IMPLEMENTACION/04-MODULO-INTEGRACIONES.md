@@ -7,6 +7,8 @@
 
 ## Checklist de implementación
 
+> **Alcance de los cierres.** #141 (`a310747`) separó la cápsula `telemetria`. La disponibilidad del listado y de la API depende de `frontend/src/lib/capsulas.ts` y `backend/app/core/features.py`. La respuesta de prueba es simulada. El cierre de 04-P-02 acredita la acción en la interfaz y su recepción en la API, sin acreditar recolección real.
+
 ### Listado `/dashboard/integrations`
 
 | # | Requisito | Estado | Archivos |

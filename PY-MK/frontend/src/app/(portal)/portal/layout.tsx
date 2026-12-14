@@ -1,7 +1,7 @@
 "use client";
 
+import { useSidebar } from "@/components/dashboard/use-sidebar";
 import type { ReactNode } from "react";
-import { useState } from "react";
 
 import { PortalGuard, usePortalUser } from "@/components/dashboard/portal-guard";
 import { PortalHeader } from "@/components/dashboard/portal-header";
@@ -14,20 +14,20 @@ export default function PortalLayout({ children }: { children: ReactNode }) {
 
 function PortalWorkspace({ children }: { children: ReactNode }) {
   const user = usePortalUser();
-  const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [sidebarCollapsed] = useState(false);
+  const sidebar = useSidebar();
 
   return (
-    <main className={`admin-shell portal-shell-layout ${sidebarCollapsed ? "sidebar-collapsed" : ""}`}>
+    <main className={`admin-shell portal-shell-layout ${sidebar.collapsed ? "sidebar-collapsed" : ""}`}>
+      <a className="skip-link" href="#workspace-content">Saltar al contenido</a>
       <PortalSidebar
-        isOpen={sidebarOpen}
-        isCollapsed={sidebarCollapsed}
-        onClose={() => setSidebarOpen(false)}
+        isOpen={sidebar.open}
+        isCollapsed={sidebar.collapsed}
+        onClose={sidebar.close}
       />
-      <div className={`sidebar-overlay ${sidebarOpen ? "sidebar-overlay--visible" : ""}`} onClick={() => setSidebarOpen(false)} />
-      <section className="workspace portal-workspace">
-        <PortalHeader onToggleSidebar={() => setSidebarOpen(true)} />
-        {children}
+      <div className={`sidebar-overlay ${sidebar.open ? "sidebar-overlay--visible" : ""}`} onClick={sidebar.close} />
+      <section className="workspace portal-workspace" inert={sidebar.open}>
+        <PortalHeader onToggleSidebar={sidebar.toggle} expanded={sidebar.expanded} />
+        <div id="workspace-content" tabIndex={-1} className="workspace-content">{children}</div>
       </section>
       {user.role === "client" && <KuroHelper />}
     </main>

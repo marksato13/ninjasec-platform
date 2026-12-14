@@ -1,5 +1,13 @@
 import type { GitHubTask } from "./api/projects";
 
+const ISSUE_STATUS = {
+  pending: { label: "Pendiente", badge: "badge-pending" },
+  in_progress: { label: "En curso", badge: "badge-info" },
+  done: { label: "Cerrado", badge: "badge-approved" },
+} satisfies Record<GitHubTask["status"], { label: string; badge: string }>;
+
+export const ISSUE_STATUS_HELP = "Los issues abiertos figuran en curso con la etiqueta del repositorio («En curso» por defecto). Solo los cierres suman al avance del hito.";
+
 /** El servidor ya construye el enlace al issue. Nunca deducir el repositorio del título. */
 export function issueRepository(issue: GitHubTask) {
   const match = /^https:\/\/github\.com\/([a-z0-9-]+\/[a-z0-9._-]+)\/issues\/(\d+)$/i.exec(issue.url);
@@ -18,7 +26,7 @@ export function issueRows(items: GitHubTask[]) {
   return items.map((issue) => {
     const hasVisibleParent = issue.parent_number != null && seen.has(keyOf(issue, issue.parent_number));
     seen.add(keyOf(issue));
-    return { issue, repository: issueRepository(issue), hasVisibleParent };
+    return { issue, repository: issueRepository(issue), hasVisibleParent, status: ISSUE_STATUS[issue.status] };
   });
 }
 

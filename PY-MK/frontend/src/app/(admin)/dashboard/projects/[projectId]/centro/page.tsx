@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useMiAcceso } from "@/lib/hooks/use-mi-acceso";
+import { useParams, useSearchParams } from "next/navigation";
+import { Suspense } from "react";
 import { useQuery } from "@tanstack/react-query";
 
 import { ProjectIssues } from "@/components/tracking/project-issues";
@@ -57,7 +59,17 @@ function EstadoRequisitos({ projectId }: { projectId: number }) {
 
 /** Lo que ve el especialista: lo mismo que el cliente, más el centro de mando para alimentarlo. */
 export default function CentroDelProyectoPage() {
+  return (
+    <Suspense fallback={<div role="status">Preparando el proyecto…</div>}>
+      <ProjectCenter />
+    </Suspense>
+  );
+}
+
+function ProjectCenter() {
   const params = useParams();
+  const { nivelDeRuta } = useMiAcceso();
+  const section = useSearchParams().get("seccion");
   const id = Number(params?.projectId);
 
   if (!Number.isFinite(id) || id <= 0) return <div className="state-panel">Proyecto no válido.</div>;
@@ -72,7 +84,10 @@ export default function CentroDelProyectoPage() {
           <Link className="button button-ghost" href="/dashboard/projects">Volver a proyectos</Link>
         </nav>
       </header>
-      <SeguimientoVista proyectoId={id} modo="equipo" teamSummary={(
+      <SeguimientoVista key={id} proyectoId={id} modo="equipo"
+        readOnly={nivelDeRuta(`/dashboard/projects/${id}`) !== "write"}
+        section={section === "inbox" || section === "alianzas" || section === "resumen" ? section : undefined}
+        teamSummary={(
         <>
           <EstadoRequisitos projectId={id} />
           <ProjectIssues key={id} projectId={id} />

@@ -1,10 +1,13 @@
 "use client";
 
+import { EmptyState } from "@/components/ui/empty-state";
+import { Skeleton } from "@/components/ui/skeleton";
+import { StatCard } from "@/components/ui/stat-card";
 import { ConMarca } from "@/components/ui/marca-icono";
 
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, Monitor, Network, Router, Server } from "lucide-react";
+import { AlertTriangle, Archive, CheckCircle, Monitor, Network, Router, Server } from "lucide-react";
 
 import { DeviceItem, getAllClientSites, getDevices } from "@/lib/api";
 import { getDeviceStatusLabel } from "@/lib/labels";
@@ -111,47 +114,19 @@ export default function PortalInventoryPage() {
         </div>
       )}
 
-      {/* KPI cards */}
       <div className="metrics-grid">
-        <button type="button" className="metric-card panel" style={{ cursor: "pointer", textAlign: "left", font: "inherit", color: "inherit" }} aria-pressed={!filterStatus && !filterType} onClick={() => { setFilterStatus(""); setFilterType(""); }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <Server size={16} style={{ color: "var(--primary)", opacity: 0.7 }} />
-            <span className="eyebrow" style={{ margin: 0 }}>Total de equipos</span>
-          </div>
-          <strong style={{ fontSize: "2rem" }}>{sinDatos ? "—" : kpis.total}</strong>
-          <span style={{ color: "var(--muted)", fontSize: "0.8rem" }}>{typeOptions.length} tipo{typeOptions.length !== 1 ? "s" : ""}</span>
-        </button>
-
-        <button type="button" className="metric-card panel" style={{ cursor: "pointer", textAlign: "left", font: "inherit", color: "inherit" }} aria-pressed={filterStatus === "active"} onClick={() => setFilterStatus("active")}>
-          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <span style={{ fontSize: "0.9rem", color: "var(--success)" }}>●</span>
-            <span className="eyebrow" style={{ margin: 0 }}>Activos</span>
-          </div>
-          <strong style={{ fontSize: "2rem" }}>{sinDatos ? "—" : kpis.active}</strong>
-          <span style={{ color: "var(--muted)", fontSize: "0.8rem" }}>
-            {kpis.total > 0 ? `${Math.round((kpis.active / kpis.total) * 100)}% del total` : "—"}
-          </span>
-        </button>
-
-        <button type="button" className="metric-card panel" style={{ cursor: "pointer", textAlign: "left", font: "inherit", color: "inherit" }} aria-pressed={filterStatus === "pending_review"} onClick={() => setFilterStatus("pending_review")}>
-          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <AlertTriangle size={16} style={{ color: "var(--warning)", opacity: 0.7 }} />
-            <span className="eyebrow" style={{ margin: 0 }}>Pendientes</span>
-          </div>
-          <strong style={{ fontSize: "2rem" }}>
-            {sinDatos ? "—" : kpis.pending}
-          </strong>
-          <span style={{ color: "var(--muted)", fontSize: "0.8rem" }}>requieren revisión</span>
-        </button>
-
-        <button type="button" className="metric-card panel" style={{ cursor: "pointer", textAlign: "left", font: "inherit", color: "inherit" }} aria-pressed={filterStatus === "retired"} onClick={() => setFilterStatus("retired")}>
-          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <span style={{ fontSize: "0.9rem", color: "var(--muted)" }}>●</span>
-            <span className="eyebrow" style={{ margin: 0 }}>Retirados</span>
-          </div>
-          <strong style={{ fontSize: "2rem" }}>{sinDatos ? "—" : kpis.retired}</strong>
-          <span style={{ color: "var(--muted)", fontSize: "0.8rem" }}>fuera de servicio</span>
-        </button>
+        <StatCard icon={Server} label="Total de equipos" value={sinDatos ? undefined : kpis.total} loading={isLoading}
+          selected={!filterStatus && !filterType} onClick={() => { setFilterStatus(""); setFilterType(""); }}
+          detail={typeOptions.length + (typeOptions.length === 1 ? " tipo" : " tipos")} />
+        <StatCard icon={CheckCircle} label="Activos" value={sinDatos ? undefined : kpis.active} loading={isLoading}
+          selected={filterStatus === "active"} onClick={() => setFilterStatus("active")}
+          detail={kpis.total > 0 ? Math.round((kpis.active / kpis.total) * 100) + "% del total" : "Sin datos"} />
+        <StatCard icon={AlertTriangle} label="Pendientes" value={sinDatos ? undefined : kpis.pending} loading={isLoading}
+          selected={filterStatus === "pending_review"} onClick={() => setFilterStatus("pending_review")}
+          detail="Requieren revisión" />
+        <StatCard icon={Archive} label="Retirados" value={sinDatos ? undefined : kpis.retired} loading={isLoading}
+          selected={filterStatus === "retired"} onClick={() => setFilterStatus("retired")}
+          detail="Fuera de servicio" />
       </div>
 
       {/* Type breakdown strip */}
@@ -220,9 +195,17 @@ export default function PortalInventoryPage() {
         {error ? (
           <div className="empty-state state-error" role="alert">No se pudo cargar el inventario.</div>
         ) : isLoading ? (
-          <div className="empty-state">Cargando inventario…</div>
+          <Skeleton label="Cargando inventario" />
         ) : devices.length === 0 ? (
-          <div className="empty-state">{allDevices.length === 0 && !filterSite ? "Aún no hay equipos registrados." : "Ningún equipo con estos filtros."}</div>
+          <EmptyState
+            icon={Server}
+            title={allDevices.length === 0 && !filterSite ? "Aún no hay equipos registrados" : "Ningún equipo con estos filtros"}
+            description="Aquí aparecerán los dispositivos que tu equipo de soporte registre en cada sede."
+            action={filterStatus || filterType || filterSite ? {
+              label: "Limpiar filtros",
+              onClick: () => { setFilterStatus(""); setFilterType(""); setFilterSite(""); },
+            } : undefined}
+          />
         ) : (
           <div className="table-like">
             <div className="table-row table-head !grid-cols-[24px_minmax(0,1fr)_150px_minmax(0,160px)_150px] max-[900px]:!grid-cols-[24px_minmax(0,1fr)] max-[900px]:[&>:nth-child(n+3)]:col-start-2 max-[900px]:!hidden">
@@ -238,7 +221,6 @@ export default function PortalInventoryPage() {
                 <div
                   className="table-row !grid-cols-[24px_minmax(0,1fr)_150px_minmax(0,160px)_150px] max-[900px]:!grid-cols-[24px_minmax(0,1fr)] max-[900px]:[&>:nth-child(n+3)]:col-start-2 [overflow-wrap:anywhere]"
                   key={device.id}
-                  style={{ borderLeft: `3px solid ${color}` }}
                 >
                   <span style={{ color, display: "flex", alignItems: "center" }}>
                     {typeIcon(device.device_type)}
@@ -246,12 +228,7 @@ export default function PortalInventoryPage() {
                   <span>
                     <div style={{ fontWeight: 600, fontSize: "0.85rem" }}>{device.hostname}</div>
                   </span>
-                  <span style={{ fontSize: "0.82rem", color: "var(--muted)" }}>
-                    <span style={{ display: "flex", alignItems: "center", gap: 5 }}>
-                      {typeIcon(device.device_type)}
-                      {typeKey(device.device_type)}
-                    </span>
-                  </span>
+                  <span className="muted-small">{typeKey(device.device_type)}</span>
                   <span style={{ fontSize: "0.82rem" }}>
                     {device.vendor && <div><ConMarca nombre={device.vendor} size={14} /></div>}
                     {device.model  && <div style={{ color: "var(--muted)", fontSize: "0.75rem" }}>{device.model}</div>}
@@ -262,7 +239,7 @@ export default function PortalInventoryPage() {
                       display: "inline-flex", alignItems: "center", gap: 5,
                       fontSize: "0.75rem", fontWeight: 600,
                     }}>
-                      <span aria-hidden="true" style={{ color }}>●</span> {getDeviceStatusLabel(device.status)}
+                      <span style={{ color }}>{getDeviceStatusLabel(device.status)}</span>
                     </span>
                   </span>
                 </div>

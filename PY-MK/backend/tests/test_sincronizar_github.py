@@ -147,6 +147,51 @@ def test_leer_issues_pagina_y_excluye_pull_requests(monkeypatch):
     assert paginas == ["1", "2"]
 
 
+@pytest.mark.parametrize("config,expected", [
+    ({}, "in_progress"),
+    ({"etiqueta_en_curso": "En revisión"}, "pending"),
+    ({"etiqueta_en_curso": "  en CURSO  "}, "in_progress"),
+    ({"etiqueta_en_curso": ""}, "pending"),
+    ({"etiqueta_en_curso": False}, "pending"),
+])
+def test_personal_issue_progress_labels(monkeypatch, config, expected):
+    content = base64.b64encode(json.dumps({
+        "tareas": {"habilitadas": True, **config},
+    }).encode()).decode()
+    calls = []
+
+    def respond(request):
+        assert request.method == "GET"
+        calls.append(request.url.path)
+        if request.url.path.endswith("/collaborators/dev-a"):
+            return httpx.Response(204)
+        if request.url.path.endswith("/contents/ninjatech.json"):
+            return httpx.Response(200, json={"content": content, "encoding": "base64"})
+        assert request.url.path.endswith("/issues")
+        item = {"title": "Revisar", "assignees": [{"login": "dev-a"}], "state": "open"}
+        return httpx.Response(200, json=[
+            {**item, "number": 1, "labels": [None, {}, {"name": "EN CURSO"}]},
+            {**item, "number": 2, "labels": [{"name": "En curso"}], "state": "closed"},
+            {**item, "number": 3, "labels": [{"name": "No está en curso"}]},
+            {**item, "number": 4, "labels": ["en curso"]},
+            {**item, "number": 5, "labels": [{"name": "En revisión"}]},
+            {**item, "number": 6, "labels": None},
+            {**item, "number": 7, "labels": ["En curso"], "assignees": []},
+            {**item, "number": 8, "labels": ["En curso"], "pull_request": {}},
+        ])
+
+    client = httpx.Client(transport=httpx.MockTransport(respond))
+    monkeypatch.setattr(github_sync.httpx, "Client", lambda **_: client)
+    monkeypatch.setattr(github_sync, "_token", lambda *_: "prueba")
+    issues = github_sync.leer_issues("acme", "app", github_user="dev-a")
+    assert [(i.numero, i.status) for i in issues] == [
+        (1, expected), (2, "done"), (3, "pending"), (4, expected),
+        (5, "in_progress" if config.get("etiqueta_en_curso") == "En revisión" else "pending"),
+        (6, "pending"),
+    ]
+    assert len(calls) == 3
+
+
 def test_mis_issues_exige_acceso_concedido_y_pertenencia(db, http_client, mundo, org, monkeypatch):
     _repo(db, org, mundo["p_infra"])
     _repo(db, org, mundo["p_dev"], "https://github.com/acme/privado")
@@ -162,13 +207,15 @@ def test_mis_issues_exige_acceso_concedido_y_pertenencia(db, http_client, mundo,
 
     def leer(owner, repo, *, github_user):
         llamadas.append((owner, repo, github_user))
-        return [github_sync.Issue(11, "Requisitos", False, ("dev-a",), "Diseño", "feature/11")]
+        return [github_sync.Issue(11, "Requisitos", False, ("dev-a",), "Diseño", "feature/11", in_progress=True)]
 
     monkeypatch.setattr(github_sync, "leer_issues", leer)
     url = f"{API}/project-tasks/github"
     r = http_client.get(url, headers=_auth(mundo["t_miembro"]))
     assert r.status_code == 200, r.text
-    assert [(i["number"], i["branch"]) for i in r.json()["issues"]] == [(11, "feature/11")]
+    assert [(i["number"], i["branch"], i["status"]) for i in r.json()["issues"]] == [
+        (11, "feature/11", "in_progress")
+    ]
     assert http_client.get(url, headers=_auth(mundo["t_ajeno"])).json()["issues"] == []
     assert http_client.get(url, headers=_auth(mundo["t_a"])).status_code == 403
     assert llamadas == [("acme", "app", "dev-a")]

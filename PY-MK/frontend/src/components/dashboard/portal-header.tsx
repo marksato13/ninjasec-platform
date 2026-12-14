@@ -1,46 +1,32 @@
 "use client";
 
-import Link from "next/link";
-
-import { ThemeToggle } from "@/components/theme/theme-toggle";
+import { usePathname } from "next/navigation";
+import { AppHeader } from "./app-header";
+import { UserMenu } from "./user-menu";
 import { usePortalUser } from "./portal-guard";
+import { clientNavItems } from "./portal-sidebar";
 
-function getInitials(name?: string | null) {
-  if (!name) return "NS";
-  const parts = name.split(" ").filter(Boolean);
-  const initials = parts.slice(0, 2).map((part) => part[0]?.toUpperCase()).join("");
-  return initials || "NS";
-}
-
-export function PortalHeader({ onToggleSidebar }: { onToggleSidebar?: () => void }) {
+export function PortalHeader({ onToggleSidebar, expanded }: { onToggleSidebar?: () => void; expanded: boolean }) {
   const user = usePortalUser();
-  const name = user.name || user.full_name || user.email;
+  const path = usePathname();
+  const partner = user.role === "partner";
+  const home = partner ? "Portal de aliados" : "Portal de clientes";
+  const current = clientNavItems.find(({ href }) => href !== "/portal" && (path === href || path.startsWith(href + "/")));
+  const title = path.startsWith("/portal/quotes/") ? "Cotización" : current?.label;
 
   return (
-    <header className="portal-header">
-      <div className="portal-header__title">
-        <h1>{user.role === "partner" ? "Portal de aliados" : "Portal de clientes"}</h1>
-        <span style={{ color: "var(--muted)", fontSize: "0.8rem" }}>Ninja Tech</span>
-      </div>
-
-      <div className="portal-header__actions">
-        {onToggleSidebar ? (
-          <button className="sidebar-toggle" type="button" aria-label="Abrir menú" onClick={onToggleSidebar}>
-            <span />
-            <span />
-            <span />
-          </button>
-        ) : null}
-        <ThemeToggle />
-        {user.role === "partner" ? (
-          <span className="profile-chip">{name}</span>
-        ) : (
-          <Link className="button button-ghost profile-chip" href="/portal/profile">
-            <span className="profile-avatar">{getInitials(name)}</span>
-            <span className="profile-label">{name}</span>
-          </Link>
-        )}
-      </div>
-    </header>
+    <AppHeader
+      home={home}
+      section={title && !partner ? "/portal" : undefined}
+      title={title ?? home}
+      expanded={expanded}
+      onToggle={onToggleSidebar}
+    >
+      <UserMenu
+        name={user.name || user.full_name || user.email}
+        role={user.role}
+        profile={partner ? undefined : "/portal/profile"}
+      />
+    </AppHeader>
   );
 }

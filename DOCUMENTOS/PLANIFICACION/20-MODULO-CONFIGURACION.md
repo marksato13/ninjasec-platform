@@ -1,32 +1,33 @@
-# Módulo: Configuración del Sistema
+# Módulo 20 · Configuración del sistema
+
+[Implementación y evidencia](../IMPLEMENTACION/20-MODULO-CONFIGURACION.md) · Revisión del 2026-12-14. Quedan el alta y la edición de productos (20-P-03) y la decisión de catálogo global (20-P-10).
 
 **Ruta:** `/dashboard/settings`
-**Acceso:** `super_admin`, `admin` (lectura) · escritura restringida a `super_admin`
-**Backend:** `modules/catalogs` y `modules/docs`
+**Acceso:** Administración gestiona sus catálogos. Solo `super_admin` mantiene tipos de documento.
+**Backend** · `modules/catalogs`, `modules/docs` y `modules/alerts`.
 
 ---
 
 ## ¿Qué es?
 
-Panel de administración de los **catálogos maestros** de la plataforma: las listas de valores que alimentan los selectores del resto de módulos. Cambiar aquí un tipo de proyecto se refleja en Proyectos, Servicios y Reportes sin tocar código.
-
-Es la alternativa a tener enums hardcodeados: lo que el negocio cambia con frecuencia vive en base de datos.
+El panel reúne los catálogos que alimentan los selectores de proyectos y servicios. También enlaza a los procedimientos y la gestión de líneas, accesos y menús en las rutas `/dashboard/settings/procedimientos`, `/dashboard/settings/lineas`, `/dashboard/settings/accesos` y `/dashboard/settings/menus`.
 
 ---
 
 ## Pestañas
 
-| Pestaña | Tabla | Alimenta a |
+| Pestaña | Tabla | Acciones en [Configuración](../../PY-MK/frontend/src/app/%28admin%29/dashboard/settings/page.tsx#L206) |
 |---|---|---|
-| **Tipos de proyecto** | `project_types` | Proyectos, Servicios |
-| **Áreas** | `areas` | Servicios, Productos, Proyectos, perfil de Colaboradores |
-| **Tipos de documento** | `doc_types` | Documentos de proyecto, Aprobaciones |
+| **Tipos de proyecto** | `project_types` | Listar, crear, renombrar, desactivar y reactivar. |
+| **Áreas** | `areas` | Las mismas acciones y selección de Ninja Sec, Ninja Dev o ambas líneas. |
+| **Productos** | `products` | Consultar estado y uso, desactivar y reactivar. Crear productos o editar sus datos sigue pendiente. |
+| **Tipos de documento** | `doc_types` | Listar nombre, alcance y estado. El formulario de alta admite un nombre de 2 a 100 caracteres y los alcances público, privado o ambos. La actualización de tipos se ofrece por API. |
 
 ---
 
 ## Entidades
 
-Los tres catálogos comparten forma:
+Los campos se distribuyen entre cuatro catálogos. El modelo de [tipos de documento](19-MODULO-DOCUMENTOS.md) tiene su propio contrato.
 
 | Campo | Descripción |
 |---|---|
@@ -43,8 +44,9 @@ Los tres catálogos comparten forma:
 ## Funcionalidades
 
 - Navegación por pestañas sin recargar la página
-- Listado de cada catálogo con su estado activo/inactivo
-- Alta de tipo de documento con validación Zod (`name` mínimo 2 caracteres, `scope` de la enum)
+- La consulta `GET /products` alimenta los selectores. `GET /products/manage` permite consultar también los productos inactivos.
+- Antes de desactivar un área, un tipo de proyecto o un producto en uso, el panel consulta `/usage`, muestra el número de dependencias y solicita confirmación.
+- El contrato [`ProductUpdate`](../../PY-MK/backend/app/modules/catalogs/schemas/product.py#L19) admite el estado y la confirmación de desactivación.
 - Distinción entre catálogos globales (`organization_id` nulo) y propios de la organización
 
 ---
@@ -53,33 +55,26 @@ Los tres catálogos comparten forma:
 
 | Acción | super_admin | admin | collaborator | client |
 |---|:---:|:---:|:---:|:---:|
-| Ver catálogos | ✅ | ✅ | ❌ | ❌ |
-| Crear tipo de documento | ✅ | ❌ | ❌ | ❌ |
-| Editar tipo de documento | ✅ | ❌ | ❌ | ❌ |
-| Crear / editar área | ⏳ | ❌ | ❌ | ❌ |
-| Crear / editar tipo de proyecto | ⏳ | ❌ | ❌ | ❌ |
-
-⏳ = hoy son de **solo lectura** desde la UI; se administran por seed o SQL directo. Ver el checklist de implementación.
-
----
+| Consultar áreas, tipos de proyecto y productos por API | ✅ | ✅ | ✅ | ❌ |
+| Crear o editar tipos de documento | ✅ | ❌ | ❌ | ❌ |
+| Crear o editar áreas y tipos de proyecto propios | ✅ | ✅ | ❌ | ❌ |
+| Activar o desactivar productos | ✅ | ✅ | ❌ | ❌ |
+| Consultar o cambiar umbrales por API | ✅ | ✅ | ❌ | ❌ |
 
 ## Reglas de negocio
 
-1. **Nunca se borra un elemento de catálogo.** Se marca `is_active = false`; borrar rompería los registros históricos que lo referencian.
-2. `slug` es inmutable una vez creado — es la clave estable para filtros y URLs.
-3. Un catálogo con `organization_id` nulo es global y no debe editarse desde una organización individual.
-4. `name` y `slug` son únicos a nivel de tabla.
-5. Solo `super_admin` escribe catálogos: un cambio aquí afecta a todos los módulos y a todos los usuarios.
-
----
+1. Desactivar los registros con referencias en lugar de borrar su historial.
+2. Conservar el `slug` tras el alta para mantener estables filtros y enlaces.
+3. Las áreas y tipos de proyecto con organización nula son globales de lectura. La escritura requiere un registro propio.
+4. La unicidad de los catálogos de áreas y tipos de proyecto incluye la organización. Los tipos de documento son globales.
+5. Verificar en la API tanto la acción como el alcance permitido, aun si el menú está oculto.
 
 ## Alcance actual y límite
 
-Este módulo administra **catálogos**, no configuración de infraestructura. Quedan explícitamente fuera y se gestionan por variables de entorno en `infra/docker-compose.yml`:
+El [módulo de alertas](18-MODULO-ALERTAS.md) expone `GET /alerts/thresholds` y `PUT /alerts/thresholds`. Los valores predeterminados son 7 días para tickets vencidos y 30 para dispositivos sin revisión. En Configuración, la pestaña de umbrales permite consultar y guardar los valores de la organización (20-P-05).
+
+La configuración de infraestructura sigue fuera del panel y se gestiona mediante variables de entorno en `infra/docker-compose.yml`.
 
 - Credenciales y `JWT_SECRET_KEY`
 - `CORS_ORIGINS`
 - `DATABASE_URL`
-- Umbrales del motor de alertas (hoy constantes en código — ver [[18-MODULO-ALERTAS]])
-
-Exponer umbrales operativos por organización es candidato natural a una cuarta pestaña.

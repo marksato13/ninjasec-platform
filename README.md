@@ -31,7 +31,7 @@ Auditoría. La mascota es **Kuro**.
 | **Menús por rol** | El super admin decide qué ve cada rol en el sitio, el panel y el portal |
 | **Auditoría** | Toda operación crítica queda registrada |
 
-Roles: `super_admin`, `admin`, `collaborator` y `client`. Los datos de una organización
+Perfiles disponibles · `super_admin`, `admin`, `collaborator`, `client` y `partner`. Los datos de una organización
 **nunca** se ven desde otra: pedir un recurso ajeno devuelve 404, no 403.
 
 ## Qué está apagado, y por qué
@@ -101,6 +101,7 @@ Detalle: [`DOCUMENTOS/ESTRATEGIA/`](DOCUMENTOS/ESTRATEGIA/) y [`AGENTS.md`](AGEN
 | [`DOCUMENTOS/PLANIFICACION/`](DOCUMENTOS/PLANIFICACION/) | Requisitos de los módulos |
 | [`DOCUMENTOS/IMPLEMENTACION/`](DOCUMENTOS/IMPLEMENTACION/) | Checklists con su evidencia |
 | [`DOCUMENTOS/ESTRATEGIA/`](DOCUMENTOS/ESTRATEGIA/) | Despliegue, hosting, cápsulas, menús por rol |
+| [Avance por módulo](DOCUMENTOS/IMPLEMENTACION/00-BACKLOG-GLOBAL.md) | Pendientes, porcentajes y evidencias |
 | [`DOCUMENTOS/ROADMAP.md`](DOCUMENTOS/ROADMAP.md) | El orden de trabajo |
 | [`qa/`](qa/) | Pruebas de extremo a extremo (Playwright) |
 

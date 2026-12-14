@@ -98,7 +98,7 @@ def list_github_assignments(
         issues.extend(
             GitHubAssignment(
                 repository_id=repo_id, project_id=project_id, project_name=name, number=item.numero,
-                title=item.titulo, status="done" if item.cerrado else "pending",
+                title=item.titulo, status=item.status,
                 url=f"https://github.com/{owner}/{name_on_github}/issues/{item.numero}",
                 milestone=item.hito, branch=item.rama,
                 subtasks_done=item.subtareas_hechas, subtasks_total=item.subtareas_total,

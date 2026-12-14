@@ -1,6 +1,6 @@
 import { request } from "./client";
 
-export type ProjectItem = { id: number; can_manage_team?: boolean; name: string; status: string; description?: string | null; organization_id?: number | null; client_id?: number | null; project_type_id?: number | null; area_id?: number | null; service_id?: number | null; product_id?: number | null; start_date?: string | null; end_date?: string | null; budget_label?: string | null; created_at?: string | null; updated_at?: string | null; line_id?: number | null; line_name?: string | null; line_family?: "sec" | "dev" | null };
+export type ProjectItem = { admin_summary?: string | null; id: number; can_manage_team?: boolean; name: string; status: string; description?: string | null; organization_id?: number | null; client_id?: number | null; project_type_id?: number | null; area_id?: number | null; service_id?: number | null; product_id?: number | null; start_date?: string | null; end_date?: string | null; budget_label?: string | null; created_at?: string | null; updated_at?: string | null; line_id?: number | null; line_name?: string | null; line_family?: "sec" | "dev" | null };
 /** business_line: "sec" (Ninja Sec), "dev" (Ninja Dev) o null (de las dos). */
 export type AreaItem = { id: number; name: string; slug: string; is_active: boolean; business_line?: "sec" | "dev" | null };
 export type ProjectTypeItem = { id: number; name: string; slug: string; is_active: boolean };
@@ -10,12 +10,16 @@ export type ProjectRequirementItem = { id: number; project_id: number; skill_id:
 export type ProjectRecommendationItem = { id: number; project_id: number; user_id: number; score: number; status?: string | null; reason_json?: string | null; created_at?: string | null; user_name?: string | null; user_email?: string | null };
 export type ProjectTaskItem = { id: number; organization_id: number; project_id: number; project_name: string; assigned_user_id: number; assigned_user_name: string; title: string; description?: string | null; status: string; created_at?: string | null; updated_at?: string | null };
 
+export function getProjectSummaries() {
+  return request<{ name: string; summary: string }[]>("/projects/summaries/available");
+}
+
 export async function getProjects(): Promise<ProjectItem[]> { return request<ProjectItem[]>("/projects/"); }
 export async function getProject(id: number): Promise<ProjectItem> { return request<ProjectItem>(`/projects/${id}`); }
-export async function createProject(payload: { organization_id: number; client_id?: number | null; project_type_id?: number | null; service_id?: number | null; product_id?: number | null; area_id?: number | null; name: string; description?: string | null; status?: string; start_date?: string | null; end_date?: string | null; budget_label?: string | null }): Promise<ProjectItem> { return request<ProjectItem>("/projects/", { method: "POST", body: JSON.stringify(payload) }); }
+export async function createProject(payload: { admin_summary?: string | null; organization_id: number; client_id?: number | null; project_type_id?: number | null; service_id?: number | null; product_id?: number | null; area_id?: number | null; name: string; description?: string | null; status?: string; start_date?: string | null; end_date?: string | null; budget_label?: string | null }): Promise<ProjectItem> { return request<ProjectItem>("/projects/", { method: "POST", body: JSON.stringify(payload) }); }
 /** Solo funciona si el proyecto todavía no tiene cliente. */
 export async function assignProjectClient(id: number, clientId: number): Promise<ProjectItem> { return request<ProjectItem>(`/projects/${id}/client`, { method: "PUT", body: JSON.stringify({ client_id: clientId }) }); }
-export async function updateProject(id: number, payload: { name?: string | null; description?: string | null; status?: string | null; start_date?: string | null; end_date?: string | null; budget_label?: string | null; project_type_id?: number | null; area_id?: number | null; service_id?: number | null; product_id?: number | null }): Promise<ProjectItem> { return request<ProjectItem>(`/projects/${id}`, { method: "PUT", body: JSON.stringify(payload) }); }
+export async function updateProject(id: number, payload: { admin_summary?: string | null; name?: string | null; description?: string | null; status?: string | null; start_date?: string | null; end_date?: string | null; budget_label?: string | null; project_type_id?: number | null; area_id?: number | null; service_id?: number | null; product_id?: number | null }): Promise<ProjectItem> { return request<ProjectItem>(`/projects/${id}`, { method: "PUT", body: JSON.stringify(payload) }); }
 export async function deleteProject(id: number): Promise<{ message: string }> { return request<{ message: string }>(`/projects/${id}`, { method: "DELETE" }); }
 
 export async function getAreas(): Promise<AreaItem[]> { return request<AreaItem[]>("/areas"); }
@@ -54,7 +58,7 @@ export type GitHubTask = {
   project_name: string;
   number: number;
   title: string;
-  status: "pending" | "done";
+  status: "pending" | "in_progress" | "done";
   url: string;
   milestone: string | null;
   branch: string | null;

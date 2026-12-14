@@ -67,6 +67,8 @@
 
 ## Pendientes
 
+**Actualización de 08-P-01.** La acción sigue siendo explícita. Desde #8 (`f1dfaf1`) el navegador llama a `convertLead` y el servidor crea el cliente y lo vincula a la oportunidad en `backend/app/modules/leads/services/lead_service.py`, método `convert`. La fila original documenta la primera versión.
+
 | # | Pendiente | Razón |
 |---|-----------|-------|
 | ~~08-P-01~~ | ~~Conversión lead → cliente~~ | ✅ **Implementado** (manual): botón "Convertir a cliente" en el modal de lead cuando `status === CLOSED_WON`. Crea Cliente con `company_name = lead.company_name \|\| lead.contact_name`, `commercial_status = "active"`, y un `notes` armado con interest_area + contacto + teléfono + source + mensaje original. Invalida `QK.clients()` |

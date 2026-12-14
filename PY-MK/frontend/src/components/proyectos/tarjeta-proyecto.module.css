@@ -5,11 +5,11 @@
   flex-direction: column;
   gap: 12px;
   min-width: 0;
-  padding: 18px 18px 10px;
+  padding: 20px;
   border: 1px solid var(--line);
-  border-radius: 16px;
+  border-radius: 12px;
   background: var(--panel);
-  box-shadow: var(--shadow);
+  box-shadow: none;
 }
 
 .tarjeta[data-estado="planning"] { --estado: var(--primary); }
@@ -66,6 +66,31 @@
   align-items: center;
 }
 
+.privateTeam {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--muted);
+  font-size: .8rem;
+  font-weight: 600;
+}
+.specs {
+  font-size: .875rem;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.specs summary {
+  cursor: pointer;
+  width: fit-content;
+  padding-block: 4px;
+  font-weight: 600;
+}
+.specs ul {
+  padding-inline-start: 1.2rem;
+  margin: 4px 0;
+  color: var(--muted);
+}
+
 .descripcion {
   display: -webkit-box;
   margin: 0;
@@ -88,20 +113,10 @@
   align-items: center;
 }
 
-.iniciales {
-  display: grid;
-  place-items: center;
-  inline-size: 28px;
-  block-size: 28px;
-  border: 2px solid var(--panel);
-  border-radius: 50%;
-  background: hsl(var(--tono, 220) 55% 30%);
-  color: #fff;
-  font-size: 0.68rem;
-  font-weight: 700;
-}
-
-.iniciales + .iniciales { margin-inline-start: -8px; }
+.visibility { display: grid; gap: 12px; min-width: 0; padding: 16px; border: 1px solid var(--line); border-radius: 10px; }
+.visibility legend { display: flex; align-items: center; gap: 6px; padding-inline: 6px; font-size: .9rem; font-weight: 600; }
+.visibility p { margin: 0; color: var(--muted); font-size: .85rem; line-height: 1.55; }
+.equipo :global(.avatar) + :global(.avatar) { margin-inline-start: -4px; }
 .cuantos { margin-inline-start: 8px; color: var(--muted); font-size: 0.8rem; }
 
 .estado {

@@ -4,11 +4,9 @@ Guía para Claude Code al trabajar en este repositorio.
 
 ---
 
-## Project Overview
+## Ninja Tech
 
-**Ninja Tech** es una plataforma full-stack de infraestructura + ciberseguridad para PYMEs, consultoras y MSPs. Genera reportes automáticos desde pfSense, FortiGate, Suricata IDS y similares, y sirve como portafolio de servicios profesionales.
-
-**Estado (2026-11-25):** en producción en <https://ninjasec-pe.duckdns.org>, desplegada sola desde `main`. Hoy sirve para la relación con el cliente (portal, entregables, seguimiento) y la gestión de proyectos con colaboradores, con dos líneas visibles: Ninja Sec y Ninja Dev. Los datos demo se retiraron (#148) y la cápsula de telemetría por API está **apagada**: los conectores con pfSense, FortiGate y similares son simulados y no se ofrecen. Lo que viene, en el plan de tareas del mantenedor y en `DOCUMENTOS/ROADMAP.md`.
+Plataforma de operaciones, gestión de proyectos y portal de clientes y aliados con dos líneas de negocio, Ninja Sec y Ninja Dev. Las pruebas de telemetría simulada no validan una conexión real con equipos. Antes de elegir trabajo, consultar [prioridades](../DOCUMENTOS/ROADMAP.md) y [avance por módulo](../DOCUMENTOS/IMPLEMENTACION/00-BACKLOG-GLOBAL.md).
 
 **Origen:** consultoría inicial pensada para que estudiantes UPeU de Desarrollo, Infraestructura y Ciberseguridad practiquen y entreguen valor real a SMEs peruanas.
 
@@ -66,7 +64,7 @@ Las contraseñas locales están en `app/db/seed.py`; con `SEED_PASSWORD` puesta,
 
 ## 🤖 MCP Servers — usar proactivamente
 
-- **Context7** → docs actualizadas de FastAPI, Next.js 15, React 19, SQLAlchemy 2.0, Pydantic v2, TanStack Query, Alembic, Tailwind 3. Trigger: añadir `use context7` en prompts de librerías.
+- **Context7** → docs actualizadas de FastAPI, Next.js 16, React 19, SQLAlchemy 2.0, Pydantic v2, TanStack Query, Alembic, Tailwind 3. Trigger: añadir `use context7` en prompts de librerías.
 - **GitHub** → PRs, issues, commits, releases.
 - **Playwright** → testing manual de flows. Decir explícitamente "playwright mcp". Frontend en `http://localhost:3018`, Swagger en `http://localhost:8024/docs`.
 - **PostgreSQL (`postgres-ninjasec`)** → query directo a la DB para debug. **NUNCA** DELETE/DROP sin confirmación explícita del usuario.
@@ -74,7 +72,7 @@ Las contraseñas locales están en `app/db/seed.py`; con `SEED_PASSWORD` puesta,
 - **Memory** → ya hay archivos en `~/.claude/projects/C--Users-markp/memory/`.
 - **Firecrawl + Brave** → buscar CVE, docs de pfSense/FortiGate.
 - **Filesystem** → acceso a archivos del proyecto.
-- **DrawIO** → para diagramas (importante para el feature de network-map pendiente).
+- **DrawIO** → para diagramas y referencias de arquitectura.
 
 ---
 
@@ -95,7 +93,7 @@ backend/app/
 ├── common/
 │   ├── deps/            # auth (CurrentUser, require_roles, get_current_user) + database
 │   └── schemas/         # ORMModel base (Pydantic v2 con from_attributes=True)
-└── modules/             # 18 módulos feature
+└── modules/             # módulos de dominio
     └── [module]/
         ├── routers/    # APIRouter + handlers
         ├── schemas/    # Pydantic request/response
@@ -113,7 +111,7 @@ src/
 ├── app/
 │   ├── (public)/    # marketing, login, contacto
 │   ├── (admin)/dashboard/    # backoffice (super_admin, admin, collaborator)
-│   └── (portal)/portal/      # portal cliente (rol CLIENT)
+│   └── (portal)/portal/      # portal de clientes y aliados
 ├── components/
 │   ├── dashboard/   # shell, sidebar, portal-shell, dashboard-shell, dashboard-widgets
 │   ├── forms/       # client-form, user-form, project-form, collaborator-form
@@ -158,20 +156,20 @@ async rewrites() {
 ### 4. **`from __future__ import annotations` en servicios con método `list`**
 Varios servicios (`clients`, `devices`, `leads`, `support_tickets`) tienen `def list(self) -> list[X]:`. En Python sin `from __future__ import annotations`, el método sombrea al builtin `list` y rompe los annotations subsiguientes con `TypeError: 'function' object is not subscriptable`. **NO QUITAR** los `from __future__` de esos archivos.
 
-### 5. **Mock data fallback en dashboard**
-`dashboard-widgets.tsx` exporta constantes `MOCK_*` (top vulns, top collaborators, etc.). Los widgets las usan **solo** cuando el endpoint real está vacío o no existe (sparklines de tendencia 7 días, por ejemplo). KPIs y conteos siempre vienen de queries reales.
+### 5. Estado del dashboard
 
-### 6. **Dashboard tabbed con 5 vistas + auto-refresh**
-`dashboard-shell.tsx` tiene tabs: General, Seguridad, Comercial, Operaciones, Infraestructura. Cada vista consume queries reales (clients, leads, projects, summary). El toggle "Auto ON/OFF" persiste en `localStorage.ninjasec_dashboard_autorefresh` y activa `refetchInterval: 60_000` en TanStack Query.
+Consultar `DOCUMENTOS/IMPLEMENTACION/02-MODULO-DASHBOARD.md`. Distinguir una lectura incompleta, un fallo y una consulta sin datos. No mezclar datos de demostración con cifras reales.
+
+### 6. Navegación
+
+La visibilidad y el acceso se documentan en 01, 34 y 37. Un elemento oculto no sustituye una comprobación de permisos en el servidor.
 
 ### 7. **Modales SweetAlert2 estilo "pill"**
 `lib/alerts.ts` tiene `confirmDelete` (icono rojo X), `confirmApprove` (icono verde ✓), `confirmDeleteStrict` (requiere tipear el email para confirmar — usado en delete de usuarios) y `notifyError/Success/Warning/Info`. CSS en `globals.css` clase `.swal2-confirm-pill` y `.button-pill`. Los confirmation modals deben **siempre** verse con icono grande centrado y botón cápsula.
 
-### 8. **Backend roles guards** (`require_roles`)
-- `super_admin` ve y hace todo
-- `admin` ve todo de su org pero **no puede editar a super_admin ni a otros admin** (sólo a sí mismo y a roles inferiores)
-- `collaborator` ve sus revisiones asignadas (`reviewer_user_id == current_user.id`) y proyectos asignados (join con `ProjectMember`); sólo puede editar su propio perfil
-- `client` ve sólo su empresa, sus tickets, sus revisiones cerradas, sus docs (`visibility=CLIENT`)
+### 8. Perfiles y capacidades
+
+La API valida rol, alcance de organización, relación con el recurso y capacidades. El equipo usa `super_admin`, `admin` y `collaborator`. El portal distingue `client` y `partner`. Aplicar el alcance específico de cada perfil, incluso si comparten una ruta.
 
 ### 9. **Convención de fechas / nombres**
 Documentación y comentarios en **español**. Identificadores de código en **inglés**. Fechas absolutas en memoria/notas (nunca "el martes" — siempre `2026-05-21`).
@@ -211,83 +209,16 @@ Documentación y comentarios en **español**. Identificadores de código en **in
 ## 🌎 Tech Stack
 
 - **Backend:** Python 3.12, FastAPI, SQLAlchemy 2.0, Alembic, Pydantic v2, PyJWT, psycopg3, openpyxl, ReportLab (PDFs)
-- **Frontend:** Next.js 15 (App Router), React 19, TypeScript, Tailwind CSS 3, Framer Motion, Lucide React, TanStack Query 5, React Hook Form, Zod, SweetAlert2
+- **Frontend:** Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 3, Framer Motion, Lucide React, TanStack Query 5, React Hook Form, Zod, SweetAlert2
 - **Infra:** Docker Compose (`infra/docker-compose.yml`), PostgreSQL 16
 
 ---
 
-## ✅ Estado actual de los módulos
+## Prioridades y reglas permanentes
 
-Los checklists `01-14` en `DOCUMENTOS/IMPLEMENTACION/` están cerrados (todos los P-XX en ✅ excepto menores documentados como "mejoras futuras"). Los `15-22` se documentaron retroactivamente el 2026-08-05 y **sí tienen pendientes abiertos**. Resumen:
+Usa el [tablero generado](../DOCUMENTOS/IMPLEMENTACION/00-BACKLOG-GLOBAL.md) para localizar el ID pendiente y su evidencia. Tras cerrar una tarea, actualiza la ficha correspondiente y ejecuta `python DOCUMENTOS/actualizar_avance.py` desde la raíz del repositorio.
 
-| # | Módulo | Última implementación destacada |
-|---|---|---|
-| 01 | Roles y accesos | JWT expiry frontend, cross-admin protection, confirmDeleteStrict |
-| 02 | Dashboard | Tabbed con 5 vistas, auto-refresh, hallazgos clickeables |
-| 03 | Clientes | city/country, badges devices+tickets, export XLSX, findings_count en reviews |
-| 04 | Integraciones | Test/Collect para collaborator, banner "sin revisión >90 días" |
-| 05 | Dispositivos | Portal sin IPs sensibles, sede en cards |
-| 06 | Revisiones | **Export PDF individual** con resumen ejecutivo coloreado + checklist + findings |
-| 07 | Tickets | Stats panel KPIs, "Desde hallazgo" en listado |
-| 08 | Leads | Convertir a cliente, /contacto cableado, source en modal |
-| 09 | Reportes | Card PDF revisión, `lastRun` en localStorage, filtro fecha en pipeline |
-| 10 | Colaboradores | `area` + `photo_url`, certificaciones visibles |
-| 11 | Servicios | `price_label`, toggles is_public/active |
-| 12 | Proyectos | Vista Kanban, budget, equipo en cards, estado inline |
-| 13 | Usuarios | Link "Ver auditoría" filtrado por entity_id |
-| 14 | Portal Cliente | Cambio de contraseña, KPI servicios reales |
-
-### Módulos construidos y documentados retroactivamente el 2026-08-05
-
-Estaban en producción sin especificación. Auditados contra el código y documentados en `PLANIFICACION/` + `IMPLEMENTACION/`:
-
-| # | Módulo | Ruta | Backend |
-|---|---|---|---|
-| 15 | Postulaciones (Reclutamiento) | `/dashboard/applications` | `modules/recruitment` |
-| 16 | Auditoría (audit log) | `/dashboard/audit` | `modules/audit` |
-| 17 | Aprobaciones | `/dashboard/approvals` | transversal (skills/certs/docs) |
-| 18 | Alertas y notificaciones | widget en `/dashboard` | `modules/alerts` |
-| 19 | Documentos y recursos | `/portal/documents`, `/portal/resources` | `modules/docs` |
-| 20 | Configuración del sistema | `/dashboard/settings` | `modules/catalogs` |
-| 21 | Habilidades y certificaciones | `/portal/profile`, `/dashboard/approvals` | `modules/skills`, `modules/certifications` |
-| 22 | Tareas del portal | `/portal/tasks` | reutiliza `modules/projects` |
-
-### Módulos planificados (23-30)
-
-Especificados el 2026-08-05, sin codear salvo el 23. Ver `DOCUMENTOS/ROADMAP.md` para la priorización:
-
-| # | Módulo | Estado |
-|---|---|---|
-| 23 | Topología de red / Config Visualizer | 🟡 **Backend completo, falta UI** |
-| 24 | Cumplimiento y SGSI (ISO 27001) | ⏳ |
-| 25 | Gestión de riesgos (ISO 27005) | ⏳ |
-| 26 | Auditorías de sistemas (COBIT / ISO 19011) | ⏳ |
-| 27 | Arquitectura empresarial (TOGAF / ArchiMate) | ⏳ |
-| 28 | NetDoctor — diagnóstico multi-vendor | ⏳ |
-| 29 | Catálogo de equipos de red | ⏳ |
-| 30 | Integraciones open source y mini-SOAR | ⏳ |
-
----
-
-## 🔜 Próximos pasos pendientes — **PRIORITARIO**
-
-📋 **Priorización y estimaciones: `DOCUMENTOS/ROADMAP.md`**
-📋 **Inventario completo de pendientes: `DOCUMENTOS/IMPLEMENTACION/00-BACKLOG-GLOBAL.md`**
-
-### ✅ Deuda crítica — cerrada el 2026-08-06
-
-Los seis huecos de integridad y aislamiento. **63 tests pasan** (26 previos + 37 nuevos).
-
-| Pendiente | Qué se implementó |
-|---|---|
-| `20-P-08` | Filtro por `organization_id` en los tres catálogos. `Area`/`ProjectType` admiten globales (`NULL`); `Product` no, porque su FK es `NOT NULL` |
-| `21-P-02` / `17-P-05` | `is_expired`, `days_until_expiry`, `effective_status` derivados en `UserCertificationRead` |
-| `21-P-01` / `17-P-04` | `app/common/verification.py` → `revoke_verification_if_changed()` |
-| `15-P-05` | `app/common/rate_limit.py` → 5 postulaciones/hora por IP |
-| `20-P-06` / `20-P-07` | `POST`/`PUT` de areas y project-types + endpoints `/usage` |
-| `20-P-09` | `UniqueConstraint(organization_id, …)` + migración `20260806_01` |
-
-**Reglas nuevas que hereda todo el código futuro:**
+### Reglas para registros y verificaciones
 
 1. **Verificar es un juicio sobre un contenido concreto.** Si el contenido cambia, la verificación se revoca. Usa `revoke_verification_if_changed()` — no dupliques la lógica.
 2. **La vigencia se deriva en lectura, no se mutan estados con un job.** No puede desincronizarse y no necesita tarea programada.
@@ -301,7 +232,7 @@ Los seis huecos de integridad y aislamiento. **63 tests pasan** (26 previos + 37
 
 ### 🔐 Multi-tenancy — regla permanente
 
-24 de los 41 modelos llevan `organization_id`. El rol responde *qué puedo hacer*; el `organization_id` responde *sobre qué datos*. **Ambos controles se aplican siempre.**
+El rol responde *qué puedo hacer*; el `organization_id` responde *sobre qué datos*. **Ambos controles se aplican siempre.**
 
 - Todo modelo nuevo con datos de negocio lleva `organization_id`
 - Toda restricción `unique` sobre un modelo multi-tenant se compone con `organization_id`
@@ -309,44 +240,13 @@ Los seis huecos de integridad y aislamiento. **63 tests pasan** (26 previos + 37
 
 Detalle en `PLANIFICACION/01-ROLES-Y-ACCESOS.md` § Aislamiento multi-tenant.
 
-### 🎯 Módulo 23 — Topología de red: **el backend YA ESTÁ HECHO**
+### Priorización
 
-Verificado el 2026-08-05. Existe y funciona:
-
-- ✅ Tabla `device_connections` + migración `e1d861bf2ce6`
-- ✅ Campos ISO en `Device`: `criticality`, `data_classification`, `responsible_user_id`
-- ✅ `GET /devices/topology?client_id=` → nodes + edges + clusters (`services/topology_service.py`)
-- ✅ CRUD `/device-connections` (`routers/connections.py`)
-- ✅ Cliente API TypeScript completo (`frontend/src/lib/api/topology.ts`)
-- ❌ **No existe ningún componente visual que lo consuma**
-
-**Falta solo la UI.** Es la mejor relación valor/esfuerzo del roadmap: 1 sesión sobre trabajo ya pagado.
-
-**Decisión pendiente:** librería de diagramación. Recomendado `@xyflow/react` (React Flow) — se reutiliza en el módulo 27 (ArchiMate), amortizando la dependencia en dos módulos. Mermaid queda descartado porque no soporta "clic en nodo → ficha del activo".
-
-Detalle en `PLANIFICACION/23-MODULO-TOPOLOGIA.md` y su checklist pareado.
-
-### 🎓 Entregables académicos con deadline duro
-
-Los módulos 24, 25, 26 y 27 son a la vez funcionalidad de producto y los entregables de mayor peso del ciclo 10 (SGSI ISO 27001, riesgos ISO 27005, auditoría COBIT/ISO 19011, TOGAF/ArchiMate). Cubren el 70% de Seguridad, el 55% de Auditoría y el 70% de Arquitectura Empresarial.
-
-Secuencia y estimaciones en la **Tanda 2** del ROADMAP.
+Consultar [el orden de trabajo](../DOCUMENTOS/ROADMAP.md). No deducir tareas pendientes de una captura histórica.
 
 ### ⚠️ Módulos con puerta de seguridad
 
 `28-P3` (NetDoctor por SSH) y `30-P6` (bloqueo automático Wazuh→pfSense) manipulan infraestructura de clientes. **No arrancan** sin credenciales cifradas, lista blanca de comandos, registro por comando, reversión inmediata y autorización escrita del cliente. Si no se garantizan, 28 se queda en P2 y 30 en P5 — ambos siguen aportando casi todo su valor.
-
-### Mejoras menores documentadas
-
-- **02-P-05:** WebSocket real-time para alertas (vs polling 60s actual)
-- **05-P-05:** Filtro UI por `site_id` en portal cliente (backend ya lo acepta)
-- **06-P-05:** Botón PDF desde listado de revisiones (ya está en el detalle)
-- **08-P-02:** Drag & drop real en Kanban de leads (requiere `@dnd-kit`)
-- **09-P-05:** Mover `lastRun` de localStorage a server-side
-- **10-P-05:** Upload de imagen real para `photo_url` (S3/MinIO/filesystem)
-- ~~**10-P-06 / 03-P-06 / 11-P-05 / 12-P-06:** Migraciones Alembic formales~~ → ✅ **resueltos**: `20260522_01_pending_schema_updates.py` ya cubre `city`, `country`, `area`, `photo_url`, `price_label` y `budget_label` (verificado 2026-08-06)
-
-**Estado real del backlog (2026-08-06): 61 pendientes abiertos, 58 resueltos.** Los módulos 01-14 están *operativos*, no *cerrados*: quedan 7 cabos sueltos, todos de baja consecuencia.
 
 ---
 
@@ -386,23 +286,9 @@ done
 
 ---
 
-## 📚 Documentación viva del proyecto
+## Documentación vigente
 
-Ubicación: `C:\Users\markp\Desktop\PY-MEGATRON\PY - PERSONAL\EMPRESA NINJA-SEC\DOCUMENTOS\PLATAFORMA\` (fuera del repo `PY-MK`).
-
-| Carpeta | Qué es | Cuándo se toca |
-|---|---|---|
-| `PLANIFICACION/NN-*.md` | El **qué**: especificación por módulo (Source of Truth de requisitos) | Aquí nace todo módulo nuevo |
-| `IMPLEMENTACION/NN-*.md` | El **cómo** + diario: checklist `# / Requisito / Estado / Archivos` | Actualizar después de cada feature |
-| `FLUJOS/*.md` | Procesos que cruzan 2+ módulos | Al definir un proceso transversal |
-| `FIX/*.md` | Ajustes puntuales: problema / cambio / archivos / resultado | Post-mortem de un fix |
-| `ROADMAP.md` | Priorización, estimaciones y decisiones pendientes | Al cerrar o reordenar una tanda |
-
-**Regla de acoplamiento:** cada archivo de `PLANIFICACION/` tiene su par con el mismo número y nombre en `IMPLEMENTACION/`. Módulos 01-30 ocupados; **el siguiente número libre es el 31**.
-
-⚠️ `DOCUMENTOS/HISTORICO/` es brainstorming histórico (36 documentos), **no** es especificación. No tomarlo como fuente de verdad.
-
----
+Desde la raíz del repositorio, abre [DOCUMENTOS](../DOCUMENTOS/README.md). En `PLANIFICACION` se definen requisitos y en `IMPLEMENTACION` se conservan pruebas y cierres. Cada ficha numerada tiene su par del mismo nombre. El histórico sirve como contexto y no prevalece sobre las fuentes activas.
 
 ## 🎓 Convenciones de lenguaje
 

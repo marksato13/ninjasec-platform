@@ -47,6 +47,7 @@ export const QK = {
   leads:           ()                          => ["leads"]                      as const,
 
   // Projects
+  projectSummaries: (viewer: number) => ["projects", "summaries", viewer] as const,
   projects:        ()                          => ["projects"]                   as const,
   project:         (id: number)               => ["projects", id]               as const,
   projectTeams:    ()                          => ["project-teams", getStoredUser()?.id ?? null] as const,
@@ -63,7 +64,9 @@ export const QK = {
   reportRuns:      ()                          => ["report-runs"]                as const,
 
   // Alerts
+  allAlerts:       ()                          => ["alerts"]                     as const,
   alerts:          (clientId?: number)         => ["alerts", clientId]           as const,
+  alertThresholds: (userId: number)            => ["alert-thresholds", userId]   as const,
 
   // Audit
   auditLogs:       (limit?: number)            => ["audit-logs", limit]          as const,

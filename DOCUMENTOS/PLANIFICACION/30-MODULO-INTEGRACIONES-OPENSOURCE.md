@@ -1,8 +1,8 @@
 # Módulo: Integraciones Open Source y Mini-SOAR
 
-**Ruta prevista:** `/dashboard/integrations` (ampliación) · `/dashboard/soar`
-**Acceso:** `super_admin`, `admin` · `collaborator` (consulta) · `client` (informes)
-**Backend previsto:** ampliación de `modules/integrations` + `modules/soar`
+**Rutas** `/dashboard/integrations` y `/dashboard/soc-report` dependen de la cápsula de telemetría. `/dashboard/soar` está prevista.
+**Acceso previsto** `super_admin`, `admin` · `collaborator` (consulta) · `client` (informes)
+**Backend** `modules/integrations`, `modules/health_score` y `modules/risk_scoring`. `modules/soar` sigue pendiente. [Estado de las fases](../IMPLEMENTACION/30-MODULO-INTEGRACIONES-OPENSOURCE.md)
 
 ---
 
@@ -27,15 +27,15 @@ Las tres funciones que faltan:
 
 ## Conectores previstos
 
-| Herramienta | Qué aporta | Prioridad |
+| Herramienta | Qué aporta | Fase y estado |
 |---|---|---|
-| **Wazuh** | Eventos HIDS, cumplimiento, detección de vulnerabilidades, FIM | 🔴 P1 |
-| **pfSense** | Tráfico, reglas, bloqueos (ya integrado) | ✅ existente |
-| **Suricata** | Alertas IDS/IPS de red | 🟠 P2 |
-| **OpenVAS / Nessus Essentials** | Escaneo de vulnerabilidades con CVE | 🟠 P2 |
-| **AbuseIPDB** | Reputación de IPs (gratuito con límite) | 🟡 P3 |
-| **NVD** | Base pública de CVEs | 🟡 P3 |
-| **FortiGate** | Consola comercial (ya integrado) | ✅ existente |
+| **Wazuh** | Eventos HIDS, cumplimiento, detección de vulnerabilidades, FIM | P1 · Simulado |
+| **pfSense** | Tráfico, reglas, bloqueos | Módulo 04 · Simulado |
+| **Suricata** | Alertas IDS/IPS de red | P7 · Pendiente |
+| **OpenVAS / Nessus Essentials** | Escaneo de vulnerabilidades con CVE | P7 · Pendiente |
+| **AbuseIPDB** | Reputación de IPs (gratuito con límite) | P4 · Implementado con alternativa simulada |
+| **NVD** | Base pública de CVEs | P7 · Pendiente |
+| **FortiGate** | Consola comercial | Módulo 04 · Simulado |
 
 ---
 
@@ -97,7 +97,7 @@ Combina reputación externa con eventos internos para priorizar qué atender pri
 
 ---
 
-## Acciones disponibles
+## Acciones previstas por rol
 
 | Acción | super_admin | admin | collaborator | client |
 |---|:---:|:---:|:---:|:---:|

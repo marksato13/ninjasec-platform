@@ -79,10 +79,14 @@
 | ~~11-P-03~~ | ~~`is_public` y `active` en el form de creación~~ | ✅ **Implementado**: 2 toggles en el modal de creación con etiquetas dinámicas (`Activo`/`Inactivo`, `Público en /servicios`/`Solo interno`). Defaults a `true/true`. El schema `ServiceCreate` acepta los flags |
 | ~~11-P-04~~ | ~~Ver solicitudes propias (cliente)~~ | ✅ **Implementado** en sesión anterior |
 | ~~11-P-05~~ | ~~Migración Alembic para `price_label`~~ | ✅ **Resuelto** (verificado 2026-08-06): `20260522_01_pending_schema_updates.py:39-40` |
+| ~~11-P-06~~ | ~~Servicios destacados en portada~~ | ✅ #349 (`dcd2a38`). Selección ordenada, medios y retirada. Ver `PY-MK/backend/tests/test_homepage_t4.py` y las verificaciones de esta ficha. |
+| ~~11-P-07~~ | ~~Retirar la página pública de solución~~ | ✅ #358 (`94f3b88`). Se retiraron la ruta y sus enlaces públicos. |
+| ~~11-P-08~~ | ~~Portada pública de Ninja Tech~~ | ✅ #362 (`79560ec`) y #372 (`424c748`). Ver los controles del póster y del movimiento reducido. |
+| ~~11-P-09~~ | ~~Páginas públicas interiores sobre la portada~~ | ✅ #364 (`ed12eff`) y #369 (`e2c74e9`). Se conserva la evidencia de navegación y reproducción. |
 
-## 11-P-06 · Servicios destacados en portada
+## ~~11-P-06~~ · Servicios destacados en portada
 
-Estado: implementación iniciada. Pendientes de verificar autorización, aislamiento de sitio, orden, retirada, elegibilidad, medios y auditoría.
+El estado inicial de verificación pendiente quedó superado por las comprobaciones de abajo y la integración de #349. La portada conserva la selección explícita en `components/public/homepage-highlights.tsx`.
 
 La organización del sitio se fija con HOMEPAGE_ORGANIZATION_ID en el backend. El valor por defecto deja vacía la selección pública. Los medios publicados se sirven con Cache-Control: no-store y se vuelven a autorizar en cada GET. La vista previa privada obtiene un Blob autenticado. Si el borrado físico falla después del commit auditado, la API conserva el resultado confirmado y registra una advertencia.
 
@@ -143,7 +147,7 @@ tests\test_menus_por_rol.py .......................                      [100%]
 - [x] Servir los dos logos WebP extraídos del HTML y las cuatro escenas en sus dos temas. Los 24 archivos de escena entregados por el prototipo suman 958 820 bytes. El vídeo de portada vuelve a empezar, las áreas terminan una vez y el movimiento reducido usa únicamente imágenes. Si fallan ambos formatos, queda el póster sin control.
 - [x] Verificar el build local en 127.0.0.1 con datos sintéticos. El fixture base de servicios es una selección vacía. Las pruebas Playwright interceptan las respuestas públicas para comprobar la selección con contenido, el fallo del menú y los cambios de visibilidad y orden.
 
-- [x] Variante B integrada en `develop` mediante #372 (`424c748`). El CI de `c4244d1` aprobó los ocho controles. La publicación en producción queda pendiente.
+- [x] Variante B integrada en `develop` mediante #372 (`424c748`). El CI de `c4244d1` aprobó los ocho controles. La versión llegó a `main` en el PR #409. La revisión documental no comprobó el despliegue.
 
 - [x] **QA independiente de Hibiki (Codex) sobre el candidato #372**, commit `dbc12c2`, que adelanta el póster sin romper la garantía de esta ficha. Compilación de ese commit servida en `http://127.0.0.1:8914/`, Chromium, **8 de 8 escenarios en verde**: anchos 390 y 1440 por cada uno de claro de sistema, claro guardado sobre sistema oscuro, oscuro, y oscuro guardado con movimiento reducido.
 
