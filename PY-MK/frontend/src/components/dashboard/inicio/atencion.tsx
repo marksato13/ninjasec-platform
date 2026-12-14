@@ -1,13 +1,13 @@
 import { useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, CalendarClock, Inbox, ShieldAlert, Ticket, UserPlus, type LucideIcon } from "lucide-react";
+import { AlertTriangle, CalendarClock, ClipboardList, Inbox, ShieldAlert, Ticket, UserPlus, type LucideIcon } from "lucide-react";
 
 import { getSeverityLabel } from "@/lib/labels";
 import type { Modo } from "@/lib/modo";
 
 import { filteredLink } from "./embudo";
 import { haceCuanto } from "./formato";
-import { deliveryDates, isUrgent, score, shortDate } from "./gestion";
+import { deliveryDates, isUrgent, score, shortDate, workNotice } from "./gestion";
 import type { Management } from "./use-management";
 import styles from "./inicio.module.css";
 
@@ -65,6 +65,14 @@ export function priorities(board: Management, mode: Modo, today: number) {
     });
   }
   for (const alert of board.alerts?.data ?? []) {
+    const notice = workNotice(alert);
+    if (notice) {
+      items.push({
+        id: `${notice.kind}-${alert.entity_id}`, icon: notice.kind === "quote" ? CalendarClock : ClipboardList,
+        title: alert.message, detail: notice.label, href: notice.href, when: alert.created_at, rank: 2,
+      });
+      continue;
+    }
     items.push({
       id: `alert-${alert.type}-${alert.entity_type}-${alert.entity_id}`, icon: AlertTriangle,
       title: alert.message, detail: "Alerta de telemetría", when: alert.created_at,

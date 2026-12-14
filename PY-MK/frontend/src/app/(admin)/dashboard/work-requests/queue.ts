@@ -1,6 +1,6 @@
 import type { Cotizacion, Solicitud } from "@/lib/api";
 
-export type Queue = "all" | "new" | "draft" | "due" | "expired";
+export type Queue = "all" | "new" | "draft" | "review" | "due" | "expired";
 
 // Una pestaña puede seguir abierta después de la medianoche de Lima.
 export function quoteStatus(quote: Cotizacion, today: string) {
@@ -25,7 +25,8 @@ export function requestQueue(
     let queue: Queue | undefined;
     if (request.status === "new") queue = "new";
     else if (request.status === "reviewing" || request.status === "quoted") {
-      if (status === "draft" || status === "expired") queue = status;
+      if (status === "draft") queue = latest.review_pending === true ? "review" : "draft";
+      if (status === "expired") queue = status;
       if (status === "sent" && latest.valid_until <= horizon) queue = "due";
     }
     const open = versions.some(q => q.status === "draft" || q.status === "sent");

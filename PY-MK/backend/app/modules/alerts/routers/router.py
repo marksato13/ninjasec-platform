@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
 from app.common.filtro_lineas import aplicar as aplicar_lineas
-from app.common.modulos_persona import apagados
+from app.common.modulos_persona import apagados, permite_destino
 from app.core.modulos import POR_ALERTA
 from app.common.deps.auth import CurrentUser, get_current_user, require_roles
 from app.common.deps.database import get_db
@@ -22,6 +22,7 @@ from app.db.models.integration import Integration
 from app.db.models.organization_alert_threshold import OrganizationAlertThreshold
 from app.db.models.security_review import ReviewFinding, ReviewRecommendation, SecurityReview
 from app.db.models.support_ticket import SupportTicket
+from app.db.models.work_order import Quote, WorkOrder, WorkRequest
 from app.db.session import SessionLocal
 from app.modules.alerts.schemas import (
     AlertItem,
@@ -116,12 +117,46 @@ def compute_active_alerts(
         )
     )
 
+    alerts.extend(_work_alerts(db, user, client_id, (now - timedelta(hours=5)).date()))
     sin_acceso = apagados(db, user)
     alerts = [a for a in alerts if POR_ALERTA.get(a.entity_type) not in sin_acceso]
 
     # Ordenar: critical primero, luego warning, luego info
     _order = {"critical": 0, "warning": 1, "info": 2}
     alerts.sort(key=lambda a: _order.get(a.severity, 9))
+    return alerts
+
+
+def _work_alerts(db: Session, user: CurrentUser, client_id: int | None, today: date) -> list[AlertItem]:
+    """La solicitud aporta la línea visible. Los avisos desaparecen al resolver la causa."""
+    org = user.organization_id
+    alerts = []
+    scope = [WorkRequest.organization_id == org, Quote.organization_id == org]
+    if client_id is not None:
+        scope.append(WorkRequest.client_id == client_id)
+    if permite_destino(db, user, "quotes"):
+        stmt = (select(Quote, WorkRequest.line_id)
+                .join(WorkRequest, WorkRequest.id == Quote.request_id)
+                .where(*scope, Quote.status == "sent",
+                       Quote.valid_until.between(today, today + timedelta(days=7)))
+                .order_by(Quote.valid_until, Quote.id))
+        for quote, line in db.execute(stmt):
+            when = "hoy" if quote.valid_until == today else f"el {quote.valid_until:%d/%m/%Y}"
+            alerts.append(AlertItem(type="quote_expiring", severity="warning",
+                                    entity_type="quote", entity_id=quote.id, line_id=line,
+                                    message=f"La cotización {quote.number} vence {when}.",
+                                    created_at=quote.sent_at or quote.created_at))
+    if permite_destino(db, user, "work-orders"):
+        stmt = (select(WorkOrder, WorkRequest.line_id).select_from(WorkOrder)
+                .join(Quote, Quote.id == WorkOrder.quote_id)
+                .join(WorkRequest, WorkRequest.id == Quote.request_id)
+                .where(*scope, WorkOrder.organization_id == org, WorkOrder.client_id == WorkRequest.client_id,
+                       WorkOrder.status == "pending_assignment", WorkOrder.assigned_to.is_(None))
+                .order_by(WorkOrder.id))
+        for order, line in db.execute(stmt):
+            alerts.append(AlertItem(type="order_unassigned", severity="warning",
+                                    entity_type="work_order", entity_id=order.id, line_id=line,
+                                    message=f"Orden {order.number} sin responsable.", created_at=order.created_at))
     return alerts
 
 

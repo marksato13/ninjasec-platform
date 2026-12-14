@@ -6,7 +6,7 @@ Entrega del 14 de diciembre de 2026. Punto de partida en [la entrega anterior](h
 
 ## Inicio por perfil y líneas de negocio
 
-Inicio por perfil [02-P-08](IMPLEMENTACION/02-MODULO-DASHBOARD.md) quedó integrado en `develop` mediante [#422](https://github.com/marksato13/ninjasec-platform/pull/422) con [CI posterior correcto](https://github.com/marksato13/ninjasec-platform/actions/runs/49313427996). Revisar ahora los [permisos y recorridos de Comercial](IMPLEMENTACION/COMERCIAL.md). La siguiente ampliación propuesta es [Cloud e Infra](PLANIFICACION/LINEAS-CLOUD-INFRA.md). Usar las líneas ya existentes y exigir permisos por línea antes de publicar sus vistas. Revisar después Auditoría y Automate, según la demanda real.
+Inicio por perfil [02-P-08](IMPLEMENTACION/02-MODULO-DASHBOARD.md) quedó integrado en `develop` mediante [#422](https://github.com/marksato13/ninjasec-platform/pull/422) con [CI posterior correcto](https://github.com/marksato13/ninjasec-platform/actions/runs/49313427996). Los [permisos y recorridos de Comercial](IMPLEMENTACION/COMERCIAL.md) se integraron mediante [#423](https://github.com/marksato13/ninjasec-platform/pull/423), con [CI posterior correcto](https://github.com/marksato13/ninjasec-platform/actions/runs/49324626174). Sigue la revisión de [topes y avisos](IMPLEMENTACION/36-MODULO-ORDENES-DE-TRABAJO.md) antes de integrar. La siguiente ampliación propuesta es [Cloud e Infra](PLANIFICACION/LINEAS-CLOUD-INFRA.md). Usar las líneas ya existentes y exigir permisos por línea antes de publicar sus vistas. Revisar después Auditoría y Automate, según la demanda real.
 
 ## 1. Verificar el recorrido de proyecto a entrega
 
@@ -30,7 +30,7 @@ Inicio por perfil [02-P-08](IMPLEMENTACION/02-MODULO-DASHBOARD.md) quedó integr
 ## 2. Hacer más predecible la operación
 
 - **Equipo y permisos.** Completar caducidad de capacidades individuales (`37-P-09`), separar líneas en Clientes y resolver pendientes de Inicio (`34-P-02` a `34-P-05`).
-- **Órdenes y costos.** Validar importación sin duplicados y topes de revisión (`36-P-07` y `36-P-08`). El estimador `35-P-04` depende de tarifas autorizadas. El mantenimiento `35-P-07` requiere condiciones de servicio acordadas.
+- **Órdenes y costos.** Validar el formato del Excel, los duplicados y la conciliación (`36-P-07`). El estimador `35-P-04` depende de tarifas autorizadas. El mantenimiento `35-P-07` requiere condiciones de servicio acordadas.
 - **Seguimiento.** Priorizar avisos de vencimiento, aprobación en lote, notificaciones y trazabilidad de reportes. Evitar avisos duplicados y comprobar la respuesta ante errores de entrega. Consultar módulos 09, 15–18 y 21.
 - **Configuración.** Completar alta y edición de productos (`20-P-03`). Decidir el tratamiento de registros globales (`20-P-10`) antes de cambiar el esquema.
 

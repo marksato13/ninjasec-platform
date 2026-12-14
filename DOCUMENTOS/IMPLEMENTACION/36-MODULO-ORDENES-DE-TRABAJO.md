@@ -4,12 +4,12 @@ Requisitos: [`PLANIFICACION/36`](../PLANIFICACION/36-MODULO-ORDENES-DE-TRABAJO.m
 
 ## Trabajo restante
 
-Revisión documental de `develop` en `5ec0a0f`, 2026-12-14 (33-P-12). La primera entrega está integrada. Quedan dos pendientes.
+Revisión documental de `develop` en `5ec0a0f`, 2026-12-14 (33-P-12). La primera entrega está integrada. El Excel sigue pendiente y la revisión de gerencia está implementada en rama.
 
 | Pendiente | Estado | Alcance |
 |---|---|---|
 | 36-P-07 | Parcial · Importación del Excel | ~~Añadir `clients.tax_id`~~ quedó cubierto por [03-P-07](03-MODULO-CLIENTES.md) en #229. Las [pruebas de alta y edición](../../PY-MK/backend/tests/test_editar_y_relacionar_proyectos.py#L141) verifican el RUC. Falta importar el Excel con informe de duplicados, rechazos y conciliación. |
-| 36-P-08 | Abierto · Revisión y avisos | Aplicar el tope de monto con revisión de gerencia (R-08) y avisar de cotizaciones por vencer y órdenes sin asignar. |
+| ~~36-P-08~~ | Revisión y avisos · en rama | [Evidencia](#verificación-de-36-p-08). Topes por moneda, revisión independiente, aviso de vencimiento y orden sin asignar. |
 
 ## Primera entrega · De la solicitud a la orden cerrada
 
@@ -48,3 +48,22 @@ Sobre `develop` en `0b36810`, se ejecutó [la prueba de transiciones](../../PY-M
 | Pendiente | Trabajo | Evidencia |
 | --- | --- | --- |
 | ~~36-P-10~~ | Revisar versiones y vencimientos por solicitud. Exigir escritura en Órdenes para aprobar desde el panel. | ✅ [Pruebas y alcance](COMERCIAL.md) |
+
+## Verificación de 36-P-08
+
+Base `develop` en `172a744`. La migración `20261221_13` deja ambos topes desactivados. Las cotizaciones enviadas conservan su estado y su versión. La [prueba de la API](../../PY-MK/backend/tests/test_quote_review.py) cubre dos organizaciones, permisos y monedas, cambios de tope, plazos, devolución y reenvío, además de aplicar y revertir la migración sobre datos de ejemplo. El [recorrido Playwright](../../qa/e2e/dashboard/cotizaciones.spec.ts) usa datos sintéticos de bandeja y topes.
+
+| Puerta | Estado | Salida o motivo |
+| --- | --- | --- |
+| Primer ensayo de la revisión | ❌ Falló | `2 failed, 6 passed, 2 warnings in 15.60s`. `Demasiadas solicitudes. Espera unos minutos antes de volver a intentarlo.` |
+| Revisión y avisos, SQLite temporal | ✅ Pasó | `8 passed, 2 warnings in 14.39s`. Se reutilizó la fixture de otra organización sin generar cinco sesiones innecesarias. |
+| Regresión de Comercial, avisos, órdenes y permisos | ✅ Pasó | `168 passed, 9 warnings in 138.75s (0:02:18)` |
+| Conjunto final de API, incluida conversión a proyecto y bandeja con una consulta | ✅ Pasó | `185 passed, 9 warnings in 109.66s (0:01:49)` |
+| Inventario y pruebas de avance | ✅ Pasó | `MODULOS=37 TOTAL=272 CERRADOS=209 ABIERTOS=63 FALTA=23,2 %` · `Ran 5 tests in 0.012s` · `OK` |
+| Cambios preparados y Gitleaks | ✅ Pasó | `git diff --cached --check` sin salida, código 0 · `no leaks found` |
+| Frontend, suite Node | ✅ Pasó | `ℹ tests 238` · `ℹ pass 238` · `ℹ fail 0` · `ℹ skipped 0` |
+| Tipos y ESLint con cero avisos permitidos | ✅ Pasó | `TSC_EXIT=0` · ESLint sin salida, código 0 |
+| Compilación limpia, navegador, PostgreSQL completo, auditoría npm, Trivy, Semgrep y OpenAPI | ⏭️ No se ejecutó localmente | El equipo tiene espacio limitado y dependencias reutilizadas. Se delegan las pruebas completas al CI del PR. |
+| Despliegue y datos de producción | ⏭️ No se ejecutó | Producción en pausa. |
+
+Al probar la revisión interna, una aprobación de gerencia deja la cotización como borrador. Para generar una orden todavía hay que enviarla y registrar la decisión del cliente. La vista de cotizaciones trae el identificador de la orden con una unión en la consulta, sin una consulta adicional por cada fila.

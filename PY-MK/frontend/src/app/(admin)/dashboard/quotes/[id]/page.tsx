@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -7,7 +8,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { decideQuote, getQuote, newQuoteVersion, type CotizacionDetalle } from "@/lib/api";
 import { askReason, confirmAction, notifyError, notifySuccess } from "@/lib/alerts";
 import { QK } from "@/lib/query-keys";
-import { EditorCotizacion } from "@/components/ordenes/editor-cotizacion";
+import { ConflictCopy, EditorCotizacion, ReviewSummary, type UnsavedQuote } from "@/components/ordenes/editor-cotizacion";
 import { useCommercialAccess } from "@/components/commercial/access";
 import { quoteStatus } from "../../work-requests/queue";
 import { COTIZACION, diaDeLima } from "@/components/ordenes/etiquetas";
@@ -22,17 +23,26 @@ export default function CotizacionPage() {
   const edit = canWrite("quotes");
   const approve = edit && canWrite("work-orders");
   const qc = useQueryClient();
+  const [conflict, setConflict] = useState<UnsavedQuote | null>(null);
+  const copy = edit && conflict?.id === id ? <ConflictCopy copy={conflict} /> : null;
   const { data: q, isLoading, error } = useQuery({
     queryKey: QK.quote(id), queryFn: () => getQuote(id), enabled: Number.isInteger(id) && id > 0,
     // Releer al volver a la ventana no debe pisar lo que se está escribiendo.
     refetchOnWindowFocus: false,
   });
 
+  async function refresh() {
+    await Promise.all([
+      qc.invalidateQueries({ queryKey: QK.quotes() }),
+      qc.invalidateQueries({ queryKey: QK.workRequests() }),
+      qc.invalidateQueries({ queryKey: QK.allAlerts() }),
+      canRead("work-orders") && qc.invalidateQueries({ queryKey: QK.workOrders() }),
+    ]);
+  }
   const guardar = (v: CotizacionDetalle) => {
+    setConflict(null);
     qc.setQueryData(QK.quote(v.id), v);
-    void qc.invalidateQueries({ queryKey: QK.quotes() });
-    void qc.invalidateQueries({ queryKey: QK.workRequests() });
-    if (canRead("work-orders")) void qc.invalidateQueries({ queryKey: QK.workOrders() });
+    void refresh();
   };
   const fallo = (titulo: string) => (e: unknown) => {
     notifyError(titulo, mensajeError(e));
@@ -65,7 +75,13 @@ export default function CotizacionPage() {
   }
 
   if (isLoading) return <div className="empty-state">Cargando cotización…</div>;
-  if (error || !q) return <p className="form-error" role="alert">No se pudo cargar la cotización: {mensajeError(error) ?? "no existe"}</p>;
+  if (error || !q) return (
+    <section className="page-stack">
+      <p className="form-error" role="alert">No se pudo cargar la cotización. {mensajeError(error)}</p>
+      {copy}
+      <button type="button" className="button button-secondary" onClick={refresh}>Reintentar</button>
+    </section>
+  );
   const status = quoteStatus(q, diaDeLima());
   const ocupado = decidir.isPending || version.isPending;
 
@@ -81,8 +97,13 @@ export default function CotizacionPage() {
         </div>
         <Insignia estado={status} de={COTIZACION} />
       </div>
-      {edit && status === "draft" ? <EditorCotizacion key={q.id} q={q} onCambio={guardar} /> : (
+      {copy}
+      {edit && status === "draft" ? (
+        <EditorCotizacion key={`${q.id}-${q.review?.revision}-${q.review?.status}`}
+          q={q} onCambio={guardar} onRefresh={refresh} onConflict={setConflict} />
+      ) : (
         <article className="panel" style={{ display: "grid", gap: 14 }}>
+          {status === "draft" && q.review && <ReviewSummary q={q} />}
           <ItemsDeCotizacion q={q} />
           <div className={s.fila}>
             {edit && status === "sent" ? (

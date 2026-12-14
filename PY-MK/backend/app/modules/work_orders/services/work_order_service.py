@@ -14,11 +14,12 @@ from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 
 from fastapi import HTTPException, status
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.common.modulos_persona import exigir_destino
+from app.common import accesos
+from app.common.modulos_persona import exigir_destino, permite_destino
 from app.common.deps.auth import CurrentUser
 from app.core.time_utils import utcnow
 from app.db.models.audit_log import AuditLog
@@ -27,6 +28,8 @@ from app.db.models.client_contact import ClientContact
 from app.db.models.client_profile import ClientProfile
 from app.db.models.client_site import ClientSite
 from app.db.models.enums import RoleCode, UserStatus
+from app.db.models.organization import Organization
+from app.db.models.organization_alert_threshold import OrganizationAlertThreshold
 from app.db.models.project import Project
 from app.db.models.project_member import ProjectMember
 from app.db.models.user import User
@@ -223,20 +226,110 @@ class WorkOrderService:
         ).execution_options(populate_existing=True))
 
     def list_quotes(self, estado: str | None, request_id: int | None) -> list[sc.QuoteOut]:
-        stmt = select(Quote).join(WorkRequest, WorkRequest.id == Quote.request_id).where(
+        # Una sola lectura para toda la bandeja, incluso con 500 cotizaciones.
+        stmt = select(Quote, WorkOrder.id).join(WorkRequest, WorkRequest.id == Quote.request_id).outerjoin(
+            WorkOrder, (WorkOrder.quote_id == Quote.id) & (WorkOrder.organization_id == Quote.organization_id)
+        ).where(
             Quote.organization_id == self.user.organization_id,
             WorkRequest.organization_id == self.user.organization_id)
         if not self.admin:
             stmt = stmt.where(WorkRequest.client_id == self.client_id, Quote.status != "draft")
         if request_id is not None:
             stmt = stmt.where(Quote.request_id == request_id)
-        filas = [self._quote_out(q) for q in self.db.scalars(stmt.order_by(Quote.id.desc()).limit(500))]
+        filas = [self._quote_out(q, order_id) for q, order_id in self.db.execute(stmt.order_by(Quote.id.desc()).limit(500))]
         return [f for f in filas if not estado or f.status == estado]
+
+    def _lock_policy(self, *, write: bool = False) -> None:
+        # La organización siempre existe, incluso antes de configurar el primer tope.
+        # Mientras se revisa o envía se permite trabajar en otros borradores en paralelo.
+        self.db.scalar(select(Organization.id).where(
+            Organization.id == self.user.organization_id).with_for_update(read=not write))
+
+    def quote_policy(self) -> sc.QuotePolicy:
+        row = self.db.get(OrganizationAlertThreshold, self.user.organization_id, populate_existing=True)
+        return sc.QuotePolicy(PEN=row.quote_limit_pen if row else None, USD=row.quote_limit_usd if row else None)
+
+    def update_quote_policy(self, policy: sc.QuotePolicy) -> sc.QuotePolicy:
+        self._lock_policy(write=True)
+        org = self.user.organization_id
+        current = self.quote_policy()
+        changed = [code for code in ("PEN", "USD") if getattr(current, code) != getattr(policy, code)]
+        if not changed:
+            return current
+        row = self.db.get(OrganizationAlertThreshold, org) or OrganizationAlertThreshold(organization_id=org)
+        row.quote_limit_pen, row.quote_limit_usd = policy.PEN, policy.USD
+        self.db.add(row)
+        # Un tope anterior no puede recuperar la aprobación al restablecer su valor.
+        self.db.execute(update(Quote).where(
+            Quote.organization_id == org, Quote.status == "draft", Quote.currency.in_(changed)
+        ).values(review_state="idle", review_note=None, review_revision=Quote.review_revision + 1))
+        self._auditoria.append(("quote.policy_updated", "organization_alert_thresholds", str(org),
+                                json.dumps({"currencies": changed})))
+        self._confirmar()
+        return self.quote_policy()
+
+    def _review(self, q: Quote) -> sc.QuoteReviewOut:
+        limit = getattr(self.quote_policy(), q.currency)
+        required = limit is not None and q.total > limit
+        state = "not_required" if not required else ("required" if q.review_state == "idle" else q.review_state)
+        can_review = (
+            state == "pending" and self.user.id not in (q.created_by, q.edited_by)
+            and permite_destino(self.db, self.user, "quotes", editar=True)
+            and (self.user.role == RoleCode.SUPER_ADMIN.value or accesos.de_persona(self.db, self.user).puede("quotes.review"))
+        )
+        return sc.QuoteReviewOut(status=state, limit=limit, revision=q.review_revision,
+                                 can_review=can_review, note=q.review_note)
+
+    def _draft(self, quote_id: int, revision: int | None) -> tuple[Quote, WorkRequest, sc.QuoteReviewOut]:
+        self._lock_policy()
+        q, request = self._quote(quote_id, bloquear=True)
+        if q.status != "draft":
+            raise _conflicto("Solo se modifica un borrador. Vuelve a cargar la cotización.")
+        review = self._review(q)
+        if revision != q.review_revision and (revision is not None or review.status != "not_required"):
+            raise _conflicto("El borrador o su tope cambió. Vuelve a cargar la cotización.")
+        return q, request, review
+
+    def review_quote(self, quote_id: int, p: sc.QuoteReviewIn) -> sc.QuoteDetailOut:
+        q, _, review = self._draft(quote_id, p.revision)
+        if p.decision == "request":
+            if review.status != "required":
+                raise _conflicto("El borrador no requiere una nueva revisión.")
+            state, label = "pending", "Revisión solicitada"
+        else:
+            if review.status != "pending":
+                raise _conflicto("No hay una revisión pendiente.")
+            if not review.can_review:
+                raise HTTPException(403, "Se requiere otra persona con permiso de revisión de cotizaciones.")
+            state, label = ("approved", "Revisión aprobada") if p.decision == "approve" else (
+                "changes_requested", "Corrección solicitada")
+        if p.decision != "return":
+            self._validate_ready(q)
+        q.review_state, q.review_note = state, p.note
+        q.review_revision += 1
+        self.db.add(WorkEvent(
+            organization_id=q.organization_id, quote_id=q.id, actor_id=self.user.id,
+            from_status="draft", to_status="draft", internal=True,
+            note=f"{label} · revisión {p.revision}" + (f". {p.note}" if p.note else ""),
+        ))
+        self._auditoria.append((f"quote.review_{state}", "quotes", str(q.id),
+                                json.dumps({"revision": p.revision})))
+        self._confirmar()
+        return self.get_quote(q.id)
+
+    @staticmethod
+    def _validate_ready(q: Quote) -> None:
+        if not q.items:
+            raise _conflicto("La cotización no tiene ítems.")
+        if q.valid_until < hoy():
+            raise _conflicto("La fecha de vigencia ya pasó.")
 
     def get_quote(self, quote_id: int) -> sc.QuoteDetailOut:
         q, _ = self._quote(quote_id)
         return sc.QuoteDetailOut(
-            **self._quote_out(q).model_dump(),
+            **self._quote_out(q, self.db.scalar(select(WorkOrder.id).where(
+                WorkOrder.quote_id == q.id, WorkOrder.organization_id == q.organization_id))).model_dump(),
+            review=self._review(q) if self.admin and q.status == "draft" else None,
             items=[sc.QuoteItemOut(**self._campos(i, sc.QuoteItemOut)) for i in self._items(q.id)],
             events=self._eventos(q))
 
@@ -270,22 +363,29 @@ class WorkOrderService:
         self._confirmar()
         return self.get_quote(q.id)
 
-    def update_quote(self, quote_id: int, p: sc.QuoteIn) -> sc.QuoteDetailOut:
-        q, _ = self._quote(quote_id, bloquear=True)
-        if q.status != "draft":
-            raise _conflicto("Solo se edita un borrador. Crea una versión nueva.")
+    def update_quote(self, quote_id: int, p: sc.QuoteIn, revision: int | None = None) -> sc.QuoteDetailOut:
+        q, _, review = self._draft(quote_id, revision)
+        if review.status == "pending":
+            raise _conflicto("Gerencia debe resolver la revisión antes de editar.")
+        if review.status == "changes_requested":
+            def values(items):
+                return [(i.kind, i.description, i.quantity, i.unit_price) for i in items]
+            if (q.currency == p.currency and q.valid_until == p.valid_until and values(q.items) == values(p.items)
+                    and q.tax == ((q.subtotal * IGV).quantize(_CENT, ROUND_HALF_UP) if p.with_igv else 0)):
+                raise _conflicto("Corrige el borrador antes de solicitar otra revisión.")
         self._poner(q, p)
+        q.edited_by = self.user.id
+        q.review_revision += 1
+        q.review_state, q.review_note = "idle", None
         self._auditoria.append(("quote.updated", "quotes", str(q.id), "{}"))
         self._confirmar()
         return self.get_quote(quote_id)
 
-    def send_quote(self, quote_id: int) -> sc.QuoteDetailOut:
-        q, r = self._quote(quote_id, bloquear=True)
-        if q.status == "draft":
-            if not q.items:
-                raise _conflicto("La cotización no tiene ítems.")
-            if q.valid_until < hoy():
-                raise _conflicto("La fecha de vigencia ya pasó.")
+    def send_quote(self, quote_id: int, revision: int | None = None) -> sc.QuoteDetailOut:
+        q, r, review = self._draft(quote_id, revision)
+        if review.status not in ("not_required", "approved"):
+            raise _conflicto("Falta la revisión de gerencia para enviar esta cotización.")
+        self._validate_ready(q)
         q.sent_at = utcnow()
         self._mover(q, "sent", ADMIN)
         self._mover(r, "quoted", SYSTEM)
@@ -467,12 +567,13 @@ class WorkOrderService:
                                 note=None if e.internal and self._es_cliente() else e.note)
                 for e in self.db.scalars(stmt.order_by(WorkEvent.id))]
 
-    def _quote_out(self, q: Quote) -> sc.QuoteOut:
-        campos = [k for k in sc.QuoteOut.model_fields if k not in ("status", "work_order_id")]
+    def _quote_out(self, q: Quote, order_id: int | None) -> sc.QuoteOut:
+        campos = [k for k in sc.QuoteOut.model_fields if k not in ("status", "work_order_id", "review_pending")]
         return sc.QuoteOut(
             **{k: getattr(q, k) for k in campos},
             status="expired" if self._vencida(q) else q.status,
-            work_order_id=self.db.scalar(select(WorkOrder.id).where(WorkOrder.quote_id == q.id)))
+            review_pending=self.admin and q.status == "draft" and q.review_state == "pending",
+            work_order_id=order_id if not self.admin or permite_destino(self.db, self.user, "work-orders") else None)
 
     def _order_out(self, o: WorkOrder) -> sc.WorkOrderOut | sc.WorkOrderTeamOut:
         sitio = self.db.get(ClientSite, o.site_id) if o.site_id else None

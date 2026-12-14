@@ -8,6 +8,7 @@ class AlertItem(BaseModel):
     severity: str       # "critical" | "warning" | "info"
     entity_type: str    # "integration" | "review_finding" | "device" | "support_ticket"
     entity_id: int
+    line_id: int | None = None
     message: str
     created_at: datetime
 
