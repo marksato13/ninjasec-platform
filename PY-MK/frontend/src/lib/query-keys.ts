@@ -203,4 +203,8 @@ export const QK = {
   portalProjectTasks: (id: number) => ["portal-project-tasks", id, getStoredUser()?.id ?? null] as const,
   lastExports: () => ["last-exports"] as const,
   userCertificationsAll: () => ["user-certifications", "all"] as const,
+  taskEvidence: (project: number) => ["task-evidence", getStoredUser()?.id ?? null, project] as const,
+  linkedTasks: (kind: "ticket" | "finding", id: number) =>
+    ["portal-my-tasks", "evidence", getStoredUser()?.id ?? null, kind, id] as const,
+  ticketProject: (ticket: number) => ["task-ticket", getStoredUser()?.id ?? null, ticket] as const,
 } as const;

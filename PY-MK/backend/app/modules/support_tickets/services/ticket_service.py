@@ -458,6 +458,7 @@ class TicketService:
         if ticket.estimate_hours is not None:
             descripcion = f"Ticket #{ticket.id} · {float(ticket.estimate_hours):g} h estimadas. {descripcion}"
         tarea = ProjectTask(organization_id=org, project_id=proyecto.id, assigned_user_id=responsable.id,
+                            ticket_id=ticket.id,
                             title=ticket.title[:160], description=descripcion.strip()[:500] or None,
                             status=ProjectTaskStatus.PENDING)
         self.db.add(tarea)

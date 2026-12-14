@@ -46,6 +46,9 @@ function checkReferences(client, component, props) {
 const unexpectedQuery = () => assert.fail("La prueba de renderizado no debe hacer consultas");
 const tasksPage = "../src/app/(admin)/dashboard/mis-tareas/page.tsx";
 const tasksFixtures = {
+  "@/lib/task-evidence": require("../src/lib/task-evidence.ts"),
+  "@/lib/hooks/use-mi-acceso": { useMiAcceso: () => ({ nivelDeRuta: () => "write" }) },
+  "next/navigation": { useSearchParams: () => new URLSearchParams() },
   "@/lib/query-keys": { QK }, "@/lib/alerts": {}, "./create-task-dialog": {},
   "@/lib/api": { getMe: unexpectedQuery, getProjectTasks: unexpectedQuery },
   "@/lib/api/projects": { getMyGitHubTasks: unexpectedQuery },
@@ -240,6 +243,9 @@ test("Mis tareas distingue dos títulos iguales y solo cambia el estado de la ta
     "@/lib/task-assignees": require("../src/lib/task-assignees.ts"),
     "@/lib/alerts": {},
     "./create-task-dialog": {},
+    "@/lib/task-evidence": require("../src/lib/task-evidence.ts"),
+    "@/lib/hooks/use-mi-acceso": { useMiAcceso: () => ({ nivelDeRuta: () => "write" }) },
+    "next/navigation": { useSearchParams: () => new URLSearchParams() },
   }, (type, props, ...children) => {
     if (type === "select" && props["aria-label"]?.startsWith("Estado de la tarea")) selectors.push(props);
     return React.createElement(type, props, ...children);
@@ -546,4 +552,94 @@ test("los roles externos no ven las asignaciones anteriores aunque se conserve e
     client.setQueryData(QK.me(), { id: 22, role });
     checkAssignmentsHidden(render(client, GitHubTasksPage));
   }
+});
+
+test("el enlace recibido desde tickets enfoca la tarea exacta aun si pertenece a otro responsable", () => {
+  const client = new QueryClient();
+  const me = { id: 22, role: "admin" };
+  client.setQueryData(QK.me(), me);
+  client.setQueryData(QK.myTasks(), [{ ...tasks[0], evidence: { id: 7, kind: "ticket", title: "Seguimiento" } },
+    { ...tasks[1], assigned_user_id: 32, evidence: { id: 7, kind: "finding", title: "Revisar", review_id: 14 } }]);
+  client.setQueryData(QK.myGitHubTasks(me.id), { issues: [] });
+  for (const [id, href] of [[123, "/dashboard/support-tickets?ticket=7"], [124, "/dashboard/security-reviews/14?hallazgo=7"]]) {
+    const { default: Page } = load(tasksPage, {
+      ...tasksFixtures,
+      "next/navigation": { useSearchParams: () => new URLSearchParams(`tarea=${id}`) },
+      "@/lib/hooks/use-mi-acceso": { useMiAcceso: () => ({ nivelDeRuta: () => "read" }) },
+    });
+    const html = render(client, Page);
+    assert.ok(html.includes(`href="${href}"`));
+    assert.deepEqual(textContent(html).match(/Tarea #[0-9]+/g), [`Tarea #${id}`]);
+    assert.doesNotMatch(html, /Editar tarea|Nueva tarea/);
+  }
+});
+
+test("el vínculo de vuelta distingue tickets y hallazgos con id idéntico y respeta el acceso a tareas", () => {
+  const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
+  const source = "../src/components/tasks/linked-tasks.tsx";
+  const request = async () => assert.fail("Solo se usa la caché");
+  for (const kind of ["ticket", "finding"]) {
+    const task = kind === "ticket" ? tasks[0] : tasks[1];
+    client.setQueryData(QK.linkedTasks(kind, 7), [task]);
+    for (const level of ["read", "none"]) {
+      const { LinkedTasks } = load(source, {
+        "@/lib/hooks/use-mi-acceso": { useMiAcceso: () => ({ nivelDeRuta: () => level }) },
+        "@/lib/query-keys": { QK },
+        "@/lib/api/projects": { getLinkedTasks: request },
+      });
+      const html = render(client, LinkedTasks, { kind, id: 7, expanded: true });
+      if (level === "none") assert.equal(html, "");
+      else assert.ok(html.includes(`href="/dashboard/mis-tareas?tarea=${task.id}"`));
+    }
+  }
+});
+
+test("una referencia incorrecta no abre otro ticket ni genera enlaces arbitrarios", () => {
+  const { positiveId, evidenceUrl } = require("../src/lib/task-evidence.ts");
+  for (const bad of ["0", "-1", "8f", "1e3", "9007199254740992", null]) assert.equal(positiveId(bad), null);
+  assert.equal(evidenceUrl({ id: 4, kind: "finding" }), null);
+  assert.equal(evidenceUrl({ id: -1, kind: "ticket" }), null);
+});
+
+test("una incidencia permite escoger únicamente entre los proyectos del cliente y requiere doble escritura", () => {
+  const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
+  client.setQueryData(QK.ticketProject(7), { project_id: null, project_name: null });
+  client.setQueryData(QK.projects(), [{ id: 9, client_id: 1, name: "Piloto" }, { id: 10, client_id: 2, name: "Ajeno" }]);
+  function read(tasks, tickets) {
+    const { IncidentProject } = load("../src/components/tasks/incident-project.tsx", {
+      "@/lib/hooks/use-mi-acceso": { useMiAcceso: () => ({ nivelDeRuta: path => path.endsWith("/mis-tareas") ? tasks : tickets }) },
+      "@/lib/query-keys": { QK }, "@/lib/api/projects": { getProjects: unexpectedQuery, getTicketProject: unexpectedQuery },
+    });
+    return render(client, IncidentProject, { ticketId: 7, clientId: 1 });
+  }
+  for (const other of ["none", "read"]) {
+    assert.equal(read(other, "write"), "");
+    assert.equal(read("write", other), "");
+  }
+  const html = read("write", "write");
+  assert.match(html, /#9 · Piloto/);
+  assert.doesNotMatch(html, /Ajeno/);
+  client.setQueryData(QK.ticketProject(7), { project_id: 9, project_name: "Piloto" });
+  const linked = read("write", "write");
+  assert.match(linked, /Proyecto #9 · Piloto/);
+  assert.doesNotMatch(linked, /select|Vincular al proyecto/);
+});
+
+test("cada ruta consulta solo el origen seleccionado y asociar un proyecto envía únicamente su id", async () => {
+  const calls = [];
+  const api = load("../src/lib/api/projects.ts", {
+    "./client": { request: async (...args) => calls.push(args) },
+  });
+  await api.getTaskEvidence(9);
+  await api.getLinkedTasks("ticket", 7);
+  await api.getLinkedTasks("finding", 7);
+  await api.getTicketProject(7);
+  await api.linkTicketProject(7, 9);
+  assert.deepEqual(calls, [
+    ["/project-tasks/evidence?project_id=9"],
+    ["/project-tasks/?ticket_id=7"],
+    ["/project-tasks/?finding_id=7"],
+    ["/project-tasks/evidence/tickets/7"],
+    ["/project-tasks/evidence/tickets/7", { method: "PUT", body: '{"project_id":9}' }],
+  ]);
 });
