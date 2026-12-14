@@ -1,6 +1,6 @@
 # Planificación — Módulo Inventario de Vulnerabilidades
 
-> Creado: 2026-08-10 (issue #65, a partir de `DOCUMENTOS/HISTORICO/ideas-roadmap-networking-2026-08-09.md` sección 2.6)
+> [Estado de la implementación](../IMPLEMENTACION/32-MODULO-INVENTARIO-VULNERABILIDADES.md) · Issue #65 · Creado el 2026-08-10.
 
 ---
 

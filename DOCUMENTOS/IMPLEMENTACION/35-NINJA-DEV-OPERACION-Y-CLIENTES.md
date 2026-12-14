@@ -1,20 +1,40 @@
 # Implementación - Ninja Dev: operación y gestión de clientes
 
-> Basado en: `PLANIFICACION/35-NINJA-DEV-OPERACION-Y-CLIENTES.md`
-> Creado: 2026-11-25. 35-P-01 tiene el backend en revisión (PR #53).
+> [Plan de operación y clientes](../PLANIFICACION/35-NINJA-DEV-OPERACION-Y-CLIENTES.md) · Creado el 2026-11-25 · Revisado en `5ec0a0f` el 2026-12-14 (33-P-12).
 
-## Checklist
+Seis de las ocho entregas están integradas en `develop`. Falta el estimador y el mantenimiento depende de una decisión comercial.
 
-| ID | Requisito | Estado | Evidencia esperada |
-|---|---|---|---|
-| `35-P-01` | Sistemas del cliente y entornos | 🟡 Backend en PR #53 | ✅ Migración `20261201_01` probada en PostgreSQL 16 (subir, bajar, subir, `alembic check` limpio); ✅ 9 pruebas de permisos por rol, 404 ajeno, 422 secretos y auditoría, más 3 mutaciones detectadas; 🟡 pantallas en PR de `feat/secciones-ninja-dev`: `/dashboard/sistemas`, ficha `/dashboard/sistemas/[id]` con entornos, pestaña **Sistemas** en la ficha del cliente y **Mis sistemas** en el portal (`/portal/sistemas`). Probado contra PostgreSQL desechable: el cliente no ve repositorio, ubicación de claves, entorno oculto ni despliegues fallidos |
-| `35-P-02` | Registro de despliegues | 🟡 Backend en PR #58 | ✅ Migración `20261201_02` probada en PostgreSQL 16 (subir, bajar, subir, `alembic check` limpio); ✅ 7 pruebas: regla de checklist en `prod` (422), avance «Versión X publicada» en la bitácora una sola vez, cliente solo ve `prod` que llegó y sin checklist, roles, 404 ajeno y auditoría; ✅ 4 mutaciones detectadas; 🟡 pantalla `/dashboard/despliegues` y bloque en la ficha del sistema (registrar, corregir, quitar solo admin), en PR de `feat/secciones-ninja-dev`. Comprobado en vivo: `ok` a `prod` sin checklist → 422 |
-| `35-P-03` | Solicitudes de cambio en Tickets | 🟡 Backend en PR #57 | ✅ Migración `20261201_03` probada en PostgreSQL 16 (subir, bajar, subir, `alembic check` limpio); ✅ 5 pruebas: flujo abrir → estimar → aprobar/rechazar → convertir en tarea, roles, 404 ajeno y otra organización, garantía, auditoría; 3 mutaciones detectadas; 🟡 pantallas en PR `feat/cambios-y-uat-ui` (ver abajo) |
-| `35-P-04` | Estimador de costos | Pendiente | Tarifas solo admin (prueba de 403/404); versión aprobada inmutable; propuesta de hitos C3 |
-| `35-P-05` | Pruebas de aceptación (UAT) | 🟡 Backend en PR #61 | ✅ `tests/test_pruebas_de_aceptacion.py`: 7 pruebas, 4 mutaciones detectadas; suite `605 passed`; migración `20261202_01` probada en PostgreSQL 16 (subir, bajar, subir, `alembic check` limpio). 🟡 Pantallas en PR `feat/cambios-y-uat-ui` (ver abajo) |
-| `35-P-06` | Documentos desde plantilla | ✅ Acta de conformidad (#203) y, en PR, propuesta, alcance, acta de inicio y cotización | `POST /acceptance-cases/projects/{id}/acta` crea el documento en borrador interno; el equipo lo completa y lo publica desde Documentos del proyecto. `tests/test_acta_conformidad.py`. `POST /project-docs/from-template` para los otros cuatro; propuesta y cotización llevan montos y el colaborador no las ve. `tests/test_documentos_desde_plantilla.py` |
-| `35-P-07` | Mantenimiento y SLA | 🔒 Bloqueado | Decisión comercial de Mark (horas por plan, tiempos de respuesta, exceso) |
-| `35-P-08` | Panel Ninja Dev | 🟡 En PR de `feat/secciones-ninja-dev` | `/dashboard/panel-dev`, solo con datos de la API: sistemas en producción, vencimientos a 30 días (garantía, dominio, certificado), despliegues fallidos o revertidos, cambios por estimar o esperando al cliente, y UAT con casos observados o lista para el acta (hasta 25 proyectos). Grupo de menú **Ninja Dev** en servidor y panel; `test_menus_por_rol.py` y `test_modos_backend.py` lo fijan |
+## Trabajo pendiente
+
+| ID | Estado | Criterio de cierre |
+|---|---|---|
+| 35-P-04 | Abierto · Estimador de costos | Tarifas visibles solo para administradores, versión aprobada inmutable y propuesta editable de hitos de pago C3. La cotización desde plantilla de 35-P-06 cubre el documento. |
+| 35-P-07 | Bloqueado · Mantenimiento y SLA | Mark debe definir horas incluidas por plan, diferencia entre incidencia y cambio, tiempos de respuesta y tratamiento del exceso. Hasta entonces, el plan de soporte de cada sistema es informativo. |
+
+## Entregas integradas
+
+| ID | Entrega | Evidencia |
+|---|---|---|
+| ~~35-P-01~~ | Sistemas del cliente y entornos | #53 y #66. [Sistemas](../../PY-MK/frontend/src/app/%28admin%29/dashboard/sistemas/page.tsx), ficha con entornos, pestaña del cliente y [Mis sistemas](../../PY-MK/frontend/src/app/%28portal%29/portal/sistemas/page.tsx). [Pruebas de sistemas](../../PY-MK/backend/tests/test_sistemas_del_cliente.py). |
+| ~~35-P-02~~ | Registro de despliegues | #58 y #66. [Despliegues](../../PY-MK/frontend/src/app/%28admin%29/dashboard/despliegues/page.tsx) y bloque de la ficha del sistema. [Pruebas de registro](../../PY-MK/backend/tests/test_registro_de_despliegues.py). |
+| ~~35-P-03~~ | Solicitudes de cambio en Tickets | #57 y #68. [Estimar, decidir y convertir en tarea](../../PY-MK/frontend/src/components/tickets/solicitud-cambio.tsx). [Pruebas de solicitudes](../../PY-MK/backend/tests/test_solicitudes_de_cambio.py). |
+| ~~35-P-05~~ | Pruebas de aceptación (UAT) | #61, #68 y #248. [Casos, decisión del cliente y cobertura](../../PY-MK/frontend/src/components/uat/pruebas-aceptacion.tsx). [Pruebas de aceptación](../../PY-MK/backend/tests/test_pruebas_de_aceptacion.py). |
+| ~~35-P-06~~ | Documentos desde plantilla | #203 creó el [acta de conformidad](../../PY-MK/backend/tests/test_acta_conformidad.py) y #218 incorporó [propuesta, alcance, acta de inicio y cotización](../../PY-MK/backend/tests/test_documentos_desde_plantilla.py). Los documentos se crean como borradores internos. |
+| ~~35-P-08~~ | Panel Ninja Dev | #66. [Panel](../../PY-MK/frontend/src/app/%28admin%29/dashboard/panel-dev/page.tsx#L24) con sistemas en producción, vencimientos a 30 días, despliegues fallidos o revertidos, cambios y aceptación de hasta 25 proyectos. |
+
+## Evidencia histórica de integración
+
+Los siguientes resultados corresponden a la implementación original. La conciliación del 2026-12-14 verificó los archivos y los PR en el historial local.
+
+- **35-P-01** · Migración `20261201_01` y 9 pruebas, 3 mutaciones detectadas. El cliente no veía el repositorio, la ubicación de claves, los entornos ocultos ni los despliegues fallidos en PostgreSQL desechable.
+- **35-P-02** · Migración `20261201_02` y 7 pruebas, 4 mutaciones detectadas. Al registrar `ok` en `prod` sin checklist se obtuvo `422`. Se comprobó la publicación única del avance «Versión X publicada».
+- **35-P-03** · Migración `20261201_03` y 5 pruebas de flujo, garantía, permisos, aislamiento y auditoría, con 3 mutaciones detectadas.
+- **35-P-05** · Migración `20261202_01`, 7 pruebas, 4 mutaciones detectadas. Resultado histórico de la suite `605 passed`.
+
+Las cuatro migraciones registraron subida, bajada y nueva subida en PostgreSQL 16, con `alembic check` limpio.
+
+- **35-P-06** · `POST /acceptance-cases/projects/{id}/acta` y `POST /project-docs/from-template`. El equipo revisa el borrador antes de publicarlo. Propuesta y cotización llevan montos y el colaborador no las ve.
+- **35-P-08** · Las pruebas `test_menus_por_rol.py` y `test_modos_backend.py` cubren el grupo Ninja Dev.
 
 ## Pantallas de 35-P-03 y 35-P-05
 
@@ -36,7 +56,7 @@ observación de 2 se bloquean; el equipo añade y reordena un caso; el cliente
 aprueba uno y observa otro; el «listo para acta» sale en panel y portal. A
 390 px, seis pantallas sin scroll horizontal; ningún diálogo nativo.
 
-Lo que falta en el backend (anotado, no se cambió aquí):
+### Límites registrados durante la prueba de pantallas del 2026-11-25
 
 - `GET /support-tickets/` no filtra por `kind` ni por varios estados: el
   panel y el portal filtran en el cliente.

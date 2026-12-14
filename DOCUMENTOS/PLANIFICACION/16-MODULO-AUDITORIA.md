@@ -50,8 +50,9 @@ Convención de `action`: `<dominio>.<verbo>` en minúsculas e inglés.
 
 ## Funcionalidades
 
-- Listado cronológico descendente (lo más reciente primero)
-- Filtro por `entity_type` y por `entity_id`
+- Listado de 50 eventos por página, ordenados por fecha e identificador descendentes. La interfaz solicita un evento adicional para saber si hay otra página.
+- Filtros por acción, tipo de entidad, identificador, autor y rango de fechas inclusivo.
+- Exportación en PDF o XLSX mediante `GET /audit-logs/export`. Respeta los filtros activos y permite hasta 5000 eventos, independientemente de la página visible.
 - **Enlace profundo desde otros módulos:** el módulo Usuarios enlaza a `/dashboard/audit?entity_id=<id>` para ver el historial de una cuenta puntual
 - Aislamiento por organización aplicado en el query, no en la vista
 
@@ -63,6 +64,7 @@ Convención de `action`: `<dominio>.<verbo>` en minúsculas e inglés.
 |---|:---:|:---:|:---:|:---:|
 | Ver registro de auditoría | ✅ | ✅ | ❌ | ❌ |
 | Filtrar por entidad | ✅ | ✅ | ❌ | ❌ |
+| Filtrar por autor y fecha o exportar | ✅ | ✅ | ❌ | ❌ |
 | Editar o borrar un registro | ❌ | ❌ | ❌ | ❌ |
 
 **Nadie puede modificar el audit log.** No existe endpoint de escritura ni de borrado expuesto — la única vía de inserción es `AuditService`. Un log editable no sirve como evidencia.
@@ -71,7 +73,7 @@ Convención de `action`: `<dominio>.<verbo>` en minúsculas e inglés.
 
 ## Reglas de negocio
 
-1. **Inmutabilidad absoluta.** Sin `PUT`, sin `DELETE`, sin excepciones para super_admin.
+1. **Inmutabilidad en la API.** El router solo expone consultas y exportaciones. El sello de integridad para detectar alteraciones directas de la base de datos sigue pendiente en [16-P-05](../IMPLEMENTACION/16-MODULO-AUDITORIA.md).
 2. Se registra **después** del commit, nunca antes: si la operación falla, no deja rastro falso.
 3. Jamás se escriben contraseñas, tokens ni JWT en `metadata_json`.
 4. El `user_id` nulo identifica acciones del sistema (jobs, refresh automático).

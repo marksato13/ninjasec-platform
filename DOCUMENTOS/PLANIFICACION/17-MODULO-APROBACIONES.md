@@ -76,7 +76,7 @@ Desde la misma bandeja se pueden crear tipos de documento con su `scope` (`publi
 3. `verified_by` y `verified_at` son inseparables — se graban juntos o no se graban.
 4. Los documentos se **desactivan** (`enabled = false`), no se borran: el histórico del proyecto se conserva.
 5. Toda verificación deja huella en el audit log ([[16-MODULO-AUDITORIA]]).
-6. Una certificación con `expires_at` vencida debería dejar de contar como válida — regla pendiente de automatizar.
+6. Al consultar una certificación aprobada cuya vigencia terminó, `effective_status` devuelve `expired` y `is_expired` devuelve `true`. Se conserva el estado histórico. El aviso antes de vencer sigue pendiente en [18-P-03](../IMPLEMENTACION/18-MODULO-ALERTAS.md).
 
 ---
 

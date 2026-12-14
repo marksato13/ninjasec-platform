@@ -1,7 +1,8 @@
 # Implementación — Módulo Hardening Técnico Automatizado
 
-> Basado en: `PLANIFICACION/31-MODULO-HARDENING-TECNICO.md`
-> Creado: 2026-08-10 · **P1 resuelto (issue #64)**
+> [Plan y alcance](../PLANIFICACION/31-MODULO-HARDENING-TECNICO.md) · Creado el 2026-08-10 · Revisado el 2026-12-14 en `5ec0a0f` (33-P-12).
+
+**P1 integrada (#64).** La [pantalla de hardening](../../PY-MK/frontend/src/app/%28admin%29/dashboard/hardening/page.tsx) depende de la [cápsula de telemetría](../../PY-MK/backend/app/core/features.py). El PDF calculado con datos de ejemplo no acredita una evaluación del cliente.
 
 ---
 

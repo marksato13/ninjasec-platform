@@ -1,11 +1,21 @@
 # Implementación — Módulo Topología de Red
 
-> Basado en: `PLANIFICACION/23-MODULO-TOPOLOGIA.md`
-> Creado: 2026-08-05 · Actualizado: 2026-11-25 · **23-P1 validado visualmente**
+> [Plan y alcance](../PLANIFICACION/23-MODULO-TOPOLOGIA.md) · Creado el 2026-08-05 · Revisado el 2026-12-14 en `5ec0a0f` (33-P-12).
+
+**Las cuatro fases del checklist están integradas.** En `/dashboard/devices` se puede ver y editar el diagrama, analizar una configuración Cisco IOS, revisar enlaces sugeridos y exportar. El portal del cliente y un segundo parser quedan fuera de esas cuatro entregas.
+
+| Fase | Evidencia en el repositorio |
+|---|---|
+| ~~23-P1~~ | Diagrama y ficha del activo en [Dispositivos](../../PY-MK/frontend/src/app/%28admin%29/dashboard/devices/page.tsx#L299). Corrección visual en #63 y equipos manuales en #65. |
+| ~~23-P2~~ | [Editor de conexiones](../../PY-MK/frontend/src/components/devices/network-topology.tsx#L171), alta, eliminación y arrastre en `d3cd7da`. |
+| ~~23-P3~~ | [Parser Cisco IOS](../../PY-MK/frontend/src/lib/config-parser/cisco-ios.ts) en `9091922`. |
+| ~~23-P4~~ | [Revisión y exportación](../../PY-MK/frontend/src/components/devices/config-visualizer.tsx#L306) a SVG, PNG, PDF y drawio en `30be6ea`. |
+
+Las pruebas y mediciones que siguen corresponden a las fechas y ramas indicadas. La revisión documental contrastó el código y el historial.
 
 ---
 
-## ✅ Ya implementado (verificado en código 2026-08-05)
+## Base verificada el 2026-08-05
 
 | # | Requisito | Estado | Archivos |
 |---|-----------|--------|----------|
@@ -150,11 +160,11 @@ Ambos casos son señales de proximidad de red razonables, no una verdad topológ
 
 **P1 queda cerrado, con validación visual el 2026-11-25.** Esa validación encontró y corrigió el fallo de la rejilla en escritorio.
 
-⚠️ **Hallazgo de backend, no corregido aquí:** `TopologyService` solo encuentra los equipos que cuelgan de una `Integration` del cliente. Con la cápsula de telemetría apagada, `/integrations/` devuelve 404, así que **los equipos registrados a mano nunca aparecen en la topología**. Para las capturas, la integración se insertó directamente en la base desechable.
+~~Los equipos registrados a mano quedaban fuera de la topología sin una integración.~~ El 2026-11-25 se usó una integración en la base desechable para las capturas. El [PR #65](https://github.com/marksato13/ninjasec-platform/pull/65) corrigió el listado del diagrama y de las conexiones el 2026-11-26. [`equipos_del_cliente`](../../PY-MK/backend/app/modules/devices/services/topology_service.py#L29) considera tanto la sede como la integración. Las [pruebas de equipos manuales](../../PY-MK/backend/tests/test_topologia_equipos_manuales.py) cubren ambos caminos y evitan duplicados.
 
 ---
 
-## Estimación
+## Estimación original, anterior a la entrega
 
 | Fase | Esfuerzo | Valor |
 |---|---|---|
@@ -163,7 +173,7 @@ Ambos casos son señales de proximidad de red razonables, no una verdad topológ
 | P3 | 2 sesiones | Medio — es donde está el riesgo de scope |
 | P4 | 1 sesión | Alto |
 
-**P1 es la mejor relación valor/esfuerzo de todo el roadmap.** El trabajo pesado ya está hecho y sin usar; hoy hay un endpoint completo que nadie consume.
+~~En P1 faltaba consumir el endpoint desde la interfaz.~~ El diagrama ya lo usa desde Dispositivos.
 
 ---
 

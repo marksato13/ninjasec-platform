@@ -1,8 +1,8 @@
 # Módulo: Auditorías de Sistemas (COBIT 2019 / ISO 19011)
 
-**Ruta prevista:** `/dashboard/audits`
-**Acceso:** `super_admin`, `admin` (gestión) · `collaborator` (auditor asignado) · `client` (informe final)
-**Backend previsto:** `modules/audits`
+**Ruta prevista** `/dashboard/audits`
+**Acceso previsto** `super_admin`, `admin` (gestión) · `collaborator` (auditor asignado) · `client` (informe final)
+**Backend** `modules/audits` · [Estado de las fases](../IMPLEMENTACION/26-MODULO-AUDITORIAS-COBIT.md)
 
 ---
 
@@ -104,7 +104,7 @@ Auditoría de tipo `follow_up` que verifica el cierre de los hallazgos de una au
 
 ---
 
-## Acciones disponibles
+## Acciones previstas por rol
 
 | Acción | super_admin | admin | collaborator | client |
 |---|:---:|:---:|:---:|:---:|

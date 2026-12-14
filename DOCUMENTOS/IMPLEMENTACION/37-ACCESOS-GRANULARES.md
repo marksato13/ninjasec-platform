@@ -2,7 +2,17 @@
 
 Requisitos: [contrato 37-P](../PLANIFICACION/37-ACCESOS-GRANULARES.md). Uso: [guía para el super_admin](../GUIAS/accesos-por-persona-y-linea.md).
 
-## Pendientes
+## Trabajo restante
+
+Revisión documental de `develop` en `5ec0a0f`, 2026-12-14 (33-P-12). Ocho entregas integradas y una parcial.
+
+| Pendiente | Estado | Alcance |
+|---|---|---|
+| 37-P-09 | Parcial · Prioridad baja | ~~Fecha de fin del ajuste personal de módulo~~ integrada en [#341](https://github.com/marksato13/ninjasec-platform/pull/341). El [editor](../../PY-MK/frontend/src/app/%28admin%29/dashboard/settings/accesos/page.tsx#L223) permite fijar o retirar la fecha. Las [pruebas](../../PY-MK/backend/tests/test_accesos_niveles.py#L275) cubren el retorno al nivel heredado. Falta la caducidad de permisos finos. |
+
+## Entregas integradas
+
+Los puntos 01 a 06 corresponden a #298 y a la evidencia de interfaz de #302. Las pruebas locales de #341 y #344 se detallan al final. La revisión documental no acredita una prueba en producción.
 
 | Pendiente | Qué | Prioridad | Carril | Estado |
 | --- | --- | --- | --- | --- |
@@ -10,15 +20,12 @@ Requisitos: [contrato 37-P](../PLANIFICACION/37-ACCESOS-GRANULARES.md). Uso: [gu
 | ~~37-P-02~~ | ~~Aplicar políticas por línea (`read` o `none`); si la persona pertenece a varias líneas, gana la más generosa~~ | 🔴 Alta | T4 | ✅ tabla `line_module_policies`, `PUT /module-access/lines/{id}`; `test_politica_de_linea_y_ajuste_personal`, `test_sin_acceso_de_linea_cierra_lo_de_otra_familia`, `test_la_linea_limita_lo_que_el_rol_abre_por_su_cuenta` |
 | ~~37-P-03~~ | ~~Incorporar permisos finos, empezando por `training.instructor` (Instructor de rutas)~~ | 🔴 Alta | T4 | ✅ `app/core/capacidades.py`, `require_capacidad` en `/study`; `test_instructor_de_rutas`, `test_el_cliente_nunca_es_instructor` |
 | ~~37-P-04~~ | ~~Incorporar `GET /module-access/me` y mostrar el aviso de solo lectura en la interfaz~~ | 🟡 Media | — | ✅ `test_mi_acceso`; `use-mi-acceso.ts` y `aviso-solo-lectura.tsx` (Hana) |
-| ~~37-P-05~~ | ~~Crear la pantalla «Accesos» con las pestañas «Por persona», «Por línea» y «Quién ve qué»~~ | 🟡 Media | — | ✅ `settings/accesos/page.tsx` (Ren); probada con datos sintéticos, falta probarla contra el backend real |
+| ~~37-P-05~~ | ~~Crear la pantalla «Accesos» con las pestañas «Por persona», «Por línea» y «Quién ve qué»~~ | 🟡 Media | — | ✅ `settings/accesos/page.tsx` (Ren). La prueba inicial usó datos sintéticos. Las pruebas posteriores con FastAPI local cubrieron la fecha de fin y las plantillas |
 | ~~37-P-06~~ | ~~Auditar cada cambio de acceso (`user.access_updated`, `line.access_updated`)~~ | 🔴 Alta | T4 | ✅ `test_cada_cambio_queda_en_auditoria`; la ruta antigua guarda el nivel anterior en `levels` |
-| 37-P-07 | Añadir permisos finos para validar certificaciones, exportar reportes y ver importes de proyectos | 🟢 Baja | — | Abierto |
-| 37-P-08 | Añadir plantillas para aplicar de golpe los accesos de «Instructor», «Comercial» o «Auditor junior» | 🟢 Baja | — | Abierto |
-| 37-P-09 | Permitir que un ajuste personal caduque en una fecha de fin | 🟢 Baja | — | Abierto |
+| ~~37-P-07~~ | ~~Validar certificaciones, exportar reportes y ver importes de proyectos~~ | 🟢 Baja | — | ✅ [#340](https://github.com/marksato13/ninjasec-platform/pull/340). Pruebas de [exportación y certificaciones](../../PY-MK/backend/tests/test_accesos_niveles.py#L248) y de [visibilidad del importe](../../PY-MK/backend/tests/test_editar_y_relacionar_proyectos.py#L236). |
+| ~~37-P-08~~ | ~~Plantillas de Instructor, Comercial y Auditor junior~~ | 🟢 Baja | — | ✅ [#344](https://github.com/marksato13/ninjasec-platform/pull/344). [Vista previa y confirmación](../../PY-MK/frontend/src/app/%28admin%29/dashboard/settings/accesos/page.tsx#L256) y [pruebas de aplicación](../../PY-MK/backend/tests/test_accesos_niveles.py#L319). |
 
-Tacha cada pendiente solo cuando haya evidencia verificable y anótala junto al cierre.
-
-## Evidencia de verificación (2026-12-02)
+## Evidencia histórica de verificación (2026-12-02)
 
 | Puerta | Estado | Salida |
 | --- | --- | --- |
@@ -31,10 +38,7 @@ Tacha cada pendiente solo cuando haya evidencia verificable y anótala junto al 
 
 Pruebas locales con FastAPI 0.165.0 fijado: `PYTHONPATH="<deps-fastapi165>;." python -m pytest`.
 
-## Evidencia de la interfaz (Hana y Ren)
-
-### Accesos granulares (37-P)
-
+## Evidencia inicial de la interfaz (Hana y Ren)
 
 ### Frontend: aviso y capacidad de instructor
 
@@ -61,7 +65,7 @@ Pruebas locales con FastAPI 0.165.0 fijado: `PYTHONPATH="<deps-fastapi165>;." py
 | Integración con el backend | ⏭️ No se ejecutó | El endpoint de matriz está en desarrollo. |
 | Build, npm audit, Gitleaks, Semgrep y Trivy | ⏭️ No se ejecutaron | Las puertas locales del encargo fueron TypeScript, ESLint y una prueba con datos sintéticos. |
 
-### Avance de 37-P-07
+## 37-P-07 · Permisos finos integrados en #340
 
 La capacidad `reports.export` controla PDF y XLSX consolidados. El valor por rol conserva las descargas del admin y el superadministrador puede deshabilitarlas por persona. La capacidad training.verify_certifications permite a un admin autorizado validar certificaciones de carnalitos de su organización con escritura en Formación. projects.view_budget controla el acceso a budget_label. El admin lo conserva por rol y la concesión a un carnalito solo opera en proyectos a los que ya tiene acceso.
 
@@ -69,7 +73,7 @@ La capacidad `reports.export` controla PDF y XLSX consolidados. El valor por rol
 
 - Pasó backend: 64 passed, 8 warnings in 22.94s.
 
-### Avance de 37-P-09
+## 37-P-09 · Caducidad de ajustes por módulo en #341
 
 El API de niveles admite `module_expirations` como objeto de código de módulo a fecha ISO o `null`. La fecha es inclusiva en hora de Lima (UTC−05:00). A partir de la medianoche siguiente vuelve a regir la política actual de rol y líneas. Omitir la fecha la conserva. Cambiarla se audita junto con el resto del ajuste. El editor de Accesos permite guardar y retirar la fecha de un ajuste personal de módulo. La caducidad de capacidades finas queda pendiente.
 
@@ -82,9 +86,9 @@ El API de niveles admite `module_expirations` como objeto de código de módulo 
 - Pasó PostgreSQL 16 local desechable: upgrade hasta 20261221_03 (head), expires_on date:YES; downgrade: columnas expires_on=0; reaplicación a head exit 0.
 
 
-### Avance de 37-P-08
+## 37-P-08 · Plantillas integradas en #344
 
-Implementación local de Instructor, Comercial y Auditor junior. La confirmación valida la versión y la revisión, y registra un evento de auditoría por cambio. Pendiente de integración.
+Instructor, Comercial y Auditor junior están integrados en `1aee376`. La confirmación valida la versión y la revisión. Un cambio confirmado genera un evento de auditoría.
 
 - Pasó backend: `83 passed, 9 warnings in 130.16s`.
 - Pasó Chromium con FastAPI local: `PASS Instructor | vista previa 2 cambios | PUT 200 | persistencia al recargar`; `PASS Comercial | vista previa 2 cambios | PUT 200 | persistencia al recargar`; `PASS Auditor junior | vista previa 1 cambios | PUT 200 | persistencia al recargar`.

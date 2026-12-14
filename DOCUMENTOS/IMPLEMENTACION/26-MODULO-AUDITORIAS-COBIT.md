@@ -1,11 +1,12 @@
 # Implementación — Módulo Auditorías de Sistemas
 
-> Basado en: `PLANIFICACION/26-MODULO-AUDITORIAS-COBIT.md`
-> Creado: 2026-08-05 · Actualizado: 2026-08-09 · **Estado: P1 backend hecho, falta UI**
+> [Plan y alcance](../PLANIFICACION/26-MODULO-AUDITORIAS-COBIT.md) · Creado el 2026-08-05 · Revisado el 2026-12-14 en `5ec0a0f` (33-P-12).
+
+**P1 parcial.** La [API de auditorías](../../PY-MK/backend/app/modules/audits/routers/router.py) gestiona encargos y exporta el plan a PDF. Faltan la lista y el formulario del panel.
 
 ---
 
-## 🟡 P1 — Encargo y plan de auditoría (backend hecho, falta UI)
+## 🟡 P1 — Encargo y plan de auditoría
 
 | # | Requisito | Estado | Notas |
 |---|-----------|--------|-------|
@@ -14,7 +15,7 @@
 | 3 | Correlativo automático `AUD-2026-NNN` | ✅ | Por organización y año — cuenta auditorías del año actual de esa org y suma 1, sin colisión entre organizaciones |
 | 4 | `GET/POST/PUT /audits` con guard por organización | ✅ | `modules/audits/routers/router.py` |
 | 5 | **Validación de independencia del auditor** | ✅ | Derivada de `ProjectMember`: si el auditor propuesto es miembro de algún proyecto del cliente auditado, se rechaza con 422. No existe un campo "responsable operativo" dedicado en `Client`, así que se usa la señal ya existente en el modelo de datos |
-| 6 | Página `/dashboard/audits` con listado y filtros | ⏳ | Fuera de alcance de este issue (backend-only) |
+| 6 | Página `/dashboard/audits` con listado y filtros | ⏳ | La lista está disponible por API |
 | 7 | Formulario de alta: objetivo, alcance, criterios, equipo | ⏳ | Requiere la UI (#6) |
 | 8 | **Export del Plan de Auditoría a PDF** | ✅ | `GET /audits/{id}/plan-pdf` — objetivo, alcance, criterios, equipo, cronograma y recursos, motor ReportLab propio (no acoplado a `reports/services/pdf_service.py`) |
 
@@ -47,7 +48,7 @@ Validado con `tests/test_audits.py`: correlativo incremental, auditor responsabl
 | # | Requisito | Estado |
 |---|-----------|--------|
 | 21 | Modelo `AuditEvidence` (manual + derivada) | ⏳ |
-| 22 | **Export del Informe Final a PDF** con estructura normativa | ⏳ | Entregable 30% del curso |
+| 22 | **Export del Informe Final a PDF** con estructura normativa | ⏳ |
 | 23 | Secciones: resumen ejecutivo, alcance, metodología, hallazgos, opinión, plan, anexos | ⏳ |
 | 24 | Validación: no se emite si hay pruebas sin resultado | ⏳ 🔴 |
 | 25 | Opinión emitida solo por el `lead_auditor` | ⏳ 🔴 |
@@ -80,27 +81,12 @@ Validado con `tests/test_audits.py`: correlativo incremental, auditor responsabl
 | 16 Auditoría (audit log) | ✅ | Evidencia derivada (P5) |
 | 06 Revisiones | ✅ | Evidencia técnica (P5) |
 | 13 Usuarios | ✅ | Auditores y validación de independencia |
-| 24 Cumplimiento | ⏳ | Estado de controles (P5) |
-| 25 Riesgos | ⏳ | Riesgos aceptados (P3) |
-
-**P1 a P4 son autónomos.** Solo la evidencia derivada necesita los módulos 24 y 25.
+| 24 Cumplimiento | ✅ | [Estado de controles disponible](24-MODULO-CUMPLIMIENTO-SGSI.md) como fuente para P5. |
+| 25 Riesgos | ⏳ | El vínculo de P3 requiere la aceptación de riesgos de [25-P3](25-MODULO-RIESGOS.md). |
 
 ---
 
-## Estimación
-
-| Fase | Esfuerzo |
-|---|---|
-| P1 | 1.5 sesiones |
-| P2 | 1.5 sesiones (el seed COBIT es lo más largo) |
-| P3 | 1 sesión |
-| P4 | 1.5 sesiones (el PDF normativo tiene mucha estructura) |
-| P5 | 1 sesión |
-| P6 | 0.5 sesión |
-
----
-
-## 🎓 Alineación académica — la más directa del roadmap
+## 🎓 Alineación académica
 
 | Fase | Entregable del curso | Peso |
 |---|---|---|

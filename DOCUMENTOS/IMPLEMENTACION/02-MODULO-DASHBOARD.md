@@ -5,7 +5,17 @@
 
 ---
 
-## Checklist de implementación
+## Inicio vigente en `develop` · 2026-12-14
+
+| Componente | Evidencia en `PY-MK/frontend/src/components/dashboard/` |
+|---|---|
+| Inicio operativo sin datos de relleno | #34 (`e8eb283`) y #181 (`295b334`). `dashboard-shell.tsx` carga las fuentes del embudo y pide ocho eventos con `getAuditLogs(8)`. |
+| Modos Ninja Sec y Ninja Dev | #43 (`18a1ed4`). `inicio/vista-linea.tsx` separa las vistas. El inicio incorpora alertas a la bandeja cuando `TELEMETRIA` está activa. |
+| Campana de la barra superior | #291 (`56685ff`). `topbar.tsx` monta `NotificationCenter` de `alerts-widget.tsx`. La consulta periódica sirve de respaldo al WebSocket. |
+
+## Checklist histórico de mayo de 2026
+
+Las filas y notas de la versión anterior conservan la evidencia original. El inicio actual sustituyó las pestañas, los filtros globales, los enlaces de las barras de severidad y los datos simulados. La página de revisiones sigue aceptando `?severity=`.
 
 | # | Requisito del documento | Estado | Archivos |
 |---|------------------------|--------|----------|
@@ -36,7 +46,7 @@
 
 ---
 
-## Archivos involucrados
+## Archivos de la versión anterior
 
 ### Frontend
 
@@ -62,7 +72,7 @@
 
 ---
 
-## Cambios realizados en esta sesión
+## Cambios de la sesión original
 
 | Archivo | Cambio |
 |---------|--------|
@@ -74,7 +84,7 @@
 
 ---
 
-## Notas de implementación
+## Notas de la versión anterior
 
 | # | Nota |
 |---|------|
@@ -90,10 +100,12 @@
 
 ## Pendientes
 
+Los cierres de 02-P-01 y 02-P-03 corresponden al diseño anterior. La evolución posterior de 02-P-05 está documentada en [18-P-01](18-MODULO-ALERTAS.md). El antiguo control «Auto ON/OFF» ya no forma parte de la campana.
+
 | # | Pendiente | Razón |
 |---|-----------|-------|
 | ~~02-P-01~~ | ~~Filtro por rango de fechas en el dashboard~~ | ✅ **Implementado** en sesión anterior (`date_from`/`date_to`) |
-| ~~02-P-02~~ | ~~Refresh automático de alertas (polling)~~ | ✅ **Implementado**: toggle "Auto ON/OFF" en el header del dashboard. Cuando está ON, refetch cada 60s sobre `getDashboardSummary` y `getAlerts`. Preferencia persistida en `localStorage`. WebSocket sigue siendo trabajo futuro si llegara a ser necesario para latencia < 1min |
+| ~~02-P-02~~ | ~~Refresh automático de alertas (polling)~~ | ✅ La versión anterior usaba el control «Auto ON/OFF». La campana actual usa WebSocket y consulta cada 60 segundos si el canal falla. Ver 02-P-05 y 18-P-01. |
 | ~~02-P-03~~ | ~~Hallazgos por severidad sin link directo~~ | ✅ **Implementado**: cada fila/barra de severidad es un `<Link>` a `/dashboard/security-reviews?severity={sev}`. Aplica tanto en la vista General como en la vista Seguridad |
 | ~~02-P-04~~ | ~~La página `/dashboard/security-reviews` debería leer `?severity=X` y aplicar filtro al cargar~~ | ✅ **Implementado** en `security-reviews/page.tsx`: `useSearchParams` bajo `Suspense` aplica solo severidades válidas y muestra revisiones con al menos un hallazgo de ese nivel. El filtro lo aplica el servidor (`GET /security-reviews/?severity=`, con un `EXISTS` tras el recorte por organización y rol), en una sola consulta; probado en `tests/test_revisiones_filtro_severidad.py`. El selector usa `router.replace` y «Todas las severidades» elimina solo ese parámetro. |
 | ~~02-P-05~~ | ~~WebSocket / push real-time para alertas críticas (en vez de polling 60s)~~ | ✅ **Resuelto 2026-08-09**: `GET /api/v1/alerts/ws?token=...` (auth por query param, no hay header en el handshake) recalcula alertas cada 12s server-side y solo empuja si el conjunto cambió (firma sin `created_at`, para no emitir de más). Aislado por `organization_id` del token, igual que `/alerts/active` — se refactorizó la lógica común a `compute_active_alerts()`. Frontend: `lib/hooks/use-alerts-socket.ts`, con reconexión automática y fallback transparente al polling existente si no conecta (timeout 5s) o se corta — el toggle "Auto ON/OFF" sigue siendo el único control. Verificado en `tests/test_alerts_websocket.py`: token inválido cierra la conexión, admin recibe alertas reales por el socket, aislamiento cross-tenant (otra organización no ve nada). **Cambio 2026-11-30:** la autenticación va en el primer mensaje (`{"type":"auth","token":"..."}`, plazo de 5 s, cierre 4401) y usa la misma validación que las rutas HTTP. |
