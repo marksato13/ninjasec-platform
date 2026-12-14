@@ -2,7 +2,7 @@
 
 > [Plan de Documentos](../PLANIFICACION/19-MODULO-DOCUMENTOS.md) · Documentado el 2026-08-05 · Revisado en `5ec0a0f` el 2026-12-14 (33-P-12).
 
-**Quedan dos de seis pendientes.** El historial recuperable de versiones (19-P-02) y la caducidad (19-P-06) siguen abiertos. El equipo trabaja en [Proyectos → Documentos](../../PY-MK/frontend/src/app/%28admin%29/dashboard/projects/%5BprojectId%5D/page.tsx#L506) y el cliente consulta sus entregables en el [portal](../../PY-MK/frontend/src/app/%28portal%29/portal/documents/page.tsx#L236).
+Se completaron los seis compromisos documentados. El equipo trabaja en Proyectos → Documentos y el cliente en el portal.
 
 ---
 
@@ -59,11 +59,11 @@
 | # | Pendiente | Prioridad | Detalle |
 |---|-----------|-----------|---------|
 | ~~19-P-01~~ | ~~**Upload real de archivos**~~ | — | ✅ **Resuelto 2026-08-08**: filesystem local persistente (`STORAGE_PATH`, volumen `uploads_data`) con descarga autenticada por FastAPI, aislamiento por organización, validación MIME y límite de 10 MB. `github_url` permanece sin cambios como alternativa válida. Tests E2E en `tests/test_file_storage.py` |
-| 19-P-02 | Versionado de documentos | 🟡 Media | [El modelo](../../PY-MK/backend/app/db/models/project_doc.py#L25) conserva el documento actual. [Subir un archivo](../../PY-MK/backend/app/modules/docs/routers/router.py#L342) y [editar el contenido](../../PY-MK/backend/app/modules/docs/routers/router.py#L436) reabren la decisión. Falta consultar y recuperar versiones previas. |
+| ~~19-P-02~~ | Versionado de documentos | ✅ | Historial de contenido, recuperación de archivos como borrador interno y control de edición concurrente. |
 | ~~19-P-03~~ | ~~Búsqueda de texto completo~~ | ✅ | El portal busca en título, resumen y vista previa de los documentos visibles y combina la consulta con proyecto y tipo. Verificados seis casos del filtro y ESLint de la página. |
 | ~~19-P-04~~ | ~~Render real de Markdown~~ | — | ✅ **Resuelto 2026-12-02**: [`MarkdownSeguro`](../../PY-MK/frontend/src/components/ui/markdown-seguro.tsx) renderiza `preview_md` con elementos React en el control del documento y en el portal, sin dependencias nuevas. El HTML queda como texto; solo se enlazan `http:`, `https:` y `mailto:`. TypeScript y ESLint: salida 0. Prueba aislada del modal con Playwright a 390 px en ambos temas: página de 390 px sin desbordamiento y desplazamiento horizontal dentro del bloque de código. |
 | ~~19-P-05~~ | ~~Descarga masiva del dossier del cliente~~ | — | ✅ ZIP con los documentos visibles al pulsar, respetando proyecto y tipo. Usa la descarga individual autorizada y un índice de enlaces HTTP(S), sin solicitar URLs externas. Conserva los adjuntos originales, limita el lote y comunica fallos sin descargar un dossier incompleto. |
-| 19-P-06 | Fecha de caducidad documental | 🟢 Baja | [El contrato de lectura](../../PY-MK/backend/app/modules/docs/schemas/project_doc.py#L9) incluye fechas de creación, actualización y decisión. Falta la fecha de caducidad documental para contratos y SLA. |
+| ~~19-P-06~~ | Fecha de caducidad documental | ✅ | Vigencia calculada al consultar. El servidor rechaza decisiones sobre documentos vencidos. |
 
 ### Verificación de 19-P-05
 
@@ -139,3 +139,23 @@ PASS 1440 dark 503: aviso, fila conservada y dossier bloqueado
 PASS 1440 dark 200: reintento por Enter recupera dossier
 PASS 1440 dark 403: alerta, documento retirado y dossier bloqueado
 ```
+
+## 19-P-02 y 19-P-06 · Versiones y vigencia · 2026-12-14
+
+Cada cambio de contenido, archivo o fecha de caducidad conserva el contenido anterior y reinicia la decisión y verificación. La administración puede consultar el historial y restaurar una copia como nueva versión en borrador interno. El equipo puede revisarla antes de volver a publicarla. La fecha incluye todo el día en Lima. El cliente consulta la versión pública y no decide sobre documentos vencidos. Si el documento cambió desde la lectura, se solicita recargar.
+
+La migración `20261221_10` conserva los registros previos como versión 1, sin vencimiento. El historial comienza con la primera modificación posterior. Recuperar archivos anteriores depende de que sus originales permanezcan en el almacenamiento.
+
+✅ Verificación local del cambio con datos ficticios
+
+```text
+57 passed, 4 warnings in 24.98s
+ℹ tests 21
+ℹ pass 21
+ℹ fail 0
+LINT=0
+TSC=0
+DIFF=0
+```
+
+⏭️ Sin escrituras de prueba sobre producción. [Pruebas del candidato integrado](33-PLATAFORMA-ENTREGA-Y-AUTOMATIZACION.md#pruebas-de-equipo-documentos-y-trazabilidad).

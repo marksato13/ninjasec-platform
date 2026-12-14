@@ -326,7 +326,7 @@ function ProjectDetail() {
   const canOpenInbox = canSeeTeamTabs && (projectAccess === "read" || projectAccess === "write");
   const canManageAlliances = isAdmin && projectAccess === "write" && projectData?.can_manage_team === true;
   const centerPath = `/dashboard/projects/${project.id}/centro`;
-  const canUploadDocs = projectAccess !== "read" && projectAccess !== "none" && (isAdmin ||
+  const canUploadDocs = projectAccess === "write" && (isAdmin ||
     (user?.role === "collaborator" && members.some((member) => member.user_id === user.id && member.can_publish_docs)));
 
   return (
@@ -522,7 +522,7 @@ function ProjectDetail() {
               <h3>Documentos vinculados</h3>
             </div>
           </div>
-          <PrepararDocumento projectId={projectId} docs={docs} />
+          {canUploadDocs && !docsError && <PrepararDocumento projectId={projectId} docs={docs} />}
           {docsError ? (
             <p className="form-error" role="alert">No se pudieron cargar los documentos.</p>
           ) : docs.length === 0 ? (
@@ -544,13 +544,14 @@ function ProjectDetail() {
                       Ver en GitHub
                     </a>
                   ) : null}
-                  <ControlDocumento doc={doc} canUpload={canUploadDocs} onCambio={(updated) => {
+                  <ControlDocumento key={doc.version} doc={doc} canUpload={canUploadDocs} onCambio={(updated) => {
                     const queryKey = QK.projectDocs({ project_id: projectId });
                     if (updated) {
                       queryClient.setQueryData<ProjectDocItem[]>(queryKey, (previous) =>
                         previous?.map((item) => item.id === updated.id ? updated : item));
                     }
                     void queryClient.invalidateQueries({ queryKey });
+                    void queryClient.invalidateQueries({ queryKey: ["portal-documents"] });
                   }} />
                 </article>
               ))}

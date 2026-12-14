@@ -55,6 +55,9 @@ function renderTasks(from) {
       },
     },
     "./create-task-dialog": {},
+    "@/lib/task-evidence": require("../src/lib/task-evidence.ts"),
+    "@/lib/hooks/use-mi-acceso": { useMiAcceso: () => ({ nivelDeRuta: () => "write" }) },
+    "next/navigation": { useSearchParams: () => new URLSearchParams() },
     "@/lib/alerts": { notifyError() {} },
     "react/jsx-runtime": {
       ...runtime,

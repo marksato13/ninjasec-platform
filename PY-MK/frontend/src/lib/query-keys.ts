@@ -129,6 +129,7 @@ export const QK = {
   requirementApproval: (projectId: number)    => ["requirement-approval", projectId] as const,
 
   // Docs
+  documentVersions: (id: number, version: number) => ["document-versions", id, version] as const,
   docTypes:        ()                          => ["doc-types"]                  as const,
   projectDocs:     (f?: object)               => ["project-docs", f]            as const,
 
@@ -200,7 +201,12 @@ export const QK = {
   studyAll: () => ["study"] as const,
   myTasks: () => ["portal-my-tasks"] as const,
   myGitHubTasks: (userId?: number) => ["my-github-tasks", userId ?? null] as const,
+  teamGitHubTasks: (projectId: number, userId: number) => ["team-github-tasks", projectId, userId] as const,
   portalProjectTasks: (id: number) => ["portal-project-tasks", id, getStoredUser()?.id ?? null] as const,
   lastExports: () => ["last-exports"] as const,
   userCertificationsAll: () => ["user-certifications", "all"] as const,
+  taskEvidence: (project: number) => ["task-evidence", getStoredUser()?.id ?? null, project] as const,
+  linkedTasks: (kind: "ticket" | "finding", id: number) =>
+    ["portal-my-tasks", "evidence", getStoredUser()?.id ?? null, kind, id] as const,
+  ticketProject: (ticket: number) => ["task-ticket", getStoredUser()?.id ?? null, ticket] as const,
 } as const;

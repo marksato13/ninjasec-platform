@@ -25,6 +25,7 @@ import { MarkdownSeguro } from "@/components/ui/markdown-seguro";
 import { Modal } from "@/components/ui/modal";
 import { EmptyState } from "@/components/ui/empty-state";
 import { buildDocumentDossier } from "@/lib/document-dossier";
+import { DocumentValidity, ExpirationField } from "@/components/docs/document-validity";
 import { DecisionDocumento } from "@/components/portal/decision-documento";
 
 // ── File type helpers ─────────────────────────────────────────────────────────
@@ -64,6 +65,8 @@ export default function PortalDocumentsPage() {
   const searchInput = useRef<HTMLInputElement>(null);
   const [filterProjectId, setFilterProjectId] = useState("");
   const [filterDocTypeId, setFilterDocTypeId] = useState("");
+  const [validity, setValidity] = useState("");
+  const [formExpiry, setFormExpiry] = useState("");
   const [previewId, setPreviewId] = useState<number | null>(null);
   const [preparingDossier, setPreparingDossier] = useState(false);
 
@@ -122,12 +125,14 @@ export default function PortalDocumentsPage() {
   const filteredDocs = useMemo(() =>
     docs.filter((doc) => {
       if (filterProjectId && doc.project_id !== Number(filterProjectId)) return false;
+      if (validity === "expired" && !doc.expired) return false;
+      if (validity === "current" && doc.expired) return false;
       if (filterDocTypeId && doc.doc_type_id !== Number(filterDocTypeId)) return false;
       return !query || [doc.title, doc.summary, doc.preview_md].some(
         (text) => text?.toLowerCase().includes(query),
       );
     }),
-  [docs, filterProjectId, filterDocTypeId, query]);
+  [docs, filterProjectId, filterDocTypeId, query, validity]);
 
   const docTypeMap = useMemo(() => {
     const map = new Map<number, string>();
@@ -147,6 +152,7 @@ export default function PortalDocumentsPage() {
     setFormProjectId(String(doc.project_id));
     setFormDocTypeId(String(doc.doc_type_id));
     setFormTitle(doc.title);
+    setFormExpiry(doc.expires_on ?? "");
     setFormSummary(doc.summary || "");
     setFormGithub(doc.github_url || "");
     setFormPreview(doc.preview_md || "");
@@ -165,6 +171,7 @@ export default function PortalDocumentsPage() {
     setFormProjectId("");
     setFormDocTypeId("");
     setFormTitle("");
+    setFormExpiry("");
     setFormSummary("");
     setFormGithub("");
     setFormPreview("");
@@ -189,6 +196,8 @@ export default function PortalDocumentsPage() {
     try {
       if (editingDoc) {
         const updated = await updateProjectDoc(editingDoc.id, {
+          expires_on: formExpiry || null,
+          expected_version: editingDoc.version,
           title: formTitle,
           summary: formSummary || null,
           github_url: formGithub || null,
@@ -201,6 +210,7 @@ export default function PortalDocumentsPage() {
         );
       } else {
         const created = await createProjectDoc({
+          expires_on: formExpiry || null,
           project_id: Number(formProjectId),
           doc_type_id: Number(formDocTypeId),
           title: formTitle,
@@ -215,6 +225,7 @@ export default function PortalDocumentsPage() {
           old ? { ...old, docsData: [created, ...old.docsData] } : old,
         );
       }
+      void queryClient.invalidateQueries({ queryKey: QK.projectDocs({ project_id: Number(formProjectId) }) });
       notifySuccess(editingDoc ? "Documento actualizado" : "Documento creado");
       closeEditor();
     } catch (err) {
@@ -230,17 +241,22 @@ export default function PortalDocumentsPage() {
     setSearchText("");
     setFilterProjectId("");
     setFilterDocTypeId("");
+    setValidity("");
     searchInput.current?.focus();
   }
 
   async function downloadDossier() {
     if (dossierBlocked || preparingDossier || filteredDocs.length === 0) return;
-    const visibleIds = new Set(filteredDocs.map((doc) => doc.id));
+    const visibleIds = new Map(filteredDocs.map((doc) => [doc.id, doc]));
     setPreparingDossier(true);
     try {
       // Refresca los permisos antes de incluir incluso los documentos que solo tienen enlace.
       const visibleNow = (await getProjectDocs()).filter((doc) => visibleIds.has(doc.id));
-      if (visibleNow.length !== visibleIds.size) {
+      if (visibleNow.length !== visibleIds.size || visibleNow.some(doc => {
+        const shown = visibleIds.get(doc.id);
+        return shown?.version !== doc.version || shown?.expired !== doc.expired;
+      })) {
+        void refetch();
         throw new Error("Cambió la lista de documentos disponibles. Actualiza la página y vuelve a intentarlo.");
       }
       const dossier = await buildDocumentDossier(visibleNow, getProjectDocFile);
@@ -327,7 +343,13 @@ export default function PortalDocumentsPage() {
             <option value="">Todos los tipos</option>
             {docTypes.map((dt) => <option key={dt.id} value={dt.id}>{dt.name}</option>)}
           </select>
-          {(searchText || filterProjectId || filterDocTypeId) && (
+          <select aria-label="Filtrar por vigencia" value={validity} onChange={e => setValidity(e.target.value)}
+            disabled={!visibleData || !!loadError} style={{ flex: "1 1 160px", minWidth: 0 }}>
+            <option value="">Toda vigencia</option>
+            <option value="current">Vigentes y sin vencimiento</option>
+            <option value="expired">Vencidos</option>
+          </select>
+          {(searchText || filterProjectId || filterDocTypeId || validity) && (
             <button className="button button-ghost button-sm" type="button" onClick={clearFilters}>
               Limpiar filtros
             </button>
@@ -355,7 +377,7 @@ export default function PortalDocumentsPage() {
               return (
                 <article className="panel doc-card" key={doc.id}>
                   {/* Status badge — absolute top-right */}
-                  <span className={`badge ${statusInfo.cls} doc-card__status`}>{statusInfo.label}</span>
+                  <span className={`badge ${doc.expired ? "badge-rejected" : statusInfo.cls} doc-card__status`}>{doc.expired ? "Vencido" : statusInfo.label}</span>
 
                   {/* Icon + title */}
                   <div className="doc-card__head">
@@ -374,6 +396,7 @@ export default function PortalDocumentsPage() {
                   </p>
                   {doc.summary && <p className="doc-summary" style={{ fontSize: "0.82rem", margin: 0 }}>{doc.summary}</p>}
 
+                  <DocumentValidity doc={doc} />
                   <DecisionDocumento
                     doc={doc}
                     esCliente={role === "client"}
@@ -416,6 +439,7 @@ export default function PortalDocumentsPage() {
 
       {/* Preview modal — iframe for PDF, external link for others */}
       <Modal isOpen={!!previewDoc} title={previewDoc?.title ?? "Vista previa"} onClose={() => setPreviewId(null)}>
+        {previewDoc && <DocumentValidity doc={previewDoc} />}
         {previewDoc?.github_url ? (() => {
           const url = previewDoc.github_url;
           const isPdf = url.toLowerCase().includes(".pdf");
@@ -476,6 +500,8 @@ export default function PortalDocumentsPage() {
             <input aria-label="Resumen corto" placeholder="Resumen corto" value={formSummary} onChange={(event) => setFormSummary(event.target.value)} />
             <input aria-label="Enlace del documento" placeholder="Enlace del documento" value={formGithub} onChange={(event) => setFormGithub(event.target.value)} />
             <textarea aria-label="Vista previa en Markdown" placeholder="Vista previa en Markdown" value={formPreview} onChange={(event) => setFormPreview(event.target.value)} rows={6} />
+            <ExpirationField value={formExpiry} onChange={setFormExpiry} />
+            {editingDoc?.client_decision && <p className="muted-small">Cambiar la vigencia o el contenido abre una nueva revisión del cliente.</p>}
             <div className="table-row table-row-wide">
               <select aria-label="Visibilidad" value={formVisibility} onChange={(event) => setFormVisibility(event.target.value)}>
                 <option value="internal">Interno</option>

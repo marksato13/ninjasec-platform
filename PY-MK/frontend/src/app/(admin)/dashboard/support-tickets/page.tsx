@@ -1,6 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { IncidentProject } from "@/components/tasks/incident-project";
+import { LinkedTasks } from "@/components/tasks/linked-tasks";
+import { positiveId } from "@/lib/task-evidence";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AvisoModo } from "@/components/dashboard/chip-linea";
 import { getAreas, getProjects } from "@/lib/api";
@@ -66,13 +70,34 @@ function hoursOpen(ticket: SupportTicketItem): string {
 }
 
 export default function SupportTicketsPage() {
+  return <Suspense fallback={<p role="status">Cargando tickets…</p>}><TicketRoute /></Suspense>;
+}
+
+function TicketRoute() {
+  const requested = positiveId(useSearchParams().get("ticket"));
+  return <TicketInbox key={requested} requested={requested} />;
+}
+
+function TicketInbox({ requested }: { requested: number | null }) {
+  const router = useRouter();
   const currentUser  = getStoredUser();
   const isSuperAdmin = currentUser?.role === "super_admin";
   const isAdmin      = currentUser?.role === "admin" || isSuperAdmin;
   const queryClient = useQueryClient();
   const [activeStatus, setActiveStatus] = useState("open");
   const [filters, setFilters] = useState({ client_id: "", priority: "", date_from: "", date_to: "" });
-  const [detail, setDetail] = useState<SupportTicketDetail | null>(null);
+  const [draft, setDetail] = useState<SupportTicketDetail | null>(null);
+  const fromTask = useQuery({
+    queryKey: [...QK.ticket(requested ?? 0), currentUser?.id],
+    queryFn: () => getSupportTicket(requested!),
+    enabled: requested !== null && Boolean(currentUser),
+    retry: false,
+  });
+  const detail = draft ?? (requested && fromTask.isSuccess ? fromTask.data : null);
+  function closeDetail() {
+    setDetail(null);
+    if (requested) router.replace("/dashboard/support-tickets", { scroll: false });
+  }
   const [createOpen, setCreateOpen] = useState(false);
   const [form, setForm] = useState({ client_id: "", title: "", priority: "medium", category: "support", assigned_to: "", description: "", kind: "incidencia" as TicketKind, system_id: "" });
   // 35-P-03: incidencias (algo falla) y solicitudes de cambio (algo nuevo).
@@ -422,8 +447,21 @@ export default function SupportTicketsPage() {
         </div>
       </Modal>
 
-      <Modal isOpen={!!detail} title={detail ? `Ticket #${detail.id}` : "Detalle"} onClose={() => setDetail(null)}>
-        {detail ? <div className="page-stack"><div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}><BadgeTipo kind={detail.kind} />{nombreSistema(detail.system_id) ? <span className="badge badge-draft">{nombreSistema(detail.system_id)}</span> : null}<AvisoGarantia ticket={detail} /></div>{detail.description ? <p className="doc-summary" style={{ margin: 0 }}>{detail.description}</p> : null}{detail.kind === "cambio" ? <CambioEquipo key={detail.id} ticket={detail} esAdmin={isAdmin} onActualizado={(t) => setDetail({ ...detail, ...t })} /> : null}<div className="card-meta"><div><span className="card-label">Cliente</span><span>{clientName(detail.client_id)}</span></div><div><span className="card-label">Asignado</span><span>{userName(detail.assigned_to)}</span></div><div><span className="card-label">Apertura</span><span>{detail.opened_at}</span></div><div><span className="card-label">Resolución</span><span>{detail.resolution || "-"}</span></div></div><div className="entity-form"><select aria-label="Estado" value={detail.status} onChange={(e) => setDetail({ ...detail, status: e.target.value })}>{statuses.map((item) => <option key={item} value={item}>{getTicketStatusLabel(item)}</option>)}</select>{isAdmin && <select aria-label="Responsable" value={detail.assigned_to || ""} onChange={(e) => setDetail({ ...detail, assigned_to: e.target.value ? Number(e.target.value) : null })}><option value="">Sin asignar</option>{users.map((user) => <option key={user.id} value={user.id}>{user.full_name}</option>)}</select>}<textarea value={detail.resolution || ""} onChange={(e) => setDetail({ ...detail, resolution: e.target.value })} rows={3} placeholder="Resolución" /><button className="button button-primary" type="button" onClick={async () => { try { const updated = await updateSupportTicket(detail.id, { status: detail.status, assigned_to: detail.assigned_to, resolution: detail.resolution }); setDetail({ ...detail, ...updated }); load(); } catch (err) { notifyError("No se pudo actualizar", err instanceof Error ? err.message : undefined); } }}>Guardar cambios</button><button className="button button-secondary" type="button" onClick={async () => { const event = await createSupportTicketEvent(detail.id, { event_type: "manual_note", notes: "Seguimiento manual" }); setDetail({ ...detail, events: [...detail.events, event] }); }}>Agregar evento</button>{isSuperAdmin && <button className="button button-danger button-sm" type="button" onClick={async () => { const confirmed = await confirmDelete({ title: `¿Eliminar Ticket #${detail.id}?`, text: "Esta acción no se puede deshacer." }); if (!confirmed) return; try { await deleteSupportTicket(detail.id); notifySuccess("Ticket eliminado"); setDetail(null); load(); } catch (err) { notifyError("No se pudo eliminar", err instanceof Error ? err.message : undefined); } }}>Eliminar ticket</button>}</div><div className="table-like"><div className="table-row table-head"><span>Evento</span><span>Detalle</span><span>Fecha</span></div>{detail.events.map((event) => <div className="table-row" key={event.id}><span>{eventoTicket(event.event_type)}</span><span>{event.notes || `${event.from_status || ""} ${event.to_status || ""}`}</span><span>{event.created_at}</span></div>)}</div></div> : null}
+      {requested && !detail && (
+        <Modal isOpen title="Detalle del ticket" onClose={closeDetail}>
+          {fromTask.isError ? <p role="alert">El ticket no está disponible.{" "}
+            <button type="button" className="button button-ghost" onClick={() => void fromTask.refetch()}>Reintentar</button>
+          </p> : <p role="status">Cargando ticket…</p>}
+        </Modal>
+      )}
+      <Modal isOpen={!!detail} title={detail ? `Ticket #${detail.id}` : "Detalle"} onClose={closeDetail}>
+        {detail ? <div className="page-stack">
+          <strong className="[overflow-wrap:anywhere]">{detail.title}</strong>
+          {isAdmin && detail.kind === "incidencia" && (
+            <IncidentProject key={detail.id} ticketId={detail.id} clientId={detail.client_id} />
+          )}
+          <LinkedTasks kind="ticket" id={detail.id} expanded={requested === detail.id} />
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}><BadgeTipo kind={detail.kind} />{nombreSistema(detail.system_id) ? <span className="badge badge-draft">{nombreSistema(detail.system_id)}</span> : null}<AvisoGarantia ticket={detail} /></div>{detail.description ? <p className="doc-summary" style={{ margin: 0 }}>{detail.description}</p> : null}{detail.kind === "cambio" ? <CambioEquipo key={detail.id} ticket={detail} esAdmin={isAdmin} onActualizado={(t) => setDetail({ ...detail, ...t })} /> : null}<div className="card-meta"><div><span className="card-label">Cliente</span><span>{clientName(detail.client_id)}</span></div><div><span className="card-label">Asignado</span><span>{userName(detail.assigned_to)}</span></div><div><span className="card-label">Apertura</span><span>{detail.opened_at}</span></div><div><span className="card-label">Resolución</span><span>{detail.resolution || "-"}</span></div></div><div className="entity-form"><select aria-label="Estado" value={detail.status} onChange={(e) => setDetail({ ...detail, status: e.target.value })}>{statuses.map((item) => <option key={item} value={item}>{getTicketStatusLabel(item)}</option>)}</select>{isAdmin && <select aria-label="Responsable" value={detail.assigned_to || ""} onChange={(e) => setDetail({ ...detail, assigned_to: e.target.value ? Number(e.target.value) : null })}><option value="">Sin asignar</option>{users.map((user) => <option key={user.id} value={user.id}>{user.full_name}</option>)}</select>}<textarea value={detail.resolution || ""} onChange={(e) => setDetail({ ...detail, resolution: e.target.value })} rows={3} placeholder="Resolución" /><button className="button button-primary" type="button" onClick={async () => { try { const updated = await updateSupportTicket(detail.id, { status: detail.status, assigned_to: detail.assigned_to, resolution: detail.resolution }); setDetail({ ...detail, ...updated }); load(); } catch (err) { notifyError("No se pudo actualizar", err instanceof Error ? err.message : undefined); } }}>Guardar cambios</button><button className="button button-secondary" type="button" onClick={async () => { const event = await createSupportTicketEvent(detail.id, { event_type: "manual_note", notes: "Seguimiento manual" }); setDetail({ ...detail, events: [...detail.events, event] }); }}>Agregar evento</button>{isSuperAdmin && <button className="button button-danger button-sm" type="button" onClick={async () => { const confirmed = await confirmDelete({ title: `¿Eliminar Ticket #${detail.id}?`, text: "Esta acción no se puede deshacer." }); if (!confirmed) return; try { await deleteSupportTicket(detail.id); notifySuccess("Ticket eliminado"); closeDetail(); load(); } catch (err) { notifyError("No se pudo eliminar", err instanceof Error ? err.message : undefined); } }}>Eliminar ticket</button>}</div><div className="table-like"><div className="table-row table-head"><span>Evento</span><span>Detalle</span><span>Fecha</span></div>{detail.events.map((event) => <div className="table-row" key={event.id}><span>{eventoTicket(event.event_type)}</span><span>{event.notes || `${event.from_status || ""} ${event.to_status || ""}`}</span><span>{event.created_at}</span></div>)}</div></div> : null}
       </Modal>
     </section>
   );

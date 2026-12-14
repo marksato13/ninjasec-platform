@@ -1,3 +1,5 @@
+import json
+
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
@@ -6,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.common.deps.auth import CurrentUser, require_roles
 from app.common.deps.database import get_db
+from app.common.filtro_lineas import gestiona
 from app.db.models.client_profile import ClientProfile
 from app.db.models.enums import ProjectTaskStatus, RoleCode, UserStatus
 from app.db.models.growth import TaskReview
@@ -18,7 +21,7 @@ from app.db.models.repository_access_request import RepositoryAccessRequest
 from app.db.models.user import User
 from app.db.repositories.base import Repository
 from app.modules.audit.services.audit_service import AuditService
-from app.modules.projects import github_sync
+from app.modules.projects import github_sync, task_evidence
 from app.modules.projects.schemas import (
     ProjectTaskCreate,
     ProjectTaskRead,
@@ -26,6 +29,7 @@ from app.modules.projects.schemas import (
 )
 
 router = APIRouter(prefix="/project-tasks", tags=["project-tasks"])
+router.include_router(task_evidence.router)
 
 
 class GitHubAssignment(BaseModel):
@@ -109,6 +113,65 @@ def list_github_assignments(
     return GitHubAssignments(issues=issues, unavailable_repositories=unavailable)
 
 
+class TeamAssignment(GitHubAssignment):
+    assignees: list[str]
+
+
+class TeamAssignments(BaseModel):
+    issues: list[TeamAssignment]
+    unavailable_repositories: int
+
+
+@router.get("/github/team", response_model=TeamAssignments)
+def github_team(
+    project_id: int,
+    user: CurrentUser = Depends(require_roles("super_admin", "admin")),
+    db: Session = Depends(get_db),
+) -> TeamAssignments:
+    """Solo gestión de la línea, proyecto visible y concesión propia vigente por repositorio."""
+    project = db.scalar(select(Project).where(
+        Project.id == project_id, Project.organization_id == user.organization_id,
+    ))
+    if project is None or not gestiona(db, project):
+        raise HTTPException(404, "Proyecto no disponible")
+    access = RepositoryAccessRequest
+    repo = ProjectRepository
+    # No recuperar una concesión antigua si cambió el estado de la solicitud.
+    latest = select(access.id).where(
+        access.organization_id == user.organization_id, access.project_id == project_id,
+        access.repository_id == repo.id, access.requested_by == user.id,
+    ).order_by(access.id.desc()).limit(1).correlate(repo).scalar_subquery()
+    rows = db.execute(select(repo.id, repo.url, access.github_user, access.status)
+        .outerjoin(access, access.id == latest)
+        .where(repo.project_id == project_id, repo.organization_id == user.organization_id)
+        .order_by(repo.id)).all()
+    name = project.name
+    db.rollback()
+    result = TeamAssignments(issues=[], unavailable_repositories=0)
+    for repo_id, url, username, state in rows:
+        target = github_sync.repo_de(url)
+        if not target or state != "concedido" or not username:
+            result.unavailable_repositories += 1
+            continue
+        try:
+            owner, remote = target
+            items = github_sync.leer_issues(owner, remote, github_user=username, team=True)
+            batch = [
+                TeamAssignment(
+                    repository_id=repo_id, project_id=project_id, project_name=name,
+                    number=i.numero, title=i.titulo, status=i.status, assignees=list(i.responsables),
+                    url=f"https://github.com/{owner}/{remote}/issues/{i.numero}",
+                    milestone=i.hito, branch=i.rama, subtasks_done=i.subtareas_hechas,
+                    subtasks_total=i.subtareas_total, parent_number=i.padre_numero, parent_title=i.padre_titulo,
+                ) for i in items
+            ]
+        except (github_sync.SinConfigurar, github_sync.NoInstalada, httpx.HTTPError, KeyError, TypeError, ValueError):
+            result.unavailable_repositories += 1
+            continue
+        result.issues.extend(batch)
+    return result
+
+
 def registrar_tarea_hecha(db: Session, task: ProjectTask, nuevo: ProjectTaskStatus, actor: CurrentUser) -> None:
     """Cuando una tarea PASA a hecha, queda en la bitacora que ve el cliente.
 
@@ -133,12 +196,13 @@ def _si_validada_no_cambia(db: Session, task: ProjectTask, estado: ProjectTaskSt
         raise HTTPException(status_code=409, detail="La tarea ya está validada. Deshaz la validación antes de cambiarla.")
 
 
-def _to_read(task: ProjectTask, project: Project, assigned_user: User) -> ProjectTaskRead:
+def _to_read(task: ProjectTask, project: Project, assigned_user: User, evidence=None) -> ProjectTaskRead:
     return ProjectTaskRead(
         id=task.id,
         organization_id=task.organization_id,
         project_id=task.project_id,
         project_name=project.name,
+        evidence=evidence,
         assigned_user_id=task.assigned_user_id,
         assigned_user_name=assigned_user.full_name,
         title=task.title,
@@ -151,6 +215,8 @@ def _to_read(task: ProjectTask, project: Project, assigned_user: User) -> Projec
 
 @router.get("/", response_model=list[ProjectTaskRead])
 def list_project_tasks(
+    ticket_id: int | None = None,
+    finding_id: int | None = None,
     project_id: int | None = None,
     current_user: CurrentUser = Depends(
         require_roles(
@@ -164,7 +230,20 @@ def list_project_tasks(
 ) -> list[ProjectTaskRead]:
     stmt = select(ProjectTask, Project, User).join(
         Project, ProjectTask.project_id == Project.id
-    ).join(User, ProjectTask.assigned_user_id == User.id)
+    ).join(User, ProjectTask.assigned_user_id == User.id).where(
+        ProjectTask.organization_id == current_user.organization_id,
+        Project.organization_id == current_user.organization_id,
+        User.organization_id == current_user.organization_id,
+    )
+    if ticket_id is not None and finding_id is not None:
+        raise HTTPException(422, "Elige un ticket o un hallazgo.")
+    filtering = ticket_id is not None or finding_id is not None
+    if filtering and current_user.role == RoleCode.CLIENT:
+        raise task_evidence.missing()
+    if ticket_id is not None:
+        stmt = stmt.where(ProjectTask.ticket_id == ticket_id)
+    if finding_id is not None:
+        stmt = stmt.where(ProjectTask.finding_id == finding_id)
 
     if current_user.role == RoleCode.CLIENT.value:
         profile = db.scalar(
@@ -182,7 +261,14 @@ def list_project_tasks(
         stmt = stmt.where(ProjectTask.project_id == project_id)
 
     rows = db.execute(stmt).all()
-    return [_to_read(task, project, user) for task, project, user in rows]
+    projects = {t.project_id for t, _, _ in rows if t.ticket_id or t.finding_id}
+    sources = task_evidence.catalog(db, current_user, projects)
+    result = []
+    for task, project, user in rows:
+        ref = sources.get((task.project_id, task.ticket_id, task.finding_id))
+        if not filtering or ref is not None:
+            result.append(_to_read(task, project, user, ref))
+    return result
 
 
 @router.post("/", response_model=ProjectTaskRead, status_code=status.HTTP_201_CREATED)
@@ -205,6 +291,8 @@ def create_project_task(
     assignee = select(User).where(
         User.id == payload.assigned_user_id,
         User.organization_id == current_user.organization_id,
+        User.status == UserStatus.ACTIVE, User.is_active.is_(True),
+        User.role_code.in_([RoleCode.COLLABORATOR, RoleCode.ADMIN, RoleCode.SUPER_ADMIN]),
     )
     if payload.expected_member_id is not None:
         # Impedir que una baja concurrente deje la delegación sin relación vigente.
@@ -237,6 +325,7 @@ def create_project_task(
         status=status_value,
         phase=project.phase,
     )
+    task_evidence.bind(db, current_user, task, payload, project)
     db.add(task)
     db.flush()
     # AuditService confirma la tarea y su registro en la misma transacción.
@@ -244,7 +333,7 @@ def create_project_task(
         current_user.organization_id, "project_task.created", "project_task", str(task.id), current_user.id,
     )
     db.refresh(task)
-    return _to_read(task, project, assigned_user)
+    return _to_read(task, project, assigned_user, task_evidence.evidence_for(db, current_user, task))
 
 
 class TaskStatusIn(BaseModel):
@@ -284,9 +373,11 @@ def update_my_task_status(
     registrar_tarea_hecha(db, task, nuevo, current_user)
     task.status = nuevo
     db.add(task)
-    db.commit()
+    AuditService(db).record(current_user.organization_id, "project_task.status", "project_task",
+                            str(task.id), current_user.id, metadata_json=json.dumps({"status": nuevo.value}))
     db.refresh(task)
-    return _to_read(task, db.get(Project, task.project_id), db.get(User, task.assigned_user_id))
+    return _to_read(task, db.get(Project, task.project_id), db.get(User, task.assigned_user_id),
+                    task_evidence.evidence_for(db, current_user, task))
 
 
 @router.put("/{task_id}", response_model=ProjectTaskRead)
@@ -302,10 +393,41 @@ def update_project_task(
     if not task or task.organization_id != current_user.organization_id:
         raise HTTPException(status_code=404, detail="Task not found")
 
+    project = db.scalar(select(Project).where(Project.id == task.project_id,
+                                               Project.organization_id == current_user.organization_id))
+    if project is None:
+        raise task_evidence.missing()
+    task_evidence.bind(db, current_user, task, payload, project)
     if payload.title is not None:
-        task.title = payload.title
+        if not payload.title.strip() or len(payload.title) > 160:
+            raise HTTPException(422, "El título debe tener entre 1 y 160 caracteres.")
+        task.title = payload.title.strip()
     if payload.description is not None:
         task.description = payload.description
+    if payload.assigned_user_id is not None and (
+        task.assigned_user_id != payload.assigned_user_id or payload.expected_member_id is not None
+    ):
+        member = select(ProjectMember.id).where(ProjectMember.project_id == project.id,
+                                                  ProjectMember.user_id == payload.assigned_user_id)
+        if payload.expected_member_id is not None:
+            member = member.where(ProjectMember.id == payload.expected_member_id)
+        assignee = db.scalar(select(User).where(
+            User.id == payload.assigned_user_id, User.organization_id == current_user.organization_id,
+            User.status == UserStatus.ACTIVE, User.is_active.is_(True),
+            User.role_code.in_([RoleCode.COLLABORATOR, RoleCode.ADMIN, RoleCode.SUPER_ADMIN]),
+        ))
+        # El gestor que ya ve el proyecto puede asumir el trabajo. Una delegación
+        # con ficha de equipo siempre debe conservar esa misma membresía.
+        requires_member = payload.expected_member_id is not None or (
+            payload.assigned_user_id != current_user.id and (
+                project.admin_summary is not None
+                or db.scalar(select(ProjectMember.id).where(ProjectMember.project_id == project.id)) is not None
+            )
+        )
+        if not assignee or (requires_member and not db.scalar(member.with_for_update())):
+            raise HTTPException(404, "Responsable no disponible en este equipo.")
+        _si_validada_no_cambia(db, task, task.status, assignee.id)
+        task.assigned_user_id = assignee.id
     if payload.status is not None:
         try:
             nuevo = ProjectTaskStatus(payload.status)
@@ -314,25 +436,17 @@ def update_project_task(
         _si_validada_no_cambia(db, task, nuevo, task.assigned_user_id)
         registrar_tarea_hecha(db, task, nuevo, current_user)
         task.status = nuevo
-    if payload.assigned_user_id is not None:
-        assigned_user = db.scalar(
-            select(User).where(
-                User.id == payload.assigned_user_id,
-                User.organization_id == current_user.organization_id,
-            )
-        )
-        if not assigned_user:
-            raise HTTPException(status_code=404, detail="Assigned user not found")
-        _si_validada_no_cambia(db, task, task.status, assigned_user.id)
-        task.assigned_user_id = assigned_user.id
 
-    db.add(task)
-    db.commit()
+    AuditService(db).record(
+        current_user.organization_id, "project_task.updated", "project_task", str(task.id), current_user.id,
+        metadata_json=json.dumps({"project_id": project.id, "assignee": task.assigned_user_id,
+                                  "ticket_id": task.ticket_id, "finding_id": task.finding_id}),
+    )
     db.refresh(task)
 
     project = db.get(Project, task.project_id)
     assigned_user = db.get(User, task.assigned_user_id)
-    return _to_read(task, project, assigned_user)
+    return _to_read(task, project, assigned_user, task_evidence.evidence_for(db, current_user, task))
 
 
 @router.delete("/{task_id}")
