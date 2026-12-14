@@ -30,7 +30,7 @@ Inicio por perfil [02-P-08](IMPLEMENTACION/02-MODULO-DASHBOARD.md) quedó integr
 ## 2. Hacer más predecible la operación
 
 - **Equipo y permisos.** Completar caducidad de capacidades individuales (`37-P-09`), separar líneas en Clientes y resolver pendientes de Inicio (`34-P-02` a `34-P-05`).
-- **Órdenes y costos.** Validar el formato del Excel, los duplicados y la conciliación (`36-P-07`). El estimador `35-P-04` depende de tarifas autorizadas. El mantenimiento `35-P-07` requiere condiciones de servicio acordadas.
+- **Órdenes y costos.** Validar el libro definitivo contra la vista previa del importador en revisión (`36-P-07`). Documentar las filas conciliadas y las que requieren corrección antes de una carga real. El estimador `35-P-04` depende de tarifas autorizadas. El mantenimiento `35-P-07` requiere condiciones de servicio acordadas.
 - **Seguimiento.** Priorizar avisos de vencimiento, aprobación en lote, notificaciones y trazabilidad de reportes. Evitar avisos duplicados y comprobar la respuesta ante errores de entrega. Consultar módulos 09, 15–18 y 21.
 - **Configuración.** Completar alta y edición de productos (`20-P-03`). Decidir el tratamiento de registros globales (`20-P-10`) antes de cambiar el esquema.
 

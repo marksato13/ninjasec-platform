@@ -1,0 +1,61 @@
+.source { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.source p, .note { margin: 0; font-size: .875rem; line-height: 1.55; }
+.source p { flex: 1 1 320px; }
+.note { color: var(--muted); }
+.file { max-width: 100%; padding: 8px; }
+.file::file-selector-button { margin-right: 10px; padding: 6px 10px; color: var(--brand-text); background: var(--primary-soft); border: 0; border-radius: var(--radius-control); cursor: pointer; }
+.report { display: grid; gap: 10px; min-width: 0; }
+.filters { display: flex; flex-wrap: wrap; gap: 6px; }
+.filters button {
+  background: var(--panel);
+  border-radius: var(--radius-control);
+  border: 1px solid var(--field-border);
+  padding: 6px 10px;
+  font-size: .8125rem;
+  min-height: 40px;
+  color: var(--text);
+}
+.filters button[aria-pressed="true"] { background: var(--primary-soft); border-color: var(--primary); color: var(--brand-text); }
+.viewport {
+  min-width: 0;
+  max-height: min(36dvh, 360px);
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+}
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+  font-size: .875rem;
+}
+.table :is(th, td) { text-align: left; padding: 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.table thead th { position: sticky; top: 0; background: var(--bg-soft); color: var(--muted); }
+.table td:nth-child(3), .table td:nth-child(4) { white-space: nowrap; }
+.table th:first-child { position: sticky; left: 0; background: var(--bg-soft); }
+.table thead th:first-child { z-index: 1; }
+.table td:nth-child(2) { min-width: 112px; }
+.table td:last-child { min-width: 175px; }
+.table [data-status="ready"], .table [data-status="imported"] { color: var(--success); }
+.table [data-status="conflict"] { color: var(--warning); }
+.table [data-status="invalid"] { color: var(--danger); }
+.review {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--primary-soft);
+  color: var(--text);
+  padding: 12px;
+  font-size: .875rem;
+  line-height: 1.5;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+.review input { flex: none; width: 20px; height: 20px; }
+
+@media (max-width: 560px) {
+  .filters button { min-height: 44px; }
+  .table { font-size: .8125rem; }
+  .table :is(th, td) { padding: 8px; }
+}

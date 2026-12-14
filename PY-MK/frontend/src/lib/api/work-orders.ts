@@ -48,6 +48,7 @@ export type CotizacionInput = {
 
 /** El cliente no recibe la línea, quién la atiende ni el contacto de la sede. */
 export type Orden = {
+  external_number?: string | null;
   id: number; number: string; status: EstadoOrden; client_id: number; client_name: string; site_name: string | null;
   site_address: string | null; title: string; scheduled_for: string | null; started_at: string | null;
   completed_at: string | null; accepted_at: string | null; closed_at: string | null; completion_note: string | null;

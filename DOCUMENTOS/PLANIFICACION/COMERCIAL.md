@@ -20,6 +20,6 @@ Desde Inicio → Comercial, mostrar únicamente accesos visibles y autorizados. 
 6. Si falta área, se permite completarla en catálogo o bandeja. Solo se admiten áreas activas de la organización o globales, respetando la familia de la línea. Asignaciones simultáneas no deben sobreescribir el área.
 7. En la bandeja de cotizaciones, seguir la última versión y poder volver a las anteriores. La ventana de siete días considera la fecha de Lima. Una aprobación del equipo genera una orden y requiere escritura en ambos módulos. La decisión del cliente mantiene su flujo propio.
 
-La importación de Excel sigue en 36-P-07. [36-P-08](36-MODULO-ORDENES-DE-TRABAJO.md) añade topes por moneda, revisión de gerencia y avisos de vencimiento y asignación. La bandeja filtra por última versión de cada solicitud. La API devuelve hasta 500 registros por listado. Cuando se alcanza el límite, la interfaz lo advierte.
+El [importador 36-P-07](36-MODULO-ORDENES-DE-TRABAJO.md#36-p-07--importación-de-órdenes-desde-excel) está en revisión con validación por fila y confirmación separada. La revisión de gerencia se integró en #424. [36-P-08](36-MODULO-ORDENES-DE-TRABAJO.md) añade topes por moneda, revisión de gerencia y avisos de vencimiento y asignación. La bandeja filtra por última versión de cada solicitud. La API devuelve hasta 500 registros por listado. Cuando se alcanza el límite, la interfaz lo advierte.
 
 [Ver evidencia de la entrega](../IMPLEMENTACION/COMERCIAL.md)

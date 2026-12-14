@@ -1,10 +1,10 @@
 "use client";
 
-import { Suspense } from "react";
+import { lazy, Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { ClipboardList } from "lucide-react";
+import { ClipboardList, FileSpreadsheet } from "lucide-react";
 
 import { getMisLineas, getWorkOrders } from "@/lib/api";
 import { useWorkAccess } from "@/components/dashboard/inicio/use-work-access";
@@ -17,6 +17,8 @@ import { Insignia } from "@/components/ordenes/piezas";
 import { fechaCorta, mensajeError } from "@/components/ninja-dev/etiquetas";
 import s from "@/components/ordenes/ordenes.module.css";
 
+const ImportDialog = lazy(() => import("./import-dialog"));
+
 export default function OrdenesPage() {
   const { access, error } = useWorkAccess();
   if (error) return <p role="alert">No se pudo comprobar tu acceso a las órdenes.</p>;
@@ -25,10 +27,17 @@ export default function OrdenesPage() {
     return access.assignedOnly ? <Link href="/dashboard/mis-ordenes">Ver mis órdenes</Link>
       : <p role="alert">Órdenes de trabajo no está disponible para tu perfil.</p>;
   }
-  return <Suspense fallback={<p role="status">Cargando órdenes…</p>}><OrderList /></Suspense>;
+  const canImport = (access.viewer.role === "admin" || access.viewer.role === "super_admin") &&
+    access.canWrite("work-orders") && access.canRead("quotes") && access.canRead("clients");
+  return (
+    <Suspense fallback={<p role="status">Cargando órdenes…</p>}>
+      <OrderList key={access.viewer.id} canImport={canImport} />
+    </Suspense>
+  );
 }
 
-function OrderList() {
+function OrderList({ canImport }: { canImport: boolean }) {
+  const [importing, setImporting] = useState(false);
   const params = useSearchParams();
   const router = useRouter();
   const preferred = useModo();
@@ -66,7 +75,17 @@ function OrderList() {
           {modo === preferred ? <AvisoModo modo={modo} visibles={ordenes.length} total={todas.length} />
             : <p className="muted-small">Vista {NOMBRE_MODO[modo]}</p>}
         </div>
+        {canImport && (
+          <button type="button" className="button button-secondary" aria-haspopup="dialog" onClick={() => setImporting(true)}>
+            <FileSpreadsheet size={16} aria-hidden="true" /> Importar desde Excel
+          </button>
+        )}
       </div>
+      {canImport && importing && (
+        <Suspense fallback={<p role="status">Abriendo la importación…</p>}>
+          <ImportDialog onClose={() => setImporting(false)} />
+        </Suspense>
+      )}
       <div className="flex flex-wrap gap-2">
         {unassigned > 0 && (
           <button className="button button-secondary button-sm" type="button" aria-pressed={estado === "pending_assignment"}
@@ -112,6 +131,7 @@ function OrderList() {
                   <span className="muted-small">
                     {[o.client_name, o.site_name, o.assignee_name ?? "Sin responsable", o.scheduled_for ? fechaCorta(o.scheduled_for) : "Sin fecha"].filter(Boolean).join(", ")}
                   </span>
+                  {o.external_number && <span className="muted-small">Referencia de origen {o.external_number}</span>}
                   {nombreLinea(o.line_id) ? <span className="tag">{nombreLinea(o.line_id)}</span> : null}
                 </div>
               ))}
