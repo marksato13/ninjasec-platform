@@ -47,6 +47,7 @@ export const QK = {
   leads:           ()                          => ["leads"]                      as const,
 
   // Projects
+  projectSummaries: (viewer: number) => ["projects", "summaries", viewer] as const,
   projects:        ()                          => ["projects"]                   as const,
   project:         (id: number)               => ["projects", id]               as const,
   projectTeams:    ()                          => ["project-teams", getStoredUser()?.id ?? null] as const,

@@ -4,7 +4,7 @@ import type { ComponentProps } from "react";
 import { cn } from "@/lib/utils";
 
 export function Card({ className, ...props }: ComponentProps<"section">) {
-  return <section className={cn("min-w-0 rounded-2xl border border-solid border-border bg-card p-5 text-card-foreground", className)} {...props} />;
+  return <section className={cn("min-w-0 rounded-xl border border-solid border-border bg-card p-5 text-card-foreground", className)} {...props} />;
 }
 
 export function CardHeader({ className, ...props }: ComponentProps<"header">) {

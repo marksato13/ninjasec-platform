@@ -21,7 +21,6 @@ import {
   LayoutDashboard,
   ListChecks,
   Lock,
-  LogOut,
   Plug,
   Rocket,
   ScrollText,
@@ -41,12 +40,12 @@ import {
 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { clearSession, getStoredUser } from "@/lib/auth";
-import { formatDashboardRoleLabel, getInitials } from "@/lib/role-utils";
+import { getStoredUser } from "@/lib/auth";
+import { formatDashboardRoleLabel } from "@/lib/role-utils";
 import { getMisMenus, getPendingApprovalsCount } from "@/lib/api";
 import { QK } from "@/lib/query-keys";
 import { rutaDisponible } from "@/lib/capsulas";
@@ -68,7 +67,7 @@ type NavGroup = {
   items: NavItem[];
 };
 
-const IC = (Icon: React.ElementType) => <Icon size={16} strokeWidth={1.75} />;
+const IC = (Icon: React.ElementType) => <Icon size={20} strokeWidth={1.75} aria-hidden="true" />;
 
 // Orden del flujo de la empresa (ninjasec-empresa/OPERACIONES/flujos/01-ORDEN-DEL-SERVICIO.md):
 // primero entra el cliente (Comercial), luego se trabaja (Operacion), con las
@@ -171,7 +170,6 @@ type SidebarProps = {
 };
 
 export function Sidebar({ isOpen = false, isCollapsed = false, onClose }: SidebarProps) {
-  const router = useRouter();
   const pathname = usePathname();
   const user = getStoredUser();
   const role = user?.role ?? "";
@@ -210,14 +208,8 @@ export function Sidebar({ isOpen = false, isCollapsed = false, onClose }: Sideba
     setExpandedGroups((s) => ({ ...s, [id]: !s[id] }));
   }
 
-  function handleLogout() {
-    clearSession();
-    router.push("/login");
-    router.refresh();
-  }
-
   return (
-    <aside className={`sidebar ${isOpen ? "sidebar--open" : ""} ${isCollapsed ? "sidebar--collapsed" : ""}`}>
+    <aside id="main-sidebar" className={`sidebar ${isOpen ? "sidebar--open" : ""} ${isCollapsed ? "sidebar--collapsed" : ""}`}>
 
       {/* Brand */}
       <div className="brand-block sidebar-header">
@@ -227,7 +219,7 @@ export function Sidebar({ isOpen = false, isCollapsed = false, onClose }: Sideba
         {!isCollapsed && (
           <div style={{ flex: 1, minWidth: 0 }}>
             <p style={{ margin: 0, fontSize: "0.95rem", fontWeight: 700, color: "var(--text)" }}>Ninja Tech</p>
-            <span className="pill" style={{ fontSize: "0.65rem", padding: "2px 7px" }}>
+            <span className="pill" style={{ fontSize: "0.75rem", padding: 0, border: 0, background: "none", color: "var(--muted)" }}>
               {formatDashboardRoleLabel(role)}
             </span>
           </div>
@@ -235,7 +227,7 @@ export function Sidebar({ isOpen = false, isCollapsed = false, onClose }: Sideba
         <button
           className="sidebar-close button button-ghost button-icon"
           type="button"
-          aria-label="Cerrar menu"
+          aria-label="Cerrar menú"
           onClick={onClose}
         >
           <X size={16} />
@@ -243,7 +235,7 @@ export function Sidebar({ isOpen = false, isCollapsed = false, onClose }: Sideba
       </div>
 
       {/* Nav */}
-      <nav className="sidebar-nav">
+      <nav className="sidebar-nav" aria-label="Navegación principal">
         {visibleGroups.map((group) => {
           const isExpanded = isCollapsed ? true : expandedGroups[group.id];
 
@@ -286,8 +278,11 @@ export function Sidebar({ isOpen = false, isCollapsed = false, onClose }: Sideba
                   {items.map((item) => (
                     <Link
                       key={item.href}
+                      onClick={onClose}
+                      aria-current={pathname === item.href ? "page" : undefined}
                       href={item.href}
                       className={`nav-item ${pathname === item.href || (item.href !== "/dashboard" && pathname.startsWith(item.href)) ? "nav-item-active" : ""}`}
+                      aria-label={item.label}
                       title={isCollapsed ? item.label : undefined}
                     >
                       <span className="nav-item-icon-wrap">{item.icon}</span>
@@ -305,48 +300,6 @@ export function Sidebar({ isOpen = false, isCollapsed = false, onClose }: Sideba
           );
         })}
       </nav>
-
-      {/* Footer */}
-      {!isCollapsed && user && (
-        <div className="sidebar-footer">
-          <div
-            className="profile-avatar"
-            style={{
-              background: `hsl(${(user.name?.charCodeAt(0) ?? 200) % 360}, 50%, 30%)`,
-              color: "#fff",
-              flexShrink: 0,
-            }}
-          >
-            {getInitials(user.name)}
-          </div>
-          <div className="sidebar-footer-info">
-            <p className="sidebar-footer-name">{user.name}</p>
-            <p className="sidebar-footer-role">{formatDashboardRoleLabel(role)}</p>
-          </div>
-          <button
-            className="sidebar-footer-btn"
-            type="button"
-            onClick={handleLogout}
-            title="Cerrar sesion"
-            aria-label="Cerrar sesion"
-          >
-            <LogOut size={14} />
-          </button>
-        </div>
-      )}
-      {isCollapsed && (
-        <div style={{ padding: "12px 10px", borderTop: "1px solid var(--line)", marginTop: "auto" }}>
-          <button
-            className="sidebar-footer-btn"
-            style={{ width: "100%" }}
-            type="button"
-            onClick={handleLogout}
-            title="Cerrar sesion"
-          >
-            <LogOut size={14} />
-          </button>
-        </div>
-      )}
     </aside>
   );
 }

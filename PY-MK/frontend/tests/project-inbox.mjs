@@ -71,6 +71,7 @@ function inbox(createProjectMessageTask) {
     },
     "@/lib/query-keys": { QK },
     "@/lib/api/tracking": { createProjectMessageTask },
+    "./project-meeting": require("../src/components/tracking/project-meeting.ts"),
     "./project-inbox.module.css": {},
     "react/jsx-runtime": {
       ...runtime,
@@ -232,4 +233,35 @@ test("el portal vuelve a consultar las tareas activas y permite reintentar tras 
   await new Promise((resolve) => setImmediate(resolve));
   assert.deepEqual(cache.getQueryData(queryKey), tasks);
   assert.match(render(), /Tarea #123/);
+});
+
+test("solo el equipo compone avisos y ambos lados leen la misma tarjeta con enlace y calendario", () => {
+  const meeting = require("../src/components/tracking/project-meeting.ts");
+  const body = meeting.meetingText({
+    subject: "Revisión del alcance", day: "2099-12-31", time: "23:45",
+    duration: "45", medium: "Microsoft Teams", link: "https://example.org/sala",
+  });
+  const message = { id: 1, from_team: true, created_at: "2026-12-14T15:03:00Z", body, task_id: null };
+  const cache = new QueryClient();
+  const { ProjectInbox } = load("../src/components/tracking/project-inbox.tsx", {
+    "@/lib/query-keys": { QK }, "@/lib/api/tracking": {}, "./project-inbox.module.css": {},
+    "./project-meeting": meeting,
+  });
+
+  for (const team of [true, false]) {
+    cache.setQueryData(QK.projectInbox(9, team), {
+      pages: [[message, { ...message, id: 2, from_team: false }, { ...message, id: 3, body: body.replace("https:", "http:") }]],
+      pageParams: [null],
+    });
+    const html = renderToStaticMarkup(React.createElement(QueryClientProvider, { client: cache },
+      React.createElement(ProjectInbox, { projectId: 9, team })));
+    assert.equal(html.includes("Aviso de reunión"), team);
+    assert.equal(html.includes("Crear tarea para mí"), team);
+    assert.equal(html.match(/Añadir al calendario/g)?.length, 1);
+    assert.equal(html.match(/<a href=/g)?.length, 1);
+    assert.match(html, /href="https:\/\/example.org\/sala" target="_blank" rel="noopener noreferrer"/);
+    assert.match(html, /31 de diciembre de 2099/);
+    assert.match(html, /45 min · Microsoft Teams/);
+    assert.equal(html.match(/Reunión de proyecto/g)?.length, 2);
+  }
 });

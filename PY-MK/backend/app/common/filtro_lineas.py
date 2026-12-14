@@ -25,6 +25,7 @@ from sqlalchemy import Select, and_, event, false, insert, or_, select, union
 from sqlalchemy.orm import Session, with_loader_criteria
 
 from app.db.base import Base
+from app.common.project_visibility import project_scope
 from app.db.models.business_line import BusinessLine, ClientLine, UserLine
 from app.db.models.client import Client
 from app.db.models.enums import RoleCode
@@ -268,12 +269,18 @@ def limite_de(db: Session, user) -> Limite | None:
 def aplicar(db: Session, user) -> None:
     """Fija el límite de la petición."""
     db.info.pop("limite_lineas", None)
+    db.info.pop("project_scope", None)
     if (lim := limite_de(db, user)) is not None:
         db.info["limite_lineas"] = lim
+    if user.role == RoleCode.ADMIN.value:
+        db.info["project_scope"] = project_scope(user.id, user.organization_id, POR_PADRE)
 
 
 @event.listens_for(Session, "do_orm_execute")
 def _filtrar(estado) -> None:
+    if not estado.is_column_load and (estado.is_select or estado.is_update or estado.is_delete):
+        if restrictions := estado.session.info.get("project_scope"):
+            estado.statement = estado.statement.options(*restrictions)
     lim = limite(estado.session)
     if lim is None or estado.is_column_load or estado.execution_options.get("todas_las_lineas"):
         return

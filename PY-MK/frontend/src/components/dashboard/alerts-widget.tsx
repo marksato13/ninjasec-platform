@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, Bell } from "lucide-react";
+import { AlertTriangle, Bell, CheckCircle } from "lucide-react";
 import Link from "next/link";
 
 import { AlertItem, getAlerts } from "@/lib/api";
@@ -46,7 +46,7 @@ export function AlertsWidget({ alerts }: AlertsWidgetProps) {
         <span className="muted-small">{alerts.length} alerta{alerts.length !== 1 ? "s" : ""}</span>
       </div>
       {alerts.length === 0 ? (
-        <div className="empty-state" style={{ color: "var(--success)" }}>✓ Sin alertas activas — todo en orden</div>
+        <div className="empty-state" style={{ color: "var(--success)" }}><CheckCircle size={16} aria-hidden="true" /> Sin alertas activas — todo en orden</div>
       ) : (
         <div className="stack-gap-sm">
           {alerts.map((alert) => (
@@ -94,7 +94,19 @@ export function NotificationCenter() {
   }, [open]);
 
   return (
-    <div className="notification-center" ref={rootRef}>
+    <div
+      className="notification-center"
+      ref={rootRef}
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && open) {
+          setOpen(false);
+          rootRef.current?.querySelector("button")?.focus();
+        }
+      }}
+      onBlur={(event) => {
+        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+      }}
+    >
       <button
         type="button"
         className={`notification-bell ${criticalCount > 0 ? "notification-bell--critical" : ""}`}
@@ -102,7 +114,7 @@ export function NotificationCenter() {
         aria-label={`Notificaciones${totalCount > 0 ? `, ${totalCount} activas` : ""}`}
         aria-expanded={open}
       >
-        <Bell size={18} />
+        <Bell size={20} aria-hidden="true" />
         {totalCount > 0 && (
           <span className={`notification-bell__count ${criticalCount > 0 ? "notification-bell__count--critical" : ""}`}>
             {totalCount > 9 ? "9+" : totalCount}
@@ -118,7 +130,7 @@ export function NotificationCenter() {
           </div>
           <div className="notification-panel__body">
             {alerts.length === 0 ? (
-              <div className="empty-state" style={{ color: "var(--success)" }}>✓ Sin alertas activas</div>
+              <div className="empty-state" style={{ color: "var(--success)" }}><CheckCircle size={16} aria-hidden="true" /> Sin alertas activas</div>
             ) : (
               alerts.slice(0, BELL_PREVIEW_LIMIT).map((alert) => (
                 <ListRow

@@ -1,5 +1,6 @@
 "use client";
 
+import { useSidebar } from "@/components/dashboard/use-sidebar";
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 
@@ -12,8 +13,7 @@ import { getMe } from "@/lib/api";
 import { getStoredToken } from "@/lib/auth";
 
 export default function DashboardLayout({ children }: { children: ReactNode }) {
-  const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const sidebar = useSidebar();
   const [topbarUser, setTopbarUser] = useState<{ name: string; role: string; email: string } | null>(null);
 
   useEffect(() => {
@@ -29,26 +29,19 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
       .catch(() => setTopbarUser(null));
   }, []);
 
-  function handleMenuClick() {
-    if (typeof window !== "undefined" && window.innerWidth <= 1180) {
-      setSidebarOpen(true);
-      return;
-    }
-    setSidebarCollapsed((current) => !current);
-  }
-
   return (
     <DashboardGuard>
-      <main className={`admin-shell ${sidebarCollapsed ? "sidebar-collapsed" : ""}`}>
+      <main className={`admin-shell ${sidebar.collapsed ? "sidebar-collapsed" : ""}`}>
+        <a className="skip-link" href="#workspace-content">Saltar al contenido</a>
         <Sidebar
-          isOpen={sidebarOpen}
-          isCollapsed={sidebarCollapsed}
-          onClose={() => setSidebarOpen(false)}
+          isOpen={sidebar.open}
+          isCollapsed={sidebar.collapsed}
+          onClose={sidebar.close}
         />
-        <div className={`sidebar-overlay ${sidebarOpen ? "sidebar-overlay--visible" : ""}`} onClick={() => setSidebarOpen(false)} />
-        <section className="workspace">
-          <Topbar user={topbarUser} onMenuClick={handleMenuClick} />
-          <div className="workspace-content">
+        <div className={`sidebar-overlay ${sidebar.open ? "sidebar-overlay--visible" : ""}`} onClick={sidebar.close} />
+        <section className="workspace" inert={sidebar.open}>
+          <Topbar user={topbarUser} onMenuClick={sidebar.toggle} expanded={sidebar.expanded} />
+          <div id="workspace-content" tabIndex={-1} className="workspace-content">
             <RutaPermitida>
               <AvisoSoloLectura />
               {children}

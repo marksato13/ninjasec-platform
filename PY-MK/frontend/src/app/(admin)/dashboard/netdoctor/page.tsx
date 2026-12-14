@@ -113,7 +113,9 @@ export default function NetdoctorPage() {
       </div>
 
       <article className="panel filters-panel">
-        <div className="filters-grid" style={{ gridTemplateColumns: mode === "catalog" ? "1fr 1fr 2fr" : "1fr 3fr", marginBottom: 0 }}>
+        <div className={`filters-grid !grid-cols-1 items-center !mb-0 ${mode === "catalog"
+          ? "lg:!grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,2fr)]"
+          : "lg:!grid-cols-[minmax(0,1fr)_minmax(0,3fr)]"}`}>
           <select aria-label="Marca del equipo" value={vendor} onChange={(e) => setVendor(e.target.value)}>
             {VENDORS.map((v) => <option key={v.value} value={v.value}>{v.label}</option>)}
           </select>

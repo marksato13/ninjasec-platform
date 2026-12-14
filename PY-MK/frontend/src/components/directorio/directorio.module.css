@@ -7,10 +7,10 @@
 
 .directorio {
   --dir-ease: cubic-bezier(0.23, 1, 0.32, 1);
-  --dir-radio: 14px;
-  --dir-control: 40px;
+  --dir-radio: var(--radius-card);
+  --dir-control: var(--field-height);
   display: grid;
-  gap: 14px;
+  gap: 24px;
   min-width: 0;
 }
 
@@ -21,15 +21,11 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px 20px;
-  padding: 16px 20px;
-  border: 1px solid var(--line);
-  border-radius: 18px;
-  background: var(--panel);
 }
 
 .titulo {
   margin: 0;
-  font-size: clamp(1.5rem, 2.2vw, 1.9rem);
+  font-size: 1.75rem;
   line-height: 1.1;
   letter-spacing: -0.03em;
   text-wrap: balance;
@@ -98,20 +94,7 @@
   pointer-events: none;
 }
 
-.control {
-  width: 100%;
-  min-width: 0;
-  height: var(--dir-control);
-  padding: 0 12px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  /* Solo el color: el chevrón de los select viene de la regla global. */
-  background-color: var(--row);
-  color: var(--text);
-  font: inherit;
-  font-size: 0.875rem;
-  transition: border-color 160ms ease, background-color 160ms ease;
-}
+.control { width: 100%; min-width: 0; height: var(--dir-control); }
 
 select.control {
   padding-right: 32px;
@@ -276,8 +259,8 @@ select.control:disabled {
 /* ── Lista: tarjetas ─────────────────────────────────────────────────── */
 .rejilla {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  gap: 20px;
 }
 
 .disponibilidad {

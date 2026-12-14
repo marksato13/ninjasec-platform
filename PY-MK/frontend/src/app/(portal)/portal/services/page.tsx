@@ -2,19 +2,17 @@
 
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Package, ShieldCheck } from "lucide-react";
+import { Package } from "lucide-react";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { ServiceCard } from "@/components/ui/service-card";
 
 import { createServiceRequest, getMe, getServiceRequests, getServices, ServiceItem, ServiceRequestItem } from "@/lib/api";
 import { notifyError, notifySuccess } from "@/lib/alerts";
 import { QK } from "@/lib/query-keys";
 import { Modal } from "@/components/ui/modal";
 import { claseSolicitud, estadoSolicitud, fecha } from "@/components/portal/etiquetas";
-
-function serviceIcon(category?: string | null) {
-  const cat = (category ?? "").toLowerCase();
-  if (cat.includes("pentest") || cat.includes("audit")) return <ShieldCheck size={20} />;
-  return <Package size={20} />;
-}
 
 export default function PortalServicesPage() {
   const [requestOpen, setRequestOpen] = useState(false);
@@ -106,50 +104,15 @@ export default function PortalServicesPage() {
       {error ? (
         <div className="empty-state state-error" role="alert">No se pudo cargar el catálogo de servicios.</div>
       ) : isLoading ? (
-        <div className="empty-state">Cargando servicios…</div>
+        <Skeleton label="Cargando servicios" />
       ) : services.length === 0 ? (
-        <div className="empty-state">No hay servicios disponibles en este momento.</div>
+        <EmptyState icon={Package} title="Sin servicios disponibles" description="Aquí podrás solicitar una cotización cuando se publique el catálogo." />
       ) : (
         <div className="card-grid">
           {services.map((service) => (
-            <article
-              key={service.id}
-              className="card"
-              style={{ borderLeft: "3px solid var(--security)" }}
-            >
-              <div className="card-header">
-                <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                  <span style={{
-                    display: "flex", alignItems: "center", justifyContent: "center",
-                    width: 36, height: 36, borderRadius: 10,
-                    background: "rgba(99,102,241,0.12)", color: "var(--security)",
-                  }}>
-                    {serviceIcon(service.category)}
-                  </span>
-                  <div>
-                    <strong style={{ fontSize: "0.95rem" }}>{service.title}</strong>
-                    {service.category && (
-                      <p className="eyebrow" style={{ margin: 0, marginTop: 2 }}>{service.category}</p>
-                    )}
-                  </div>
-                </div>
-              </div>
-              {service.summary && (
-                <p style={{ fontSize: "0.82rem", color: "var(--muted)", margin: 0 }}>{service.summary}</p>
-              )}
-              {service.description && service.description !== service.summary && (
-                <p style={{ fontSize: "0.82rem", margin: 0 }}>{service.description}</p>
-              )}
-              <div className="card-actions">
-                <button
-                  className="button button-primary"
-                  type="button"
-                  onClick={() => openRequest(service)}
-                >
-                  Solicitar servicio
-                </button>
-              </div>
-            </article>
+            <ServiceCard key={service.id} service={service}>
+              <Button onClick={() => openRequest(service)}>Solicitar cotización</Button>
+            </ServiceCard>
           ))}
         </div>
       )}

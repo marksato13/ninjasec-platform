@@ -8,7 +8,6 @@ import {
   FolderKanban,
   HelpCircle,
   LayoutGrid,
-  LogOut,
   Package,
   Server,
   User,
@@ -16,20 +15,19 @@ import {
 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 
 import { getMisMenus } from "@/lib/api";
 import { usePortalUser } from "./portal-guard";
-import { clearSession } from "@/lib/auth";
 import { QK } from "@/lib/query-keys";
-import { formatRoleLabel, getInitials } from "@/lib/role-utils";
+import { formatRoleLabel } from "@/lib/role-utils";
 
 type NavItem = { label: string; href: string; icon: React.ReactNode };
 
-const IC = (Icon: React.ElementType) => <Icon size={16} strokeWidth={1.75} />;
+const IC = (Icon: React.ElementType) => <Icon size={20} strokeWidth={1.75} aria-hidden="true" />;
 
-const clientNavItems: NavItem[] = [
+export const clientNavItems: NavItem[] = [
   { label: "Inicio",     href: "/portal",           icon: IC(LayoutGrid) },
   { label: "Proyectos",  href: "/portal/projects",  icon: IC(FolderKanban) },
   { label: "Mis sistemas", href: "/portal/sistemas", icon: IC(AppWindow) },
@@ -49,7 +47,6 @@ type PortalSidebarProps = {
 };
 
 export function PortalSidebar({ isOpen = false, isCollapsed = false, onClose }: PortalSidebarProps) {
-  const router   = useRouter();
   const pathname = usePathname();
   const user = usePortalUser();
   const menus = useQuery({
@@ -65,14 +62,8 @@ export function PortalSidebar({ isOpen = false, isCollapsed = false, onClose }: 
     visible?.includes(item.href) && (user.role !== "partner" || item.href === "/portal/projects")
   );
 
-  function handleLogout() {
-    clearSession();
-    router.push("/login");
-    router.refresh();
-  }
-
   return (
-    <aside className={`sidebar portal-sidebar ${isOpen ? "sidebar--open" : ""} ${isCollapsed ? "sidebar--collapsed" : ""}`}>
+    <aside id="main-sidebar" className={`sidebar portal-sidebar ${isOpen ? "sidebar--open" : ""} ${isCollapsed ? "sidebar--collapsed" : ""}`}>
 
       {/* Brand */}
       <div className="brand-block sidebar-header">
@@ -82,7 +73,7 @@ export function PortalSidebar({ isOpen = false, isCollapsed = false, onClose }: 
         {!isCollapsed && (
           <div style={{ flex: 1, minWidth: 0 }}>
             <p style={{ margin: 0, fontSize: "0.95rem", fontWeight: 700, color: "var(--text)" }}>Ninja Tech</p>
-            <span className="pill" style={{ fontSize: "0.65rem", padding: "2px 7px" }}>
+            <span className="pill" style={{ fontSize: "0.75rem", padding: 0, border: 0, background: "none", color: "var(--muted)" }}>
               {formatRoleLabel(user?.role ?? "portal")}
             </span>
           </div>
@@ -98,7 +89,7 @@ export function PortalSidebar({ isOpen = false, isCollapsed = false, onClose }: 
       </div>
 
       {/* Nav */}
-      <nav className="sidebar-nav">
+      <nav className="sidebar-nav" aria-label="Navegación principal">
         <div className="sidebar-group">
           <div className="sidebar-group-items">
             {navItems.map((item) => (
@@ -108,6 +99,7 @@ export function PortalSidebar({ isOpen = false, isCollapsed = false, onClose }: 
                 className={`nav-item ${pathname === item.href || (item.href !== "/portal" && pathname.startsWith(item.href)) ? "nav-item-active" : ""}`}
                 onClick={onClose}
                 aria-current={pathname === item.href ? "page" : undefined}
+                aria-label={item.label}
                 title={isCollapsed ? item.label : undefined}
               >
                 <span className="nav-item-icon-wrap">{item.icon}</span>
@@ -117,46 +109,6 @@ export function PortalSidebar({ isOpen = false, isCollapsed = false, onClose }: 
           </div>
         </div>
       </nav>
-
-      {/* Footer */}
-      {!isCollapsed && user && (
-        <div className="sidebar-footer">
-          <div
-            className="profile-avatar"
-            style={{
-              background: `hsl(${(user.name?.charCodeAt(0) ?? 200) % 360}, 50%, 30%)`,
-              color: "#fff",
-              flexShrink: 0,
-            }}
-          >
-            {getInitials(user.name || user.full_name)}
-          </div>
-          <div className="sidebar-footer-info">
-            <p className="sidebar-footer-name">{user.name || user.full_name}</p>
-            <p className="sidebar-footer-role">{formatRoleLabel(user.role)}</p>
-          </div>
-          <button
-            className="sidebar-footer-btn"
-            type="button"
-            onClick={handleLogout}
-            title="Cerrar sesión"
-          >
-            <LogOut size={14} />
-          </button>
-        </div>
-      )}
-      {isCollapsed && (
-        <div style={{ padding: "12px 10px", borderTop: "1px solid var(--line)", marginTop: "auto" }}>
-          <button
-            className="sidebar-footer-btn"
-            style={{ width: "100%" }}
-            type="button"
-            onClick={handleLogout}
-          >
-            <LogOut size={14} />
-          </button>
-        </div>
-      )}
     </aside>
   );
 }

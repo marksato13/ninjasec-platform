@@ -137,3 +137,9 @@ El cliente ve entregas compartidas de su propio proyecto. Las liquidaciones
 son registros internos e importes pactados; el módulo no ordena transferencias.
 El acuerdo marco, los criterios de aceptación y los ajustes quedan para
 entregas posteriores.
+
+## 12-P-21 · Seguimiento de un proyecto con acceso de equipo
+
+Una persona puede pasar de una idea al centro de proyecto con un repositorio de GitHub y un resumen para administradores de su línea. Al restringir el detalle se asigna inicialmente solo a quien convierte la idea. La pertenencia al equipo determina quién puede abrir el detalle dentro de los permisos existentes. El superadministrador conserva el control de visibilidad de su organización. Los proyectos existentes mantienen la visibilidad anterior hasta que se elija restringirlos. El acceso de clientes y aliados depende de su propia relación con el proyecto.
+
+El seguimiento administrativo presenta el último recuento completo de GitHub por etapa sin cambiar datos por abrir una vista. La edición manual prevalece. Ante datos parciales se identifica el problema y se mantiene la última lectura íntegra o el valor guardado. El equipo puede acordar una revisión desde el buzón indicando hora de Lima, duración y lugar o canal. El cliente puede guardar la cita en su calendario sin conceder acceso a cuentas externas.
