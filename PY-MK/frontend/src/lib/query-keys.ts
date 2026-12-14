@@ -110,7 +110,7 @@ export const QK = {
   // Seguimiento de proyectos
   tracking:        (id: number)                => ["tracking", id]               as const,
   allianceProjects: (viewerId: number) => ["alliance-projects", viewerId] as const,
-  projectAlliances: (id: number, team: boolean, viewerId: number | undefined) => ["project-alliances", id, team, viewerId] as const,
+  projectAlliances: (id: number, team: boolean, viewerId: number | undefined, role: string | undefined) => ["project-alliances", id, team, viewerId, role] as const,
   projectProfit: (id: number, viewerId: number, manage: boolean) => ["project-profit", id, viewerId, manage] as const,
   projectInbox:    (id: number, team: boolean) => ["project-inbox", id, team] as const,
   trackingPhases:  (id: number)                => ["tracking-phases", id]        as const,
