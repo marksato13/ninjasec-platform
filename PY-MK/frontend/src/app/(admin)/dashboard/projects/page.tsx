@@ -44,7 +44,7 @@ import { getProjectStatusLabel } from "@/lib/labels";
 
 // Clave propia: esta página guarda un objeto y QK.projects() guarda una lista. Compartirla rompía el
 // inicio al volver. Cuelga de QK.projects() para que las invalidaciones sigan llegando.
-const CLAVE = [...QK.projects(), "pagina"] as const;
+const CLAVE = QK.projectsPage();
 
 const PROJECT_FILTERS = ["ongoing", "planning", "active", "paused", "completed"];
 
