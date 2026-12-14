@@ -120,7 +120,7 @@ ESLINT_EXIT=0
 ✅ Pasaron las pruebas de `PY-MK/backend/tests/test_approval_pending_count_and_rejection_reason.py` con dos advertencias.
 
 ```text
-4 passed, 2 warnings in 6.76s
+4 passed, 2 warnings in 5.09s
 ```
 
 ---
