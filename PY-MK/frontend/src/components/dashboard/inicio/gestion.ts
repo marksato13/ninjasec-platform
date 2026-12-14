@@ -1,6 +1,8 @@
 import type {
   AlertItem, LeadItem, MisMenus, NivelAcceso, ProjectItem, RiskItem, SecurityReviewItem, SupportTicketItem,
 } from "@/lib/api";
+import { rutaDisponible } from "@/lib/capsulas";
+import { TRAINING_PATH } from "@/lib/hooks/use-pending-approvals";
 import { isOpenProject } from "@/lib/dashboard-filters";
 import type { Modo } from "@/lib/modo";
 
@@ -18,6 +20,15 @@ const salesModules = [
   { href: "/dashboard/work-requests", label: "Solicitudes y cotizaciones" },
 ];
 
+export function trainingDestination(role: string, menus: MisMenus, levelFor: (path: string) => NivelAcceso | undefined) {
+  if (menus.role !== role || !["admin", "super_admin", "collaborator"].includes(role) ||
+      !menus.staff?.includes(TRAINING_PATH) || !rutaDisponible(TRAINING_PATH) ||
+      menus.blocked.some(path => TRAINING_PATH === path || TRAINING_PATH.startsWith(path + "/"))) return null;
+  const level = levelFor(TRAINING_PATH);
+  if (role !== "super_admin" && level !== "read" && level !== "write") return null;
+  return role === "collaborator" ? TRAINING_PATH : `${TRAINING_PATH}?tab=equipo`;
+}
+
 export function managementAccess(
   role: string, menus: MisMenus, levelFor: (path: string) => NivelAcceso | undefined, mode: Modo,
 ) {
@@ -33,6 +44,7 @@ export function managementAccess(
   const salesLinks = salesModules.filter(({ href }) => allowed(href));
   const access = {
     salesLinks,
+    training: trainingDestination(role, menus, levelFor),
     services: salesLinks.some(link => link.href === "/dashboard/services"),
     leads: salesLinks.some(link => link.href === "/dashboard/leads"),
     clients: salesLinks.some(link => link.href === "/dashboard/clients"),
@@ -61,6 +73,8 @@ export function managementAccess(
     if (operations) views.push("operations");
     if (development) views.push("dev");
     if (security) views.push("sec");
+    // Con solo Formación, Operaciones muestra la bandeja sin habilitar otras fuentes.
+    if (!views.length && access.training) views.push("operations");
   }
   // La preferencia Todo sigue mostrando asignaciones. Una única familia dispone
   // además de su espacio técnico, aunque no tenga selector de modo.
@@ -74,20 +88,26 @@ export type Access = ReturnType<typeof managementAccess>;
 
 // Solo se crean enlaces a destinos conocidos. Un aviso con entidad o identificador
 // incoherente no se muestra como telemetría, ni siquiera desde la caché.
-export function workNotice(alert: AlertItem) {
+export function workNotice(alert: AlertItem, training: string | null) {
   const id = alert.entity_id;
-  if (alert.type === "quote_expiring" && alert.entity_type === "quote" && Number.isSafeInteger(id) && id > 0) {
+  if (!Number.isSafeInteger(id) || id <= 0) return null;
+  if (training && alert.type === "certification_expiring" && alert.entity_type === "user_certification"
+      && alert.line_id === null && alert.severity === "warning") {
+    return { kind: "certification", label: "Certificación por vencer", href: training } as const;
+  }
+  if (alert.type === "quote_expiring" && alert.entity_type === "quote") {
     return { kind: "quote", label: "Cotización por vencer", href: `/dashboard/quotes/${id}` } as const;
   }
-  if (alert.type === "order_unassigned" && alert.entity_type === "work_order" && Number.isSafeInteger(id) && id > 0) {
+  if (alert.type === "order_unassigned" && alert.entity_type === "work_order") {
     return { kind: "order", label: "Orden sin responsable", href: `/dashboard/work-orders/${id}` } as const;
   }
   return null;
 }
 
-export function visibleNotice(alert: AlertItem, allow: { quotes: boolean; orders: boolean; telemetry: boolean },
+export function visibleNotice(alert: AlertItem, allow: { quotes: boolean; orders: boolean; telemetry: boolean; training: string | null },
   inScope: (line?: number | null) => boolean) {
-  const notice = workNotice(alert);
+  const notice = workNotice(alert, allow.training);
+  if (alert.type === "certification_expiring" || alert.entity_type === "user_certification") return notice?.kind === "certification";
   if (notice) return (notice.kind === "quote" ? allow.quotes : allow.orders) && inScope(alert.line_id);
   return allow.telemetry && alert.entity_type !== "quote" && alert.entity_type !== "work_order" &&
     alert.type !== "quote_expiring" && alert.type !== "order_unassigned";
