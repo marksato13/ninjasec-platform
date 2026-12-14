@@ -200,6 +200,7 @@ export const QK = {
   studyAll: () => ["study"] as const,
   myTasks: () => ["portal-my-tasks"] as const,
   myGitHubTasks: (userId?: number) => ["my-github-tasks", userId ?? null] as const,
+  teamGitHubTasks: (projectId: number, userId: number) => ["team-github-tasks", projectId, userId] as const,
   portalProjectTasks: (id: number) => ["portal-project-tasks", id, getStoredUser()?.id ?? null] as const,
   lastExports: () => ["last-exports"] as const,
   userCertificationsAll: () => ["user-certifications", "all"] as const,

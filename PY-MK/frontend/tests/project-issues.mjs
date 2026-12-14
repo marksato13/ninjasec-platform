@@ -25,7 +25,7 @@ function load(file, fixtures) {
 
 const { QK } = load("../src/lib/query-keys.ts", { "@/lib/auth": {} });
 const unexpectedQuery = () => assert.fail("La prueba solo debe leer la caché del usuario");
-const { ProjectIssues, ProjectIssueList } = load("../src/components/tracking/project-issues.tsx", {
+const { ProjectIssues, ProjectIssueList, IssueGroups } = load("../src/components/tracking/project-issues.tsx", {
   "@/lib/query-keys": { QK },
   "@/lib/api": { getMe: unexpectedQuery },
   "@/lib/api/projects": { getMyGitHubTasks: unexpectedQuery },
@@ -174,4 +174,86 @@ test("al cambiar de usuario no se reutilizan las filas de la consulta anterior",
   assert.deepEqual(links(render(client)), []);
   client.setQueryData(QK.myGitHubTasks(23), { issues: [child], unavailable_repositories: 0 });
   assert.deepEqual(links(render(client)), [child.url]);
+});
+
+const { ApiError } = load("../src/lib/session-expired.ts", { "@/lib/auth": {} });
+const { TeamProjectIssues, TeamIssueList, filterAssignments } = load("../src/components/tracking/team-project-issues.tsx", {
+  "@/lib/query-keys": { QK },
+  "@/lib/api": { getMe: unexpectedQuery },
+  "@/lib/api/projects": { getTeamGitHubTasks: unexpectedQuery },
+  "@/lib/github-task-families": require("../src/lib/github-task-families.ts"),
+  "@/lib/session-expired": { ApiError },
+  "./project-issues": { IssueGroups },
+});
+
+const assigned = [
+  { ...child, assignees: ["luis", "ana"] }, { ...parent, assignees: ["ana"] },
+  { ...other, assignees: [], milestone: null }, { ...sibling, assignees: ["eve"], status: "in_progress" },
+];
+const teamKey = QK.teamGitHubTasks(7, 22);
+function teamCache(role = "admin", issues = assigned, unavailable_repositories = 0) {
+  const client = cached([hidden]);
+  client.setQueryData(QK.me(), { id: 22, role });
+  client.setQueryData(teamKey, { issues, unavailable_repositories });
+  return client;
+}
+
+test("el equipo no inicia lecturas al plegarse ni expone asignaciones a colaboradores o al portal", () => {
+  const client = new QueryClient();
+  assert.match(render(client, TeamProjectIssues), /GitHub del equipo/);
+  assert.equal(client.getQueryCache().getAll().length, 0);
+  for (const role of ["collaborator", "client", "partner"]) {
+    const user = teamCache(role);
+    assert.equal(render(user, TeamIssueList), "");
+    assert.equal(user.getQueryCache().find({ queryKey: teamKey }).options.queryFn, undefined);
+  }
+});
+
+test("el equipo separa proyectos, perfiles y la consulta personal antes de construir filtros y enlaces", () => {
+  for (const role of ["admin", "super_admin"]) {
+    const client = teamCache(role, [...assigned, { ...hidden, assignees: ["privado"] }]);
+    const html = render(client, TeamIssueList);
+    assert.deepEqual(links(html), [parent.url, child.url, sibling.url, other.url]);
+    assert.match(html, /@luis, @ana/);
+    assert.match(html, /Sin responsable/);
+    assert.match(html, /En curso/);
+    assert.match(html, /4 issues visibles/);
+    assert.match(html, /uno\/web#44/);
+    assert.doesNotMatch(html, /privado|Otro proyecto|rama-oculta/);
+    assert.doesNotMatch(render(client, ProjectIssueList), /@ana/);
+    assert.deepEqual(links(render(client, TeamIssueList, 8)), []);
+    client.setQueryData(QK.me(), { id: 23, role });
+    assert.deepEqual(links(render(client, TeamIssueList)), []);
+  }
+});
+
+test("los filtros de equipo se combinan, distinguen la falta de hito y mantienen la familia por repositorio", () => {
+  const items = (extra) => filterAssignments(assigned, {
+    owner: "", repository: "", status: "", milestone: "", ...extra,
+  }).flatMap((group) => group.items.map((task) => task.url));
+  assert.deepEqual(items({ owner: "ana" }), [parent.url, child.url]);
+  assert.deepEqual(items({ owner: "luis", status: "done", milestone: "#Entrega A", repository: "1" }), [child.url]);
+  assert.deepEqual(items({ owner: "ana", repository: "2" }), []);
+  assert.deepEqual(items({ owner: "-", milestone: "-" }), [other.url]);
+  assert.deepEqual(items({ status: "in_progress", repository: "2" }), [sibling.url]);
+});
+
+test("el equipo distingue lectura incompleta, repositorios sin acceso e historial denegado", async () => {
+  const partial = render(teamCache("admin", assigned, 1), TeamIssueList);
+  assert.match(partial, /Lectura parcial/);
+  assert.doesNotMatch(partial, /\d+ de \d+ cerrados?/);
+  const empty = render(teamCache("admin", [], 2), TeamIssueList);
+  assert.match(empty, /Revisa tu cuenta/);
+  assert.doesNotMatch(empty, /aún no tiene issues|0 issues/);
+  for (const status of [403, 404, 503]) {
+    const client = teamCache();
+    await assert.rejects(client.fetchQuery({ queryKey: teamKey, queryFn: async () => {
+      throw new ApiError("No disponible", status);
+    } }));
+    const html = render(client, TeamIssueList);
+    assert.match(html, /Reintentar/);
+    assert.match(html, status === 503 ? /No se pudieron consultar/ : /Revisa tus permisos/);
+    assert.deepEqual(links(html), []);
+    assert.doesNotMatch(html, /@ana|Cabecera/);
+  }
 });

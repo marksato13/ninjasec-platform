@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.common.deps.auth import CurrentUser, require_roles
 from app.common.deps.database import get_db
+from app.common.filtro_lineas import gestiona
 from app.db.models.client_profile import ClientProfile
 from app.db.models.enums import ProjectTaskStatus, RoleCode, UserStatus
 from app.db.models.growth import TaskReview
@@ -107,6 +108,65 @@ def list_github_assignments(
             for item in remote_issues
         )
     return GitHubAssignments(issues=issues, unavailable_repositories=unavailable)
+
+
+class TeamAssignment(GitHubAssignment):
+    assignees: list[str]
+
+
+class TeamAssignments(BaseModel):
+    issues: list[TeamAssignment]
+    unavailable_repositories: int
+
+
+@router.get("/github/team", response_model=TeamAssignments)
+def github_team(
+    project_id: int,
+    user: CurrentUser = Depends(require_roles("super_admin", "admin")),
+    db: Session = Depends(get_db),
+) -> TeamAssignments:
+    """Solo gestión de la línea, proyecto visible y concesión propia vigente por repositorio."""
+    project = db.scalar(select(Project).where(
+        Project.id == project_id, Project.organization_id == user.organization_id,
+    ))
+    if project is None or not gestiona(db, project):
+        raise HTTPException(404, "Proyecto no disponible")
+    access = RepositoryAccessRequest
+    repo = ProjectRepository
+    # No recuperar una concesión antigua si cambió el estado de la solicitud.
+    latest = select(access.id).where(
+        access.organization_id == user.organization_id, access.project_id == project_id,
+        access.repository_id == repo.id, access.requested_by == user.id,
+    ).order_by(access.id.desc()).limit(1).correlate(repo).scalar_subquery()
+    rows = db.execute(select(repo.id, repo.url, access.github_user, access.status)
+        .outerjoin(access, access.id == latest)
+        .where(repo.project_id == project_id, repo.organization_id == user.organization_id)
+        .order_by(repo.id)).all()
+    name = project.name
+    db.rollback()
+    result = TeamAssignments(issues=[], unavailable_repositories=0)
+    for repo_id, url, username, state in rows:
+        target = github_sync.repo_de(url)
+        if not target or state != "concedido" or not username:
+            result.unavailable_repositories += 1
+            continue
+        try:
+            owner, remote = target
+            items = github_sync.leer_issues(owner, remote, github_user=username, team=True)
+            batch = [
+                TeamAssignment(
+                    repository_id=repo_id, project_id=project_id, project_name=name,
+                    number=i.numero, title=i.titulo, status=i.status, assignees=list(i.responsables),
+                    url=f"https://github.com/{owner}/{remote}/issues/{i.numero}",
+                    milestone=i.hito, branch=i.rama, subtasks_done=i.subtareas_hechas,
+                    subtasks_total=i.subtareas_total, parent_number=i.padre_numero, parent_title=i.padre_titulo,
+                ) for i in items
+            ]
+        except (github_sync.SinConfigurar, github_sync.NoInstalada, httpx.HTTPError, KeyError, TypeError, ValueError):
+            result.unavailable_repositories += 1
+            continue
+        result.issues.extend(batch)
+    return result
 
 
 def registrar_tarea_hecha(db: Session, task: ProjectTask, nuevo: ProjectTaskStatus, actor: CurrentUser) -> None:

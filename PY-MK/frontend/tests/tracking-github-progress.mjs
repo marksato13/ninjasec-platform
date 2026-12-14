@@ -65,9 +65,9 @@ function tracking(overrides = {}) {
   viewer.id = 7;
   viewer.role = "admin";
   requests.length = 0;
-  function render(modo = "equipo", section, readOnly = false) {
+  function render(modo = "equipo", section, readOnly = false, teamSummary) {
     return renderToStaticMarkup(React.createElement(QueryClientProvider, { client },
-      React.createElement(SeguimientoVista, { proyectoId: 9, modo, section, readOnly })));
+      React.createElement(SeguimientoVista, { proyectoId: 9, modo, section, readOnly, teamSummary })));
   }
   function options() {
     return client.getQueryCache().findAll({ queryKey: QK.trackingPhases(9) })
@@ -158,4 +158,17 @@ test("los accesos directos adelantan el destino sin quitar el resumen ni repetir
   assert.doesNotMatch(staff, /seccion=alianzas/);
   assert.match(staff, /seccion=inbox/);
   assert.ok(staff.indexOf('id="centro-resumen"') < staff.indexOf('id="centro-alianzas"'));
+});
+
+test("el Centro transmite solo el permiso del proyecto y no monta el panel en el portal", () => {
+  const renderTeam = ({ canManageTeam, hasRepository }) =>
+    canManageTeam ? (hasRepository ? "Ver issues del equipo" : "Conectar repositorio") : "Solo personal";
+  const center = (props, modo = "equipo", readOnly = false) =>
+    tracking(props).render(modo, undefined, readOnly, renderTeam);
+  assert.match(center({}), /Ver issues del equipo/);
+  assert.match(center({}, "equipo", true), /Ver issues del equipo/);
+  assert.match(center({ has_github_repository: false }), /Conectar repositorio/);
+  assert.match(center({ can_manage_team: false }), /Solo personal/);
+  assert.doesNotMatch(center({ can_manage: false }), /Ver issues del equipo|Solo personal/);
+  assert.doesNotMatch(center({}, "cliente"), /Ver issues del equipo|Solo personal/);
 });

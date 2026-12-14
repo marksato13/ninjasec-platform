@@ -670,11 +670,11 @@ base de datos: `leer_issues` es una lectura pura contra la API.
 | Id | Trabajo | Estado y evidencia |
 |---|---|---|
 | ~~`12-P-17`~~ | ~~Estado «en curso» para los issues de GitHub~~ | ✅ Etiqueta configurable por repositorio. Ver pruebas de 12-P-17 más abajo. |
-| `12-P-18` | Vista de equipo: quién lleva qué | Cada persona ve solo lo suyo. Una vista de equipo cambia quién puede ver qué, así que es una decisión de permisos, no de interfaz |
+| ~~`12-P-18`~~ | Vista de equipo | ✅ Vista por proyecto para administración con filtros y comprobación de acceso propio. |
 | ~~`12-P-19`~~ | ~~Pruebas de frontend~~ | ✅ #389 (`931cbec`) incorporó `npm test` al CI antes de compilar. Se usa `node --test "tests/*.mjs"` en `PY-MK/frontend/package.json`. Las pruebas de subtareas están en `tests/github-task-families.mjs`. Ver la evidencia de [33-P-02](33-PLATAFORMA-ENTREGA-Y-AUTOMATIZACION.md). |
 | ~~`12-P-20`~~ | ~~La jerarquía en la vista de seguimiento del proyecto~~ | ✅ #398 (`e28491a`) y #401 (`839a2b9`). Implementada en la vista personal del Centro de mando. Las asignaciones del equipo completo siguen en 12-P-18. Evidencia en este módulo |
 
-Mantener las pruebas de asignaciones en `npm test`. Antes de ampliar la visibilidad al equipo, definir el alcance de lectura de `12-P-18`.
+La vista individual sigue en la suite de asignaciones. La vista del equipo se documenta en 12-P-18 más abajo.
 
 ### 12-P-16, 12-P-20 y 22-P-08 · Identificar el padre dentro de la lista visible · 2026-12-13
 
@@ -1124,3 +1124,20 @@ El acceso a Alianzas requiere gestión del equipo y permiso de escritura. Con le
 ```
 
 ⏭️ No se enviaron mensajes ni se registraron pagos en producción. Las operaciones de escritura se validan con datos desechables. Los controles de CI de la integración se verifican en GitHub.
+
+## 12-P-18 · GitHub del equipo · 2026-12-14
+
+En **Proyectos → Centro de mando → GitHub del equipo**, los administradores que gestionan el proyecto pueden consultar responsables, estado, hito, repositorio, rama y dependencias. El acceso de solo resumen no habilita esta consulta. Se comprueba la concesión de la cuenta del administrador, la colaboración en GitHub y la habilitación del repositorio. Los repositorios que no se pueden leer se cuentan por separado. «Mis tareas» mantiene su alcance personal. La gestión de tareas internas se realiza en la vista del equipo de Mis tareas.
+
+✅ Verificación local del cambio con datos ficticios
+
+```text
+48 passed, 3 warnings in 8.36s
+ℹ tests 143
+ℹ pass 143
+ℹ fail 0
+ℹ skipped 0
+NODE=0 LINT=0 TSC=0 DIFF=0
+```
+
+⏭️ Sin escrituras de prueba sobre producción. La comprobación conjunta de navegador y CI se realiza sobre el candidato integrado.

@@ -186,32 +186,39 @@ def _padres(c: httpx.Client, h: dict[str, str], owner: str, repo: str,
     return de_quien
 
 
-def leer_issues(owner: str, repo: str, *, github_user: str | None = None) -> list[Issue]:
+def leer_issues(owner: str, repo: str, *, github_user: str | None = None, team: bool = False) -> list[Issue]:
     """Lee issues abiertos y cerrados con el mismo acceso de solo lectura de la app."""
+    def denied():
+        if team:
+            raise NoInstalada("No se puede leer el equipo del repositorio.")
+        return []
+
+    if team and not github_user:
+        return denied()
     with httpx.Client(timeout=15) as c:
         h = _cabeceras(_token(c, owner, repo))
         ramas = {}
         progress_label = "en curso"
         if github_user is not None:
             if not re.fullmatch(r"[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,38})", github_user):
-                return []
+                return denied()
             acceso = c.get(f"{API}/repos/{owner}/{repo}/collaborators/{github_user}", headers=h)
             if acceso.status_code == 404:
-                return []
+                return denied()
             acceso.raise_for_status()
             if acceso.status_code != 204:
-                return []
+                return denied()
             archivo = c.get(f"{API}/repos/{owner}/{repo}/contents/ninjatech.json", headers=h)
             if archivo.status_code == 404:
-                return []
+                return denied()
             archivo.raise_for_status()
             datos = archivo.json()
             if not isinstance(datos, dict) or datos.get("encoding") != "base64" or datos.get("size", 0) > _MANIFIESTO_MAX:
-                return []
+                return denied()
             manifiesto = json.loads(base64.b64decode(datos["content"]))
             config = manifiesto.get("tareas") if isinstance(manifiesto, dict) else None
             if not isinstance(config, dict) or config.get("habilitadas") is not True:
-                return []
+                return denied()
             label = config.get("etiqueta_en_curso", "En curso")
             progress_label = label.strip().casefold() if isinstance(label, str) else ""
             declaradas = config.get("ramas")
@@ -243,7 +250,7 @@ def leer_issues(owner: str, repo: str, *, github_user: str | None = None) -> lis
         issues: list[Issue] = []
         for item in crudos:
             responsables = tuple(x["login"] for x in item.get("assignees", []))
-            if github_user is not None and github_user.lower() not in {x.lower() for x in responsables}:
+            if not team and github_user is not None and github_user.lower() not in {x.lower() for x in responsables}:
                 continue
             hito = item.get("milestone")
             rama = ramas.get(str(item["number"]))
