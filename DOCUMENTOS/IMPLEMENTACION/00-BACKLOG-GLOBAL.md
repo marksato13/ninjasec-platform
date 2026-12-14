@@ -4,11 +4,11 @@
 
 <!-- avance:inicio -->
 
-**Falta el 27,4 %** · 72 de 263 compromisos abiertos. Hay 191 cerrados (72,6 %).
+**Falta el 26,3 %** · 70 de 266 compromisos abiertos. Hay 196 cerrados (73,7 %).
 
 | Bloque | Total | Cerrados | Abiertos | Falta |
 | --- | ---: | ---: | ---: | ---: |
-| 01–22 · Operación y portal | 174 | 154 | 20 | 11,5 % |
+| 01–22 · Operación y portal | 177 | 159 | 18 | 10,2 % |
 | 23–32 · Módulos por fases | 46 | 10 | 36 | 78,3 % |
 | 33 · Entrega y automatización | 11 | 4 | 7 | 63,6 % |
 | 34–37 · Líneas de negocio, órdenes y permisos | 32 | 23 | 9 | 28,1 % |
@@ -20,7 +20,7 @@ El nombre abre el checklist y la última columna abre los requisitos. La columna
 | Módulo | Cerrados / total | Falta | Pendientes | Requisitos |
 | --- | ---: | ---: | --- | --- |
 | [01 · Roles y Accesos](01-ROLES-Y-ACCESOS.md) | 20/20 | 0,0 % | — | [Plan 01](../PLANIFICACION/01-ROLES-Y-ACCESOS.md) |
-| [02 · Dashboard Principal](02-MODULO-DASHBOARD.md) | 6/6 | 0,0 % | — | [Plan 02](../PLANIFICACION/02-MODULO-DASHBOARD.md) |
+| [02 · Dashboard Principal](02-MODULO-DASHBOARD.md) | 7/7 | 0,0 % | — | [Plan 02](../PLANIFICACION/02-MODULO-DASHBOARD.md) |
 | [03 · Clientes](03-MODULO-CLIENTES.md) | 8/8 | 0,0 % | — | [Plan 03](../PLANIFICACION/03-MODULO-CLIENTES.md) |
 | [04 · Integraciones](04-MODULO-INTEGRACIONES.md) | 3/3 | 0,0 % | — | [Plan 04](../PLANIFICACION/04-MODULO-INTEGRACIONES.md) |
 | [05 · Dispositivos](05-MODULO-DISPOSITIVOS.md) | 5/5 | 0,0 % | — | [Plan 05](../PLANIFICACION/05-MODULO-DISPOSITIVOS.md) |
@@ -30,7 +30,7 @@ El nombre abre el checklist y la última columna abre los requisitos. La columna
 | [09 · Reportes](09-MODULO-REPORTES.md) | 4/5 | 20,0 % | 05 | [Plan 09](../PLANIFICACION/09-MODULO-REPORTES.md) |
 | [10 · Colaboradores](10-MODULO-COLABORADORES.md) | 11/12 | 8,3 % | 09 | [Plan 10](../PLANIFICACION/10-MODULO-COLABORADORES.md) |
 | [11 · Servicios](11-MODULO-SERVICIOS.md) | 9/9 | 0,0 % | — | [Plan 11](../PLANIFICACION/11-MODULO-SERVICIOS.md) |
-| [12 · Proyectos](12-MODULO-PROYECTOS.md) | 17/19 | 10,5 % | 17, 18 | [Plan 12](../PLANIFICACION/12-MODULO-PROYECTOS.md) |
+| [12 · Proyectos](12-MODULO-PROYECTOS.md) | 20/21 | 4,8 % | 18 | [Plan 12](../PLANIFICACION/12-MODULO-PROYECTOS.md) |
 | [13 · Usuarios](13-MODULO-USUARIOS.md) | 4/4 | 0,0 % | — | [Plan 13](../PLANIFICACION/13-MODULO-USUARIOS.md) |
 | [14 · Portal Cliente](14-PORTAL-CLIENTE.md) | 6/6 | 0,0 % | — | [Plan 14](../PLANIFICACION/14-PORTAL-CLIENTE.md) |
 | [15 · Postulaciones (Reclutamiento)](15-MODULO-POSTULACIONES.md) | 6/7 | 14,3 % | 04 | [Plan 15](../PLANIFICACION/15-MODULO-POSTULACIONES.md) |
@@ -38,7 +38,7 @@ El nombre abre el checklist y la última columna abre los requisitos. La columna
 | [17 · Aprobaciones](17-MODULO-APROBACIONES.md) | 4/6 | 33,3 % | 03, 06 | [Plan 17](../PLANIFICACION/17-MODULO-APROBACIONES.md) |
 | [18 · Alertas y Notificaciones](18-MODULO-ALERTAS.md) | 3/7 | 57,1 % | 03, 05, 06, 07 | [Plan 18](../PLANIFICACION/18-MODULO-ALERTAS.md) |
 | [19 · Documentos y Recursos](19-MODULO-DOCUMENTOS.md) | 4/6 | 33,3 % | 02, 06 | [Plan 19](../PLANIFICACION/19-MODULO-DOCUMENTOS.md) |
-| [20 · Configuración del sistema](20-MODULO-CONFIGURACION.md) | 8/11 | 27,3 % | 03, 05, 10 | [Plan 20](../PLANIFICACION/20-MODULO-CONFIGURACION.md) |
+| [20 · Configuración del sistema](20-MODULO-CONFIGURACION.md) | 9/11 | 18,2 % | 03, 10 | [Plan 20](../PLANIFICACION/20-MODULO-CONFIGURACION.md) |
 | [21 · Habilidades y Certificaciones](21-MODULO-SKILLS-CERTIFICACIONES.md) | 9/10 | 10,0 % | 06 | [Plan 21](../PLANIFICACION/21-MODULO-SKILLS-CERTIFICACIONES.md) |
 | [22 · Tareas del equipo y del cliente](22-MODULO-TAREAS-PORTAL.md) | 6/7 | 14,3 % | 06 | [Plan 22](../PLANIFICACION/22-MODULO-TAREAS-PORTAL.md) |
 | [23 · Topología de Red y Config Visualizer](23-MODULO-TOPOLOGIA.md) | 4/4 | 0,0 % | — | [Plan 23](../PLANIFICACION/23-MODULO-TOPOLOGIA.md) |
