@@ -1,14 +1,14 @@
 # Módulo: Aprobaciones
 
-**Ruta:** `/dashboard/approvals`
-**Acceso:** `super_admin` (verificar) · `admin` (consultar)
+**Ruta de Formación** · `/dashboard/formacion?tab=validar`. La dirección anterior `/dashboard/approvals` redirige a esta pestaña.
+**Acceso** · `super_admin` y `admin` pueden revisar la bandeja. Solo `super_admin` consulta el contador conjunto.
 **Backend:** transversal — `modules/skills`, `modules/certifications`, `modules/docs`
 
 ---
 
 ## ¿Qué es?
 
-Bandeja única de verificación. Centraliza todo lo que un colaborador **declara** sobre sí mismo o sobre un proyecto y que necesita el visto bueno de la organización antes de considerarse cierto.
+En **Formación → Validar** el equipo revisa las habilidades y certificaciones declaradas por los colaboradores. Los documentos de proyecto tienen su propio flujo en [Documentos y Recursos](19-MODULO-DOCUMENTOS.md).
 
 Resuelve un problema concreto de confianza: si cualquiera puede escribir "tengo CCNA" en su perfil, el directorio de colaboradores deja de servir para asignar trabajo o para mostrárselo a un cliente.
 
@@ -19,7 +19,7 @@ Resuelve un problema concreto de confianza: si cualquiera puede escribir "tengo 
 | Objeto | Tabla | Quién lo declara | Quién lo verifica |
 |---|---|---|---|
 | Habilidades | `user_skills` | El propio colaborador | `super_admin` |
-| Certificaciones | `user_certifications` | El propio colaborador | `super_admin` |
+| Certificaciones | `user_certifications` | El propio colaborador | `super_admin` o `admin` con permiso para validar certificaciones de colaboradores |
 | Documentos de proyecto | `project_docs` | Colaborador o admin | `super_admin` |
 | Tipos de documento | `doc_types` | — (catálogo) | `super_admin` |
 
@@ -41,8 +41,15 @@ Documentos de proyecto (`project_docs`) usan su propio ciclo: `draft` → `activ
 
 ## Funcionalidades
 
-### Vista consolidada
-Una sola pantalla carga en paralelo skills, certificaciones, tipos de documento, documentos y proyectos, evitando que el super_admin recorra cuatro módulos distintos.
+### Contador de Formación (`17-P-01`)
+
+El menú **Formación** y la pestaña **Validar** muestran el mismo total de habilidades y certificaciones en estado `pending` de la organización. Los documentos quedan fuera de esa suma.
+
+- Solo `super_admin` consulta el total cuando el menú corresponde a su perfil y Formación está visible y habilitada.
+- Un `admin` con escritura en Formación y `training.verify_certifications` puede validar certificaciones de colaboradores sin acceder al total, según [Accesos granulares](37-ACCESOS-GRANULARES.md).
+- Con cero pendientes se conserva la etiqueta **Validar** y se oculta la cifra del menú. El lector de pantalla identifica ambos tipos de validación cuando hay pendientes.
+- Al cambiar de perfil, durante la carga o si falla la consulta, se oculta la cifra anterior. Si falla el contador, la pestaña ofrece **Reintentar** y permite seguir revisando los registros.
+- Al validar o rechazar una habilidad o certificación, el menú y la pestaña actualizan el total.
 
 ### Sello de verificación
 Al aprobar, se graban `verified_by` (quién) y `verified_at` (cuándo). Ese par es la evidencia auditable y viaja al audit log.
@@ -51,7 +58,7 @@ Al aprobar, se graban `verified_by` (quién) y `verified_at` (cuándo). Ese par 
 Los documentos se filtran por proyecto para revisar por lotes.
 
 ### Alta de tipos de documento
-Desde la misma bandeja se pueden crear tipos de documento con su `scope` (`public` / `private` / `both`).
+El catálogo de documentos admite tipos de documento con `scope` (`public` / `private` / `both`).
 
 ---
 
@@ -60,8 +67,9 @@ Desde la misma bandeja se pueden crear tipos de documento con su `scope` (`publi
 | Acción | super_admin | admin | collaborator | client |
 |---|:---:|:---:|:---:|:---:|
 | Ver bandeja de aprobaciones | ✅ | ✅ | ❌ | ❌ |
+| Consultar el contador conjunto de Formación | ✅ | ❌ | ❌ | ❌ |
 | Verificar habilidad | ✅ | ❌ | ❌ | ❌ |
-| Verificar certificación | ✅ | ❌ | ❌ | ❌ |
+| Verificar certificación | ✅ | Solo de colaboradores, con permiso y escritura en Formación | ❌ | ❌ |
 | Verificar documento | ✅ | ❌ | ❌ | ❌ |
 | Activar / desactivar documento | ✅ | ❌ | ❌ | ❌ |
 | Crear tipo de documento | ✅ | ❌ | ❌ | ❌ |
@@ -71,7 +79,7 @@ Desde la misma bandeja se pueden crear tipos de documento con su `scope` (`publi
 
 ## Reglas de negocio
 
-1. **Nadie se auto-verifica.** La verificación es exclusiva de `super_admin`, aunque el declarante también lo sea, la acción queda registrada con autor.
+1. **Nadie se auto-verifica.** Cada decisión queda registrada con su autor y exige los permisos del objeto revisado.
 2. Una skill o certificación en `pending` **no cuenta** para el directorio de colaboradores ni para lo que ve el cliente.
 3. `verified_by` y `verified_at` son inseparables — se graban juntos o no se graban.
 4. Los documentos se **desactivan** (`enabled = false`), no se borran: el histórico del proyecto se conserva.

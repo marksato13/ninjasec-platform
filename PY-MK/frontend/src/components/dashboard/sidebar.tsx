@@ -46,7 +46,8 @@ import { Fragment, useState } from "react";
 
 import { getStoredUser } from "@/lib/auth";
 import { formatDashboardRoleLabel } from "@/lib/role-utils";
-import { getMisMenus, getPendingApprovalsCount } from "@/lib/api";
+import { getMisMenus } from "@/lib/api";
+import { TRAINING_PATH, usePendingApprovals } from "@/lib/hooks/use-pending-approvals";
 import { QK } from "@/lib/query-keys";
 import { rutaDisponible } from "@/lib/capsulas";
 import { type Linea, useModo, visibleEnModo } from "@/lib/modo";
@@ -133,7 +134,7 @@ const navGroups: NavGroup[] = [
     label: "Equipo",
     items: [
       { label: "Carnalitos", href: "/dashboard/collaborators", icon: IC(UserCheck) },
-      { label: "Formación", href: "/dashboard/formacion", icon: IC(GraduationCap) },
+      { label: "Formación", href: TRAINING_PATH, icon: IC(GraduationCap) },
       { label: "Usuarios", href: "/dashboard/users", icon: IC(Users), audience: "admin" },
       { label: "Postulaciones", href: "/dashboard/applications", icon: IC(BriefcaseBusiness), audience: "admin" },
     ],
@@ -169,7 +170,6 @@ export function Sidebar({ isOpen = false, isCollapsed = false, onClose }: Sideba
   const role = user?.role ?? "";
 
   const isAdmin = role === "super_admin" || role === "admin";
-  const isSuperAdmin = role === "super_admin";
   // El modo filtra solo para quien puede elegirlo; el resto ve su menu completo.
   const modoElegido = useModo();
   const modo = isAdmin ? modoElegido : "todo";
@@ -182,11 +182,7 @@ export function Sidebar({ isOpen = false, isCollapsed = false, onClose }: Sideba
   const nav = menus.isSuccess && menus.data.role === role && (isAdmin || role === "collaborator")
     ? menus.data : null;
   const visible = new Set(nav?.staff?.filter(path => !nav.blocked.includes(path)));
-  const { data: pendingApprovals } = useQuery({
-    queryKey: QK.pendingApprovals(),
-    queryFn: getPendingApprovalsCount,
-    enabled: isSuperAdmin && visible.has("/dashboard/formacion"),
-  });
+  const { count } = usePendingApprovals(user, menus);
   const current = currentItem(pathname, role);
   const [overrides, setOverrides] = useState<Record<string, { open: boolean; path: string }>>({});
 
@@ -255,6 +251,10 @@ export function Sidebar({ isOpen = false, isCollapsed = false, onClose }: Sideba
               <div className="sidebar-group-items" id={`staff-nav-${group.id}`} hidden={!expanded}>
                 {items.map((item, index) => {
                   const label = item.href === "/dashboard" && role === "collaborator" ? "Mi trabajo" : item.label;
+                  const pending = item.href === TRAINING_PATH ? count : null;
+                  const accessibleLabel = pending
+                    ? `${label}, ${pending === 1 ? "1 habilidad o certificación" : `${pending} habilidades y certificaciones`} por validar`
+                    : label;
                   const selected = current === item.href;
                   const previous = items[index - 1]?.section;
                   return (
@@ -267,15 +267,13 @@ export function Sidebar({ isOpen = false, isCollapsed = false, onClose }: Sideba
                         href={item.href}
                         className={selected ? "nav-item nav-item-active" : "nav-item"}
                         data-separate={!!previous && !item.section}
-                        aria-label={label}
-                        title={isCollapsed ? label : undefined}
+                        aria-label={accessibleLabel}
+                        title={isCollapsed ? accessibleLabel : undefined}
                       >
                         <span className="nav-item-icon-wrap">{item.icon}</span>
                         {!isCollapsed && <strong>{label}</strong>}
-                        {isSuperAdmin && item.href === "/dashboard/formacion" && (pendingApprovals?.pending ?? 0) > 0 && (
-                          <span className="badge badge-pending" aria-label={`${pendingApprovals?.pending} certificaciones por validar`}>
-                            {pendingApprovals?.pending}
-                          </span>
+                        {pending !== null && (
+                          <span className="badge badge-pending" aria-hidden="true">{pending}</span>
                         )}
                       </Link>
                     </Fragment>
