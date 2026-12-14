@@ -187,23 +187,36 @@ test("Mis tareas conserva el repositorio del padre y quita la sangría si el fil
   assert.doesNotMatch(separate, /\btarea-sub\b/);
 });
 
-test("En curso filtra las tareas internas sin mostrar un falso cero de issues", () => {
+test("En curso filtra tareas e issues, conserva vínculos y no suma cierres al hito", () => {
   const client = new QueryClient();
   const me = { id: 22, role: "collaborator" };
   client.setQueryData(QK.me(), me);
   client.setQueryData(QK.myTasks(), [{ ...tasks[0], status: "in_progress" }, tasks[1]]);
   const FilteredTasks = tasksWithStatus("in_progress");
+  const parent = { ...githubIssue(44, "Entrega"), title: "Diseño" };
+  const active = { ...githubIssue(45, "Entrega", "in_progress"), parent_number: 44, parent_title: parent.title };
+  const closed = { ...githubIssue(46, "Entrega", "done"), repository_id: 10, url: "https://github.com/acme/api/issues/46" };
+  const issues = [parent, active, closed, { ...githubIssue(47, null), project_id: 10, project_name: "Pruebas" }];
   for (const unavailable of [0, 1]) {
-    client.setQueryData(QK.myGitHubTasks(me.id), {
-      issues: [githubIssue(44, "Entrega")], unavailable_repositories: unavailable,
-    });
+    client.setQueryData(QK.myGitHubTasks(me.id), { issues, unavailable_repositories: unavailable });
     const html = render(client, FilteredTasks);
     assert.match(html, /Tarea #123/);
     assert.doesNotMatch(html, /Tarea #124/);
     const panel = html.split("<h3>Mis issues asignados</h3>")[1];
-    assert.match(textContent(panel), /En curso.*tareas internas/i);
-    assert.doesNotMatch(panel, /0 issues|No hay issues asignados|Sin coincidencias/);
-    assert.match(panel, /<button\b[^>]*>Ver todos los estados<\/button>/);
+    assert.match(panel, /aria-label="Proyecto de GitHub"/);
+    assert.match(panel, /aria-label="Repositorio de GitHub"/);
+    assert.match(panel, /aria-label="Vínculos de GitHub"/);
+    assert.match(panel, /class="badge badge-info[^"]*">En curso<\/span>/);
+    assert.match(panel, /Parte de acme\/web#44 · Diseño/);
+    assert.doesNotMatch(panel, /tarea-sub|issues\/(44|46|47)"/);
+    assert.match(panel, /0 de 1 cerrado/);
+    assert.match(panel, unavailable ? /1 issue · Parcial/ : /1 issue<\/span>/);
+    assert.match(panel, /etiqueta.*«En curso»/);
+
+    client.setQueryData(QK.myGitHubTasks(me.id), { issues: [parent], unavailable_repositories: unavailable });
+    const empty = render(client, FilteredTasks).split("<h3>Mis issues asignados</h3>")[1];
+    assert.match(empty, unavailable ? /Sin coincidencias en los datos disponibles/ : /No hay issues asignados/);
+    assert.match(empty, /<button\b[^>]*>Ver todos los estados<\/button>/);
   }
 });
 

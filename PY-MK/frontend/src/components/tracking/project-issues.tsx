@@ -6,7 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import { getMe } from "@/lib/api";
 import { getMyGitHubTasks } from "@/lib/api/projects";
-import { groupGitHubTasks, issueRows } from "@/lib/github-task-families";
+import { groupGitHubTasks, ISSUE_STATUS_HELP, issueRows } from "@/lib/github-task-families";
 import { QK } from "@/lib/query-keys";
 
 export function ProjectIssues({ projectId }: { projectId: number }) {
@@ -64,6 +64,7 @@ export function ProjectIssueList({ projectId }: { projectId: number }) {
         <button type="button" className="button button-ghost" disabled={github.isFetching}
           onClick={() => void github.refetch()}>{github.isFetching ? "Actualizando…" : "Actualizar issues"}</button>
       </div>
+      {groups.length > 0 && <p className="muted-small">{ISSUE_STATUS_HELP}</p>}
       {partial && (
         <p role="status" className="muted-small">
           Lectura parcial. No se pudieron consultar todos tus repositorios. Los resultados pueden estar incompletos.
@@ -82,14 +83,14 @@ export function ProjectIssueList({ projectId }: { projectId: number }) {
             <span className="muted-small">{partial ? "Parcial" : `${done} de ${items.length} ${items.length === 1 ? "cerrado" : "cerrados"}`}</span>
           </header>
           <ul className="tareas-lista">
-            {issueRows(items).map(({ issue, repository, hasVisibleParent }) => (
+            {issueRows(items).map(({ issue, repository, hasVisibleParent, status }) => (
               <li key={`${issue.repository_id}:${issue.number}`}
                 className={hasVisibleParent ? "tarea tarea-sub" : "tarea"}>
                 <a className="tarea-titulo" href={issue.url} target="_blank" rel="noopener noreferrer">
                   <span className="muted-small">{repository}#{issue.number}</span> {issue.title}
                 </a>
-                <span className={issue.status === "done" ? "badge badge-approved justify-self-start" : "badge badge-pending justify-self-start"}>
-                  {issue.status === "done" ? "Cerrado" : "Abierto"}
+                <span className={`badge ${status.badge} justify-self-start`}>
+                  {status.label}
                 </span>
                 {issue.parent_number != null && (
                   <p className="tarea-meta">

@@ -666,7 +666,7 @@ base de datos: `leer_issues` es una lectura pura contra la API.
 
 | Id | Pendiente | Por qué no entró aquí |
 |---|---|---|
-| `12-P-17` | Estado «en curso» para los issues de GitHub | Hoy el estado se deriva de `cerrado`: solo hay `pending` y `done`. GitHub no tiene un estado intermedio nativo; habría que leerlo del campo Status del Projects v2, que es otra API (GraphQL) y otra decisión |
+| ~~`12-P-17`~~ | ~~Estado «en curso» para los issues de GitHub~~ | ✅ Etiqueta configurable por repositorio. Ver pruebas de 12-P-17 más abajo. |
 | `12-P-18` | Vista de equipo: quién lleva qué | Cada persona ve solo lo suyo. Una vista de equipo cambia quién puede ver qué, así que es una decisión de permisos, no de interfaz |
 | `12-P-19` | Pruebas de frontend | No hay vitest ni jest en el repositorio. Introducir un marco de pruebas toca dependencias y CI: es una decisión propia, no un añadido de este cambio |
 | ~~`12-P-20`~~ | ~~La jerarquía en la vista de seguimiento del proyecto~~ | Implementada en la vista personal del Centro de mando. Las asignaciones del equipo completo siguen en 12-P-18. Evidencia en este módulo |
@@ -766,6 +766,34 @@ CHROME_EXIT=0
 ### Regresión de 12-P-16 · Familias de varios repositorios
 
 Chromium con dos repositorios del mismo hito que repiten los números 10 y 11. A 390 y 1440 px, en claro y oscuro, el orden DOM fue padre A, hijas A, padre B e hija B. Se conservaron la hija con padre externo y la tarea sin metadatos de jerarquía ni hito. En cada combinación Tab recorrió los siete enlaces en ese orden con foco visible y Shift+Tab regresó al anterior. La API se simuló para reproducir las colisiones de números.
+
+### 12-P-17 · Estado por etiqueta en las asignaciones de GitHub · 2026-12-14
+
+Mis tareas y el Centro de mando diferencian pendiente, en curso y cerrado. La [configuración](../../PY-MK/plantillas-repo/README.md#mis-tareas) usa etiquetas ya recibidas. El filtro conserva la jerarquía visible. El hito sigue contando únicamente cierres.
+
+✅ Pruebas locales con SQLite desechable, respuestas de GitHub simuladas y renderizado con datos sintéticos.
+
+```text
+pytest -q tests/test_sincronizar_github.py tests/test_subtareas_de_github.py
+38 passed, 3 warnings in 13.02s
+npm test
+ℹ tests 107
+ℹ suites 0
+ℹ pass 107
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 6240.0098
+npm run build
+✓ Compiled successfully in 19.9s
+  Finished TypeScript in 35.6s ...
+✓ Generating static pages using 13 workers (65/65) in 1711ms
+```
+
+✅ TypeScript y ESLint global terminaron sin salida, código 0. Node avisó sobre `MODULE_TYPELESS_PACKAGE_JSON`.
+
+⏭️ No se probaron etiquetas con cuentas reales ni se desplegó. El control de acceso y las asignaciones reales quedan intactos.
 
 ### 12-P-16 · Subtareas anidadas y coincidencia entre repositorios · 2026-12-12
 

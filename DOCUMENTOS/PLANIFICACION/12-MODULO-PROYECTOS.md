@@ -5,6 +5,10 @@
 
 ---
 
+## Estado de las asignaciones de GitHub
+
+En Mis tareas y el Centro de mando, un issue abierto con la etiqueta configurada se muestra «En curso». El resto sigue «Pendiente». Un cierre prevalece sobre cualquier etiqueta. El hito avanza por cierres y conserva los ajustes manuales. Ver la [plantilla](../../PY-MK/plantillas-repo/README.md#mis-tareas).
+
 ## ¿Qué es?
 
 Pipeline de proyectos activos y en planificación. Gestiona los proyectos de implementación, configuración y consultoría que Ninja Tech ejecuta para sus clientes.
