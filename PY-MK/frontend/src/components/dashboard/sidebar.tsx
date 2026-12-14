@@ -42,7 +42,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 
 import { getStoredUser } from "@/lib/auth";
 import { formatDashboardRoleLabel } from "@/lib/role-utils";
@@ -55,113 +55,107 @@ type NavItem = {
   label: string;
   href: string;
   icon: React.ReactNode;
-  adminOnly?: boolean; // si true, no visible para collaborator
-  colaborador?: boolean; // si true, solo para collaborator
-  // Linea de negocio de la opcion (plan 34). Sin linea = comun a los dos modos.
-  line?: Linea;
+  section?: "Cartera" | "Catálogo";
+  audience?: "admin" | "collaborator" | "super_admin";
 };
 type NavGroup = {
   id: string;
   label: string;
-  staffAllowed: boolean; // true = super_admin + admin + collaborator
+  line?: Linea;
   items: NavItem[];
 };
 
 const IC = (Icon: React.ElementType) => <Icon size={20} strokeWidth={1.75} aria-hidden="true" />;
 
-// Orden del flujo de la empresa (ninjasec-empresa/OPERACIONES/flujos/01-ORDEN-DEL-SERVICIO.md):
-// primero entra el cliente (Comercial), luego se trabaja (Operacion), con las
-// herramientas tecnicas de Ninja Sec a mano, y al final el equipo y el control.
-// Las opciones de la capsula de telemetria siguen aqui: el menu del servidor las
-// oculta mientras este apagada.
+// Las secciones son rótulos. Cada enlace conserva su ruta y su visibilidad individual.
 const navGroups: NavGroup[] = [
   {
     id: "home",
     label: "Inicio",
-    staffAllowed: true,
     items: [
-      { label: "Dashboard", href: "/dashboard", icon: IC(BarChart3) },
+      { label: "Resumen", href: "/dashboard", icon: IC(BarChart3) },
+      { label: "Mis tareas", href: "/dashboard/mis-tareas", icon: IC(ListChecks) },
+      { label: "Mis órdenes", href: "/dashboard/mis-ordenes", icon: IC(ClipboardList), audience: "collaborator" },
     ],
   },
   {
     id: "commercial",
     label: "Comercial",
-    staffAllowed: true,
     items: [
-      { label: "Posibles clientes", href: "/dashboard/leads", icon: IC(Target), adminOnly: true },
-      { label: "Soluciones", href: "/dashboard/soluciones", icon: IC(LayoutGrid), adminOnly: true },
-      { label: "Ideas de proyecto", href: "/dashboard/ideas", icon: IC(Lightbulb), adminOnly: true },
-      { label: "Servicios", href: "/dashboard/services", icon: IC(Layers),    adminOnly: true },
-      { label: "Clientes",  href: "/dashboard/clients",  icon: IC(Building2) },
-      { label: "Solicitudes y cotizaciones", href: "/dashboard/work-requests", icon: IC(Inbox), adminOnly: true },
+      { section: "Cartera", label: "Posibles clientes", href: "/dashboard/leads", icon: IC(Target), audience: "admin" },
+      { section: "Cartera", label: "Clientes", href: "/dashboard/clients", icon: IC(Building2) },
+      { section: "Catálogo", label: "Soluciones", href: "/dashboard/soluciones", icon: IC(LayoutGrid), audience: "admin" },
+      { section: "Catálogo", label: "Servicios", href: "/dashboard/services", icon: IC(Layers), audience: "admin" },
+      { label: "Solicitudes y cotizaciones", href: "/dashboard/work-requests", icon: IC(Inbox), audience: "admin" },
     ],
   },
   {
     id: "operations",
-    label: "Operación",
-    staffAllowed: true,
+    label: "Proyectos y trabajo",
     items: [
-      { label: "Proyectos",           href: "/dashboard/projects",         icon: IC(FolderKanban) },
-      { label: "Órdenes de trabajo",  href: "/dashboard/work-orders",      icon: IC(ClipboardList), adminOnly: true },
-      { label: "Mis órdenes",         href: "/dashboard/mis-ordenes",      icon: IC(ClipboardList), colaborador: true },
-      { label: "Mis tareas",          href: "/dashboard/mis-tareas",       icon: IC(ListChecks) },
-      { label: "Ventanas de trabajo", href: "/dashboard/work-windows",     icon: IC(CalendarClock) },
-      { label: "Tickets",             href: "/dashboard/support-tickets",  icon: IC(Ticket) },
-      { label: "Revisiones",          href: "/dashboard/security-reviews", icon: IC(ShieldCheck) },
+      { label: "Ideas de proyecto", href: "/dashboard/ideas", icon: IC(Lightbulb), audience: "admin" },
+      { label: "Proyectos", href: "/dashboard/projects", icon: IC(FolderKanban) },
+      { label: "Órdenes de trabajo", href: "/dashboard/work-orders", icon: IC(ClipboardList), audience: "admin" },
+      { label: "Agenda de trabajo", href: "/dashboard/work-windows", icon: IC(CalendarClock) },
+      { label: "Tickets", href: "/dashboard/support-tickets", icon: IC(Ticket) },
     ],
   },
   {
-    // Ninja Dev (plan 35): lo que un dev necesita para llevar al cliente
-    // despues de la entrega. Las solicitudes de cambio viven en Tickets.
     id: "dev-tools",
     label: "Ninja Dev",
-    staffAllowed: true,
+    line: "dev",
     items: [
-      { label: "Panel Ninja Dev", href: "/dashboard/panel-dev",   icon: IC(LayoutDashboard), line: "dev" },
-      { label: "Sistemas",        href: "/dashboard/sistemas",    icon: IC(AppWindow), line: "dev" },
-      { label: "Despliegues",     href: "/dashboard/despliegues", icon: IC(Rocket), line: "dev" },
-      { label: "Guía Ninja Dev",  href: "/dashboard/ninja-dev",   icon: IC(Code2), line: "dev" },
+      { label: "Panel Ninja Dev", href: "/dashboard/panel-dev", icon: IC(LayoutDashboard) },
+      { label: "Sistemas", href: "/dashboard/sistemas", icon: IC(AppWindow) },
+      { label: "Despliegues", href: "/dashboard/despliegues", icon: IC(Rocket) },
+      { label: "Guía Ninja Dev", href: "/dashboard/ninja-dev", icon: IC(Code2) },
     ],
   },
   {
     id: "sec-tools",
-    label: "Herramientas Ninja Sec",
-    staffAllowed: true,
+    label: "Ninja Sec",
+    line: "sec",
     items: [
-      { label: "Riesgos",             href: "/dashboard/risks",           icon: IC(AlertTriangle), line: "sec" },
-      { label: "Vulnerabilidades",    href: "/dashboard/vulnerabilities", icon: IC(ShieldAlert), line: "sec" },
-      { label: "Dispositivos",        href: "/dashboard/devices",         icon: IC(Server), line: "sec" },
-      { label: "Catálogo de equipos", href: "/dashboard/catalog-devices", icon: IC(Boxes), line: "sec" },
-      { label: "NetDoctor",           href: "/dashboard/netdoctor",       icon: IC(Stethoscope), line: "sec" },
-      { label: "Guía SGSI",           href: "/dashboard/sgsi",            icon: IC(BookOpen), line: "sec" },
-      { label: "Integraciones",       href: "/dashboard/integrations",    icon: IC(Plug), line: "sec" },
-      { label: "Hardening",           href: "/dashboard/hardening",       icon: IC(Lock), line: "sec" },
-      { label: "Informe SOC",         href: "/dashboard/soc-report",      icon: IC(Gauge), line: "sec" },
+      { label: "Revisiones", href: "/dashboard/security-reviews", icon: IC(ShieldCheck) },
+      { label: "Riesgos", href: "/dashboard/risks", icon: IC(AlertTriangle) },
+      { label: "Vulnerabilidades", href: "/dashboard/vulnerabilities", icon: IC(ShieldAlert) },
+      { label: "Dispositivos", href: "/dashboard/devices", icon: IC(Server) },
+      { label: "Catálogo de equipos", href: "/dashboard/catalog-devices", icon: IC(Boxes) },
+      { label: "NetDoctor", href: "/dashboard/netdoctor", icon: IC(Stethoscope) },
+      { label: "Guía SGSI", href: "/dashboard/sgsi", icon: IC(BookOpen) },
+      { label: "Integraciones", href: "/dashboard/integrations", icon: IC(Plug) },
+      { label: "Hardening", href: "/dashboard/hardening", icon: IC(Lock) },
+      { label: "Informe SOC", href: "/dashboard/soc-report", icon: IC(Gauge) },
     ],
   },
   {
-    // La formacion es de todo el equipo; Usuarios y Postulaciones, solo de admins.
     id: "team",
     label: "Equipo",
-    staffAllowed: true,
     items: [
       { label: "Carnalitos", href: "/dashboard/collaborators", icon: IC(UserCheck) },
-      { label: "Formación",     href: "/dashboard/formacion",     icon: IC(GraduationCap) },
-      { label: "Usuarios",      href: "/dashboard/users",         icon: IC(Users),             adminOnly: true },
-      { label: "Postulaciones", href: "/dashboard/applications",  icon: IC(BriefcaseBusiness), adminOnly: true },
+      { label: "Formación", href: "/dashboard/formacion", icon: IC(GraduationCap) },
+      { label: "Usuarios", href: "/dashboard/users", icon: IC(Users), audience: "admin" },
+      { label: "Postulaciones", href: "/dashboard/applications", icon: IC(BriefcaseBusiness), audience: "admin" },
     ],
   },
   {
     id: "control",
     label: "Control",
-    staffAllowed: false,
     items: [
-      { label: "Reportes",      href: "/dashboard/reports",   icon: IC(FileBarChart2) },
-      { label: "Auditoría",     href: "/dashboard/audit",     icon: IC(ScrollText) },
-      { label: "Configuración", href: "/dashboard/settings",  icon: IC(Settings) },
+      { label: "Reportes", href: "/dashboard/reports", icon: IC(FileBarChart2), audience: "admin" },
+      { label: "Auditoría", href: "/dashboard/audit", icon: IC(ScrollText), audience: "super_admin" },
+      { label: "Configuración", href: "/dashboard/settings", icon: IC(Settings), audience: "admin" },
     ],
   },
 ];
+
+function currentItem(pathname: string, role: string) {
+  const [, , segment] = pathname.split("/");
+  if (!segment) return "/dashboard";
+  if (segment === "quotes") return "/dashboard/work-requests";
+  if (segment === "work-orders" && role === "collaborator") return "/dashboard/mis-ordenes";
+  return `/dashboard/${segment}`;
+}
 
 type SidebarProps = {
   isOpen?: boolean;
@@ -179,29 +173,27 @@ export function Sidebar({ isOpen = false, isCollapsed = false, onClose }: Sideba
   // El modo filtra solo para quien puede elegirlo; el resto ve su menu completo.
   const modoElegido = useModo();
   const modo = isAdmin ? modoElegido : "todo";
-  const { data: pendingApprovals } = useQuery({
-    queryKey: QK.pendingApprovals(),
-    queryFn: getPendingApprovalsCount,
-    enabled: isSuperAdmin,
-  });
-
-  // Esperar el menú efectivo evita mostrar accesos durante la carga o tras un error.
   const menus = useQuery({
     queryKey: QK.navMe(),
     queryFn: getMisMenus,
     staleTime: 60_000,
   });
-  const visiblesDelServidor = menus.isSuccess && menus.data.role === role
-    ? menus.data.staff?.filter(path => !menus.data.blocked.includes(path)) ?? []
-    : [];
-  const visibleGroups = navGroups;
+  // Nunca reutilizar una respuesta de otro perfil, ni datos anteriores tras un error.
+  const nav = menus.isSuccess && menus.data.role === role && (isAdmin || role === "collaborator")
+    ? menus.data : null;
+  const visible = new Set(nav?.staff?.filter(path => !nav.blocked.includes(path)));
+  const { data: pendingApprovals } = useQuery({
+    queryKey: QK.pendingApprovals(),
+    queryFn: getPendingApprovalsCount,
+    enabled: isSuperAdmin && visible.has("/dashboard/formacion"),
+  });
+  const current = currentItem(pathname, role);
+  const [overrides, setOverrides] = useState<Record<string, { open: boolean; path: string }>>({});
 
-  const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>(() =>
-    navGroups.reduce((acc, g) => { acc[g.id] = true; return acc; }, {} as Record<string, boolean>),
-  );
-
-  function toggleGroup(id: string) {
-    setExpandedGroups((s) => ({ ...s, [id]: !s[id] }));
+  function visibleItem(item: NavItem) {
+    if (!visible.has(item.href) || !rutaDisponible(item.href)) return false;
+    if (item.audience === "admin") return isAdmin;
+    return !item.audience || item.audience === role;
   }
 
   return (
@@ -231,61 +223,65 @@ export function Sidebar({ isOpen = false, isCollapsed = false, onClose }: Sideba
       </div>
 
       {/* Nav */}
-      <nav className="sidebar-nav" aria-label="Navegación principal">
-        {menus.isError && <button className="button" onClick={() => menus.refetch()}>Reintentar menú</button>}
-        {visibleGroups.map((group) => {
-          const isExpanded = isCollapsed ? true : expandedGroups[group.id];
+      <nav className="sidebar-nav sidebar-staff" aria-label="Navegación principal">
+        {menus.isError && <button type="button" className="button" onClick={() => menus.refetch()}>Reintentar menú</button>}
+        {navGroups.map((group) => {
+          if (group.line && (!nav?.families.includes(group.line) || !visibleEnModo(group.line, modo))) return null;
+          const items = group.items.filter(visibleItem);
+          if (!items.length) return null;
 
-          const items = group.items.filter((item) => {
-            if (!visiblesDelServidor.includes(item.href)) return false;
-            // Pantallas de una capsula apagada: no se pintan. La pagina
-            // ademas devuelve notFound(), porque esconder el menu no basta.
-            if (!rutaDisponible(item.href)) return false;
-            // Modo Ninja Sec / Ninja Dev: preferencia de vista, no permiso.
-            if (!visibleEnModo(item.line, modo)) return false;
-            return true;
-          });
-
-          if (items.length === 0) return null;
-
+          const active = items.some(item => item.href === current);
+          const override = overrides[group.id];
+          // Al entrar por un enlace de Inicio o de la campana se revela el destino.
+          const expanded = isCollapsed || (active && override?.path !== pathname) ||
+            (override?.open ?? (["home", "commercial", "operations"].includes(group.id) || group.line === modo));
           return (
             <div className="sidebar-group" key={group.id}>
               {!isCollapsed && (
                 <button
                   className="sidebar-group-header"
                   type="button"
-                  onClick={() => toggleGroup(group.id)}
-                  aria-expanded={isExpanded}
+                  onClick={() => setOverrides(prev => ({ ...prev, [group.id]: { open: !expanded, path: pathname } }))}
+                  aria-expanded={expanded}
+                  aria-controls={`staff-nav-${group.id}`}
+                  data-current={active}
                 >
                   <span className="sidebar-group-title">{group.label}</span>
-                  <span className="sidebar-group-toggle">
-                    {isExpanded ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
+                  <span className="sidebar-group-toggle" aria-hidden="true">
+                    {expanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
                   </span>
                 </button>
               )}
-              {isExpanded && (
-                <div className="sidebar-group-items">
-                  {items.map(({ label, ...item }) => (
-                    <Link
-                      key={item.href}
-                      onClick={onClose}
-                      aria-current={pathname === item.href ? "page" : undefined}
-                      href={item.href}
-                      className={`nav-item ${pathname === item.href || (item.href !== "/dashboard" && pathname.startsWith(item.href)) ? "nav-item-active" : ""}`}
-                      aria-label={(item.href === "/dashboard" && role === "collaborator" ? "Mi trabajo" : label)}
-                      title={isCollapsed ? (item.href === "/dashboard" && role === "collaborator" ? "Mi trabajo" : label) : undefined}
-                    >
-                      <span className="nav-item-icon-wrap">{item.icon}</span>
-                      {!isCollapsed && <strong>{(item.href === "/dashboard" && role === "collaborator" ? "Mi trabajo" : label)}</strong>}
-                      {item.href === "/dashboard/formacion" && (pendingApprovals?.pending ?? 0) > 0 && (
-                        <span className="badge badge-pending" aria-label={`${pendingApprovals?.pending} certificaciones por validar`}>
-                          {pendingApprovals?.pending}
-                        </span>
-                      )}
-                    </Link>
-                  ))}
-                </div>
-              )}
+              <div className="sidebar-group-items" id={`staff-nav-${group.id}`} hidden={!expanded}>
+                {items.map((item, index) => {
+                  const label = item.href === "/dashboard" && role === "collaborator" ? "Mi trabajo" : item.label;
+                  const selected = current === item.href;
+                  const previous = items[index - 1]?.section;
+                  return (
+                    <Fragment key={item.href}>
+                      {!isCollapsed && item.section && item.section !== previous &&
+                        <div className="sidebar-subtitle">{item.section}</div>}
+                      <Link
+                        onClick={onClose}
+                        aria-current={selected ? (pathname === item.href ? "page" : "location") : undefined}
+                        href={item.href}
+                        className={selected ? "nav-item nav-item-active" : "nav-item"}
+                        data-separate={!!previous && !item.section}
+                        aria-label={label}
+                        title={isCollapsed ? label : undefined}
+                      >
+                        <span className="nav-item-icon-wrap">{item.icon}</span>
+                        {!isCollapsed && <strong>{label}</strong>}
+                        {isSuperAdmin && item.href === "/dashboard/formacion" && (pendingApprovals?.pending ?? 0) > 0 && (
+                          <span className="badge badge-pending" aria-label={`${pendingApprovals?.pending} certificaciones por validar`}>
+                            {pendingApprovals?.pending}
+                          </span>
+                        )}
+                      </Link>
+                    </Fragment>
+                  );
+                })}
+              </div>
             </div>
           );
         })}
