@@ -38,20 +38,18 @@ const COLUMNS = {
 } as const;
 type SortColumn = keyof typeof COLUMNS;
 
-const ROLE_OPTIONS = [
-  { value: "super_admin",  label: "Super Admin"  },
-  { value: "admin",        label: "Admin"         },
-  { value: "collaborator", label: "Carnalito"   },
-  { value: "client",       label: "Cliente"       },
+const EDIT_ROLE_OPTIONS = [
+  { value: "super_admin", label: "Super Admin", group: "Super Admins" },
+  { value: "admin", label: "Admin", group: "Administradores" },
+  { value: "collaborator", label: "Carnalito", group: "Carnalitos" },
+  { value: "client", label: "Cliente", group: "Clientes" },
 ];
 
-const ROLE_ORDER = ["super_admin", "admin", "collaborator", "client"];
-const ROLE_LABELS: Record<string, string> = {
-  super_admin: "Super Admins",
-  admin: "Administradores",
-  collaborator: "Carnalitos",
-  client: "Clientes",
-};
+// Consultar aliados en el directorio no habilita asignar ese rol al editar.
+const DIRECTORY_ROLES = [
+  ...EDIT_ROLE_OPTIONS,
+  { value: "partner", label: "Aliado", group: "Aliados" },
+];
 
 export default function UsersPage() {
   const currentUser  = getStoredUser();
@@ -121,14 +119,16 @@ export default function UsersPage() {
     return true;
   }
 
+  const q = query.trim().toLowerCase();
   const filteredUsers = users.filter((user) => {
-    const q = query.trim().toLowerCase();
+    const roleCode = user.role_code?.toLowerCase();
+    const role = DIRECTORY_ROLES.find(({ value }) => value === roleCode);
     const matchesQuery = q
-      ? [user.full_name, user.email, user.job_title, user.role_code]
+      ? [user.full_name, user.email, user.job_title, roleCode, role?.label, role?.group]
           .filter(Boolean)
           .some((value) => value?.toLowerCase().includes(q))
       : true;
-    const matchesRole = roleFilter === "all" ? true : user.role_code === roleFilter;
+    const matchesRole = roleFilter === "all" || roleCode === roleFilter;
     const matchesStatus =
       statusFilter === "all"
         ? true
@@ -164,7 +164,8 @@ export default function UsersPage() {
 
   function startEdit(user: DashboardUser) {
     setEditingUser(user);
-    setEditRole(user.role_code?.toLowerCase() ?? "");
+    const currentRole = user.role_code?.toLowerCase();
+    setEditRole(EDIT_ROLE_OPTIONS.some(({ value }) => value === currentRole) ? currentRole : "");
     const jobTitleValue = user.job_title && JOB_TITLE_OPTIONS.includes(user.job_title) ? user.job_title : user.job_title ? "Otro" : "";
     const customValue = user.job_title && !JOB_TITLE_OPTIONS.includes(user.job_title) ? user.job_title : "";
     resetEdit({
@@ -201,7 +202,7 @@ export default function UsersPage() {
         full_name: values.fullName,
         job_title: normalizedJobTitle,
         is_active: values.isActive,
-        ...(isSuperAdmin && editRole ? { role_code: editRole } : {}),
+        ...(isSuperAdmin && editRole && editRole !== editingUser.role_code?.toLowerCase() ? { role_code: editRole } : {}),
       });
       queryClient.setQueryData(QK.users(), (current?: DashboardUser[]) =>
         current ? current.map((item) => (item.id === updated.id ? updated : item)) : [updated]
@@ -303,7 +304,7 @@ export default function UsersPage() {
       </div>
 
       {!isLoading && !queryError && <div className="panel-actions">
-        {ROLE_OPTIONS.map(({ value, label }) => {
+        {DIRECTORY_ROLES.map(({ value, label }) => {
           const count = roleCounts[value] ?? 0;
           return (
             <button key={value} type="button"
@@ -332,10 +333,7 @@ export default function UsersPage() {
           />
           <select aria-label="Todos los roles" value={roleFilter} onChange={(event) => setRoleFilter(event.target.value)}>
             <option value="all">Todos los roles</option>
-            <option value="super_admin">Super Admin</option>
-            <option value="admin">Admin</option>
-            <option value="collaborator">Carnalito</option>
-            <option value="client">Cliente</option>
+            {DIRECTORY_ROLES.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
           </select>
           <select aria-label="Todos los estados" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
             <option value="all">Todos los estados</option>
@@ -374,13 +372,13 @@ export default function UsersPage() {
         <EmptyState icon={Users} title="Sin coincidencias" description="Busca por nombre o correo, o vuelve a ver todos los usuarios." action={{ label: "Limpiar filtros", onClick: resetFilters }} />
       ) : viewMode === "cards" ? (
         <div className="category-grid">
-          {ROLE_ORDER.map((role) => {
+          {DIRECTORY_ROLES.map(({ value: role, group: heading }) => {
             const group = filteredUsers.filter((user) => user.role_code?.toLowerCase() === role);
             if (!group.length) return null;
             return (
               <section key={role} className="category-block">
                 <div className="category-title">
-                  <h3 className="m-0 text-base font-semibold">{ROLE_LABELS[role]}</h3>
+                  <h3 className="m-0 text-base font-semibold">{heading}</h3>
                   <span className="badge">{group.length}</span>
                 </div>
                 <div className="card-grid">
@@ -477,8 +475,8 @@ export default function UsersPage() {
               {editJobTitleValue === "Otro" ? <input aria-label="Especifica el cargo" placeholder="Especifica el cargo" {...registerEdit("customJobTitle")} /> : null}
               {isSuperAdmin && (
                 <select aria-label="Cambiar rol" value={editRole} onChange={(e) => setEditRole(e.target.value)}>
-                  <option value="">— Cambiar rol —</option>
-                  {ROLE_OPTIONS.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
+                  <option value="">Mantener rol actual · {formatDashboardRoleLabel(editingUser.role_code)}</option>
+                  {EDIT_ROLE_OPTIONS.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
                 </select>
               )}
               <label className="toggle-switch">
