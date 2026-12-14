@@ -82,7 +82,9 @@ html:not([data-theme="light"]) .home-consulting {
     outline-offset: 3px;
     border-radius: var(--radio-s);
   }
-  section[id] {
+  section[id],
+  article.caso[id],
+  article.preparacion[id] {
     scroll-margin-top: 88px;
   }
   .saltar {
@@ -100,6 +102,15 @@ html:not([data-theme="light"]) .home-consulting {
   }
   .saltar:focus-visible {
     transform: translateY(80px);
+  }
+
+  /* Enlace de continuacion al final de un bloque. Sustituyen a dos
+     `style` en linea de la portada; los valores son los que habia. */
+  .seguir {
+    margin-top: 12px;
+  }
+  .seguir-amplio {
+    margin-top: 20px;
   }
 
   /* Cabecera */

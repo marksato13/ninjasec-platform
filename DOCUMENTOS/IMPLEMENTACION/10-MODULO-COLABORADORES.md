@@ -87,6 +87,7 @@
 | ~~10-P-07~~ | ~~Sin estado de error visible si falla la carga de colaboradores~~ | ✅ **Resuelto 2026-08-09**: `collaborators/page.tsx` ahora destructura `error` del `useQuery` principal y renderiza `{error && <p className="form-error">Error al cargar colaboradores</p>}`. |
 | ~~10-P-08~~ | ~~Mostrar Carnalito y Carnalitos en el dashboard~~ | ✅ Implementado; ver evidencia del 2026-12-04 debajo. Textos visibles y accesibles del dashboard relativos al rol de cuenta, incluidas las etiquetas de sistema, conservando contratos y datos. Integración real y CI pendientes; no fusionado. |
 | 10-P-09 | Evaluar el cambio de nombre técnico del rol | Pendiente de una decisión sobre el contrato de compatibilidad para integraciones, permisos, rutas y datos existentes. |
+| 10-P-10 | Directorio de Carnalitos profesional: filtros altos, dos CTA «Nuevo carnalito», vacío estrecho, «0 de 0» y modo Ninja Dev confuso | 🟡 En revisión, rama `feature/carnalitos-directorio` en borrador; evidencia del 2026-12-09 debajo. Sin cambios de backend, permisos ni datos. |
 
 ### Evidencia de recuperación y verificación — 2026-12-04
 
@@ -170,3 +171,145 @@ failed to connect to the docker API at npipe:////./pipe/dockerDesktopLinuxEngine
 Las pruebas sintéticas no validan autorización, aislamiento, persistencia ni
 operaciones CRUD reales; tampoco cubren todas las pantallas modificadas.
 El merge requiere CI y autorización humana. No se activaron despliegues.
+
+### Evidencia 10-P-10: directorio de Carnalitos — 2026-12-09
+
+Rama `feature/carnalitos-directorio` desde `develop` `d72e40b`. Solo frontend:
+`app/(admin)/dashboard/collaborators/page.tsx`, el módulo reutilizable
+`components/directorio/directorio.module.css` y la prueba
+`qa/e2e/dashboard/carnalitos.spec.ts`. `CollaboratorForm`, API, permisos y
+backend sin cambios.
+
+Qué cambia y de qué skill sale cada decisión:
+
+| Skill invocada | Decisión | Prueba |
+| --- | --- | --- |
+| impeccable (polish, modo Operate) | Cabecera compacta con resumen «N en el equipo · M disponibles»; un único CTA «Nuevo carnalito»; sin etiqueta «Admin» sobre el título; sin barra lateral de color en la tarjeta; «Eliminar» en variante destructiva suave | `carnalitos.spec.ts`: un solo botón «Nuevo carnalito» con equipo, vacío y filtros |
+| ui-ux-pro-max (ux: empty state, no results, chips) | Vacío del equipo, sin resultados y error son estados distintos; «sin resultados» ofrece «Limpiar filtros» y no crear; chips de filtro como `<button>` con nombre accesible y salto de línea | Pruebas de vacío (ancho completo, sin «0 de 0», sin filtros), error (alerta + Reintentar, sin contador) y sin coincidencias |
+| ui-ux-pro-max (color) | Se descartó la paleta «Matrix» propuesta para ciberseguridad: rompe la identidad Ninja Tech. Se usan los tokens del panel en los cinco temas | Contraste medido ≥ 4.5:1 en claro, oscuro, Ninja Dev y Ninja Sec (tabla debajo) |
+| emil-design-eng | Filtrar no anima tarjetas (acción frecuente); una entrada única con `@starting-style` de 220 ms y presión 0.97 en chips; con movimiento reducido solo opacidad y sin barrido del esqueleto | Captura 390 px con `reducedMotion: reduce` sin desborde ni errores |
+| (diagnóstico propio) | Con modo Ninja Sec/Dev activo, nota «el modo no filtra el directorio»; en móvil los selectores se pliegan tras «Filtros (n)» | Prueba móvil 390 px: `aria-expanded`, contador de filtros, chip y sin scroll horizontal |
+
+| Puerta | Estado | Evidencia o motivo |
+| --- | --- | --- |
+| TypeScript | ✅ Pasó | `npx tsc --noEmit -p .`: salida vacía, código 0. |
+| ESLint | ✅ Pasó | `npx eslint . --max-warnings 0`: salida vacía, código 0. |
+| Build | ✅ Pasó | `NEXT_PUBLIC_API_URL=/api/v1 BACKEND_INTERNAL_URL=http://127.0.0.1:8125 npm run build`: `├ ○ /dashboard/collaborators` en la tabla de rutas. |
+| Playwright `carnalitos.spec.ts` | ✅ Pasó | `5 passed (26.2s)` contra `http://127.0.0.1:3240`. La primera versión falló dos veces (localizador de cabecera ambiguo; `429` por cinco logins seguidos): se corrigió el localizador y se pasó a un único login con `storageState`. |
+| Matriz visual | ✅ Pasó | 30 capturas: claro, oscuro y Ninja Dev × 390 y 1440 px × semilla, equipo, vacío, error y filtrado; `desborde=0 errores=0` en las 30. |
+| Detector impeccable | ✅ Pasó | `impeccable detect --json` sobre los dos archivos de UI: `[]`. |
+| Backend pytest | ⏭️ No se ejecutó | Sin cambios de backend. |
+| Semgrep / Trivy | ⏭️ No se ejecutó | Quedan al CI. |
+
+Contraste medido en navegador (texto sobre su fondo compuesto):
+
+```text
+light     {"resumen":6.41,"contador":6.41,"chip":14.91,"limpiar":5.17,"control":15.97,"disponibilidad":17.13,"primario":6.7,"eliminar":5.28}
+dark      {"resumen":6.39,"contador":6.39,"chip":13.71,"limpiar":5.02,"control":14.97,"disponibilidad":15.76,"primario":5.17,"eliminar":6.78}
+ninja-dev {"resumen":7.66,"contador":7.66,"chip":12.38,"limpiar":6.64,"control":14.57,"disponibilidad":15.35,"primario":6.76,"eliminar":6.65}
+ninja-sec {"resumen":8.16,"contador":8.16,"chip":12.85,"limpiar":10.03,"control":15.34,"disponibilidad":16.18,"primario":9.17,"eliminar":6.67}
+```
+
+Entorno: Postgres 16 desechable en contenedor `carnalitos-qa-pg` (tmpfs,
+`127.0.0.1:5440`), backend en `127.0.0.1:8125` con la semilla de desarrollo y
+`LOGIN_RATE_LIMIT_MAX=1000` como en el e2e del CI. Los estados vacío, error y
+filtros se fijan interceptando solo GET de `/collaborators/`; ninguna prueba
+crea, edita ni borra. No se tocó la pila local `ninjasec-*`.
+
+Fuera de alcance, observado: en 390 px la barra superior compartida ocupa unos
+250 px antes del contenido; es del shell del panel, no de esta vista.
+
+## 10-P-11 · Ficha del directorio al crear un Carnalito
+
+Sobre develop 6d43830, la reproducción sintética confirmó un usuario en
+Usuarios, cero fichas coincidentes en Ninja Dev y una membresía de proyecto
+intacta. El GET del directorio parte de perfiles y el alta de usuario no
+creaba el perfil. #374 cubrió la interfaz general del directorio.
+
+Kage: ficha mínima transaccional en alta; POST de vinculación legado
+serializado por usuario, con filtro por organización y línea y respuesta
+200 para un reintento. Sin otra cuenta ni nuevas asignaciones. Área sin
+clasificar hasta edición. Flujos: selector etiquetado de cuentas ya
+existentes, con Web Design Guidelines. QA: cobertura con dos organizaciones,
+reintento y conservación de membresía.
+
+Verificación local: `48 passed in 67.99s (0:01:07)` en alta, directorio,
+skills y filtro por línea. TypeScript y ESLint focalizado pasaron con código
+0. Gitleaks: `no leaks found`. QA de navegador y concurrencia PostgreSQL
+no ejecutados en este corte.
+
+El backfill 20261221_06 crea las fichas mínimas de cuentas existentes
+antes de la primera consulta del directorio. Conserva perfiles previos y
+no elimina fichas al bajar la revisión. Cambiar el rol a Carnalito
+asegura la ficha en la misma transacción. El área de una ficha mínima se
+completa desde el directorio.
+
+Pasó `14 passed in 5.73s`: primera consulta GET en dos organizaciones
+sin intervención manual, repetición estable, perfil previo intacto y
+cambio de rol repetido con una ficha. PostgreSQL 16 desechable:
+`PASS PostgreSQL 16: dos organizaciones, una ficha por cuenta, ficha anterior intacta, IDs estables tras repetir.`
+TypeScript y ESLint focalizado pasaron. No se ejecutó navegador.
+
+### 10-P-10 · Revisión de interacción del 2026-12-10
+
+Frontend Design y Web Design Guidelines: ocho etiquetas nativas permanecen visibles aunque el campo contenga un valor. UI UX Pro Max: se conservan los controles nativos y su orden de teclado. Emil: Escape devuelve el foco al botón Editar mediante el Modal existente. Antes, los controles dependían de aria-label, placeholders o de la opción seleccionada.
+
+La comparación se hizo en Chromium con respuestas sintéticas, antes y después, a 390 y 1440 px en claro y oscuro. En cada combinación se abrió el formulario nuevo y el de edición, Escape devolvió el foco tras editar, cancelar la confirmación de borrado evitó la mutación y se comprobó el filtro. El backend desechable A/B quedó reservado al responsable de QA.
+
+```text
+PASS collaborators 390 light después crear, editar, Escape, cancelar borrado y filtros
+PASS collaborators 390 dark después crear, editar, Escape, cancelar borrado y filtros
+PASS collaborators 1440 light después crear, editar, Escape, cancelar borrado y filtros
+PASS collaborators 1440 dark después crear, editar, Escape, cancelar borrado y filtros
+```
+
+Pasaron el build (65/65 páginas) y ESLint focalizado (código 0). La prueba con servicios simulados cubre presentación e interacción; la persistencia de altas, edición y borrado en el lote real corresponde a la prueba independiente de QA. Impeccable no estaba disponible; se usó la guía de interfaz y la inspección de capturas para la crítica.
+
+### 10-P-12 · Consultar el perfil completo de un Carnalito · 2026-12-13
+
+- [x] Abrir la ficha en modo lectura desde tarjetas o tabla. La selección se hace por identificador para distinguir homónimos. Se conservan los controles de edición según el rol.
+- [x] Mostrar cargo, disponibilidad, área, experiencia, biografía y habilidades. Distinguir las aprobadas y mostrar todas las certificaciones visibles con emisor y vigencia. Diferenciar la falta de datos, la carga y el error.
+- [x] Aplicar la guía Frontend Design al diálogo existente con jerarquía de lectura, foco inicial en el nombre y retorno al botón al cerrar con Escape. No se añaden consultas ni se muestran archivos, códigos de credencial o enlaces privados.
+
+✅ Pasaron la suite Node en el frontend, ESLint de los tres archivos de código, TypeScript y por separado `pytest -q tests/test_carnalitos_ficha.py` con SQLite temporal.
+
+```text
+✔ la ficha es de lectura y distingue las habilidades aprobadas de las declaradas (21.0345ms)
+✔ muestra todas las certificaciones, con vigencia y sin datos privados (5.3359ms)
+✔ la ficha sin datos distingue el vacío de carga y error (6.6744ms)
+ℹ tests 47
+ℹ pass 47
+ℹ fail 0
+ℹ skipped 0
+SUITE_EXIT=0
+ESLINT_EXIT=0
+TSC_EXIT=0
+======================== 4 passed, 2 warnings in 5.93s ========================
+PYTEST_EXIT=0
+```
+
+✅ Chrome con dos homónimos ficticios de identificadores 27 y 8, directorio y diálogo reales y componentes auxiliares simulados. Se comprobó Tab, Escape, foco al volver, acciones por rol y ausencia de desborde.
+
+```text
+320 light collaborator tarjetas y tabla OK
+320 light admin tarjetas y tabla OK
+320 light super_admin tarjetas y tabla OK
+320 dark collaborator tarjetas y tabla OK
+320 dark admin tarjetas y tabla OK
+320 dark super_admin tarjetas y tabla OK
+390 light collaborator tarjetas y tabla OK
+390 light admin tarjetas y tabla OK
+390 light super_admin tarjetas y tabla OK
+390 dark collaborator tarjetas y tabla OK
+390 dark admin tarjetas y tabla OK
+390 dark super_admin tarjetas y tabla OK
+1440 light collaborator tarjetas y tabla OK
+1440 light admin tarjetas y tabla OK
+1440 light super_admin tarjetas y tabla OK
+1440 dark collaborator tarjetas y tabla OK
+1440 dark admin tarjetas y tabla OK
+1440 dark super_admin tarjetas y tabla OK
+Peticiones []
+```
+
+⏭️ No se usaron cuentas reales ni producción. La prueba de navegador no conecta el servicio de certificaciones.

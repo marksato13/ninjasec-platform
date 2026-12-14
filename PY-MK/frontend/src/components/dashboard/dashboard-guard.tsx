@@ -42,8 +42,8 @@ export function DashboardGuard({ children }: { children: ReactNode }) {
           router.replace("/clave");
           return;
         }
-        if (me.role === "client") {
-          router.replace("/portal");
+        if (me.role === "client" || me.role === "partner") {
+          router.replace(me.role === "partner" ? "/portal/projects" : "/portal");
           return;
         }
         if (!DASHBOARD_ROLES.includes(me.role)) {

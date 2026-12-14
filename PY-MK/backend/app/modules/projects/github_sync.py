@@ -57,6 +57,14 @@ class Issue:
     responsables: tuple[str, ...]
     hito: str | None
     rama: str | None = None
+    # Cuantas subtareas tiene y cuantas estan hechas. Viene gratis en el
+    # listado (`sub_issues_summary`), sin una sola llamada de mas.
+    subtareas_hechas: int = 0
+    subtareas_total: int = 0
+    # A que tarea pertenece, si pertenece a alguna. GitHub NO lo devuelve en
+    # ningun endpoint de issue: hay que preguntarlo por cada padre.
+    padre_numero: int | None = None
+    padre_titulo: str | None = None
 
 
 def repo_de(url: str) -> tuple[str, str] | None:
@@ -94,29 +102,70 @@ def _token(c: httpx.Client, owner: str, repo: str) -> str:
 
 
 def leer_repo(owner: str, repo: str) -> tuple[dict | None, list[Hito]]:
-    """(manifiesto o None, hitos). Lanza SinConfigurar, NoInstalada o httpx.HTTPError."""
+    """Lee los hitos completos o señala un error. Un 404 del manifiesto permite omitirlo."""
     with httpx.Client(timeout=15) as c:
         h = _cabeceras(_token(c, owner, repo))
         manifiesto = None
         r = c.get(f"{API}/repos/{owner}/{repo}/contents/ninjatech.json", headers=h)
-        if r.status_code == 200:
+        if r.status_code != 404:
+            # Solo la ausencia del archivo permite buscar los hitos por nombre.
+            r.raise_for_status()
             datos = r.json()
-            if isinstance(datos, dict) and datos.get("size", 0) <= _MANIFIESTO_MAX and datos.get("encoding") == "base64":
-                try:
-                    manifiesto = json.loads(base64.b64decode(datos["content"]))
-                except (ValueError, KeyError):
-                    manifiesto = None
+            if (not isinstance(datos, dict) or datos.get("encoding") != "base64"
+                    or not isinstance(datos.get("content"), str)
+                    or not isinstance(datos.get("size", 0), int) or datos.get("size", 0) > _MANIFIESTO_MAX):
+                raise ValueError("No se puede leer el manifiesto de etapas")
+            manifiesto = json.loads(base64.b64decode(datos["content"]))
+            if not isinstance(manifiesto, dict):
+                raise ValueError("Formato de manifiesto no válido")
         hitos: list[Hito] = []
         for pagina in (1, 2, 3):
             r = c.get(f"{API}/repos/{owner}/{repo}/milestones", headers=h,
                       params={"state": "all", "per_page": 100, "page": pagina})
             r.raise_for_status()
             lote = r.json()
-            hitos += [Hito(str(x.get("title") or ""), int(x.get("open_issues") or 0), int(x.get("closed_issues") or 0))
-                      for x in lote]
-            if len(lote) < 100:
-                break
-    return (manifiesto if isinstance(manifiesto, dict) else None), hitos
+            if not isinstance(lote, list):
+                raise ValueError("Listado de hitos no válido")
+            for item in lote:
+                if (not isinstance(item, dict) or not isinstance(item.get("title"), str)
+                        or not isinstance(item.get("open_issues"), int) or not isinstance(item.get("closed_issues"), int)):
+                    raise ValueError("Hito incompleto")
+                hitos.append(Hito(item["title"], item["open_issues"], item["closed_issues"]))
+            if "next" not in r.links:
+                return manifiesto, hitos
+        # Mantener el límite de tres llamadas sin tomar una muestra por el total.
+        raise ValueError("La lista de hitos supera el límite de lectura")
+
+
+# Cuantos padres se consultan como maximo para armar la jerarquia. Cada uno
+# cuesta una llamada; sin tope, un repositorio con cientos de tareas padre
+# convertiria una lectura en una tormenta de peticiones.
+_MAX_PADRES = 60
+
+
+def _padres(c: httpx.Client, h: dict[str, str], owner: str, repo: str,
+            crudos: list[dict]) -> dict[int, int]:
+    """Devuelve {numero de hijo: numero de padre}.
+
+    Un padre puede incluir hijos de otros repositorios. Solo se vinculan
+    los issues presentes en el listado local, comparando el id de GitHub.
+    Los números por sí solos se repiten entre repositorios.
+    """
+    locales = {x["id"]: x["number"] for x in crudos if x.get("id") is not None}
+    padres = [x["number"] for x in crudos if (x.get("sub_issues_summary") or {}).get("total")]
+    de_quien: dict[int, int] = {}
+    for numero in padres[:_MAX_PADRES]:
+        r = c.get(f"{API}/repos/{owner}/{repo}/issues/{numero}/sub_issues",
+                  headers=h, params={"per_page": 100})
+        # Un padre que falla no puede tumbar la lectura entera: se pierde su
+        # jerarquia y sus hijos se muestran sueltos, que es como estaban antes.
+        if r.status_code != 200:
+            continue
+        for hijo in r.json():
+            local = locales.get(hijo.get("id"))
+            if local is not None:
+                de_quien[local] = numero
+    return de_quien
 
 
 def leer_issues(owner: str, repo: str, *, github_user: str | None = None) -> list[Issue]:
@@ -147,31 +196,49 @@ def leer_issues(owner: str, repo: str, *, github_user: str | None = None) -> lis
             declaradas = config.get("ramas")
             if isinstance(declaradas, dict):
                 ramas = declaradas
-        issues: list[Issue] = []
+        # Se recogen TODOS antes de filtrar por persona. Si se filtrara aqui,
+        # una subtarea mia cuyo padre es de otra persona quedaria huerfana: se
+        # veria la hoja sin saber de que arbol cuelga.
+        crudos: list[dict] = []
+        completo = False
         for pagina in range(1, 11):
             r = c.get(f"{API}/repos/{owner}/{repo}/issues", headers=h,
                       params={"state": "all", "per_page": 100, "page": pagina})
             r.raise_for_status()
-            lote = r.json()
-            for item in lote:
+            for item in r.json():
                 # GitHub devuelve los pull requests en este mismo endpoint.
-                if "pull_request" in item:
-                    continue
-                hito = item.get("milestone")
-                responsables = tuple(x["login"] for x in item.get("assignees", []))
-                if github_user is not None and github_user.lower() not in {x.lower() for x in responsables}:
-                    continue
-                rama = ramas.get(str(item["number"]))
-                issues.append(Issue(
-                    numero=item["number"], titulo=item["title"], cerrado=item["state"] == "closed",
-                    responsables=responsables,
-                    hito=hito["title"] if hito else None,
-                    rama=rama[:200] if isinstance(rama, str) and rama.strip() else None,
-                ))
+                if "pull_request" not in item:
+                    crudos.append(item)
             if "next" not in r.links:
-                return issues
-        # No devuelvas un inventario truncado como si fuera completo.
-        raise ValueError("La lectura de issues excede el límite de diez páginas")
+                completo = True
+                break
+        if not completo:
+            # No devuelvas un inventario truncado como si fuera completo.
+            raise ValueError("La lectura de issues excede el límite de diez páginas")
+
+        titulos = {x["number"]: x["title"] for x in crudos}
+        de_quien = _padres(c, h, owner, repo, crudos)
+
+        issues: list[Issue] = []
+        for item in crudos:
+            responsables = tuple(x["login"] for x in item.get("assignees", []))
+            if github_user is not None and github_user.lower() not in {x.lower() for x in responsables}:
+                continue
+            hito = item.get("milestone")
+            rama = ramas.get(str(item["number"]))
+            resumen = item.get("sub_issues_summary") or {}
+            padre = de_quien.get(item["number"])
+            issues.append(Issue(
+                numero=item["number"], titulo=item["title"], cerrado=item["state"] == "closed",
+                responsables=responsables,
+                hito=hito["title"] if hito else None,
+                rama=rama[:200] if isinstance(rama, str) and rama.strip() else None,
+                subtareas_hechas=int(resumen.get("completed") or 0),
+                subtareas_total=int(resumen.get("total") or 0),
+                padre_numero=padre,
+                padre_titulo=titulos.get(padre) if padre else None,
+            ))
+        return issues
 
 
 def _norm(s: str) -> str:

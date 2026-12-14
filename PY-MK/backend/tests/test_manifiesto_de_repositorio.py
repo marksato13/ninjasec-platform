@@ -176,6 +176,65 @@ class RepositoryManifestTests(unittest.TestCase):
         self.assert_check(1, "docs/adr/: no se permiten enlaces")
 
 
+    def test_stages_accepted(self):
+        for name in ("app", "tests"):
+            (self.root / name).mkdir()
+        self.write_manifest(etapas={"diagnostico": {"hito": "Descubrimiento"},
+                                    "acompanamiento": {"hito": "Soporte"}})
+        self.assert_check(0, "presentes o justificadas")
+
+    def test_stages_rejected(self):
+        casos = (
+            ({"construccion": {"hito": "X"}}, "etapa desconocida"),
+            ({"diagnostico": {"milestone": "X"}}, "etapas.diagnostico debe ser"),
+            ({"diagnostico": {"hito": "X", "peso": 2}}, "etapas.diagnostico debe ser"),
+            ({"diagnostico": {"hito": "   "}}, "etapas.diagnostico.hito"),
+            ({"diagnostico": {"hito": 7}}, "etapas.diagnostico.hito"),
+            ({"diagnostico": {"hito": "x" * 101}}, "etapas.diagnostico.hito"),
+            (["diagnostico"], "etapas debe ser un objeto"),
+        )
+        for etapas, mensaje in casos:
+            with self.subTest(etapas=etapas):
+                self.write_manifest(etapas=etapas)
+                self.assert_check(2, mensaje)
+
+    def test_tasks_accepted(self):
+        for name in ("app", "tests"):
+            (self.root / name).mkdir()
+        for tareas in ({"habilitadas": True, "ramas": {"44": "chore/44-piloto"}},
+                       {"habilitadas": False}):
+            with self.subTest(tareas=tareas):
+                self.write_manifest(tareas=tareas)
+                self.assert_check(0, "presentes o justificadas")
+
+    def test_tasks_rejected(self):
+        casos = (
+            ("s\u00ed", "tareas debe ser un objeto"),
+            ({"habilitadas": "s\u00ed"}, "tareas.habilitadas"),
+            ({"ramas": {}}, "tareas debe contener habilitadas"),
+            ({"habilitadas": True, "extra": 1}, "tareas debe contener habilitadas"),
+            ({"habilitadas": True, "ramas": []}, "tareas.ramas debe ser un objeto"),
+            ({"habilitadas": True, "ramas": {"0": "r"}}, "issue positivo"),
+            ({"habilitadas": True, "ramas": {"x": "r"}}, "issue positivo"),
+            ({"habilitadas": True, "ramas": {"9": "  "}}, "texto no vac\u00edo"),
+            ({"habilitadas": True, "ramas": {"9": "r" * 201}}, "texto no vac\u00edo"),
+        )
+        for tareas, mensaje in casos:
+            with self.subTest(tareas=tareas):
+                self.write_manifest(tareas=tareas)
+                self.assert_check(2, mensaje)
+
+    def test_tasks_and_stages_together(self):
+        # El caso real de ninjasec-programacion-produccion: las dos claves a la vez.
+        for name in ("app", "tests"):
+            (self.root / name).mkdir()
+        self.write_manifest(
+            tareas={"habilitadas": True, "ramas": {"52": "chore/52-etapas-en-el-manifiesto"}},
+            etapas={"implementacion": {"hito": "Desarrollo"}},
+        )
+        self.assert_check(0, "presentes o justificadas")
+
+
 def test_export_matches_catalog():
     from scripts.generar_estructuras import render_catalog
 

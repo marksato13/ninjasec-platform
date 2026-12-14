@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { Download, File, FileBarChart2, FileSpreadsheet, FileText, ExternalLink } from "lucide-react";
@@ -23,6 +23,7 @@ import { ApiError, esRechazoDeSesion, SessionExpiredError } from "@/lib/session-
 import { QK } from "@/lib/query-keys";
 import { MarkdownSeguro } from "@/components/ui/markdown-seguro";
 import { Modal } from "@/components/ui/modal";
+import { EmptyState } from "@/components/ui/empty-state";
 import { buildDocumentDossier } from "@/lib/document-dossier";
 import { DecisionDocumento } from "@/components/portal/decision-documento";
 
@@ -59,6 +60,8 @@ function isTransient(error: unknown) {
 
 export default function PortalDocumentsPage() {
   const [error, setError] = useState("");
+  const [searchText, setSearchText] = useState("");
+  const searchInput = useRef<HTMLInputElement>(null);
   const [filterProjectId, setFilterProjectId] = useState("");
   const [filterDocTypeId, setFilterDocTypeId] = useState("");
   const [previewId, setPreviewId] = useState<number | null>(null);
@@ -115,13 +118,16 @@ export default function PortalDocumentsPage() {
 
   const previewDoc = docs.find((doc) => doc.id === previewId);
 
+  const query = searchText.trim().toLowerCase();
   const filteredDocs = useMemo(() =>
     docs.filter((doc) => {
       if (filterProjectId && doc.project_id !== Number(filterProjectId)) return false;
       if (filterDocTypeId && doc.doc_type_id !== Number(filterDocTypeId)) return false;
-      return true;
+      return !query || [doc.title, doc.summary, doc.preview_md].some(
+        (text) => text?.toLowerCase().includes(query),
+      );
     }),
-  [docs, filterProjectId, filterDocTypeId]);
+  [docs, filterProjectId, filterDocTypeId, query]);
 
   const docTypeMap = useMemo(() => {
     const map = new Map<number, string>();
@@ -220,6 +226,13 @@ export default function PortalDocumentsPage() {
     }
   }
 
+  function clearFilters() {
+    setSearchText("");
+    setFilterProjectId("");
+    setFilterDocTypeId("");
+    searchInput.current?.focus();
+  }
+
   async function downloadDossier() {
     if (dossierBlocked || preparingDossier || filteredDocs.length === 0) return;
     const visibleIds = new Set(filteredDocs.map((doc) => doc.id));
@@ -297,6 +310,15 @@ export default function PortalDocumentsPage() {
         )}
         {/* Filters */}
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center", marginBottom: 4 }}>
+          <input
+            type="search"
+            ref={searchInput}
+            aria-label="Buscar en título, resumen o vista previa"
+            placeholder="Buscar en documentos"
+            value={searchText}
+            onChange={(event) => setSearchText(event.target.value)}
+            style={{ flex: "1 1 220px", minWidth: 0 }}
+          />
           <select aria-label="Filtrar por proyecto" value={filterProjectId} onChange={(e) => setFilterProjectId(e.target.value)} disabled={!projectsQuery.data || !!loadError} style={{ flex: "1 1 180px", minWidth: 0 }}>
             <option value="">Todos los proyectos</option>
             {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
@@ -305,9 +327,9 @@ export default function PortalDocumentsPage() {
             <option value="">Todos los tipos</option>
             {docTypes.map((dt) => <option key={dt.id} value={dt.id}>{dt.name}</option>)}
           </select>
-          {(filterProjectId || filterDocTypeId) && (
-            <button className="button button-ghost button-sm" type="button" onClick={() => { setFilterProjectId(""); setFilterDocTypeId(""); }}>
-              Limpiar
+          {(searchText || filterProjectId || filterDocTypeId) && (
+            <button className="button button-ghost button-sm" type="button" onClick={clearFilters}>
+              Limpiar filtros
             </button>
           )}
           <span style={{ color: "var(--muted)", fontSize: "0.78rem", marginLeft: "auto" }}>
@@ -316,9 +338,13 @@ export default function PortalDocumentsPage() {
         </div>
 
         {isLoading ? (
-          <div className="empty-state">Cargando documentos…</div>
+          <EmptyState icon={FileText} title="Cargando documentos…" />
         ) : !visibleData ? null : filteredDocs.length === 0 ? (
-          <div className="empty-state">{docs.length === 0 ? "Aún no hay documentos." : "Ningún documento con estos filtros."}</div>
+          <EmptyState
+            icon={FileText}
+            title={docs.length === 0 ? "Aún no hay documentos." : "Ningún documento con estos filtros."}
+            description={docs.length === 0 ? undefined : "Prueba con otro término o limpia los filtros para ver todos los documentos disponibles."}
+          />
         ) : (
           <div className="doc-grid">
             {filteredDocs.map((doc) => {

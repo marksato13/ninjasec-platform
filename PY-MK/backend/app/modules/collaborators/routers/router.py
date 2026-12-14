@@ -1,9 +1,10 @@
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
+from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.common.deps.auth import CurrentUser, require_roles
 from app.common.deps.database import get_db
+from app.common.filtro_lineas import limite
 from app.common.storage import IMAGE_TYPES, storage
 from app.db.models.collaborator_profile import CollaboratorProfile
 from app.db.models.user import User
@@ -11,6 +12,7 @@ from app.db.models.enums import RoleCode, SkillStatus
 from app.db.models.skill import Skill
 from app.db.models.user_skill import UserSkill
 from app.db.repositories.base import Repository
+from app.modules.audit.services.audit_service import AuditService
 from app.modules.collaborators.schemas import CollaboratorCreate, CollaboratorRead, CollaboratorUpdate
 
 router = APIRouter(prefix="/collaborators", tags=["collaborators"])
@@ -52,22 +54,29 @@ def list_collaborators(
 @router.post("/", response_model=CollaboratorRead, status_code=status.HTTP_201_CREATED)
 def create_collaborator(
     payload: CollaboratorCreate,
+    response: Response,
     current_user: CurrentUser = Depends(
         require_roles(RoleCode.SUPER_ADMIN.value, RoleCode.ADMIN.value)
     ),
     db: Session = Depends(get_db),
 ) -> CollaboratorRead:
-    user = Repository(db).get_by_id(User, payload.user_id)
-    if not user or user.organization_id != current_user.organization_id:
+    users = select(User).where(User.id == payload.user_id,
+                               User.organization_id == current_user.organization_id,
+                               User.role_code == RoleCode.COLLABORATOR)
+    if (restriction := limite(db)) is not None:
+        users = users.where(User.id.in_(restriction.personas()))
+    user = db.scalar(users.with_for_update(of=User))
+    if user is None:
         raise HTTPException(status_code=404, detail="User not found")
-    if Repository(db).get_by_id(CollaboratorProfile, payload.user_id):
-        raise HTTPException(
-            status_code=400, detail="Collaborator profile already exists"
-        )
+    existing = db.scalar(select(CollaboratorProfile).where(CollaboratorProfile.user_id == user.id))
+    if existing is not None:
+        response.status_code = status.HTTP_200_OK
+        return CollaboratorRead.model_validate(existing)
     profile = CollaboratorProfile(**payload.model_dump())
     db.add(profile)
-    db.commit()
-    db.refresh(profile)
+    db.flush()
+    AuditService(db).record(current_user.organization_id, "collaborator.created",
+                            "collaborator_profiles", str(profile.id), current_user.id)
     return CollaboratorRead.model_validate(profile)
 
 

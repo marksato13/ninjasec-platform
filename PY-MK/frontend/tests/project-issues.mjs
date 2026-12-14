@@ -1,0 +1,164 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { test } from "node:test";
+import { compileFunction } from "node:vm";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import ts from "typescript";
+
+const require = createRequire(import.meta.url);
+const { QueryClient, QueryClientProvider } = require("@tanstack/react-query");
+
+function load(file, fixtures) {
+  const { outputText } = ts.transpileModule(readFileSync(new URL(file, import.meta.url), "utf8"), {
+    fileName: file,
+    compilerOptions: {
+      target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS,
+      jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true,
+    },
+  });
+  const exports = {};
+  compileFunction(outputText, ["exports", "require"])(exports, (name) => fixtures[name] ?? require(name));
+  return exports;
+}
+
+const { QK } = load("../src/lib/query-keys.ts", { "@/lib/auth": {} });
+const unexpectedQuery = () => assert.fail("La prueba solo debe leer la caché del usuario");
+const { ProjectIssues, ProjectIssueList } = load("../src/components/tracking/project-issues.tsx", {
+  "@/lib/query-keys": { QK },
+  "@/lib/api": { getMe: unexpectedQuery },
+  "@/lib/api/projects": { getMyGitHubTasks: unexpectedQuery },
+  "@/lib/github-task-families": require("../src/lib/github-task-families.ts"),
+});
+
+function issue(repository_id, slug, number, title, extra = {}) {
+  return {
+    repository_id, project_id: 7, project_name: "Piloto", number, title, status: "pending",
+    url: "https://github.com/" + slug + "/issues/" + number, milestone: "Entrega A", branch: null,
+    subtasks_done: 0, subtasks_total: 0, parent_number: null, parent_title: null, ...extra,
+  };
+}
+
+const parent = issue(1, "uno/web", 44, "Diseño", { subtasks_done: 1, subtasks_total: 2 });
+const child = issue(1, "uno/web", 3, "Cabecera", {
+  parent_number: 44, parent_title: "Diseño", branch: "feature/3-cabecera", status: "done",
+});
+const other = issue(2, "dos/web", 44, "Catálogo");
+const sibling = issue(2, "dos/web", 3, "Buscador", { parent_number: 44, parent_title: "Catálogo" });
+const hidden = issue(3, "tres/web", 44, "Otro proyecto", { project_id: 8, branch: "rama-oculta" });
+const key = QK.myGitHubTasks(22);
+
+function cached(issues, unavailable = 0) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnMount: false } } });
+  client.setQueryData(QK.me(), { id: 22, role: "collaborator" });
+  client.setQueryData(key, { issues, unavailable_repositories: unavailable });
+  return client;
+}
+
+function render(client, component = ProjectIssueList, projectId = 7) {
+  return renderToStaticMarkup(React.createElement(QueryClientProvider, { client },
+    React.createElement(component, { projectId })));
+}
+
+function links(html) {
+  return [...html.matchAll(/<a\b[^>]*href="([^"]+)"[^>]*>/g)].map(([, href]) => href);
+}
+
+test("el panel plegado no inicia consultas de perfil ni de GitHub", () => {
+  const client = new QueryClient();
+  const html = render(client, ProjectIssues);
+  assert.match(html, /<button\b[^>]*aria-expanded="false"/);
+  assert.match(html, /Mis issues de GitHub/);
+  assert.equal(client.getQueryCache().getAll().length, 0);
+});
+
+test("el proyecto filtra antes de agrupar y conserva padres repetidos y ramas por repositorio", () => {
+  const client = cached([sibling, hidden, child, other, parent]);
+  const html = render(client);
+  assert.deepEqual(links(html), [parent.url, child.url, other.url, sibling.url]);
+  assert.match(html, /Entrega A/);
+  assert.match(html, /1 de 4 cerrados/);
+  assert.match(html, /1 de 2 subtareas/);
+  assert.match(html, /uno\/web#44/);
+  assert.match(html, /dos\/web#44/);
+  assert.match(html, /feature\/3-cabecera/);
+  assert.doesNotMatch(html, /Otro proyecto|rama-oculta/);
+  const second = render(client, ProjectIssueList, 8);
+  assert.deepEqual(links(second), [hidden.url]);
+  assert.doesNotMatch(second, /Cabecera|Diseño|Buscador|Catálogo|feature\/3-cabecera/);
+});
+
+test("el Centro de mando solo aplica sangría bajo el padre del mismo repositorio e hito", () => {
+  const external = { ...sibling, title: child.title, parent_title: parent.title };
+  const html = render(cached([external, child, parent]));
+  assert.deepEqual(links(html), [parent.url, child.url, external.url]);
+  const [, localRow, externalRow] = html.match(/<li\b[^>]*>.*?<\/li>/gs);
+  assert.match(localRow, /Parte de uno\/web#44 · Diseño/);
+  assert.match(localRow, /\btarea-sub\b/);
+  assert.match(externalRow, /Parte de dos\/web#44 · Diseño/);
+  assert.doesNotMatch(externalRow, /\btarea-sub\b/);
+
+  const separate = render(cached([parent, { ...child, milestone: "Entrega B" }]));
+  assert.deepEqual(links(separate), [parent.url, child.url]);
+  assert.match(separate, /Parte de uno\/web#44 · Diseño/);
+  assert.doesNotMatch(separate, /\btarea-sub\b/);
+});
+
+test("una subtarea sin hito conserva el contexto del padre externo sin crearle un enlace", () => {
+  const orphan = issue(2, "dos/web", 15, "Validación", {
+    parent_number: 71, parent_title: "Revisión general", milestone: null,
+  });
+  const html = render(cached([orphan, parent]));
+  assert.deepEqual(links(html), [parent.url, orphan.url]);
+  assert.match(html, /Sin hito asignado/);
+  assert.match(html, /Parte de dos\/web#71/);
+  assert.doesNotMatch(html, /\btarea-sub\b/);
+  assert.match(html, /Revisión general/);
+});
+
+test("una lectura parcial no presenta como total ni como vacío el resultado de un proyecto", () => {
+  const html = render(cached([parent, hidden], 1));
+  assert.deepEqual(links(html), [parent.url]);
+  assert.match(html, /Lectura parcial/);
+  assert.doesNotMatch(html, /\d+ de \d+ cerrados?/);
+  assert.match(html, /1 de 2 subtareas/);
+  const missing = render(cached([hidden], 1));
+  assert.match(missing, /Sin coincidencias en los datos disponibles/);
+  assert.doesNotMatch(missing, /No hay issues|0 issues/);
+  assert.deepEqual(links(missing), []);
+  const empty = render(cached([hidden]));
+  assert.match(empty, /No hay issues asignados a ti en este proyecto/);
+  assert.doesNotMatch(empty, /Lectura parcial/);
+});
+
+test("si falla la actualización se ocultan los enlaces en caché hasta recuperar los datos", async () => {
+  const client = cached([parent, hidden]);
+  await assert.rejects(client.fetchQuery({ queryKey: key, queryFn: async () => { throw new Error("503"); } }), /503/);
+  const failed = render(client);
+  assert.deepEqual(links(failed), []);
+  assert.match(failed, /Reintentar/);
+  assert.doesNotMatch(failed, /Diseño|Otro proyecto|No hay issues/);
+  client.setQueryData(key, { issues: [child], unavailable_repositories: 0 });
+  assert.deepEqual(links(render(client)), [child.url]);
+});
+
+test("los roles externos no muestran asignaciones aunque hubiera una consulta anterior del mismo usuario", () => {
+  const client = cached([parent, child]);
+  for (const role of ["admin", "super_admin"]) {
+    client.setQueryData(QK.me(), { id: 22, role });
+    assert.deepEqual(links(render(client)), [parent.url, child.url]);
+  }
+  for (const role of ["client", "partner"]) {
+    client.setQueryData(QK.me(), { id: 22, role });
+    assert.equal(render(client), "");
+  }
+});
+
+test("al cambiar de usuario no se reutilizan las filas de la consulta anterior", () => {
+  const client = cached([parent]);
+  client.setQueryData(QK.me(), { id: 23, role: "collaborator" });
+  assert.deepEqual(links(render(client)), []);
+  client.setQueryData(QK.myGitHubTasks(23), { issues: [child], unavailable_repositories: 0 });
+  assert.deepEqual(links(render(client)), [child.url]);
+});

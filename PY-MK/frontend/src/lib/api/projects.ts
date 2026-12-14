@@ -58,10 +58,16 @@ export type GitHubTask = {
   url: string;
   milestone: string | null;
   branch: string | null;
+  /** 0 de 0 significa que no tiene subtareas, no que esten todas sin hacer. */
+  subtasks_done: number;
+  subtasks_total: number;
+  /** De que tarea cuelga. Puede venir aunque el padre no sea tuyo. */
+  parent_number: number | null;
+  parent_title: string | null;
 };
 export const getMyGitHubTasks = () =>
   request<{ issues: GitHubTask[]; unavailable_repositories: number }>("/project-tasks/github");
-export async function createProjectTask(payload: { project_id: number; assigned_user_id: number; title: string; description?: string | null; status?: string }): Promise<ProjectTaskItem> { return request<ProjectTaskItem>("/project-tasks/", { method: "POST", body: JSON.stringify(payload) }); }
+export async function createProjectTask(payload: { project_id: number; assigned_user_id: number; expected_member_id?: number; title: string; description?: string | null; status?: string }): Promise<ProjectTaskItem> { return request<ProjectTaskItem>("/project-tasks/", { method: "POST", body: JSON.stringify(payload) }); }
 export async function updateProjectTask(id: number, payload: { title?: string | null; description?: string | null; status?: string | null; assigned_user_id?: number | null }): Promise<ProjectTaskItem> { return request<ProjectTaskItem>(`/project-tasks/${id}`, { method: "PUT", body: JSON.stringify(payload) }); }
 export async function deleteProjectTask(id: number): Promise<{ message: string }> { return request<{ message: string }>(`/project-tasks/${id}`, { method: "DELETE" }); }
 

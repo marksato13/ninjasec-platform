@@ -71,6 +71,8 @@ from app.db.models.project_plan import ProjectPlan, ProjectPlanStep
 from app.db.models.project_evidence import ProjectEvidence
 from app.db.models.project_repository import ProjectRepository
 from app.db.models.repository_access_request import RepositoryAccessRequest
+from app.db.models.alliance import AllianceAssignment, AllianceDelivery, AlliancePartner, AllianceSettlement
+from app.db.models.project_message import ProjectMessage
 from app.db.models.project_phase import ProjectPhase
 from app.db.models.workflow_template import WorkflowTemplateStep, WorkflowTemplateVersion
 from app.db.models.solution import Solution, SolutionLead, SolutionProject
@@ -133,6 +135,11 @@ __all__ = [
     "OrganizationAlertThreshold",
     "Product",
     "Project",
+    "ProjectMessage",
+    "AllianceAssignment",
+    "AllianceDelivery",
+    "AlliancePartner",
+    "AllianceSettlement",
     "ProjectDoc",
     "ProjectMember",
     "ProjectTeam",

@@ -351,7 +351,7 @@ class TicketService:
         )
 
     def add_event(self, ticket_id: int, payload: TicketEventCreate) -> SupportTicketEvent:
-        ticket = self.get_or_404(ticket_id)
+        self.get_or_404(ticket_id)
         event = SupportTicketEvent(
             ticket_id=ticket_id,
             event_type=payload.event_type,

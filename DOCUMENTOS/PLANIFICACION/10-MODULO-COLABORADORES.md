@@ -75,3 +75,17 @@ Cada colaborador tiene:
 - Endpoint: `GET /api/v1/collaborators`
 - Actualizar: `PATCH /api/v1/collaborators/{id}`
 - Skills: `GET /api/v1/skills` | `POST /api/v1/collaborators/{id}/skills`
+
+## 10-P-11 · Ficha del directorio al crear un Carnalito
+
+- El alta en Usuarios con rol Carnalito genera una ficha mínima asociada al
+  mismo usuario. El área queda sin clasificar hasta que se complete la ficha.
+- Para una cuenta Carnalito anterior sin ficha, el directorio permite
+  seleccionarla y completar sus datos. El reintento conserva la ficha y
+  sus valores. Se aplican la organización y la visibilidad por línea vigentes.
+- La ficha mantiene el vínculo con la cuenta y sus asignaciones del proyecto.
+
+La revisión de datos 20261221_06 enlaza las cuentas Carnalito existentes
+antes de abrir el directorio. La promoción de una cuenta a Carnalito
+también asegura su ficha. Ambas operaciones conservan los datos de una
+ficha previa y sus asignaciones.

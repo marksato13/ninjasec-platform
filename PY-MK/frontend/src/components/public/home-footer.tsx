@@ -1,7 +1,5 @@
 import Link from "next/link";
 
-import { capsulaActiva } from "@/lib/capsulas";
-
 /** Pie común de la portada y de las páginas públicas. */
 export function HomeFooter() {
   return (
@@ -15,7 +13,6 @@ export function HomeFooter() {
           <Link href="/servicios">Servicios</Link>
           <Link href="/proyectos">Proyectos</Link>
           <Link href="/nosotros">Nosotros</Link>
-          {capsulaActiva("telemetria") && <Link href="/solucion">Solución</Link>}
           <Link href="/contacto">Contacto</Link>
           <Link href="/login">Ingresar</Link>
         </nav>

@@ -11,13 +11,67 @@
 | ~~33-P-02~~ | ~~Calidad y determinismo~~ | ✅ **Cerrado** | Python 3.12 y **Node 24 LTS** (antes Node 20, cambio `df5b9ba`); dependencias directas fijadas en `PY-MK/backend/requirements.txt:1-21` (`dfcd79a`), `npm ci` con `package-lock.json`, lint, tests y build en `.github/workflows/ci.yml:39-88`. PR verde histórica `32688994382`. |
 | ~~33-P-03~~ | ~~Gate de secretos~~ | ✅ **Cerrado** | Gitleaks bloqueante en `.github/workflows/security.yml:12-24`, llamado desde `.github/workflows/ci.yml:253-255`. Política de falsos positivos y revisión de exclusiones en `DOCUMENTOS/ESTRATEGIA/01-CI-Y-CONTROLES-DE-PR.md:46,83-85,124`. Commit `f00c35f`; PR verde documentada `32688994382`. |
 | ~~33-P-04~~ | ~~SAST y supply chain~~ | ✅ **Cerrado** | Semgrep CE falla ante hallazgos de las reglas locales y Trivy bloquea `HIGH,CRITICAL` (`.github/workflows/security.yml:26-59`). Commit `f00c35f`; PR verde documentada `32688994382`. |
-| `33-P-05` | Gestion de dependencias | 🟡 Configurado | `.github/dependabot.yml`; falta primer PR revisable |
+| `33-P-05` | Gestión de dependencias | 🟡 Parcial · npm pendiente | Dependabot abrió PR para Python y GitHub Actions. Falta acreditar un PR de npm para el frontend. |
 | `33-P-06` | Version y staging | 🟡 Staging privado validado parcialmente | SHA `714a2b265d7a9e95f45dbc40f5f67177637a32fb`; Caddy, frontend, backend y PostgreSQL sanos; falta validar rollback sin reconstruir otra rama |
 | `33-P-07` | Produccion protegida | Pendiente | Entorno GitHub, aprobacion, deploy runner y health check |
 | `33-P-08` | Recuperacion | Pendiente | Backup y restauracion probados con fecha y responsable |
 | `33-P-09` | Observabilidad de entrega | Pendiente | Evidencia de fallo y alerta sin datos sensibles |
 | `33-P-10` | Piloto PR-Agent | Pendiente | Bitacora de dos semanas y decision de adopcion |
-| `33-P-11` | Pilotos de agentes locales | Pendiente | Resultado de pruebas aisladas de Continue y OpenHands |
+| `33-P-11` | Pilotos de agentes locales | Pendiente | ⏭️ El 2026-12-08 los pilotos no se ejecutaron en el equipo de verificación. Docker devolvió `failed to connect to the docker API at npipe:////./pipe/dockerDesktopLinuxEngine` y `Get-Command` no encontró `cn` ni `openhands` en PATH. |
+
+## 33-P-02 · Pruebas del frontend en integración continua · 2026-12-13
+
+- [x] Ejecutar `npm test` en `PY-MK/frontend` después de ESLint y antes de compilar. El paso **Probar el frontend** usa las dependencias del mismo job y Node 24. El patrón explícito `tests/*.mjs` incluye las pruebas de tareas, documentos, GitHub, buzón, liquidaciones y portada.
+- [x] Detener el job si no hay archivos de prueba o si falla una prueba. Playwright conserva su job separado en `qa`. No cambian los permisos, los eventos ni los despliegues.
+
+❌ Antes del cambio, la configuración de frontend pasaba de lint a build. Se reprodujo el riesgo de usar la detección implícita de Node sin indicar el patrón de los archivos.
+
+```text
+ℹ tests 0
+ℹ pass 0
+ℹ fail 0
+ℹ duration_ms 309.6335
+AUTODISCOVERY_EXIT=0
+```
+
+✅ Se extrajo el paso del YAML y se ejecutó en Git Bash con Node 24 sobre copias aisladas. El directorio sin archivos y la prueba fallida se rechazaron como se esperaba. La copia que incluye los cambios de #387 y #388 pasó las 35 pruebas sin desactivar el aislamiento. Extracto de la ejecución.
+
+```text
+FLUJO=lint -> npm test -> build
+SCRIPT=node --test "tests/*.mjs"
+SIN ARCHIVOS
+::error::No se encontraron pruebas en PY-MK/frontend/tests/*.mjs
+EXIT=1
+PRUEBA FALLIDA
+    code: 'ERR_ASSERTION',
+EXIT=1
+FALLO_SIMULADO_DETECTADO=1
+ARBOL=36964b4ae2407cc217e01e4a41792e20d79dbf7f
+ℹ tests 35
+ℹ suites 0
+ℹ pass 35
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3130.3528
+EXIT=0
+PUERTA_CI_EXIT=0
+```
+
+⏭️ Sin ejecución local en Linux. La ejecución de Ubuntu se comprueba en el paso **Probar el frontend** de GitHub Actions del PR. Los controles negativos se hicieron solo en copias locales para no introducir fallos deliberados en GitHub.
+
+## Evidencia parcial de 33-P-05 · 2026-12-08
+
+La [configuración de Dependabot](../../.github/dependabot.yml) incluye los tres ecosistemas con destino a `develop`. La consulta de PR de `app/dependabot` en todos los estados devolvió los dos siguientes.
+
+| Ecosistema | PR revisable | Verificación |
+| --- | --- | --- |
+| Python (`pip`) | [#228](https://github.com/marksato13/ninjasec-platform/pull/228), integrado en `d817d07` | ✅ Los nueve [controles de #228](https://github.com/marksato13/ninjasec-platform/pull/228/checks) devolvieron `SUCCESS`. |
+| GitHub Actions | [#227](https://github.com/marksato13/ninjasec-platform/pull/227), integrado en `a05b22c` | ✅ Los nueve [controles de #227](https://github.com/marksato13/ninjasec-platform/pull/227/checks) devolvieron `SUCCESS`. |
+| Node (`npm`) | Pendiente para `/PY-MK/frontend` | ⏭️ No se verificaron controles de un PR de npm porque la consulta no devolvió ninguno. |
+
+En ambos PR, GitHub registró `SUCCESS` en `Backend tests`, `Cerrar issue de la tarea`, `GitFlow / origen`, `Frontend build`, `Contrato OpenAPI`, `Security / Gitleaks`, `Security / Semgrep CE`, `Security / Trivy filesystem` y `E2E · Playwright`.
 
 ## Reglas de implementacion
 
@@ -43,3 +97,35 @@
 - 2026-08-24: el overlay de staging elimina HTTP, HTTP/3 y el puerto de PostgreSQL; usa nombres, red y volumenes exclusivos, certificados locales e integraciones externas vacias. `docker compose config --quiet` y las aserciones de aislamiento pasan localmente sin leer ningun archivo de entorno.
 - 2026-08-24: `m4rk` arranco el proyecto Compose `ninjasec-staging` desde el SHA de `main` `714a2b265d7a9e95f45dbc40f5f67177637a32fb`, validado por CI. Caddy, frontend, backend y PostgreSQL quedaron sanos; `GET /health`, `/login` y el healthcheck interno del backend respondieron HTTP 200. PostgreSQL no publica puertos en el host, el acceso HTTPS se limita al origen administrativo aprobado y las tablas de usuarios, clientes, organizaciones e integraciones quedaron vacias. Seed, Google, Redis, AbuseIPDB, VirusTotal y GreyNoise permanecieron deshabilitados. No se mostraron secretos ni se habilitaron runner, Tunnel, CD, backup o restauracion.
 - No se activaron workflows, runners, agentes, despliegues ni servicios de pago.
+
+### 2026-12-13 · Preparación de la publicación de Ninja Tech
+
+Evidencia parcial de `33-P-07` y `33-P-08`. Mark autorizó la publicación a través
+de un PR de `develop` a `main`. Codex verificó cada integración y la recuperación.
+La conciliación conserva los dos historiales de la portada de #363 y #364.
+El código de la aplicación queda en el estado probado de #407. El retiro de
+`/solucion` proviene de #358, ya integrado en `develop`.
+
+| PR | Commit revisado | CI del PR | Commit de develop | CI posterior |
+| --- | --- | --- | --- | --- |
+| #403 | `dc2f2e9ad0` | 8/8 SUCCESS | `19632c247d` | [success](https://github.com/marksato13/ninjasec-platform/actions/runs/49192115051) |
+| #404 | `66b2e9e09d` | 8/8 SUCCESS | `9885154688` | [success](https://github.com/marksato13/ninjasec-platform/actions/runs/49198317513) |
+| #405 | `be9a3ca9bc` | 8/8 SUCCESS | `a24627d6fa` | [success](https://github.com/marksato13/ninjasec-platform/actions/runs/49200173358) |
+| #406 | `6a6a779205` | 8/8 SUCCESS | `145e85084f` | [success](https://github.com/marksato13/ninjasec-platform/actions/runs/49202013180) |
+| #407 | `c71b87cb00` | 8/8 SUCCESS | `1a4444c731` | [success](https://github.com/marksato13/ninjasec-platform/actions/runs/49203822522) |
+
+En cada push se ejecutaron seis controles. El contrato OpenAPI se omitió por
+su condición de ejecución exclusiva en PR. GitFlow comprueba el origen en PR.
+
+Restauración de prueba en PostgreSQL temporal aislado, sin modificar la base activa.
+Salida de la comprobación de revisión y recuentos agregados
+
+```text
+GZIP_VERIFICADO=/respaldos/ninjasec-20261213-214132.sql.gz
+RESTAURACION_AISLADA=OK REVISION=20261221_04 TABLAS_USUARIOS_PROYECTOS=COINCIDEN
+RED=none
+```
+
+No se ejecutó el ensayo adicional de migraciones sobre la copia restaurada.
+La revisión automática de permisos se quedó sin créditos. Esta evidencia
+no acredita un despliegue ni cierra las puertas de producción.

@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import { LogIn, Menu, Moon, Pause, Play, Sun } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
-import { applyTheme, readStoredTheme } from "@/components/theme/themes";
+import { THEME_KEY, applyTheme, readStoredTheme } from "@/components/theme/themes";
 
 import { usePublicNavigation } from "./use-public-navigation";
 
@@ -38,6 +38,29 @@ function preferences() {
   );
 }
 const serverSnapshot = () => "";
+
+/**
+ * Resuelve el tema y pone el `src` del poster de la portada ANTES de pintar,
+ * sin esperar a React.
+ *
+ * Por que hace falta: `prefs` sale de useSyncExternalStore con instantanea de
+ * servidor vacia, asi que el poster no existia hasta la hidratacion. Medido a
+ * 390 px con 400 ms de latencia y 50 kB/s, tardaba 8007 ms.
+ *
+ * Por que NO se pinta el `src` desde el servidor: el servidor no sabe el tema,
+ * y poner el oscuro por defecto rompe la garantia de 11-P-08, que exige que en
+ * tema claro no se pida ningun activo oscuro antes de cambiar de tema
+ * (portada.spec.ts:72). Ademas provocaba destello y doble descarga.
+ *
+ * Este guion corre durante el analisis del HTML, sin red, y pide SOLO el
+ * activo del tema correcto. Replica exactamente `preferences()` de arriba:
+ * `data-theme`, luego lo guardado, luego `prefers-color-scheme`.
+ */
+const GUION_POSTER = `(function(){try{
+var d=document.documentElement,t=d.dataset.theme||localStorage.getItem(${JSON.stringify(THEME_KEY)})||(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark");
+var i=document.currentScript.previousElementSibling;
+if(i&&i.tagName==="IMG"&&!i.getAttribute("src"))i.setAttribute("src","${mediaRoot}/portada-"+(t==="light"?"claro":"oscuro")+".webp");
+}catch(e){}})();`;
 
 /**
  * Cabecera pública. En la portada el logo baja a `#inicio`; en las demás
@@ -220,25 +243,50 @@ export function HomeScene({ name, still = false }: { name: SceneName; still?: bo
     observer.observe(ref.current);
     return () => observer.disconnect();
   }, []);
-  const base = mediaRoot + "/" + name + "-" + prefs.split("-")[0];
+  const esPortada = name === "portada";
+  const base = mediaRoot + "/" + name + "-" + (prefs || "oscuro").split("-")[0];
   return (
     <figure className="escena" data-escena={name} ref={ref}>
-      {prefs && (entered || name === "portada") && (
-        <Image
-          unoptimized
-          src={base + ".webp"}
-          alt=""
-          width={640}
-          height={480}
-          loading={name === "portada" ? "eager" : "lazy"}
-        />
+      {esPortada ? (
+        // La portada se pinta siempre, tambien en el servidor, pero SIN `src`:
+        // el servidor no sabe el tema. El hueco queda reservado por el ancho y
+        // el alto, y el guion de abajo pone el `src` del tema correcto durante
+        // el analisis del HTML, antes de pintar y sin esperar a React.
+        //
+        // `suppressHydrationWarning` porque el `src` que React calcula al
+        // hidratar es el mismo que ya puso el guion, pero React no lo sabe.
+        <>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={prefs ? base + ".webp" : undefined}
+            alt=""
+            width={640}
+            height={480}
+            fetchPriority="high"
+            decoding="async"
+            suppressHydrationWarning
+          />
+          <script dangerouslySetInnerHTML={{ __html: GUION_POSTER }} />
+        </>
+      ) : (
+        prefs &&
+        entered && (
+          <Image
+            unoptimized
+            src={base + ".webp"}
+            alt=""
+            width={640}
+            height={480}
+            loading="lazy"
+          />
+        )
       )}
       {prefs && !still && !prefs.endsWith("-static") && entered && (
         <ScenePlayer
           key={base}
           base={base}
           visible={visible}
-          loop={name === "portada"}
+          loop={esPortada}
           name={name}
         />
       )}

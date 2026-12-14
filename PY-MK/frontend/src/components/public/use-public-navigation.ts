@@ -9,7 +9,6 @@ const links = [
   { href: "/nosotros", label: "Nosotros" },
   { href: "/servicios", label: "Servicios" },
   { href: "/proyectos", label: "Proyectos" },
-  { href: "/solucion", label: "Solución" },
   { href: "/contacto", label: "Contacto" },
   { href: "/colabora", label: "Colabora" },
   { href: "/login", label: "Ingresar" },
@@ -31,9 +30,6 @@ export function usePublicNavigation() {
     };
   }, []);
 
-  const available = links.filter(({ href }) =>
-    (href !== "/solucion" || capsulaActiva("telemetria")) &&
-    (href !== "/colabora" || capsulaActiva("colabora")),
-  );
+  const available = links.filter(({ href }) => href !== "/colabora" || capsulaActiva("colabora"));
   return { available, visiblePaths };
 }

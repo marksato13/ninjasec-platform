@@ -21,12 +21,11 @@ export const SITIO_DESCRIPCION =
 
 /**
  * Rutas públicas que se pueden indexar. `/login` queda fuera a propósito, y
- * `/solucion` y `/colabora` solo existen con su cápsula encendida.
+ * `/colabora` solo existe con su cápsula encendida.
  */
 export function rutasIndexables(): string[] {
   const rutas = ["/", "/servicios", "/proyectos", "/nosotros", "/contacto"];
   if (capsulaActiva("colabora")) rutas.push("/colabora");
-  if (capsulaActiva("telemetria")) rutas.push("/solucion");
   return rutas;
 }
 

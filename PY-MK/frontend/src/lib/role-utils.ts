@@ -5,6 +5,7 @@ export function formatRoleLabel(role: string) {
     admin: "Admin",
     collaborator: "Colaborador",
     client: "Cliente",
+    partner: "Aliado",
   };
   return map[normalized] ?? role.replaceAll("_", " ");
 }
@@ -25,6 +26,7 @@ export function getAccessLabel(role: string) {
     admin: "Administracion",
     collaborator: "Operacion",
     client: "Cliente",
+    partner: "Aliado",
   };
   return map[normalized] ?? "Personalizado";
 }
@@ -111,6 +113,7 @@ export function getDocVisibilityLabel(visibility: string) {
   const map: Record<string, string> = {
     internal: "Interno",
     client: "Cliente",
+    partner: "Aliado",
   };
   return map[normalized] ?? visibility;
 }

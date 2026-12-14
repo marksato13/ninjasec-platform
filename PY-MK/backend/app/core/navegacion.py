@@ -34,8 +34,8 @@ from dataclasses import dataclass
 SUPERFICIES: dict[str, tuple[str, ...]] = {
     "public": ("visitor",),
     "staff": ("super_admin", "admin", "collaborator"),
-    # El portal es del cliente: PortalGuard deja entrar solo a ese rol.
-    "portal": ("client",),
+    # El aliado solo accede a proyectos por contrato.
+    "portal": ("client", "partner"),
 }
 
 _STAFF = ("super_admin", "admin", "collaborator")
@@ -80,8 +80,6 @@ OPCIONES: tuple[Opcion, ...] = (
     _pub("/nosotros", "Nosotros"),
     _pub("/servicios", "Servicios"),
     _pub("/proyectos", "Proyectos"),
-    # Describe conectores por API: va con la capsula de telemetria.
-    Opcion("public", "/solucion", "Solución", "Sitio web", ("visitor",), capsula="telemetria"),
     _pub("/contacto", "Contacto"),
     # Con la capsula apagada no sale en el menu y la pagina responde 404.
     Opcion("public", "/colabora", "Colabora", "Sitio web", ("visitor",), capsula="colabora"),
@@ -130,7 +128,7 @@ OPCIONES: tuple[Opcion, ...] = (
            fija=("super_admin",)),
     # --- Portal -------------------------------------------------------------
     _portal("/portal", "Inicio", ("client",)),
-    _portal("/portal/projects", "Proyectos", ("client",)),
+    _portal("/portal/projects", "Proyectos", ("client", "partner")),
     _portal("/portal/sistemas", "Mis sistemas", ("client",)),
     _portal("/portal/inventory", "Inventario", ("client",)),
     _portal("/portal/documents", "Documentos", ("client",)),

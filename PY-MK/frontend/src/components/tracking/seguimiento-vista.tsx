@@ -10,16 +10,21 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import type { z } from "zod";
 
+import { ProjectAlliances } from "./project-alliances";
+import { ProjectInbox } from "./project-inbox";
+
 import { Modal } from "@/components/ui/modal";
-import { notifyError, notifySuccess } from "@/lib/alerts";
+import { notifyError, notifySuccess, notifyWarning } from "@/lib/alerts";
 import { getProjectPlan } from "@/lib/api/project-plan";
 import {
   cambiarFase, fijarEquipos, getPhaseSettings, getSeguimiento, publicarAvance, savePhaseSettings, syncPhaseSettings,
-  type Avance, type EstadoFase, type FaseClave, type PhaseInput, type PhaseSettings, type VistaSeguimiento,
+  type Avance, type EstadoFase, type FaseClave, type PhaseInput, type PhaseSettings, type PhaseSyncResult, type VistaSeguimiento,
 } from "@/lib/api/tracking";
-import { getStoredUser, isAdminRole } from "@/lib/auth";
+import { type AuthUser, getStoredUser, isAdminRole } from "@/lib/auth";
+import { phaseProgress } from "@/lib/phase-progress";
 import { QK } from "@/lib/query-keys";
 import { ApiError } from "@/lib/session-expired";
+import { upcomingTasks } from "@/lib/upcoming-tasks";
 import { phaseSettingsSchema } from "@/lib/validation";
 
 const POLL_MS = 15_000;
@@ -213,9 +218,7 @@ function PhasePath({ phases }: { phases: VistaSeguimiento["phases"] }) {
         <ol className="tracking-stages" aria-label="Etapas del proyecto" role="list" tabIndex={0}>
           {phases.map((phase) => {
             const { label, Icon } = PHASE_STATUS[phase.state];
-            const percent = phase.percent ?? (phase.tasks_total > 0
-              ? Math.round(100 * phase.tasks_done / phase.tasks_total)
-              : null);
+            const percent = phaseProgress(phase);
             return (
               <li key={phase.key} className="tracking-stage" data-state={phase.state}
                 aria-current={phase.state === "current" ? "step" : undefined}>
@@ -226,7 +229,7 @@ function PhasePath({ phases }: { phases: VistaSeguimiento["phases"] }) {
                 <div className="tracking-stage-progress">
                   <span>{percent === null ? "Sin tareas" : `${percent}%`}</span>
                   <div className="tracking-meter" aria-hidden="true">
-                    <span style={{ width: `${Math.min(100, Math.max(0, percent ?? 0))}%` }} />
+                    <span style={{ width: `${percent ?? 0}%` }} />
                   </div>
                 </div>
               </li>
@@ -348,6 +351,12 @@ function PhaseSettingsForm({ view, phases, now, saving, onSave, onClose }: {
   );
 }
 
+function repositoryResult({ name, status, milestones, manifest }: PhaseSyncResult["repositories"][number]) {
+  if (status === "sin_app") return `${name} necesita la aplicación de GitHub. Instálala y vuelve a sincronizar.`;
+  if (status === "error") return `No se pudo leer ${name}. Intenta sincronizar de nuevo.`;
+  return `${name} · ${milestones === 1 ? "1 hito leído" : `${milestones} hitos leídos`}${manifest ? " · con ninjatech.json" : ""}`;
+}
+
 function TeamActions({ view, now, onChange }: { view: VistaSeguimiento; now: number; onChange: (view: VistaSeguimiento) => void }) {
   const cache = useQueryClient();
   const planKey = QK.projectPlan(view.id);
@@ -448,20 +457,34 @@ function TeamActions({ view, now, onChange }: { view: VistaSeguimiento; now: num
 
   const syncPhases = useMutation({
     mutationFn: () => syncPhaseSettings(view.id),
-    onSuccess: async ({ phases, repositories }) => {
-      await refreshPhases(phases);
-      const results = repositories.map(({ name, status, milestones }) => {
-        const detail = status === "ok" ? `${milestones} hitos leídos`
-          : status === "sin_app" ? "instala la GitHub App en este repositorio" : "no se pudo leer";
-        return `${name}: ${detail}`;
-      });
-      notifySuccess("Resultado de la sincronización con GitHub", results.join(" · ") || "No se encontraron repositorios.");
+    onMutate: () => cache.getQueryData<AuthUser>(QK.me())?.id,
+    onSuccess: async ({ phases, repositories }, _variables, userId) => {
+      const read = repositories.filter((repo) => repo.status === "ok").length;
+      const results = repositories.map(repositoryResult).join(" · ");
+      if (!read) {
+        notifyError("No se leyó ningún repositorio de GitHub", results || "Vincula un repositorio al proyecto y vuelve a sincronizar.");
+        return;
+      }
+      if (read < repositories.length) {
+        notifyWarning(`Lectura parcial de GitHub (${read} de ${repositories.length})`, `Se conserva el avance anterior. ${results}`);
+        return;
+      }
+      // Mis tareas y el Centro de mando comparten esta consulta personal.
+      // Si el panel está cerrado, se leerá al abrirlo y no durante la sincronización.
+      const sameUser = userId && userId === cache.getQueryData<AuthUser>(QK.me())?.id;
+      await Promise.all([
+        refreshPhases(phases),
+        sameUser && cache.invalidateQueries({
+          queryKey: QK.myGitHubTasks(userId), exact: true, refetchType: "active",
+        }),
+      ]);
+      notifySuccess("Sincronización con GitHub completada", results);
     },
     onError: (error) => {
       if (error instanceof ApiError && error.status === 503) {
         return notifyError("La GitHub App no está configurada en el servidor");
       }
-      return fail("No se pudo sincronizar con GitHub")(error);
+      return notifyError("No se pudo sincronizar con GitHub", "Verifica los repositorios vinculados al proyecto e inténtalo de nuevo.");
     },
   });
 
@@ -507,6 +530,20 @@ function TeamActions({ view, now, onChange }: { view: VistaSeguimiento; now: num
           </button>
         </>}
       </div>
+      {canEditPhases && syncPhases.data && (
+        <details style={{ overflowWrap: "anywhere" }}>
+          <summary>Resultado de la última lectura de GitHub</summary>
+          {!syncPhases.data.repositories.length && <p>No se encontraron repositorios.</p>}
+          {syncPhases.data.repositories.some((repo) => repo.status !== "ok") && (
+            <p>Se conserva el avance anterior hasta que se puedan leer todos los repositorios.</p>
+          )}
+          <ul>
+            {syncPhases.data.repositories.map((repo, index) => (
+              <li key={index}>{repositoryResult(repo)}</li>
+            ))}
+          </ul>
+        </details>
+      )}
       {planApproved && <p className="muted-small">Para cambiar de etapa, cierra o reabre pasos en la pestaña Plan.</p>}
       {candidates !== null && (
         <section className="tracking-section">
@@ -678,6 +715,7 @@ export function SeguimientoVista({
   }
 
   const view = query.data;
+  const upcoming = upcomingTasks(view);
   const canManage = modo === "equipo" && view.can_manage;
   const showActions = canManage && !preview;
   const hasDevices = view.devices.length > 0;
@@ -729,6 +767,8 @@ export function SeguimientoVista({
       <PhasePath phases={view.phases} />
 
       {showActions && teamSummary}
+      {!preview && <ProjectAlliances key={`alliances-${view.id}`} projectId={view.id} team={modo === "equipo"} />}
+      {!preview && <ProjectInbox key={view.id} projectId={view.id} team={showActions} />}
 
       <div className={`tracking-columns${showActions || hasDevices ? " tracking-columns--split" : ""}`}>
         <div className="tracking-work">
@@ -741,7 +781,11 @@ export function SeguimientoVista({
                 {view.now.map((task) => (
                   <li key={task.task_id}>
                     <Activity size={17} aria-hidden="true" />
-                    <div><strong>{task.title}</strong><p className="muted-small">{task.person}</p></div>
+                    <div>
+                      <small className="block tabular-nums text-[var(--muted)]">Tarea #{task.task_id}</small>
+                      <strong>{task.title}</strong>
+                      <p className="muted-small">{task.person}</p>
+                    </div>
                   </li>
                 ))}
               </ul>
@@ -749,12 +793,20 @@ export function SeguimientoVista({
           </section>
           <section className="tracking-section">
             <h3>Lo próximo</h3>
-            {view.next_up.length === 0 ? (
+            {upcoming.length === 0 ? (
               <p className="muted-small">No hay próximas tareas programadas.</p>
             ) : (
               <ol className="tracking-list" role="list">
-                {view.next_up.map((task, index) => (
-                  <li key={`${index}-${task}`}><Circle size={14} aria-hidden="true" /> {task}</li>
+                {upcoming.map((task, index) => (
+                  <li key={task.task_id ?? `legacy-${index}`}>
+                    <Circle size={14} aria-hidden="true" />
+                    <div>
+                      {task.task_id !== null && (
+                        <small className="block tabular-nums text-[var(--muted)]">Tarea #{task.task_id}</small>
+                      )}
+                      <strong>{task.title}</strong>
+                    </div>
+                  </li>
                 ))}
               </ol>
             )}

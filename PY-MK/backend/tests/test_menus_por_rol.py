@@ -307,6 +307,15 @@ def test_otra_organizacion_no_ve_ni_pisa_mis_ediciones(db, http_client, super_to
 # ---------------------------------------------------------------------------
 
 
+def test_menu_publico_sin_solucion_con_telemetria_activa(http_client, org, monkeypatch):
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "capsulas_activas", "telemetria")
+    respuesta = http_client.get(f"{API}/public")
+    assert respuesta.status_code == 200
+    assert "/solucion" not in respuesta.json()["visibles"]
+
+
 def test_una_capsula_apagada_manda_sobre_la_configuracion(http_client, collab_tok, monkeypatch):
     from app.core.config import settings
 

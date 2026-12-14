@@ -85,6 +85,8 @@ class AuthService:
             if user.role_code in {RoleCode.SUPER_ADMIN, RoleCode.ADMIN}
             else "/portal"
         )
+        if user.role_code == RoleCode.PARTNER:
+            redirect_to = "/clave" if user.must_change_password else "/portal/projects"
         return {
             "access_token": token,
             "token_type": "bearer",

@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import json
 from datetime import datetime
+from heapq import nsmallest
 
 import httpx
 from typing import Literal
@@ -101,9 +102,12 @@ class EtapaIn(BaseModel):
     percent: int | None = Field(default=None, ge=0, le=100)
 
 
-class AhoraOut(BaseModel):
+class NextTaskOut(BaseModel):
     task_id: int
     title: str
+
+
+class AhoraOut(NextTaskOut):
     person: str
     phase: str | None
 
@@ -157,6 +161,7 @@ class VistaOut(BaseModel):
     phases: list[FaseOut]
     now: list[AhoraOut]
     next_up: list[str]
+    next_tasks: list[NextTaskOut] = Field(default_factory=list)
     team: list[PersonaOut]
     devices: list[EquipoOut]
     updates: list[AvanceOut]
@@ -196,16 +201,14 @@ def _cargar(db: Session, user: CurrentUser, project_id: int) -> tuple[Project, b
     """Devuelve (proyecto, puede_gestionar). 404 si no le corresponde a quien pregunta."""
     p = db.get(Project, project_id)
     nada = HTTPException(status.HTTP_404_NOT_FOUND, "Project not found")
-    if p is None:
+    if p is None or p.organization_id != user.organization_id:
         raise nada
     if user.role in _ADMINS:
-        if p.organization_id != user.organization_id:
-            raise nada
         return p, True
     if user.role == RoleCode.COLLABORATOR.value:
         es_miembro = db.scalar(select(ProjectMember.id).where(
             ProjectMember.project_id == p.id, ProjectMember.user_id == user.id))
-        if es_miembro is None or p.organization_id != user.organization_id:
+        if es_miembro is None:
             raise nada
         return p, True
     if user.role == RoleCode.CLIENT.value:
@@ -277,8 +280,10 @@ def construir_vista(db: Session, p: Project, puede_gestionar: bool) -> VistaOut:
                       person=nombres[t.assigned_user_id].full_name if t.assigned_user_id in nombres else "—",
                       phase=t.phase)
              for t in tareas if t.status == ProjectTaskStatus.IN_PROGRESS]
-    proximas = [t.title for t in tareas
-                if t.status == ProjectTaskStatus.PENDING and (t.phase in (None, p.phase))][:3]
+    # Orden estable aunque dos tareas tengan el mismo título.
+    pending = (t for t in tareas if t.status == ProjectTaskStatus.PENDING and t.phase in (None, p.phase))
+    proximas = [NextTaskOut(task_id=t.id, title=t.title)
+                for t in nsmallest(3, pending, key=lambda task: task.id)]
 
     en_curso = {t.assigned_user_id for t in tareas if t.status == ProjectTaskStatus.IN_PROGRESS}
     equipo = []
@@ -324,7 +329,8 @@ def construir_vista(db: Session, p: Project, puede_gestionar: bool) -> VistaOut:
         end_date=p.end_date.isoformat() if p.end_date else None,
         progress_percent=avance_total,
         tasks_total=len(tareas), tasks_done=len(hechas),
-        phases=lista_fases, now=ahora, next_up=proximas, team=equipo, devices=equipos,
+        phases=lista_fases, now=ahora, next_tasks=proximas,
+        next_up=[task.title for task in proximas], team=equipo, devices=equipos,
         updates=[AvanceOut(id=a.id, kind=a.kind, phase=a.phase, title=a.title, body=a.body,
                            link_url=a.link_url, author=autores.get(a.author_user_id),
                            created_at=a.created_at, visible_to_client=a.visible_to_client)
@@ -487,7 +493,9 @@ def sincronizar_github(project_id: int, user: CurrentUser = Depends(get_current_
             acc[1] += total
         informe.append(RepoSyncOut(name=r.name, status="ok", milestones=len(hitos), manifest=manifiesto is not None))
 
-    if any(x.status == "ok" for x in informe):
+    # El porcentaje combina todos los repositorios. Si falta uno, conservar
+    # tanto el avance anterior como la fecha de la última lectura completa.
+    if all(x.status == "ok" for x in informe):
         propias, ahora = etapas.filas(db, p.id), utcnow()
         linea = _linea(db, p)
         for clave in fases.CLAVES:

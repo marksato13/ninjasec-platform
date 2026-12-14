@@ -1,0 +1,108 @@
+.panel {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+  padding: clamp(1rem, 4vw, 1.5rem);
+  border: 1px solid var(--line);
+  border-radius: .75rem;
+  background: var(--panel);
+  overflow-wrap: anywhere;
+}
+
+.panel > :is(h3, h4, p),
+.rows { margin: 0; }
+
+.rows { padding: 0; list-style: none; }
+
+.rows li {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .35rem 1rem;
+  border-top: 1px solid var(--line);
+  padding-block: .65rem;
+}
+
+.historyFilter {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .5rem 1rem;
+  min-width: 0;
+}
+
+.historyFilter label { font-weight: 600; }
+
+.historyFilter select {
+  flex: 1 1 16rem;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 44px;
+  padding-inline: .65rem 2rem;
+  background-color: var(--panel);
+  color: inherit;
+  border: 1px solid var(--muted);
+  border-radius: .35rem;
+  text-overflow: ellipsis;
+}
+
+.entry {
+  display: grid;
+  gap: .2rem;
+  min-width: 0;
+  flex: 1 1 14rem;
+}
+
+.entry span,
+.historyFilter [role="status"] {
+  color: var(--muted);
+  font-size: .875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.money { font-variant-numeric: tabular-nums; }
+
+.forms {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+}
+
+.forms fieldset {
+  display: grid;
+  gap: .65rem;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: .5rem;
+  padding: .85rem;
+}
+
+.forms legend { padding-inline: .35rem; }
+.forms label { display: grid; gap: .25rem; }
+
+.forms :is(select, input:not([type="checkbox"])) {
+  width: 100%;
+  min-height: 44px;
+  color: inherit;
+  background-color: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: .35rem;
+  padding-inline: .6rem;
+}
+
+.forms select { padding-inline-end: 2rem; }
+.forms .toggle { display: flex; align-items: center; min-height: 44px; }
+.panel button { min-height: 44px; }
+.profit, .period { display: grid; gap: .8rem; min-width: 0; }
+.profit { border-top: 1px solid var(--line); padding-block-start: 1.25rem; }
+.period { border-inline-start: 3px solid var(--primary); padding-inline-start: 1rem; }
+.period + .period { margin-block-start: .75rem; }
+.period button, .profit fieldset > button { justify-self: start; }
+.actions { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem 1rem; }
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  align-items: end;
+  gap: .65rem;
+}
+.panel :is(button, input, select):focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }

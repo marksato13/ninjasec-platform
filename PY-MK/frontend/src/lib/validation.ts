@@ -1,6 +1,51 @@
 import { z } from "zod";
 import { EVIDENCE_STEPS, PLAN_FORMALITIES, WORKFLOW_PHASES } from "@/lib/labels";
 
+// Tanto los importes como los porcentajes se envían con dos decimales de precisión.
+const hundredths = z.string().regex(/^\d{1,11}([.,]\d{1,2})?$/, "Usa un número positivo o cero, con hasta dos decimales.")
+  .transform((value) => {
+    const [integer, fraction = ""] = value.replace(",", ".").split(".");
+    return Number(integer + fraction.padEnd(2, "0"));
+  }).pipe(z.number().max(1_000_000_000_000, "Importe fuera de rango."));
+const partnerId = z.string().regex(/^[1-9]\d*$/, "Selecciona un aliado.").transform(Number);
+
+const shareSchema = z.object({
+  partner_id: partnerId,
+  contribution_minor: hundredths,
+  basis_points: hundredths,
+});
+
+const agreementFields = z.object({
+  period: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Selecciona un mes válido."),
+  currency: z.enum(["PEN", "USD"]),
+  income_minor: hundredths,
+  costs: z.array(z.object({
+    reference: z.string().trim().min(1, "Escribe una referencia.").max(120),
+    partner_id: partnerId,
+    amount_minor: hundredths,
+  })).max(1000),
+});
+
+// Al comparar reglas, conservar el borrador y excluir los porcentajes ocultos solo del envío.
+const contributionShare = shareSchema.extend({ basis_points: z.string().transform(() => 0) });
+export const profitAgreementSchema = z.discriminatedUnion("rule", [
+  agreementFields.extend({ rule: z.literal("percent"), shares: z.array(shareSchema).min(1).max(100) }),
+  agreementFields.extend({ rule: z.literal("contributions"), shares: z.array(contributionShare).min(1).max(100) }),
+]).superRefine((value, ctx) => {
+  const partners = new Set(value.shares.map((share) => share.partner_id));
+  const references = value.costs.map((cost) => cost.reference.toLowerCase());
+  const issue = (message: string) => ctx.addIssue({ code: "custom", message, path: ["root"] });
+  if (partners.size !== value.shares.length) issue("Cada aliado solo puede participar una vez.");
+  else if (value.rule === "percent" && value.shares.reduce((total, share) => total + share.basis_points, 0) !== 10_000)
+    issue("Los porcentajes de participación deben sumar 100 %.");
+  else if (value.rule === "contributions" && !value.shares.some((share) => share.contribution_minor > 0))
+    issue("Ingresa al menos un aporte mayor que cero.");
+  else if (value.costs.some((cost) => !partners.has(cost.partner_id))) issue("Asigna cada costo a un participante del acuerdo.");
+  else if (new Set(references).size !== references.length) issue("Cada costo necesita una referencia distinta.");
+});
+
+export type ProfitFormValues = z.input<typeof profitAgreementSchema>;
+
 const phaseWeight = z.string().regex(/^(?:[0-9]|10)$/, "Escribe un peso entero de 0 a 10.");
 const phasePercent = z.string().regex(/^(?:[0-9]{1,2}|100)?$/, "Escribe un porcentaje entero de 0 a 100 o déjalo vacío.");
 
@@ -27,7 +72,7 @@ export const userFormSchema = z
     fullName: z.string().min(2, "Ingresa el nombre completo"),
     email: z.string().email("Correo invalido"),
     password: z.string().min(8, "Mínimo 8 caracteres").max(128, "Máximo 128 caracteres"),
-    role: z.enum(["admin", "collaborator", "client"]),
+    role: z.enum(["admin", "collaborator", "client", "partner"]),
     jobTitle: z.string().optional(),
     customJobTitle: z.string().optional(),
   })

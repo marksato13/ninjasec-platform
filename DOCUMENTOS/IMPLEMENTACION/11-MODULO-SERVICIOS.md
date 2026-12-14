@@ -101,11 +101,55 @@ La organización del sitio se fija con HOMEPAGE_ORGANIZATION_ID en el backend. E
 | CSP efectiva y UTF-8 tras revisión | Pasó: QA_INTERNAL=0 PLAYWRIGHT_EXIT=0 y QA_INTERNAL=1 PLAYWRIGHT_EXIT=0; una sola cabecera en el reproductor, media-src exacta, padre sin media-src y sin cambios en las directivas de base. El iframe sandbox allow-same-origin reprodujo y revocó la URL. VIDEO privado [readyState, error, blob]: [4, null, true]; CSP previa padre: [] CSP nueva padre: [] CSP reproductor: []. ESLint y build pasaron, 65/65 páginas. |
 | Mensajes UTF-8 del router | Pasó: 3 passed, 1 warning in 5.73s. El test focalizado comprueba las cinco cadenas exactas y la respuesta HTTP de elegibilidad. |
 
+## ~~11-P-07~~ · Retiro de la página pública de solución
+
+- [x] Retirar la ruta pública, sus enlaces de cabecera, pie y portada y su entrada del sitemap. Con telemetría activa, la ruta debe devolver 404 y la portada y el sitemap deben seguir disponibles.
+
+| Puerta local | Estado | Salida o motivo |
+|---|---|---|
+| Diff | Pasó | `DIFF_EXIT=0` |
+| Instalación | Pasó | `added 467 packages in 1m` |
+| ESLint, máximo cero avisos | Pasó | `ESLINT_EXIT=0` |
+| Compilación con telemetría activa | Pasó | `✓ Generating static pages using 13 workers (64/64) in 3.0s` · `├ ○ /dashboard/soluciones` · `BUILD_EXIT=0` |
+| HTTP local | Pasó | `GET /solucion 404` · `GET / 200 telemetria=activa enlaces_a_solucion=0` · `GET /sitemap.xml 200 /, /servicios, /proyectos, /nosotros, /contacto` |
+| npm audit, umbral crítico | Pasó | `1 low severity vulnerability` (minimatch) |
+| Gitleaks sobre el índice | Pasó | `no leaks found` · `GITLEAKS_EXIT=0` |
+| pytest · catálogo de navegación | Pasó | `23 passed, 6 warnings in 6.18s` |
+| pytest · suite completa | No se ejecutó | Se verificó el módulo de menús por rol, que cubre el cambio del catálogo. |
+| Semgrep | No se ejecutó | El ejecutable local no está instalado en PATH. |
+| Trivy | No se ejecutó | El ejecutable local no está instalado en PATH. |
+
+### Catálogo de visitantes con telemetría activa
+
+- [x] Eliminar la entrada de visitante de `/solucion`. La prueba consulta el menú público sin sesión con `capsulas_activas="telemetria"`, exige HTTP 200 y comprueba que la respuesta excluye la ruta.
+- Antes del retiro, la prueba falló con `E   AssertionError: assert '/solucion' not in ['/', '/nosotros', '/servicios', '/proyectos', '/solucion', '/contacto', ...]`.
+
+Comando ejecutado desde `PY-MK/backend` y salida final:
+
+```powershell
+$env:PYTHONPATH='.'
+& "$env:LOCALAPPDATA/ninjasec-pruebas/venv312/Scripts/python.exe" -m pytest -q --disable-warnings tests/test_menus_por_rol.py
+```
+
+```text
+tests\test_menus_por_rol.py .......................                      [100%]
+
+======================= 23 passed, 6 warnings in 6.18s ========================
+```
+
 ## ~~11-P-08~~ · Portada pública de Ninja Tech
 
 - [x] Integrar en la ruta raíz el HTML aprobado de Hibiki, con navegación pública configurable, acceso al portal y una sola marca. Se conservan la selección de servicios de 11-P-06 y la autorización editorial de 12-P-12. Las tarjetas del prototipo no suplen una selección editorial vacía.
 - [x] Servir los dos logos WebP extraídos del HTML y las cuatro escenas en sus dos temas. Los 24 archivos de escena entregados por el prototipo suman 958 820 bytes. El vídeo de portada vuelve a empezar, las áreas terminan una vez y el movimiento reducido usa únicamente imágenes. Si fallan ambos formatos, queda el póster sin control.
 - [x] Verificar el build local en 127.0.0.1 con datos sintéticos. El fixture base de servicios es una selección vacía. Las pruebas Playwright interceptan las respuestas públicas para comprobar la selección con contenido, el fallo del menú y los cambios de visibilidad y orden.
+
+- [x] Variante B integrada en `develop` mediante #372 (`424c748`). El CI de `c4244d1` aprobó los ocho controles. La publicación en producción queda pendiente.
+
+- [x] **QA independiente de Hibiki (Codex) sobre el candidato #372**, commit `dbc12c2`, que adelanta el póster sin romper la garantía de esta ficha. Compilación de ese commit servida en `http://127.0.0.1:8914/`, Chromium, **8 de 8 escenarios en verde**: anchos 390 y 1440 por cada uno de claro de sistema, claro guardado sobre sistema oscuro, oscuro, y oscuro guardado con movimiento reducido.
+
+  En todos: **un solo `.webp`, el del tema correcto**, y ninguna imagen del otro tema **desde el primer fotograma con el póster decodificado**. Sin errores de hidratación ni de CSP, y sin vídeo con movimiento reducido.
+
+  Es una verificación **independiente**, hecha con otro motor y otra compilación: no son las medidas de rendimiento propias que están en 11-P-09, que miden cuándo aparece el póster. Esta comprueba **qué se pide**, que es justo lo que protege la garantía `portada.spec.ts:72`.
 
 | Puerta local | Estado | Salida o motivo |
 |---|---|---|
@@ -128,8 +172,35 @@ La organización del sitio se fija con HOMEPAGE_ORGANIZATION_ID en el backend. E
 - [x] Servicios y proyectos agrupados en Ciberseguridad, Infraestructura y Desarrollo desde `lib/areas-publicas.ts`. Las anclas de cada proyecto se conservan. «Lo que hay que saber» pasa a «Alcance». El formulario de solicitud agrupa por área y sigue enviando el mismo id de servicio.
 - [x] Logo móvil: la caja toma la proporción del logo oscuro (409 × 80). Ambos temas quedan a la misma altura y la caja no cambia al alternar. Por debajo de 361 px, «Ingresar» se muestra como icono con nombre accesible.
 - [x] Póster con red limitada (400 kbit/s, 400 ms, 390 px): título a 551 ms, menú a 559 ms y póster a 6986 ms. El hueco de la escena está reservado desde el primer pintado, así que no hay salto de diseño.
-- [ ] Hallazgo abierto: el póster de portada depende de la hidratación, porque el tema se resuelve en cliente. Con red lenta tarda unos 7 s aunque pesa 33 KB. Corregirlo requiere cambiar el comportamiento aprobado en 11-P-08.
-- [ ] Hallazgo abierto: la captura y el vídeo de «Plataforma de gestión de Ninja Tech» en `/proyectos` muestran la portada anterior, con «pymes» y las líneas internas. Hay que regrabar ese medio. No se retiró porque es contenido editorial publicado.
+- [x] ~~Hallazgo abierto: el póster de portada depende de la hidratación, porque el tema se resuelve en cliente.~~ Resuelto **sin tocar la garantía de 11-P-08**. El `<img>` de la portada sale del servidor con el hueco reservado y **sin `src`** —el servidor no sabe el tema—, y un guión en línea justo después lo resuelve durante el análisis del HTML, antes de pintar y sin esperar a React. Replica exactamente `preferences()`: `data-theme`, luego lo guardado, luego `prefers-color-scheme`. Pide **un solo activo**, nunca el oscuro en tema claro.
+
+  Medido a 390 px con 400 ms de latencia y 50 kB/s, tres corridas, medianas:
+
+  | Escenario | h1 | menú | póster | descargas | bytes | destello |
+  |---|---|---|---|---|---|---|
+  | claro por sistema | 545 ms | 555 ms | 5694 ms | 1 | 33 274 | no |
+  | claro guardado | 521 ms | 526 ms | 5699 ms | 1 | 33 274 | no |
+  | oscuro | 555 ms | 558 ms | 5652 ms | 1 | 31 892 | no |
+  | movimiento reducido | 490 ms | 494 ms | 5617 ms | 1 | 31 892 | no |
+
+  Frente a los 8007 ms de `develop`: **−29 %**, con una sola descarga y sin destello en ninguno de los cuatro escenarios. `portada.spec.ts:72` pasa sin tocarla.
+
+  **Lo que se probó y se descartó, con números:**
+  - *Póster neutro compartido.* No viable sin inventar una escena nueva: el claro son sólidos blancos con aristas grises y el oscuro sólidos navy con aristas claras. Un único activo que lea bien sobre los dos lienzos no es reexportar, es rediseñar.
+  - *Precarga en la cabecera* (`<link rel="preload" as="image" fetchpriority="high">` con el tema resuelto antes del cuerpo). Bajó el póster a 5169 ms, pero **subió el h1 de 545 a 1798 ms**: en un enlace de 50 kB/s, una imagen de 32 KB con prioridad alta le roba ancho de banda al CSS que pinta el texto. Cambio neto a peor. Revertida.
+  - *Pintar el oscuro desde el servidor* (PR #370, opción A). Más rápido —3857 ms— pero rompe la garantía: dos descargas (65 166 B) y destello de 0,6 a 0,8 s en tema claro.
+- [x] ~~Hallazgo abierto: la captura y el vídeo de «Plataforma de gestión de Ninja Tech» en `/proyectos` muestran la portada anterior, con «pymes» y las líneas internas.~~ Captura renovada. `public/proyectos/plataforma.jpg` pasa de 88 235 a 63 007 bytes, 1280×720, tomada de la portada fusionada en #364 con tema oscuro y movimiento reducido. Ya no aparecen «pymes», «Ninja Sec» ni «Ninja Dev»: muestra la marca única y las tres áreas. **El hallazgo nombraba un vídeo que no existe**: ningún proyecto de `lib/portafolio.ts` declara el campo `video`, y `plataforma-ninjasec` tiene un solo medio, `vista.src`. `vista.alt` no cambia porque sigue describiendo la captura.
+
+- [x] Tres menores de la revisión UI/UX del 2026-12-09, corregidos juntos:
+  - **Aviso de pestaña nueva.** Los enlaces con `target="_blank"` sacan la flecha ↗ del nombre accesible (pasa a `aria-hidden`) y añaden un texto solo para lectores de pantalla. Se corrigió también `components/public/site-footer.tsx`, que tenía el mismo defecto: sin eso la prueba nueva no comprobaba nada.
+  - **Estilos en línea retirados.** `proyectos/page.tsx` (tamaño del *pill*) y los dos de `page.tsx` pasan a clases. Mismos valores: `0.72rem`, `12px` y `20px`. Utilidad `.solo-lectores` nueva en `home.css`, que importan las dos vistas.
+  - **`<video>` del caso con proporción estable.** `video.proyecto__vista { aspect-ratio: 16 / 9 }`. Lleva `preload="none"`, así que sin alto intrínseco colapsaba a 0 y empujaba el resto al cargar. Ruta latente: ningún proyecto declara `video` hoy.
+- [x] Prueba `todo target=_blank del sitio público anuncia la pestaña nueva`, en `qa/e2e/publico/paginas.spec.ts`. **Lee el código, no la página, a propósito:** el sitio público no pinta hoy ni un solo enlace externo — `portafolio.ts` no declara `enlaces` en ningún proyecto y las cinco entradas de `REDES` tienen la URL vacía —, así que una aserción sobre el DOM recorrería cero elementos y pasaría sin comprobar nada. Comprobado en los dos sentidos: al quitar el aviso del pie, falla nombrando el archivo. La prueba también falla si alguien deja el sitio sin ningún `target="_blank"`, para que no se vuelva vacía en silencio.
+
+- [x] **Correccion sobre lo anterior, encontrada por una QA independiente, no por mi.** En la primera version `.solo-lectores` quedo anidada dentro de `.home-consulting`, en `home.css`. Las paginas que pintan `SiteFooter` a traves de `PublicPageShell` -`/clave` entre ellas- no importan esa hoja ni tienen ese contenedor, asi que el aviso «(se abre en una pestaña nueva)» se veia como texto normal: `clip-path: none`, 224x21 px, `position: static`. La utilidad pasa a `app/globals.css` como regla global, con los mismos valores.
+- [x] Prueba de NAVEGADOR nueva, 8 casos: `/clave` y `/proyectos`, a 390 y 1440 px, en claro y oscuro. Inyecta en el pie un enlace con la misma estructura que el real -hoy no se pinta ninguno, porque las cinco entradas de `REDES` tienen la URL vacia- y comprueba `clip-path: inset(50%)`, 1x1 px, `position: absolute` y que el nombre accesible sigue diciendo «se abre en una pestaña nueva». Verificada en los dos sentidos: con el estado de 6fd027e falla con `Expected "inset(50%)" / Received "none"`; con la correccion, 45 passed.
+
+- [x] **Fusionado en `develop` en `e2c74e9` (#369)**, con los **ocho controles del CI en verde**: GitFlow / origen, Backend tests, Frontend build, Contrato OpenAPI, E2E · Playwright, Security / Gitleaks, Security / Semgrep CE y Security / Trivy filesystem. El fallo de `/clave` lo detectó un **QA independiente sobre `6fd027e`**, no la revisión propia: la prueba que existía entonces leía el código y comprobaba que el aviso existiera, no que estuviera realmente oculto, que es una propiedad del navegador. De ahí la prueba de navegador del commit siguiente.
 
 | Puerta local | Estado | Salida o motivo |
 |---|---|---|

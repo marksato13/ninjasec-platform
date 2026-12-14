@@ -334,6 +334,30 @@ def test_lo_que_se_esta_haciendo_ahora_y_quien_lo_hace(http_client, mundo):
     assert v["team"][0]["working_now"] is True
 
 
+def test_proximas_distinguen_titulos_repetidos_y_conservan_la_lista_anterior(http_client, mundo):
+    proyecto = mundo["p_infra"]
+    _tarea(http_client, mundo, "De la fase anterior")
+    fase(http_client, _tok(mundo), proyecto, "planificacion")
+    vacio = ver(http_client, mundo["t_a"], proyecto).json()
+    assert vacio["next_tasks"] == vacio["next_up"] == []
+
+    titulos = ["Revisar", "Revisar", "Documentar", "Entregar"]
+    tareas = [{"task_id": _tarea(http_client, mundo, titulo), "title": titulo} for titulo in titulos]
+    vista = ver(http_client, mundo["t_a"], proyecto).json()
+    assert vista["next_tasks"] == tareas[:3]
+    assert vista["next_up"] == titulos[:3]
+
+    primera = tareas[0]["task_id"]
+    cambio = http_client.patch(f"{API}/project-tasks/{primera}/status",
+                               headers=_auth(mundo["t_miembro"]), json={"status": "in_progress"})
+    assert cambio.status_code == 200, cambio.text
+    for token in (mundo["t_a"], mundo["t_miembro"]):
+        vista = ver(http_client, token, proyecto).json()
+        assert vista["now"][0]["task_id"] == primera
+        assert vista["next_tasks"] == tareas[1:]
+        assert vista["next_up"] == titulos[1:]
+
+
 def test_terminar_una_tarea_queda_en_la_bitacora_y_mueve_el_progreso(http_client, mundo):
     tid = _tarea(http_client, mundo, "Levantar inventario")
     _tarea(http_client, mundo, "Probar la VPN")

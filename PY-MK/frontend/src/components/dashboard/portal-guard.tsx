@@ -1,19 +1,32 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { ReactNode, useEffect, useRef, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { createContext, useContext, type ReactNode, useEffect, useRef, useState } from "react";
 
 import { SesionExpiradaListener } from "@/components/auth/sesion-expirada-listener";
 import { getMe } from "@/lib/api";
-import { clearSession, getStoredToken, isPortalRole, isTokenExpired } from "@/lib/auth";
+import { type AuthUser, SESSION_CHANGED, USER_KEY, clearSession, getStoredToken, isPortalRole, isTokenExpired } from "@/lib/auth";
 import { esRechazoDeSesion, LOGIN_EXPIRED_PATH, SessionExpiredError } from "@/lib/session-expired";
+
+const PortalUser = createContext<AuthUser | null>(null);
+
+export function usePortalUser() {
+  const user = useContext(PortalUser);
+  if (!user) throw new Error("Se requiere una sesión de portal validada.");
+  return user;
+}
 
 export function PortalGuard({ children }: { children: ReactNode }) {
   const router = useRouter();
   // En desarrollo, StrictMode corre el efecto dos veces: la segunda ya no ve el
   // token caducado (lo borró la primera) y cambiaba /login?expired=1 por /login.
   const caducada = useRef(false);
-  const [allowed, setAllowed] = useState(false);
+  const pathname = usePathname();
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const outsideProjects = user?.role === "partner" && !/^\/portal\/projects(?:\/\d+)?\/?$/.test(pathname);
+  useEffect(() => {
+    if (outsideProjects) router.replace("/portal/projects");
+  }, [outsideProjects, router]);
   // Sin respuesta del servidor no se deja pasar, pero tampoco se cierra la sesión.
   const [sinConexion, setSinConexion] = useState(false);
   const [intento, setIntento] = useState(0);
@@ -34,9 +47,19 @@ export function PortalGuard({ children }: { children: ReactNode }) {
       return;
     }
 
+    let active = true;
+    function revalidate() {
+      active = false;
+      setUser(null);
+      setIntento((n) => n + 1);
+    }
+    function onStorage(event: StorageEvent) {
+      if (event.key === USER_KEY || event.key === null) revalidate();
+    }
     async function validate() {
       try {
         const me = await getMe();
+        if (!active) return;
         if (me.must_change_password) {
           router.replace("/clave");
           return;
@@ -45,8 +68,9 @@ export function PortalGuard({ children }: { children: ReactNode }) {
           router.replace("/dashboard");
           return;
         }
-        setAllowed(true);
+        setUser(me);
       } catch (err) {
+        if (!active) return;
         // Sesión caducada: el aviso ya lleva a /login?expired=1; no lo pisamos.
         if (err instanceof SessionExpiredError) return;
         if (!esRechazoDeSesion(err)) {
@@ -59,13 +83,20 @@ export function PortalGuard({ children }: { children: ReactNode }) {
       }
     }
 
-    validate();
+    void validate();
+    window.addEventListener(SESSION_CHANGED, revalidate);
+    window.addEventListener("storage", onStorage);
+    return () => {
+      active = false;
+      window.removeEventListener(SESSION_CHANGED, revalidate);
+      window.removeEventListener("storage", onStorage);
+    };
   }, [router, intento]);
 
   return (
     <>
       <SesionExpiradaListener />
-      {allowed ? children : sinConexion ? (
+      {user && !outsideProjects ? <PortalUser.Provider value={user}>{children}</PortalUser.Provider> : sinConexion ? (
         <div className="state-panel" role="alert">
           <p>No se pudo comprobar tu sesión. Revisa tu conexión y vuelve a intentarlo.</p>
           <button

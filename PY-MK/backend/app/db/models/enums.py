@@ -6,6 +6,7 @@ class RoleCode(StrEnum):
     ADMIN = "admin"
     COLLABORATOR = "collaborator"
     CLIENT = "client"
+    PARTNER = "partner"
 
 
 class UserStatus(StrEnum):

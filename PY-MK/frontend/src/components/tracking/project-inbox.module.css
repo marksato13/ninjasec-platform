@@ -1,0 +1,77 @@
+.inbox {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: clamp(14px, 3vw, 24px);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+}
+
+.thread {
+  display: grid;
+  gap: 8px;
+}
+
+.thread li {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  min-width: 0;
+  padding: 12px;
+  border-inline-start: 3px solid var(--line);
+}
+
+.thread li[data-team="true"] {
+  border-inline-start-color: var(--primary);
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+
+.meta time, .linked {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.body {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.form {
+  display: grid;
+  gap: 8px;
+  border-block-start: 1px solid var(--line);
+  padding-block-start: 12px;
+}
+
+.form textarea {
+  width: 100%;
+  resize: vertical;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+}
+
+.inbox button {
+  justify-self: start;
+  min-height: 44px;
+}
+
+.inbox :is(button, textarea):focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.feedback:empty {
+  margin: 0;
+  height: 0;
+}
