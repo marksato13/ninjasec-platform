@@ -144,3 +144,9 @@ entregas posteriores.
 Una persona puede pasar de una idea al centro de proyecto con un repositorio de GitHub y un resumen para administradores de su línea. Al restringir el detalle se asigna inicialmente solo a quien convierte la idea. La pertenencia al equipo determina quién puede abrir el detalle dentro de los permisos existentes. El superadministrador conserva el control de visibilidad de su organización. Los proyectos existentes mantienen la visibilidad anterior hasta que se elija restringirlos. El acceso de clientes y aliados depende de su propia relación con el proyecto.
 
 El seguimiento administrativo presenta el último recuento completo de GitHub por etapa sin cambiar datos por abrir una vista. La edición manual prevalece. Ante datos parciales se identifica el problema y se mantiene la última lectura íntegra o el valor guardado. El equipo puede acordar una revisión desde el buzón indicando hora de Lima, duración y lugar o canal. El cliente puede guardar la cita en su calendario sin conceder acceso a cuentas externas.
+
+## 12-P-22 · Entrar a Alianzas e Inbox desde la ficha
+
+El equipo con acceso al proyecto debe poder abrir directamente el buzón y volver al resumen. Quien administra la participación de aliados también debe poder abrir Alianzas. El enlace debe conservar el destino al recargar. La ficha restringida a un resumen no ofrece estos accesos. Las rutas siguen validando los permisos existentes.
+
+En proyectos sin cliente, el equipo debe poder distinguir el destinatario actual y saber que un cliente vinculado en el futuro podrá ver el historial. El aviso de reunión pertenece al proyecto y no envía invitaciones a otros servicios.

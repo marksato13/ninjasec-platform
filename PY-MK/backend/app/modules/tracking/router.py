@@ -37,6 +37,7 @@ from sqlalchemy.orm import Session
 
 from app.common.deps.auth import CurrentUser, get_current_user
 from app.common.deps.database import get_db
+from app.common.filtro_lineas import gestiona
 from app.core.time_utils import utcnow
 from app.core import fases
 from app.db.models.client_profile import ClientProfile
@@ -169,6 +170,8 @@ class VistaOut(BaseModel):
     last_activity_at: datetime | None
     # Solo para el equipo:
     can_manage: bool
+    has_client: bool
+    can_manage_team: bool
     has_github_repository: bool
     candidate_devices: list[CandidatoOut] | None = None
 
@@ -338,6 +341,8 @@ def construir_vista(db: Session, p: Project, puede_gestionar: bool, *, admin: bo
                            created_at=a.created_at, visible_to_client=a.visible_to_client)
                  for a in avances],
         last_activity_at=ultima, can_manage=puede_gestionar, candidate_devices=candidatos,
+        has_client=p.client_id is not None,
+        can_manage_team=admin and puede_gestionar and gestiona(db, p),
         has_github_repository=admin and bool(_github_repositories(db, p)),
     )
 

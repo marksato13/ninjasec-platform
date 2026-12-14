@@ -39,21 +39,27 @@ const project = {
   ],
 };
 
-function render({ role = "partner", data = project, selected = "", delivery = "", error = false } = {}) {
+class ApiError extends Error {}
+
+function render({ role = "partner", data = project, selected = "", delivery = "", errorStatus, readOnly } = {}) {
+  const viewer = { id: 25, role };
+  const portalViewer = role === "partner" ? viewer : undefined;
   const key = ["project-alliances", 7, role !== "client", 25];
   const client = new QueryClient();
   client.setQueryData(key, data);
-  if (error) client.getQueryCache().find({ queryKey: key }).setState({ status: "error", error: new Error("503") });
+  if (errorStatus) client.getQueryCache().find({ queryKey: key }).setState({
+    status: "error", error: Object.assign(new ApiError(), { status: errorStatus }),
+  });
   const unexpectedQuery = () => assert.fail("No se esperaban consultas");
   const fixtures = {
     "@/lib/query-keys": { QK: { projectAlliances: (...args) => ["project-alliances", ...args], users: () => ["users"] } },
     "@/lib/api/alliances": { getAllianceProject: unexpectedQuery },
     "@/lib/api/users": { getUsers: unexpectedQuery },
-    "@/lib/auth": {},
-    "@/lib/session-expired": { ApiError: class extends Error {} },
+    "@/lib/auth": { getStoredUser: () => viewer },
+    "@/lib/session-expired": { ApiError },
     "@/lib/settlement-amount": {},
     "./project-alliances.module.css": {},
-    "./project-profit": { ProjectProfit: () => null },
+    "./project-profit": { ProjectProfit: ({ manage }) => React.createElement("div", { "data-profit": manage ? "admin" : "partner" }) },
   };
   // Ejercitar el onChange del filtro durante el render estático, sin tocar los formularios.
   let changed = false;
@@ -73,12 +79,12 @@ function render({ role = "partner", data = project, selected = "", delivery = ""
   compileFunction(outputText, ["exports", "require", "createElement", "React"])(
     exports, (name) => fixtures[name] ?? require(name), createElement, React);
   const html = renderToStaticMarkup(React.createElement(QueryClientProvider, { client },
-    React.createElement(exports.ProjectAlliances, { projectId: 7, team: role !== "client", portalViewer: { id: 25, role } })));
+    React.createElement(exports.ProjectAlliances, { projectId: 7, team: role !== "client", portalViewer, readOnly })));
   if (selected) assert.ok(changed);
   if (delivery) assert.ok(deliveryChosen);
   const rows = [...html.matchAll(/<li\b[^>]*>(.*?)<\/li>/gs)].map(([, row]) =>
     row.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim());
-  return { html, rows };
+  return { html, rows, loadsUsers: client.getQueryCache().find({ queryKey: ["users"] })?.options.enabled };
 }
 
 test("las entregas y liquidaciones identifican al aliado por asignación, sin atribuir la entrega ajena", () => {
@@ -123,10 +129,39 @@ test("el cliente recibe únicamente los títulos compartidos sin filtro ni impor
 });
 
 test("si falla la revalidación se ocultan las filas previas y el filtro", () => {
-  const { html, rows } = render({ error: true });
+  const { html, rows } = render({ errorStatus: 503 });
   assert.match(html, /Reintentar/);
   assert.deepEqual(rows, []);
   assert.doesNotMatch(html, /<select|Textil|Mallas|#\d|abono/);
+});
+
+test("la lectura mantiene el historial sin consultar usuarios ni ofrecer formularios o gestión de reparto", () => {
+  const data = { ...project, can_manage: true };
+  const manager = render({ role: "admin", data });
+  assert.equal(manager.loadsUsers, true);
+  assert.match(manager.html, /Registrar aliado/);
+  assert.match(manager.html, /data-profit="admin"/);
+  const reader = render({ role: "admin", data, readOnly: true });
+  assert.equal(reader.loadsUsers, false);
+  assert.deepEqual(reader.rows, manager.rows);
+  assert.match(reader.html, /Filtrar por asignación/);
+  assert.doesNotMatch(reader.html, /<form|data-profit=/);
+  const partner = render({ readOnly: true });
+  assert.match(partner.html, /data-profit="partner"/);
+  assert.doesNotMatch(partner.html, /<form/);
+});
+
+test("el 404 sin asignación de equipo omite el panel y conserva los avisos de revocación o fallos reales", () => {
+  assert.equal(render({ role: "collaborator", errorStatus: 404 }).html, "");
+  assert.equal(render({ role: "admin", readOnly: true, errorStatus: 404 }).html, "");
+  assert.match(render({ role: "admin", errorStatus: 404 }).html, /Reintentar/);
+  assert.match(render({ role: "client", errorStatus: 404 }).html, /Reintentar/);
+  for (const errorStatus of [403, 404]) {
+    assert.match(render({ role: "partner", errorStatus }).html, /Este proyecto ya no está disponible/);
+  }
+  for (const errorStatus of [403, 503]) {
+    assert.match(render({ role: "collaborator", errorStatus }).html, /Reintentar/);
+  }
 });
 
 function assignmentForms(assignments, delivery) {

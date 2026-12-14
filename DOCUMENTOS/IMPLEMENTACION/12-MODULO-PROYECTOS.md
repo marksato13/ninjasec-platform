@@ -1082,3 +1082,45 @@ ALEMBIC_TEST_DATABASE_URL no apunta a PostgreSQL efímero
 ```
 
 ⏭️ Semgrep, Trivy, auditoría de dependencias y Playwright del pipeline se comprueban en CI. No se ejecutó ninguna migración sobre datos de usuarios ni un despliegue.
+
+## 12-P-22 · Acceso directo y alcance del buzón · 2026-12-14
+
+| Compromiso | Estado | Evidencia |
+| --- | --- | --- |
+| ~~12-P-21~~ | Implementado | [#410](https://github.com/marksato13/ninjasec-platform/pull/410) y detalle de la prueba en la sección anterior. |
+| ~~12-P-22~~ | Implementado | El destino `?seccion=alianzas` o `?seccion=inbox` queda primero y recibe el foco. Se reutilizan los mismos componentes del centro de mando. El resumen restringido no incluye estos enlaces. |
+
+El dato `has_client` viaja en la respuesta autorizada de seguimiento sin incluir la identidad del cliente. Inbox explica quién lee el historial ahora y qué pasará si se vincula un cliente. El calendario se descarga manualmente.
+
+**Pruebas de la rama de accesos**
+
+✅ Pytest con SQLite desechable, en las suites de Alianzas, portal, reparto, Inbox, avance de GitHub, ideas privadas y seguimiento. Los avisos son de obsolescencia en dependencias.
+
+```text
+45 passed, 4 warnings in 58.66s
+```
+
+✅ Pruebas de frontend, ESLint sin advertencias y compilación de producción.
+
+```text
+ℹ tests 133
+ℹ pass 133
+ℹ fail 0
+TEST=0 LINT=0
+✓ Generating static pages using 13 workers (65/65) in 2.2s
+```
+
+El acceso a Alianzas requiere gestión del equipo y permiso de escritura. Con lectura, el buzón conserva los mensajes, las tareas ya vinculadas y el calendario, sin ofrecer acciones de escritura.
+
+✅ Navegación de Playwright sobre el frontend compilado y una API simulada, con carga en frío, recarga y regreso al resumen. El 24 % corresponde a la etapa, el 18 % al total ponderado del ejemplo.
+
+```text
+390 px | equipo | Resumen > Inbox > Resumen > Inbox > Alianzas > Inbox | borrador conservado | foco OK | escrituras=0
+1440 px | solo resumen | nombre y resumen visibles | atajos=0 | lecturas de Inbox y Alianzas=0 | detalle 404 simulado sin atajos | escrituras=0
+390 px | alianzas | frío | foco=centro-alianzas | y=160 | desborde=0 px
+390 px | inbox | resumen=18% | Desarrollo=5/21 (24%) | aviso interno=OK | escrituras=0 | externos bloqueados=0
+1440 px | alianzas | recarga | foco=centro-alianzas | y=160 | desborde=0 px
+1440 px | inbox | resumen=18% | Desarrollo=5/21 (24%) | aviso interno=OK | escrituras=0 | externos bloqueados=0
+```
+
+⏭️ No se enviaron mensajes ni se registraron pagos en producción. Las operaciones de escritura se validan con datos desechables. Los controles de CI de la integración se verifican en GitHub.

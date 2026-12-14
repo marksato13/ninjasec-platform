@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
 import { Suspense, useMemo, useState } from "react";
-import { Medal, Pencil, UserRound, Users } from "lucide-react";
+import { Handshake, Inbox, Medal, Pencil, UserRound, Users } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import {
@@ -323,6 +323,9 @@ function ProjectDetail() {
   const isAdmin = isAdminRole(user?.role ?? "");
   const canSeeTeamTabs = isAdmin || user?.role === "collaborator";
   const projectAccess = nivelDeRuta(`/dashboard/projects/${projectId}`);
+  const canOpenInbox = canSeeTeamTabs && (projectAccess === "read" || projectAccess === "write");
+  const canManageAlliances = isAdmin && projectAccess === "write" && projectData?.can_manage_team === true;
+  const centerPath = `/dashboard/projects/${project.id}/centro`;
   const canUploadDocs = projectAccess !== "read" && projectAccess !== "none" && (isAdmin ||
     (user?.role === "collaborator" && members.some((member) => member.user_id === user.id && member.can_publish_docs)));
 
@@ -330,18 +333,30 @@ function ProjectDetail() {
     <section className="page-stack">
       <div className="section-heading">
         <div>
-          <p className="eyebrow">Proyecto</p>
+          <p className="eyebrow flex flex-wrap items-center gap-2">
+            Proyecto
+            <span className={`badge ${getStatusBadgeClass(project.status)}`}>{getProjectStatusLabel(project.status)}</span>
+          </p>
           <h2>{project.name}</h2>
         </div>
-        <div className="panel-actions">
-          <Link className="button button-primary" href={`/dashboard/projects/${project.id}/centro`}>
+        <nav aria-label="Accesos del proyecto" className="grid w-full min-w-0 grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap">
+          <Link className={`button button-primary max-sm:!px-2 ${canOpenInbox && !canManageAlliances ? "col-span-2" : ""}`} href={centerPath}>
             Centro de mando
           </Link>
+          {canManageAlliances && (
+            <Link className="button button-secondary" href={`${centerPath}?seccion=alianzas`}>
+              <Handshake size={18} aria-hidden="true" /> Alianzas
+            </Link>
+          )}
+          {canOpenInbox && (
+            <Link className="button button-secondary" href={`${centerPath}?seccion=inbox`}>
+              <Inbox size={18} aria-hidden="true" /> Inbox
+            </Link>
+          )}
           <Link className="button button-ghost" href="/dashboard/projects">
             Volver
           </Link>
-          <span className={`badge ${getStatusBadgeClass(project.status)}`}>{getProjectStatusLabel(project.status)}</span>
-        </div>
+        </nav>
       </div>
 
       <Modal isOpen={editMode} title={`Editar ${project.name}`} onClose={() => setEditMode(false)}>

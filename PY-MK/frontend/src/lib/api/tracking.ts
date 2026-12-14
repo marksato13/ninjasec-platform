@@ -46,6 +46,8 @@ export type PhaseSyncResult = GitHubProgress & { phases: PhaseSettings[] };
 
 export type VistaSeguimiento = {
   has_github_repository?: boolean;
+  has_client?: boolean;
+  can_manage_team?: boolean;
   id: number; name: string; description: string | null; line: "dev" | "infra";
   status: string; phase: FaseClave; paused: boolean; start_date: string | null; end_date: string | null;
   progress_percent: number; tasks_total: number; tasks_done: number;

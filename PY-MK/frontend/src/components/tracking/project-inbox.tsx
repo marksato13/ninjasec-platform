@@ -57,8 +57,11 @@ function MessageBody({ message }: { message: ProjectMessage }) {
     : <p className={styles.body}>{message.body}</p>;
 }
 
-function MeetingForm({ pending, onSend }: { pending: boolean; onSend: (text: string) => void }) {
+function MeetingForm({ audience, pending, onSend }: {
+  audience: string; pending: boolean; onSend: (text: string) => void;
+}) {
   const suggestions = useId();
+  const hint = useId();
   const { register, control, handleSubmit, formState: { errors } } = useForm<Meeting>({
     resolver: zodResolver(newMeetingSchema),
     defaultValues: { subject: "", day: "", time: "", duration: "30", medium: "", link: "" },
@@ -67,8 +70,10 @@ function MeetingForm({ pending, onSend }: { pending: boolean; onSend: (text: str
 
   return (
     <form className={styles.form} noValidate onSubmit={handleSubmit((meeting) => onSend(meetingText(meeting)))}>
-      <p className={styles.hint}>El cliente verá el aviso en este hilo. Si ya creaste la reunión, pega el enlace.</p>
-      <fieldset className={styles.fields} disabled={pending}>
+      <p id={hint} className={styles.hint}>
+        {audience} El aviso se publica aquí, sin enviar invitaciones externas ni crear una sala.
+      </p>
+      <fieldset className={styles.fields} disabled={pending} aria-describedby={hint}>
         <label className={styles.wide}>
           Asunto
           <input {...register("subject")} required maxLength={120} placeholder="Revisión de entregables" aria-invalid={!!errors.subject} />
@@ -111,7 +116,7 @@ function MeetingForm({ pending, onSend }: { pending: boolean; onSend: (text: str
         </>
       )}
       <button type="submit" className="button button-primary" disabled={pending}>
-        {pending ? "Enviando…" : "Enviar aviso de reunión"}
+        {pending ? "Publicando…" : "Publicar aviso de reunión"}
       </button>
     </form>
   );
@@ -125,15 +130,19 @@ function refreshTasks(cache: QueryClient, projectId: number) {
   ]);
 }
 
-type InboxProps = { projectId: number; team: boolean };
+type InboxProps = { projectId: number; team: boolean; hasClient?: boolean; readOnly?: boolean };
 
 export function ProjectInbox(props: InboxProps) {
   return <Inbox key={`${props.projectId}-${props.team}`} {...props} />;
 }
 
-function Inbox({ projectId, team }: InboxProps) {
+function Inbox({ projectId, team, hasClient = true, readOnly = false }: InboxProps) {
   const heading = useId();
   const field = useId();
+  const hint = useId();
+  const audience = hasClient
+    ? "El equipo y el cliente comparten este buzón."
+    : "Por ahora, solo el equipo ve este buzón. Si se asigna un cliente, también podrá leer el historial.";
   const cache = useQueryClient();
   const key = QK.projectInbox(projectId, team);
   const [meetingMode, setMeetingMode] = useState(false);
@@ -154,10 +163,12 @@ function Inbox({ projectId, team }: InboxProps) {
     onSuccess: async () => {
       if (meetingMode) setMeetingMode(false);
       else setBody("");
-      setNotice(meetingMode ? "Aviso de reunión enviado." : "Mensaje enviado.");
+      setNotice(meetingMode ? "Aviso de reunión publicado en el buzón." : "Mensaje enviado al buzón.");
       await cache.invalidateQueries({ queryKey: key });
     },
-    onError: () => setError("No pudimos enviar el mensaje. Vuelve a intentarlo."),
+    onError: () => setError(meetingMode
+      ? "No pudimos publicar el aviso. Vuelve a intentarlo."
+      : "No pudimos enviar el mensaje. Vuelve a intentarlo."),
   });
   const makeTask = useMutation({
     retry: false,
@@ -197,7 +208,7 @@ function Inbox({ projectId, team }: InboxProps) {
   }, [cache, projectId, team, query.data, failedId]);
 
   function sendMeeting(message: string) {
-    if (!team || send.isPending) return;
+    if (!team || readOnly || send.isPending) return;
     setError("");
     setNotice("");
     send.mutate(message);
@@ -205,7 +216,7 @@ function Inbox({ projectId, team }: InboxProps) {
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (send.isPending) return;
+    if (readOnly || send.isPending) return;
     setError("");
     setNotice("");
     if (!body.trim()) {
@@ -248,7 +259,7 @@ function Inbox({ projectId, team }: InboxProps) {
               <MessageBody message={message} />
               {team && (message.task_id !== null
                 ? <span className={styles.linked}>Tarea #{message.task_id} vinculada</span>
-                : <button type="button" className="button button-ghost"
+                : !readOnly && <button type="button" className="button button-ghost"
                     aria-label={`Crear tarea para mí desde el mensaje ${message.id}`}
                     disabled={makeTask.isPending}
                     onClick={() => { setNotice(""); makeTask.mutate(message.id); }}>
@@ -258,7 +269,7 @@ function Inbox({ projectId, team }: InboxProps) {
           ))}
         </ol>
       )}
-      {team && (
+      {team && !readOnly && (
         <div className={styles.mode} role="group" aria-label="Tipo de mensaje">
           <button type="button" className="button button-ghost" aria-pressed={!meetingMode}
             disabled={send.isPending} onClick={() => { setMeetingMode(false); setError(""); setNotice(""); }}>
@@ -270,10 +281,11 @@ function Inbox({ projectId, team }: InboxProps) {
           </button>
         </div>
       )}
-      {team && meetingMode ? <MeetingForm pending={send.isPending} onSend={sendMeeting} /> : (
+      {readOnly ? null : team && meetingMode ? <MeetingForm audience={audience} pending={send.isPending} onSend={sendMeeting} /> : (
         <form className={styles.form} onSubmit={submit}>
-          <label htmlFor={field}>{team ? "Responder al cliente" : "Escribir al equipo"}</label>
-          <textarea id={field} name="message" autoComplete="off" required rows={3}
+          <label htmlFor={field}>{team && hasClient ? "Responder al cliente" : "Escribir al equipo"}</label>
+          <p id={hint} className={styles.hint}>{audience}</p>
+          <textarea id={field} aria-describedby={hint} name="message" autoComplete="off" required rows={3}
             maxLength={4000} value={body} onChange={(event) => setBody(event.target.value)}
             readOnly={send.isPending} />
           <button type="submit" className="button button-primary" disabled={send.isPending}>
