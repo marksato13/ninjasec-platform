@@ -54,7 +54,7 @@ export type GitHubTask = {
   project_name: string;
   number: number;
   title: string;
-  status: "pending" | "done";
+  status: "pending" | "in_progress" | "done";
   url: string;
   milestone: string | null;
   branch: string | null;

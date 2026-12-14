@@ -65,6 +65,24 @@ class Issue:
     # ningun endpoint de issue: hay que preguntarlo por cada padre.
     padre_numero: int | None = None
     padre_titulo: str | None = None
+    in_progress: bool = False
+
+    @property
+    def status(self) -> str:
+        if self.cerrado:
+            return "done"
+        return "in_progress" if self.in_progress else "pending"
+
+
+def _has_label(labels: object, expected: str) -> bool:
+    """GitHub puede incluir nombres o etiquetas expandidas. La coincidencia es completa."""
+    if not expected or not isinstance(labels, list):
+        return False
+    for label in labels:
+        name = label.get("name") if isinstance(label, dict) else label
+        if isinstance(name, str) and name.strip().casefold() == expected:
+            return True
+    return False
 
 
 def repo_de(url: str) -> tuple[str, str] | None:
@@ -173,6 +191,7 @@ def leer_issues(owner: str, repo: str, *, github_user: str | None = None) -> lis
     with httpx.Client(timeout=15) as c:
         h = _cabeceras(_token(c, owner, repo))
         ramas = {}
+        progress_label = "en curso"
         if github_user is not None:
             if not re.fullmatch(r"[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,38})", github_user):
                 return []
@@ -193,6 +212,8 @@ def leer_issues(owner: str, repo: str, *, github_user: str | None = None) -> lis
             config = manifiesto.get("tareas") if isinstance(manifiesto, dict) else None
             if not isinstance(config, dict) or config.get("habilitadas") is not True:
                 return []
+            label = config.get("etiqueta_en_curso", "En curso")
+            progress_label = label.strip().casefold() if isinstance(label, str) else ""
             declaradas = config.get("ramas")
             if isinstance(declaradas, dict):
                 ramas = declaradas
@@ -237,6 +258,7 @@ def leer_issues(owner: str, repo: str, *, github_user: str | None = None) -> lis
                 subtareas_total=int(resumen.get("total") or 0),
                 padre_numero=padre,
                 padre_titulo=titulos.get(padre) if padre else None,
+                in_progress=item["state"] == "open" and _has_label(item.get("labels"), progress_label),
             ))
         return issues
 

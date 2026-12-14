@@ -89,6 +89,19 @@ test("el proyecto filtra antes de agrupar y conserva padres repetidos y ramas po
   assert.doesNotMatch(second, /Cabecera|Diseño|Buscador|Catálogo|feature\/3-cabecera/);
 });
 
+test("el Centro de mando distingue los tres estados y solo cuenta los cierres del hito", () => {
+  const active = { ...sibling, status: "in_progress" };
+  const html = render(cached([active, other, child, parent, { ...hidden, status: "in_progress" }]));
+  assert.deepEqual(links(html), [parent.url, child.url, other.url, active.url]);
+  assert.match(html, /1 de 4 cerrados/);
+  assert.match(html, /etiqueta.*«En curso»/);
+  const [pendingRow, closedRow, , activeRow] = html.match(/<li\b[^>]*>.*?<\/li>/gs);
+  assert.match(pendingRow, /badge-pending[^"]*">Pendiente<\/span>/);
+  assert.match(closedRow, /badge-approved[^"]*">Cerrado<\/span>/);
+  assert.match(activeRow, /badge-info[^"]*">En curso<\/span>/);
+  assert.match(activeRow, /tarea-sub.*Parte de dos\/web#44 · Catálogo/s);
+});
+
 test("el Centro de mando solo aplica sangría bajo el padre del mismo repositorio e hito", () => {
   const external = { ...sibling, title: child.title, parent_title: parent.title };
   const html = render(cached([external, child, parent]));
