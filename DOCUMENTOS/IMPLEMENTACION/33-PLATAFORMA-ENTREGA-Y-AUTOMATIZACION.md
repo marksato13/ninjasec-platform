@@ -128,7 +128,7 @@ no acredita un despliegue ni cierra las puertas de producción.
 
 Mantenimiento del tablero, fuera del cálculo de entregables. Se contrastaron los planes con `develop` en `5ec0a0f`. Se incorporó la ficha de implementación 34 y se separaron los planes de los resultados comprobados. Se retiraron del orden de trabajo las tandas vencidas, fechas académicas y propuestas ya entregadas. Los cierres y los enlaces al corte anterior conservan la trazabilidad.
 
-El recuento usa identificadores locales a cada módulo. Los huecos 12-P-13 y 22-P-05 carecen de fila propia y no se rellenan. El estado de 20-P-05 distingue la API existente de la pantalla en revisión. Los borradores 410–412 no se suman a los cierres de esta base.
+El recuento usa identificadores locales a cada módulo. Los huecos 12-P-13 y 22-P-05 carecen de fila propia y no se rellenan. En el corte original previo a integrar los cambios 410–412, el estado de 20-P-05 distinguía la API existente de la pantalla en revisión. El inventario vigente se recalcula desde las tablas de implementación.
 
 ✅ Comprobación con Python, recuento independiente por módulo y revisión de rutas locales en el cambio
 
@@ -150,3 +150,20 @@ DIFF_EXIT=0
 ❌ En el primer intento, Windows denegó el directorio temporal de una prueba con `PermissionError: [WinError 5] Acceso denegado`. Se repitió la suite completa en un entorno temporal autorizado con el resultado registrado arriba.
 
 ⏭️ No se ejecutó la aplicación ni se cambió producción desde la rama documental. Las pruebas funcionales de etiquetas y umbrales están en sus respectivos borradores.
+
+## 33-P-08 · Restauración de ensayo del 14 de diciembre
+
+Para incorporar el resumen administrativo de proyectos se verificó un respaldo lógico nuevo de la base activa. Se comprobó su integridad y se restauró en PostgreSQL aislado, sin red, con datos temporales. Se verificaron las tablas del buzón y Alianzas. Sobre la copia se ensayó la columna opcional de la revisión siguiente y se revirtió la transacción. No se exponen registros ni ubicaciones privadas.
+
+✅ Restauración y ensayo de la columna
+
+```text
+RESTAURACION_OK 20261221_08 TABLAS=true
+RED=none
+BEGIN
+ALTER TABLE
+ENSAYO_COLUMNA=240 NULO=YES
+ROLLBACK
+```
+
+⏭️ El ensayo manual no certifica la programación de copias automáticas. La comprobación de la versión desplegada es posterior a la promoción a `main`.

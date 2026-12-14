@@ -2,15 +2,21 @@
 
 [Avance y pendientes por módulo](IMPLEMENTACION/00-BACKLOG-GLOBAL.md) · [Requisitos](PLANIFICACION/README.md) · [Entrega segura](FLUJOS/FLUJO-ENTREGA-SEGURA.md)
 
-Revisión del 14 de diciembre de 2026 sobre [develop en 5ec0a0f](https://github.com/marksato13/ninjasec-platform/commit/5ec0a0f998774c65513c969b4104c3bcd751c1af). Prioridad sugerida por impacto en el trabajo diario. El estado actual de cada cambio se consulta en su PR. Un borrador no acredita publicación.
+Entrega del 14 de diciembre de 2026. Punto de partida en [develop en 5ec0a0f](https://github.com/marksato13/ninjasec-platform/commit/5ec0a0f998774c65513c969b4104c3bcd751c1af). Prioridad sugerida por impacto en el trabajo diario. El estado actual de cada cambio se consulta en su PR. Un borrador no acredita publicación.
 
-## 1. Cerrar el recorrido de proyecto a entrega
+## 1. Verificar el recorrido de proyecto a entrega
 
 | Trabajo | Prueba para aceptarlo |
 | --- | --- |
-| [Proyectos privados y avance](https://github.com/marksato13/ninjasec-platform/pull/410) | Convertir una idea una sola vez, validar el resumen para otro administrador, aislar entregas y comprobar el 24 % de Desarrollo con datos sintéticos. Los compromisos nuevos de ese borrador aún no forman parte del recuento de la base. |
+| [Proyectos privados y avance](https://github.com/marksato13/ninjasec-platform/pull/410) | Convertir una idea una sola vez, validar el resumen para otro administrador, aislar entregas y comprobar el 24 % de Desarrollo con datos sintéticos. |
 | [12-P-17 · Estado de GitHub](https://github.com/marksato13/ninjasec-platform/pull/411) | Etiquetar un issue abierto, comprobar «En curso» y cerrarlo. Solo el cierre suma al hito. |
 | [20-P-05 · Umbrales de alertas](https://github.com/marksato13/ninjasec-platform/pull/412) | Mostrar los valores de la organización, validar el intervalo, guardar, recargar y permitir reintentar si falla la lectura. |
+| [12-P-22 · Alianzas e Inbox](IMPLEMENTACION/12-MODULO-PROYECTOS.md) | Entrar desde la ficha, comprobar el destinatario y el modo de lectura. Verificar que solo el equipo autorizado tenga acceso al detalle. |
+
+### Pendientes siguientes
+
+| Trabajo | Prueba para aceptarlo |
+| --- | --- |
 | [22-P-06 · Tareas y evidencia](IMPLEMENTACION/22-MODULO-TAREAS-PORTAL.md) | Ir de una tarea a su ticket o hallazgo sin cruzar proyectos ni organizaciones. |
 | [19-P-02 y 19-P-06 · Documentos](IMPLEMENTACION/19-MODULO-DOCUMENTOS.md) | Conservar versiones y distinguir documentos vigentes de los vencidos en el portal. |
 

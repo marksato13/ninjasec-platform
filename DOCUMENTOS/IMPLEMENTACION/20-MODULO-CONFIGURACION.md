@@ -2,7 +2,7 @@
 
 > [Plan de Configuración](../PLANIFICACION/20-MODULO-CONFIGURACION.md) · Documentado el 2026-08-05 · Revisado en `5ec0a0f` el 2026-12-14 (33-P-12).
 
-**Quedan tres de once pendientes.** Faltan el alta y la edición de productos (20-P-03), la pantalla de umbrales (20-P-05) y la decisión sobre los catálogos globales (20-P-10). El listado administrativo de productos, la activación y la API de umbrales ya existen.
+**Quedan dos de once pendientes.** Faltan el alta y la edición de productos (20-P-03) y la decisión sobre los catálogos globales (20-P-10). La pestaña de umbrales usa la API existente.
 
 ---
 
@@ -42,7 +42,7 @@
 | 13 | Listado + alta de tipos de documento | ✅ | `settings/page.tsx` |
 | 14 | Validación Zod en el formulario | ✅ | `docTypeSchema` (name ≥2, scope enum) |
 | 15 | Gating por rol (`isSuperAdmin` / `isAdmin`) | ✅ | `settings/page.tsx` → `getStoredUser()` |
-| 16 | Pantalla para editar umbrales de alertas | Pendiente | `settings/page.tsx:32-34,206-211` define las cuatro pestañas de catálogos. Falta conectar el formulario con la API de umbrales. |
+| 16 | Pantalla para editar umbrales de alertas | ✅ | [Formulario de Configuración](../../PY-MK/frontend/src/app/(admin)/dashboard/settings/alert-threshold-settings.tsx) y [pruebas](../../PY-MK/frontend/tests/alert-thresholds.mjs). |
 | 17 | CRUD de áreas desde Configuración | ✅ | `settings/page.tsx` → pestaña **Áreas** + `POST/PUT /areas` |
 | 18 | CRUD de tipos de proyecto desde Configuración | ✅ | `settings/page.tsx` → pestaña **Tipos de proyecto** + `POST/PUT /project-types` |
 | 19 | Desactivación con aviso de uso | ✅ | `settings/page.tsx` + `GET /areas/{id}/usage` y `/project-types/{id}/usage` |
@@ -57,7 +57,7 @@
 | ~~20-P-02~~ | ~~**CRUD de tipos de proyecto desde la UI**~~ | — | ✅ **Resuelto 2026-08-09**: la pantalla `/dashboard/settings`, pestaña **Tipos de proyecto**, permite crear, editar y desactivar tipos usando `POST /project-types`, `PUT /project-types/{id}` y `GET /project-types/{id}/usage`. Mantiene los catálogos globales como visibles/no editables |
 | 20-P-03 | CRUD de productos | 🟡 Media | El [contrato de actualización](../../PY-MK/backend/app/modules/catalogs/schemas/product.py#L19) solo contempla el estado y su confirmación. [El formulario de alta](../../PY-MK/frontend/src/app/%28admin%29/dashboard/settings/page.tsx#L254) excluye Productos. Faltan alta y edición de datos. |
 | ~~20-P-04~~ | ~~Cambiar `is_active` de productos desde la UI~~ | — | ✅ **Implementado 2026-12-02** en Configuración → Productos. El listado administrativo incluye inactivos, el modal muestra cuántos proyectos usan el producto y el servidor exige confirmación si hay uso. El cambio registra auditoría y conserva las referencias. Ver evidencia en [Activación de productos](#activación-de-productos--2026-12-02) |
-| 20-P-05 | Pestaña de umbrales operativos | Parcial | ~~API de umbrales~~ integrada el 2026-08-09. Falta el formulario de consulta y edición en Configuración. El commit `be74ecd` incorporó la tabla `organization_alert_thresholds`, modelo `OrganizationAlertThreshold`, servicio `get_alert_thresholds()` y `GET/PUT /alerts/thresholds`. El comportamiento mantiene valores por defecto `overdue_days = 7` y `no_review_days = 30` cuando la organización no tiene registro propio |
+| ~~20-P-05~~ | Pestaña de umbrales operativos | Completado | [#412](https://github.com/marksato13/ninjasec-platform/pull/412) completa la lectura, validación, edición y reintento sobre la API de `be74ecd`. Evidencia al final. |
 | ~~20-P-06~~ | ~~Endpoints `POST`/`PUT` para areas y project-types~~ | — | ✅ **Resuelto 2026-08-06**: `catalogs/routers/router.py`. Slug derivado del nombre, unicidad validada con 409, catálogos globales protegidos. Tests en `tests/test_catalogs_write.py` (12) |
 | ~~20-P-07~~ | ~~Aviso de uso antes de desactivar~~ | — | ✅ **Reforzado 2026-08-08**: `GET /areas/{id}/usage` y `/project-types/{id}/usage` devuelven el uso. El `PUT` rechaza con `409` y `detail.in_use_by` la desactivación de un catálogo usado salvo que reciba `confirm_deactivation: true`; la baja sigue siendo lógica y conserva las referencias históricas. Tests en `tests/test_catalogs_write.py` |
 | ~~20-P-08~~ | ~~**`GET /products` no filtra por organización**~~ | — | ✅ **Resuelto 2026-08-06**: filtro por `organization_id` en los tres catálogos. `Area`/`ProjectType` además admiten globales (`NULL`). Tests en `tests/test_catalogs_tenant_isolation.py` (5) — **verificado que fallan sin el fix** |
@@ -155,7 +155,7 @@ docker run --rm -v /home/m4rk/workspace/worktrees/issue-9-backend/PY-MK/backend:
 
 ## API de umbrales operativos por organización · 2026-08-09
 
-~~Se consideró cerrado 20-P-05 por la implementación del backend.~~ La referencia original era `a1ac5e8`. En el historial de esta rama, `be74ecd` incorporó la API, el motor de [18-P-02](18-MODULO-ALERTAS.md) y las [pruebas de umbrales](../../PY-MK/backend/tests/test_alert_thresholds.py). La pantalla permanece pendiente en el módulo 20.
+~~Se consideró cerrado 20-P-05 por la implementación del backend.~~ La referencia original era `a1ac5e8`. En el historial de esta rama, `be74ecd` incorporó la API, el motor de [18-P-02](18-MODULO-ALERTAS.md) y las [pruebas de umbrales](../../PY-MK/backend/tests/test_alert_thresholds.py). La pantalla se completó después en el módulo 20.
 
 **Cambios verificables:**
 

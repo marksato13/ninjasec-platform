@@ -1,6 +1,6 @@
 # Módulo 20 · Configuración del sistema
 
-[Implementación y evidencia](../IMPLEMENTACION/20-MODULO-CONFIGURACION.md) · Revisión del 2026-12-14 en `5ec0a0f`. Quedan el alta y la edición de productos (20-P-03), la pantalla de umbrales (20-P-05) y la decisión de catálogo global (20-P-10).
+[Implementación y evidencia](../IMPLEMENTACION/20-MODULO-CONFIGURACION.md) · Revisión del 2026-12-14. Quedan el alta y la edición de productos (20-P-03) y la decisión de catálogo global (20-P-10).
 
 **Ruta:** `/dashboard/settings`
 **Acceso:** Administración gestiona sus catálogos. Solo `super_admin` mantiene tipos de documento.
@@ -71,7 +71,7 @@ Los campos se distribuyen entre cuatro catálogos. El modelo de [tipos de docume
 
 ## Alcance actual y límite
 
-El [módulo de alertas](18-MODULO-ALERTAS.md) expone `GET /alerts/thresholds` y `PUT /alerts/thresholds`. Los valores predeterminados son 7 días para tickets vencidos y 30 para dispositivos sin revisión. En 20-P-05 queda pendiente la pestaña de Configuración que permita consultarlos y guardarlos.
+El [módulo de alertas](18-MODULO-ALERTAS.md) expone `GET /alerts/thresholds` y `PUT /alerts/thresholds`. Los valores predeterminados son 7 días para tickets vencidos y 30 para dispositivos sin revisión. En Configuración, la pestaña de umbrales permite consultar y guardar los valores de la organización (20-P-05).
 
 La configuración de infraestructura sigue fuera del panel y se gestiona mediante variables de entorno en `infra/docker-compose.yml`.
 
