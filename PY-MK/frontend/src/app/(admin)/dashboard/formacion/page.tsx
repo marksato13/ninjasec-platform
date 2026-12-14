@@ -6,6 +6,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { getMisMenus } from "@/lib/api";
 import { getStoredUser } from "@/lib/auth";
+import { rutaDisponible } from "@/lib/capsulas";
 import { useMiAcceso } from "@/lib/hooks/use-mi-acceso";
 import { TRAINING_PATH, usePendingApprovals } from "@/lib/hooks/use-pending-approvals";
 import { QK } from "@/lib/query-keys";
@@ -41,10 +42,11 @@ function Formacion() {
 
   const menus = useQuery({ queryKey: QK.navMe(), queryFn: getMisMenus, staleTime: 60_000 });
   const { count, retry } = usePendingApprovals(user, menus);
-  const personalId = user && Number.isSafeInteger(user.id) && (esAdmin || user.role === "collaborator")
+  const personalId = user && Number.isSafeInteger(user.id) && user.id > 0 && (esAdmin || user.role === "collaborator")
     && menus.isSuccess && !menus.isPlaceholderData && menus.data.role === user.role
     && menus.data.staff?.includes(TRAINING_PATH) && !menus.data.blocked.includes(TRAINING_PATH)
-    && (access === "read" || access === "write") ? user.id : undefined;
+    && rutaDisponible(TRAINING_PATH) && (access === "read" || access === "write") ? user.id : undefined;
+  const batchViewer = esAdmin && access === "write" ? personalId : undefined;
 
   const pestanias: { id: Pestania; label: string; visible: boolean }[] = [
     { id: "certificaciones", label: "Mis certificaciones", visible: true },
@@ -126,7 +128,14 @@ function Formacion() {
             </button>
           </p>
         )}
-        {activa === "validar" && esAdmin && <Validar puedeValidar={esSuper} puedeValidarCertificaciones={puedeValidarCertificaciones} />}
+        {activa === "validar" && esAdmin && (
+          <Validar
+            key={`${user.id}-${user.role}-${batchViewer}-${puedeValidarCertificaciones}`}
+            batchViewer={batchViewer}
+            puedeValidar={esSuper}
+            puedeValidarCertificaciones={puedeValidarCertificaciones}
+          />
+        )}
         {activa === "equipo" && esAdmin && <MatrizEquipo />}
       </div>
     </section>

@@ -12,7 +12,8 @@ const element = React.createElement;
 const fixtures = {
   "@/lib/api": {},
   "@/lib/alerts": {},
-  "@/lib/capsulas": { capsulaActiva: () => false },
+  "@/lib/capsulas": { capsulaActiva: () => false, rutaDisponible: () => trainingEnabled },
+  "@/lib/hooks/use-pending-approvals": { TRAINING_PATH: "/dashboard/formacion" },
   "@/components/dashboard/aviso-solo-lectura": {},
   "@/components/dashboard/chip-linea": { AvisoModo: () => null },
   "@/components/ordenes/piezas": { Insignia: () => null, DatosDeOrden: () => "Datos de la orden", Historial: () => null },
@@ -48,7 +49,7 @@ function load(path, extra = {}) {
   return exports;
 }
 
-let data, calls, failure, mode;
+let data, calls, failure, mode, trainingEnabled;
 fixtures["@tanstack/react-query"] = {
   useQueryClient: () => ({}),
   useMutation: () => ({}),
@@ -65,10 +66,10 @@ fixtures["@/lib/modo"] = { ...load("lib/modo.ts"), useModo: () => mode };
 fixtures["@/lib/lineas"] = load("lib/lineas.ts");
 fixtures["@/lib/dashboard-filters"] = load("lib/dashboard-filters.ts");
 fixtures["@/components/commercial/access"] = load("components/commercial/access.tsx");
-const workAccess = load(dashboard + "inicio/use-work-access.ts");
-fixtures["@/components/dashboard/inicio/use-work-access"] = fixtures["./inicio/use-work-access"] = workAccess;
 const policy = load(dashboard + "inicio/gestion.ts");
 fixtures["./gestion"] = fixtures["./inicio/gestion"] = policy;
+const workAccess = load(dashboard + "inicio/use-work-access.ts");
+fixtures["@/components/dashboard/inicio/use-work-access"] = fixtures["./inicio/use-work-access"] = workAccess;
 const { Atencion } = load(dashboard + "inicio/atencion.tsx");
 const { useManagement } = load(dashboard + "inicio/use-management.ts");
 fixtures["@/components/ordenes/etiquetas"] = fixtures["./etiquetas"] = load("components/ordenes/etiquetas.ts");
@@ -76,17 +77,22 @@ fixtures["@/components/ordenes/asignar-orden"] = load("components/ordenes/asigna
 const List = load(admin + "work-orders/page.tsx").default;
 const Detail = load(admin + "work-orders/[id]/page.tsx").default;
 const Technician = load(admin + "mis-ordenes/page.tsx").default;
-const { NotificationCenter } = load(dashboard + "alerts-widget.tsx", {
+const { AlertsWidget, NotificationCenter } = load(dashboard + "alerts-widget.tsx", {
   react: { ...React, useState: () => [true, () => {}] },
 });
 const quote = { type: "quote_expiring", entity_id: 5, entity_type: "quote", severity: "warning", message: "COT vence hoy", line_id: 21 };
 const order = { type: "order_unassigned", entity_id: 8, entity_type: "work_order", severity: "warning", message: "OT pendiente", line_id: 22 };
+const certification = {
+  type: "certification_expiring", entity_id: 55, entity_type: "user_certification", line_id: null,
+  severity: "warning", message: "Redes vence en 5 días.", created_at: "2026-12-14T05:00:00Z",
+};
 const work = { id: 8, number: "OT8", title: "Revisión local", status: "pending_assignment", line_id: 21 };
 const full = { quotes: "write", "work-orders": "write", users: "read", projects: "write" };
 function setup({ role = "admin", modules = full, blocked = [], error, line = "todo", extra = {} } = {}) {
   calls = [];
   failure = error;
   mode = line;
+  trainingEnabled = true;
   const staff = ["", "/work-orders", "/work-requests", "/projects", "/users", "/mis-ordenes"].map((part) => "/dashboard" + part);
   data = {
     me: { id: 9, role },
@@ -106,6 +112,7 @@ function attention(view) {
 }
 function AttentionView({ view }) {
   const access = policy.managementAccess(data.me.role, data.navMe, (path) => {
+    if (path === "/dashboard/formacion") return data.myAccess.menus[path];
     if (path.endsWith("work-requests")) return data.myAccess.modules.quotes;
     if (path.endsWith("work-orders")) return data.myAccess.modules["work-orders"];
     return "none";
@@ -153,6 +160,59 @@ test("Un aviso sin línea aparece en ambas vistas y una entidad incoherente se d
     assert.doesNotMatch(html, /OT pendiente/);
     assert.match(attention("sales"), /COT vence hoy/);
   }
+});
+
+function trainingSetup({ level = "read", hidden = false, alerts = [certification], ...options } = {}) {
+  setup({ ...options, extra: { alerts } });
+  if (!hidden) data.navMe.staff.push("/dashboard/formacion");
+  data.myAccess.menus["/dashboard/formacion"] = level;
+}
+
+const tray = () => renderToStaticMarkup(element(AlertsWidget, { alerts: data.alerts }));
+
+test("Campana, bandeja e Inicio enlazan certificados del equipo sin telemetría ni otra consulta", () => {
+  for (const role of ["admin", "super_admin"]) {
+    for (const line of ["todo", "dev", "sec"]) {
+      trainingSetup({ role, line });
+      for (const html of [markup(NotificationCenter), tray(), attention("operations")]) {
+        assert.match(html, /href="\/dashboard\/formacion\?tab=equipo"/);
+        assert.match(html, /Certificación por vencer/);
+        assert.match(html, /Redes vence en 5 días./);
+        assert.doesNotMatch(html, /telemetría|user_certification|tab=validar/);
+      }
+      assert.equal(calls.filter(key => key === "alerts").length, 1);
+      assert.ok(!calls.includes("misLineas") && !calls.includes("certifications"));
+    }
+  }
+});
+
+test("El carnalito abre Mis certificaciones y los perfiles del portal no ven los avisos internos", () => {
+  trainingSetup({ role: "collaborator", level: "write" });
+  for (const html of [markup(NotificationCenter), tray()]) {
+    assert.match(html, /href="\/dashboard\/formacion"/);
+    assert.doesNotMatch(html, /tab=equipo|tab=validar/);
+  }
+  for (const role of ["client", "partner"]) {
+    trainingSetup({ role });
+    assert.doesNotMatch(markup(NotificationCenter) + tray(), /Redes vence|formacion/);
+  }
+});
+
+test("Se descartan alertas de certificación mal formadas, bloqueadas o antiguas sin acceso", () => {
+  const invalid = [
+    { entity_type: "quote" }, { type: "unknown" }, { entity_id: 0 }, { line_id: 3 }, { severity: "info" },
+  ].map(change => ({ ...certification, ...change }));
+  for (const options of [{ level: "none" }, { hidden: true }, { blocked: ["/dashboard/formacion"] }, { alerts: invalid }]) {
+    trainingSetup(options);
+    assert.doesNotMatch(markup(NotificationCenter) + tray() + attention("operations"), /Redes vence|formacion/);
+  }
+  trainingSetup();
+  trainingEnabled = false;
+  assert.doesNotMatch(markup(NotificationCenter) + tray() + attention("operations"), /Redes vence|formacion/);
+  trainingSetup({ error: "myAccess" });
+  assert.doesNotMatch(markup(NotificationCenter) + tray(), /Redes vence|formacion/);
+  trainingSetup({ error: "alerts" });
+  assert.doesNotMatch(markup(NotificationCenter) + attention("operations"), /Redes vence|formacion/);
 });
 
 test("Órdenes sin asignar descarta técnico y canceladas, conserva la línea y abre el detalle", () => {

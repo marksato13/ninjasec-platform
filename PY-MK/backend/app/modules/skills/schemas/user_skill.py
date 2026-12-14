@@ -31,6 +31,7 @@ class UserSkillUpdate(ORMModel):
 
 class UserSkillVerify(ORMModel):
     status: str
+    only_if_pending: bool = False
     rejection_reason: str | None = None
 
     @field_validator("rejection_reason")

@@ -162,6 +162,9 @@ test("Aprobar o rechazar habilidades y certificaciones invalida la clave que obs
   const [key] = panel({ role: "super_admin" }).countKeys;
   const decisions = [];
   const { Validar } = load("components/formacion/validar.tsx", {
+    "./use-batch-approval": load("components/formacion/use-batch-approval.ts", {
+      "@/lib/api": {}, "@/lib/alerts": {}, "@/lib/session-expired": {},
+    }),
     "@/lib/api": {}, "@/lib/alerts": { notifySuccess: () => {} },
     "@/lib/query-keys": load("lib/query-keys.ts", { "@/lib/auth": {} }),
     "@/components/ui/empty-state": { EmptyState: () => null }, "@/components/ui/marca-icono": {},

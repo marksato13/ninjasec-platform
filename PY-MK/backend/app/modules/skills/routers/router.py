@@ -246,13 +246,25 @@ def verify_user_skill(
     current_user: CurrentUser = Depends(require_roles(RoleCode.SUPER_ADMIN.value)),
     db: Session = Depends(get_db),
 ) -> UserSkillRead:
-    user_skill = db.scalar(select(UserSkill).where(UserSkill.id == user_skill_id))
+    user_skill = db.scalar(
+        select(UserSkill)
+        .join(User, User.id == UserSkill.user_id)
+        .where(UserSkill.id == user_skill_id, User.organization_id == current_user.organization_id)
+        .with_for_update(of=UserSkill)
+        .execution_options(populate_existing=True)
+    )
     if not user_skill:
         raise HTTPException(status_code=404, detail="User skill not found")
 
     target_user = db.scalar(select(User).where(User.id == user_skill.user_id))
     if not target_user or target_user.organization_id != current_user.organization_id:
         raise HTTPException(status_code=404, detail="User not found")
+
+    if payload.only_if_pending:
+        if user_skill.user_id == current_user.id:
+            raise HTTPException(status_code=403, detail="No puedes validar una solicitud propia en lote")
+        if user_skill.status != SkillStatus.PENDING:
+            raise HTTPException(status_code=409, detail="Otra revisión ya resolvió esta solicitud")
 
     try:
         status_value = SkillStatus(payload.status)
@@ -266,9 +278,7 @@ def verify_user_skill(
     user_skill.verified_by = current_user.id
     user_skill.verified_at = utcnow()
     db.add(user_skill)
-    db.commit()
-    db.refresh(user_skill)
-
+    # La decisión y su auditoría se confirman juntas.
     AuditService(db).record(
         current_user.organization_id,
         f"user_skill.{user_skill.status.value}",

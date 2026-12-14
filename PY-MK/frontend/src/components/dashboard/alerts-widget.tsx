@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, Bell, CalendarClock, CheckCircle, ClipboardList, ChevronRight } from "lucide-react";
+import { AlertTriangle, Award, Bell, CalendarClock, CheckCircle, ClipboardList, ChevronRight } from "lucide-react";
 import Link from "next/link";
 
 import { AlertItem, getAlerts, getMisLineas } from "@/lib/api";
@@ -38,16 +38,46 @@ export function formatRelativeDate(iso?: string) {
   return `hace ${Math.floor(diff / 1440)} días`;
 }
 
+function AlertRow({ alert, training, onNavigate }: { alert: AlertItem; training: string | null; onNavigate?: () => void }) {
+  const target = workNotice(alert, training);
+  if (target) {
+    const Icon = target.kind === "certification" ? Award : target.kind === "quote" ? CalendarClock : ClipboardList;
+    return (
+      <Link href={target.href} className="list-row min-w-0" onClick={onNavigate}>
+        <Icon size={19} className="shrink-0 text-[color:var(--warning)]" aria-hidden="true" />
+        <span className="grid min-w-0 flex-1 gap-1 [overflow-wrap:anywhere]">
+          <span className="muted-small">{target.label}</span>
+          <strong className="text-sm">{alert.message}</strong>
+        </span>
+        <ChevronRight size={16} className="shrink-0" aria-hidden="true" />
+      </Link>
+    );
+  }
+  return (
+    <ListRow icon={<AlertTriangle size={16} />} iconColor={severityColor(alert.severity)}
+      title={alert.message} subtitle={alert.entity_type} meta={formatRelativeDate(alert.created_at)}
+      badge={{ label: SEVERITY_LABEL[alert.severity] ?? alert.severity, color: severityColor(alert.severity) }}
+    />
+  );
+}
+
 type AlertsWidgetProps = {
   alerts: AlertItem[];
 };
 
 /** Panel completo de alertas activas — usado en el dashboard general. */
-export function AlertsWidget({ alerts }: AlertsWidgetProps) {
+export function AlertsWidget({ alerts: items }: AlertsWidgetProps) {
+  const { access, error } = useWorkAccess();
+  if (error) return <p role="alert">No se pudieron consultar las notificaciones.</p>;
+  if (!access) return <p role="status">Cargando notificaciones…</p>;
+  const { training } = access;
+  const alerts = items.filter(item => visibleNotice(item, {
+    training, quotes: access.canRead("quotes"), orders: access.canRead("work-orders"), telemetry: true,
+  }, () => true));
   return (
     <article className="panel">
       <div className="panel-head">
-        <div><p className="eyebrow">Alertas activas</p><h3>Licencias, tickets y hallazgos</h3></div>
+        <div><p className="eyebrow">Alertas activas</p><h3>Avisos del equipo</h3></div>
         <span className="muted-small">{alerts.length} alerta{alerts.length !== 1 ? "s" : ""}</span>
       </div>
       {alerts.length === 0 ? (
@@ -55,15 +85,7 @@ export function AlertsWidget({ alerts }: AlertsWidgetProps) {
       ) : (
         <div className="stack-gap-sm">
           {alerts.map((alert) => (
-            <ListRow
-              key={`${alert.type}-${alert.entity_id}`}
-              icon={<AlertTriangle size={16} />}
-              iconColor={severityColor(alert.severity)}
-              title={alert.message}
-              subtitle={alert.entity_type}
-              meta={formatRelativeDate(alert.created_at)}
-              badge={{ label: SEVERITY_LABEL[alert.severity] ?? alert.severity, color: severityColor(alert.severity) }}
-            />
+            <AlertRow key={`${alert.type}-${alert.entity_id}`} alert={alert} training={training} />
           ))}
         </div>
       )}
@@ -90,6 +112,7 @@ export function NotificationCenter() {
   });
 
   const allow = {
+    training: access?.training ?? null,
     quotes: !!access?.canRead("quotes"),
     orders: !!access?.canRead("work-orders"),
     telemetry: true,
@@ -153,29 +176,10 @@ export function NotificationCenter() {
               <p className="form-error" role="alert">No se pudieron consultar las notificaciones.</p>
             ) : loading ? <p role="status">Cargando notificaciones…</p> : !totalCount ? (
               <div className="empty-state"><CheckCircle size={16} aria-hidden="true" /> Sin alertas activas</div>
-            ) : (expanded ? alerts : alerts.slice(0, BELL_PREVIEW_LIMIT)).map((alert) => {
-              const target = workNotice(alert);
-              const key = `${alert.type}-${alert.entity_id}`;
-              if (target) {
-                const Icon = target.kind === "quote" ? CalendarClock : ClipboardList;
-                return (
-                  <Link key={key} href={target.href} className="list-row min-w-0" onClick={() => setOpen(false)}>
-                    <Icon size={19} className="shrink-0 text-[color:var(--warning)]" aria-hidden="true" />
-                    <span className="grid min-w-0 flex-1 gap-1 [overflow-wrap:anywhere]">
-                      <span className="muted-small">{target.label}</span>
-                      <strong className="text-sm">{alert.message}</strong>
-                    </span>
-                    <ChevronRight size={16} className="shrink-0" aria-hidden="true" />
-                  </Link>
-                );
-              }
-              return (
-                <ListRow key={key} icon={<AlertTriangle size={16} />} iconColor={severityColor(alert.severity)}
-                  title={alert.message} subtitle={alert.entity_type} meta={formatRelativeDate(alert.created_at)}
-                  badge={{ label: SEVERITY_LABEL[alert.severity] ?? alert.severity, color: severityColor(alert.severity) }}
-                />
-              );
-            })}
+            ) : (expanded ? alerts : alerts.slice(0, BELL_PREVIEW_LIMIT)).map((alert) => (
+              <AlertRow key={`${alert.type}-${alert.entity_id}`} alert={alert} training={allow.training}
+                onNavigate={() => setOpen(false)} />
+            ))}
           </div>
           {totalCount > BELL_PREVIEW_LIMIT && (
             <button type="button" className="notification-panel__footer w-full" aria-expanded={expanded}

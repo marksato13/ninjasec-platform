@@ -7,21 +7,26 @@ from app.core.time_utils import utcnow
 
 from fastapi import APIRouter, Depends, HTTPException, WebSocket, WebSocketDisconnect
 from sqlalchemy import or_, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 from starlette.concurrency import run_in_threadpool
 
-from app.common.filtro_lineas import aplicar as aplicar_lineas
+from app.common.accesos import de_persona
+from app.common.filtro_lineas import aplicar as aplicar_lineas, solo_personas
 from app.common.modulos_persona import apagados, permite_destino
 from app.core.modulos import POR_ALERTA
 from app.common.deps.auth import CurrentUser, get_current_user, require_roles
 from app.common.deps.database import get_db
 from app.db.models.client_site import ClientSite
 from app.db.models.device import Device
-from app.db.models.enums import FindingSeverity, FindingStatus, RoleCode, TicketStatus
+from app.db.models.enums import (
+    CertificationStatus, FindingSeverity, FindingStatus, RoleCode, TicketStatus, UserStatus,
+)
 from app.db.models.integration import Integration
 from app.db.models.organization_alert_threshold import OrganizationAlertThreshold
 from app.db.models.security_review import ReviewFinding, ReviewRecommendation, SecurityReview
 from app.db.models.support_ticket import SupportTicket
+from app.db.models.user import User
+from app.db.models.user_certification import UserCertification
 from app.db.models.work_order import Quote, WorkOrder, WorkRequest
 from app.db.session import SessionLocal
 from app.modules.alerts.schemas import (
@@ -118,12 +123,54 @@ def compute_active_alerts(
     )
 
     alerts.extend(_work_alerts(db, user, client_id, (now - timedelta(hours=5)).date()))
+    if client_id is None and de_persona(db, user).modulos["training"].level in ("read", "write"):
+        alerts.extend(_certificate_alerts(db, user, now))
     sin_acceso = apagados(db, user)
     alerts = [a for a in alerts if POR_ALERTA.get(a.entity_type) not in sin_acceso]
 
     # Ordenar: critical primero, luego warning, luego info
     _order = {"critical": 0, "warning": 1, "info": 2}
     alerts.sort(key=lambda a: _order.get(a.severity, 9))
+    return alerts
+
+
+def _certificate_alerts(db: Session, user: CurrentUser, now: datetime) -> list[AlertItem]:
+    """Misma ventana que Formación (días completos restantes de 0 a 60)."""
+    cert = UserCertification
+    newer = aliased(UserCertification)
+    # Una renovación aprobada sustituye al documento anterior de la misma persona y emisor.
+    renewed = select(newer.id).where(
+        newer.user_id == cert.user_id, newer.name == cert.name,
+        newer.issuer.is_not_distinct_from(cert.issuer),
+        newer.status == CertificationStatus.APPROVED,
+        or_(newer.expires_at > cert.expires_at,
+            (newer.expires_at.is_(None) & (newer.id > cert.id)),
+            ((newer.expires_at == cert.expires_at) & (newer.id > cert.id))),
+    ).correlate(cert).exists()
+    stmt = (
+        select(cert.id, cert.name, cert.expires_at, User.full_name)
+        .join(User, User.id == cert.user_id)
+        .where(
+            User.organization_id == user.organization_id, User.is_active.is_(True),
+            User.status == UserStatus.ACTIVE,
+            User.role_code.in_([RoleCode.SUPER_ADMIN, RoleCode.ADMIN, RoleCode.COLLABORATOR]),
+            cert.status == CertificationStatus.APPROVED, cert.expires_at >= now,
+            cert.expires_at < now + timedelta(days=61), ~renewed,
+        )
+        .order_by(cert.expires_at, cert.id)
+    )
+    if user.role == RoleCode.COLLABORATOR.value:
+        stmt = stmt.where(cert.user_id == user.id)
+    elif user.role not in (RoleCode.SUPER_ADMIN.value, RoleCode.ADMIN.value):
+        return []
+    alerts = []
+    for cid, name, expiry, person in db.execute(solo_personas(db, stmt, cert.user_id)):
+        days = (expiry - now).days
+        when = "en menos de un día" if days == 0 else f"en {days} día" + ("s" if days != 1 else "")
+        alerts.append(AlertItem(
+            type="certification_expiring", entity_type="user_certification", entity_id=cid,
+            severity="warning", message=f"{person} · {name} vence {when}", created_at=now,
+        ))
     return alerts
 
 
