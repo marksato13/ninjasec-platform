@@ -226,7 +226,7 @@ collaborator sin formulario OK
 
 Configuración → Productos admite alta, edición y desactivación reversible. El nombre genera un identificador estable. Se permite retirar área o resumen de forma explícita. Se valida el área activa y visible, se rechazan duplicados y se exige confirmar la desactivación si hay proyectos vinculados.
 
-El administrador o superadministrador crea productos con `POST /products`. El servidor determina la organización y el identificador. `PUT /products/{id}` admite cambios parciales. Omitir un campo lo conserva y enviar `null` en el área o resumen retira ese dato. El colaborador consulta productos activos. Los proyectos históricos conservan el vínculo cuando se archiva un producto.
+El administrador o superadministrador crea productos con `POST /products`. El servidor determina la organización y el identificador. `PATCH /products/{id}` admite cambios parciales. `PUT /products/{id}` conserva el contrato de activación anterior. Omitir un campo lo conserva y enviar `null` en el área o resumen retira ese dato. El colaborador consulta productos activos. Los proyectos históricos conservan el vínculo cuando se archiva un producto.
 
 ### Evidencia de la rama
 
@@ -264,3 +264,34 @@ Solicitudes de red interceptadas: 0 Errores del navegador: []
 ```
 
 ⏭️ Sin ejecución local de la compilación completa, los escáneres del repositorio y el recorrido de extremo a extremo contra un servidor real. Esas puertas corren en el CI del PR. El entorno de producción queda en pausa.
+
+### Revisión cruzada del PR #431 · 2026-12-14
+
+El [control de OpenAPI](https://github.com/marksato13/ninjasec-platform/actions/runs/49416628229/job/152105773287) detectó `request-body-additional-properties-narrowed` en el PUT de estado. Se conservó íntegramente su esquema y se separó la edición de datos en PATCH. Un área retirada durante la edición queda marcada y se conserva el borrador tras un error de lectura.
+
+El alta y las ediciones invalidan la lista de proyectos y los selectores. Las ocho pruebas de Productos cubren el cambio de área durante la edición, la recuperación tras un fallo de consulta y la confirmación al desactivar. En la verificación aislada de Chromium, un error de recarga conservó los campos.
+
+```text
+Chromium aislado · edición de datos con PATCH y estado con PUT
+{"areasStatus":"success","area":"9","selected":"Área elegida","name":"Producto editado","summary":"Resumen sin guardar","calls":[],"alerts":[],"errors":[]}
+ℹ tests 8
+ℹ pass 8
+ℹ fail 0
+ℹ skipped 0
+```
+
+✅ Verificación posterior a los cambios
+
+```text
+31 passed, 2 warnings in 7.33s
+ℹ tests 284
+ℹ suites 0
+ℹ pass 284
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 21892.7713
+TSC_EXIT=0
+ESLINT_EXIT=0
+```

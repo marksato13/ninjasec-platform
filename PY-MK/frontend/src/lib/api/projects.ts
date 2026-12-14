@@ -42,10 +42,11 @@ export type ProductInput = { name: string; area_id: number | null; summary: stri
 export async function createProduct(payload: ProductInput): Promise<ProductItem> {
   return request<ProductItem>("/products", { method: "POST", body: JSON.stringify(payload) });
 }
-export async function updateProduct(id: number, payload: Partial<ProductInput> & {
-  is_active?: boolean; confirm_deactivation?: boolean;
+export async function updateProduct(id: number, payload: Partial<ProductInput> | {
+  is_active: boolean; confirm_deactivation?: boolean;
 }): Promise<ProductItem> {
-  return request<ProductItem>(`/products/${id}`, { method: "PUT", body: JSON.stringify(payload) });
+  const method = "is_active" in payload ? "PUT" : "PATCH";
+  return request<ProductItem>(`/products/${id}`, { method, body: JSON.stringify(payload) });
 }
 export async function getProductUsage(id: number): Promise<{ in_use_by: number }> {
   return request<{ in_use_by: number }>(`/products/${id}/usage`);

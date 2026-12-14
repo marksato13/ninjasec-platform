@@ -24,13 +24,13 @@ def test_alta_edicion_parcial_y_archivado_seguro(db, http_client):
     assert item["is_active"] and item["summary"] == "Inicial"
     assert item["slug"] == "diagnostico-web" and item["name"] == "Diagnóstico web"
     path = f"{URL}/{item['id']}"
-    edited = http_client.put(path, headers=e.h[SA], json={"name": "Diagnóstico integral"})
+    edited = http_client.patch(path, headers=e.h[SA], json={"name": "Diagnóstico integral"})
     assert edited.status_code == 200, edited.text
     assert edited.json()["slug"] == item["slug"]
     assert edited.json()["area_id"] == area.id and edited.json()["summary"] == "Inicial"
     for name in ("Diagnóstico integral", "Diagnóstico web", "Diagnostico-web"):
         assert http_client.post(URL, headers=e.h[AD], json={"name": name}).status_code == 409
-    cleared = http_client.put(path, headers=e.h[AD], json={"area_id": None, "summary": " "})
+    cleared = http_client.patch(path, headers=e.h[AD], json={"area_id": None, "summary": " "})
     assert cleared.json()["area_id"] is None and cleared.json()["summary"] is None
     db.get(Project, e.p).product_id = item["id"]
     db.commit()
@@ -61,18 +61,21 @@ def test_areas_aislamiento_y_permisos(db, http_client):
     item = http_client.post(URL, headers=a.h[AD], json={**name, "area_id": own.id}).json()
     path = f"{URL}/{item['id']}"
     assert http_client.post(URL, headers=b.h[AD], json=name).status_code == 201
-    assert http_client.put(path, headers=b.h[SA], json={"summary": "Cambio"}).status_code == 404
+    assert http_client.patch(path, headers=b.h[SA], json={"summary": "Cambio"}).status_code == 404
     for area in (other, inactive):
         invalid = {"name": "Otro", "area_id": area.id}
         assert http_client.post(URL, headers=a.h[AD], json=invalid).status_code == 404
-        assert http_client.put(path, headers=a.h[SA], json=invalid).status_code == 404
+        assert http_client.patch(path, headers=a.h[SA], json=invalid).status_code == 404
     for role in (CO, CL):
         assert http_client.post(URL, headers=a.h[role], json=name).status_code == 403
-        assert http_client.put(path, headers=a.h[role], json=name).status_code == 403
+        assert http_client.patch(path, headers=a.h[role], json=name).status_code == 403
     for data in ({"organization_id": b.org}, {"slug": "otro"}, {"name": " "}, {"name": None},
                  {"summary": "x" * 256}, {"area_id": -1}, {"area_id": True}):
         assert http_client.post(URL, headers=a.h[AD], json={**name, **data}).status_code == 422
-        assert http_client.put(path, headers=a.h[AD], json=data).status_code == 422
-    for data in ({}, {"is_active": None}, {"confirm_deactivation": True}):
-        assert http_client.put(path, headers=a.h[AD], json=data).status_code == 422
+        assert http_client.patch(path, headers=a.h[AD], json=data).status_code == 422
+    assert http_client.put(path, headers=a.h[AD], json={"name": "Solo datos"}).status_code == 422
+    prior = http_client.put(path, headers=a.h[AD], json={"is_active": True, "name": "Excedente"})
+    assert prior.status_code == 200 and prior.json()["name"] == name["name"]
+    for data in ({}, {"is_active": None}, {"is_active": False}, {"confirm_deactivation": True}):
+        assert http_client.patch(path, headers=a.h[AD], json=data).status_code == 422
     assert http_client.post(URL, headers=a.h[AD], json={"name": "!!!"}).status_code == 422

@@ -2,7 +2,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Pencil, Plus } from "lucide-react";
 import { useState } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 
 import { Modal } from "@/components/ui/modal";
@@ -51,7 +51,7 @@ export function ProductSettings({ role, toggling, onToggle }: Props) {
   );
   if (!allowed) return <p role="alert">No tienes acceso a este catálogo.</p>;
   if (products.isPending) return <p role="status">Cargando productos…</p>;
-  if (products.isError) return (
+  if (products.isError && !editor) return (
     <div className="state-panel" role="alert">
       No se pudieron cargar los productos.
       <button className="button button-ghost" type="button" onClick={() => void products.refetch()}>Reintentar</button>
@@ -73,7 +73,7 @@ export function ProductSettings({ role, toggling, onToggle }: Props) {
           <button className="button button-ghost" type="button" onClick={() => void areas.refetch()}>Reintentar</button>
         </div>
       )}
-      {!products.data.length ? <div className="empty-state">Aún no hay productos.</div> : (
+      {products.isSuccess && (!products.data.length ? <div className="empty-state">Aún no hay productos.</div> : (
         <div className="table-like">
           <div className={"table-row table-head max-[900px]:!hidden " + columns}>
             <span>Producto</span><span>Área</span><span>Estado</span><span>Acciones</span>
@@ -108,11 +108,13 @@ export function ProductSettings({ role, toggling, onToggle }: Props) {
             </div>
           ))}
         </div>
-      )}
+      ))}
       {editor && (
         <ProductEditor
           product={editor === "new" ? null : editor}
           areas={activeAreas} areaStatus={areas.status}
+          retryAreas={() => void areas.refetch()}
+          retryProducts={products.isError ? () => void products.refetch() : undefined}
           onClose={() => setEditor(null)}
         />
       )}
@@ -124,23 +126,35 @@ type EditorProps = {
   product: ProductItem | null;
   areas: AreaItem[];
   areaStatus: "pending" | "success" | "error";
+  retryAreas: () => void;
+  retryProducts?: () => void;
   onClose: () => void;
 };
 
-function ProductEditor({ product, areas, areaStatus, onClose }: EditorProps) {
+function ProductEditor({ product, areas, areaStatus, retryAreas, retryProducts, onClose }: EditorProps) {
   const client = useQueryClient();
   const originalArea = product?.area_id?.toString() ?? "";
-  const { register, handleSubmit, setError, formState: { errors, isDirty } } = useForm<z.infer<typeof fields>>({
+  const { control, register, handleSubmit, setError, formState: { errors, isDirty } } = useForm<z.infer<typeof fields>>({
     resolver: zodResolver(fields),
     defaultValues: { name: product?.name ?? "", area: originalArea, summary: product?.summary ?? "" },
   });
+  // Mantener el valor visible aunque una recarga retire la opción elegida.
+  const selectedArea = useWatch({ control, name: "area" });
+  const missingArea = selectedArea !== "" && !areas.some(item => String(item.id) === selectedArea);
+  const invalidSelection = missingArea && selectedArea !== originalArea;
+  const areaError = invalidSelection && areaStatus === "success"
+    ? "El área elegida ya no está disponible. Elige otra área o selecciona «Sin área»."
+    : errors.area?.message;
   const save = useMutation({
     mutationKey: productKey,
     mutationFn: (input: { create: ProductInput } | { id: number; changes: Partial<ProductInput> }) =>
       "create" in input ? createProduct(input.create) : updateProduct(input.id, input.changes),
     onSuccess: async () => {
       // El prefijo incluye tanto los selectores de activos como /products/manage.
-      await client.invalidateQueries({ queryKey: QK.products() });
+      await Promise.all([
+        client.invalidateQueries({ queryKey: QK.products() }),
+        client.invalidateQueries({ queryKey: QK.projectsPage() }),
+      ]);
       onClose();
       notifySuccess(product ? "Producto actualizado" : "Producto creado");
     },
@@ -155,7 +169,7 @@ function ProductEditor({ product, areas, areaStatus, onClose }: EditorProps) {
     <Modal isOpen size="standard" title={product ? "Editar producto" : "Nuevo producto"}
       onClose={() => { if (!saving) onClose(); }}>
       <form className="entity-form" noValidate onSubmit={handleSubmit(({ name, area, summary }) => {
-        if (client.isMutating({ mutationKey: productKey })) return;
+        if (retryProducts || client.isMutating({ mutationKey: productKey })) return;
         if (area !== originalArea && area && !areas.some(item => item.id === Number(area))) {
           setError("area", { message: "Elige un área activa." });
           return;
@@ -176,6 +190,12 @@ function ProductEditor({ product, areas, areaStatus, onClose }: EditorProps) {
         }
         save.mutate({ id: product.id, changes });
       })}>
+        {retryProducts && (
+          <div role="alert" className="flex flex-wrap items-center gap-2">
+            No se pudo actualizar el catálogo. Vuelve a intentarlo antes de guardar.
+            <button type="button" className="button button-ghost" onClick={retryProducts}>Reintentar productos</button>
+          </div>
+        )}
         <div className="form-field">
           <label htmlFor="product-name">Nombre del producto</label>
           <input id="product-name" type="text" autoFocus required maxLength={140} readOnly={saving}
@@ -186,17 +206,24 @@ function ProductEditor({ product, areas, areaStatus, onClose }: EditorProps) {
         </div>
         <div className="form-field">
           <label htmlFor="product-area">Área (opcional)</label>
-          <select id="product-area" disabled={saving || areaStatus !== "success"} {...register("area")}
-            aria-invalid={!!errors.area} aria-describedby={errors.area ? "product-area-error" : undefined}>
+          <select id="product-area" value={selectedArea} disabled={saving || areaStatus !== "success"} {...register("area")}
+            aria-invalid={!!areaError} aria-describedby={areaError ? "product-area-error" : undefined}>
             <option value="">Sin área</option>
-            {originalArea && !areas.some(item => item.id === product?.area_id) && (
-              <option value={originalArea} disabled>Área actual no disponible</option>
+            {missingArea && (
+              <option value={selectedArea} disabled>
+                {invalidSelection ? "Área elegida no disponible" : "Área actual no disponible"}
+              </option>
             )}
             {areas.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
           </select>
           {areaStatus === "pending" && <span role="status">Cargando áreas…</span>}
-          {areaStatus === "error" && <span role="alert">No se pudo cargar la lista. Cierra el formulario y vuelve a intentar la consulta.</span>}
-          {errors.area && <span className="form-error" role="alert" id="product-area-error">{errors.area.message}</span>}
+          {areaStatus === "error" && (
+            <div role="alert" className="flex flex-wrap items-center gap-2">
+              No se pudo cargar la lista de áreas.
+              <button type="button" className="button button-ghost" disabled={saving} onClick={retryAreas}>Reintentar áreas</button>
+            </div>
+          )}
+          {areaError && <span className="form-error" role="alert" id="product-area-error">{areaError}</span>}
         </div>
         <div className="form-field">
           <label htmlFor="product-summary">Resumen (opcional)</label>
@@ -208,7 +235,8 @@ function ProductEditor({ product, areas, areaStatus, onClose }: EditorProps) {
         {errors.root && <span className="form-error" role="alert">{errors.root.message}</span>}
         <div className="form-actions flex flex-wrap justify-end gap-2">
           <button className="button button-ghost" type="button" disabled={saving} onClick={onClose}>Cancelar</button>
-          <button className="button button-primary" type="submit" disabled={saving || (!!product && !isDirty)} aria-busy={saving}>
+          <button className="button button-primary" type="submit"
+            disabled={saving || !!retryProducts || invalidSelection || (!!product && !isDirty)} aria-busy={saving}>
             {saving ? "Guardando…" : product ? "Guardar cambios" : "Crear producto"}
           </button>
         </div>

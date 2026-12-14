@@ -158,9 +158,13 @@ export default function DashboardSettingsPage() {
       CATALOG_API[catalogTab].update(id, { is_active: isActive, confirm_deactivation: confirmDeactivation ?? false }),
     onSuccess: (_data, variables) => {
       notifySuccess(variables.isActive ? "Registro activado" : "Registro desactivado");
-      return queryClient.invalidateQueries({
-        queryKey: variables.catalogTab === "products" ? QK.products() : TAB_KEY[variables.catalogTab],
-      });
+      if (variables.catalogTab === "products") {
+        return Promise.all([
+          queryClient.invalidateQueries({ queryKey: QK.products() }),
+          queryClient.invalidateQueries({ queryKey: QK.projectsPage() }),
+        ]).then(() => undefined);
+      }
+      return queryClient.invalidateQueries({ queryKey: TAB_KEY[variables.catalogTab] });
     },
     onError: (err, { catalogTab, isActive }) => {
       if (catalogTab === "products" && !isActive && "status" in err && err.status === 409) {

@@ -41,13 +41,17 @@ const areas = [
 ];
 
 function panel({ editor = null, role = "admin", navRole = role, blocked = false, visible = true,
-  areaList = areas, products = [current], failure = false } = {}) {
+  areaList = areas, products = [current], failure = false, draft, failedQuery } = {}) {
   const client = new query.QueryClient({ defaultOptions: { queries: { retry: false } } });
   const path = "/dashboard/settings";
   client.setQueryData(QK.navMe(), { role: navRole, staff: visible ? [path] : [], blocked: blocked ? [path] : [] });
   client.setQueryData(QK.areas(), areaList);
   client.setQueryData(QK.products(), []);
+  client.setQueryData(QK.projectsPage(), { products: [current] });
   if (products !== null) client.setQueryData(QK.productsManagement(), products);
+  if (failedQuery) client.getQueryCache().find({ queryKey: failedQuery }).setState({
+    status: "error", error: new Error("Falló la actualización"),
+  });
 
   const calls = [], messages = [], enabled = [], toggles = [];
   const api = load("lib/api/projects.ts", { "./client": {
@@ -80,8 +84,9 @@ function panel({ editor = null, role = "admin", navRole = role, blocked = false,
       },
     },
     "react-hook-form": {
+      useWatch: forms.useWatch,
       useForm(options) {
-        form = forms.useForm(options);
+        form = forms.useForm({ ...options, defaultValues: { ...options.defaultValues, ...draft } });
         return { ...form, formState: { isDirty: true, errors: {} } };
       },
     },
@@ -135,6 +140,7 @@ test("El alta valida nombre, área y resumen y actualiza gestión y selectores",
   assert.deepEqual(ui.calls, [["/products", "POST", { name: "Producto nuevo", area_id: 8, summary: null }]]);
   assert.deepEqual(ui.messages, ["Producto creado"]);
   assert.equal(ui.client.getQueryState(QK.products()).isInvalidated, true);
+  assert.equal(ui.client.getQueryState(["projects", "pagina"]).isInvalidated, true);
   assert.equal(ui.client.getQueryState(QK.productsManagement()).isInvalidated, true);
 });
 
@@ -145,14 +151,45 @@ test("La edición parcial conserva el identificador, el estado y el área retira
   await ui.send({ name: " Producto anterior " });
   assert.deepEqual(ui.calls, []);
   await ui.send({ name: " Renombrado " });
-  assert.deepEqual(ui.calls, [["/products/31", "PUT", { name: "Renombrado" }]]);
+  assert.deepEqual(ui.calls, [["/products/31", "PATCH", { name: "Renombrado" }]]);
+  assert.equal(ui.client.getQueryState(QK.projectsPage()).isInvalidated, true);
   assert.deepEqual(ui.messages, ["Producto actualizado"]);
 });
 
 test("La edición permite retirar el área y el resumen explícitamente", async () => {
   const ui = panel({ editor: current });
   await ui.send({ area: "", summary: "" });
-  assert.deepEqual(ui.calls, [["/products/31", "PUT", { area_id: null, summary: null }]]);
+  assert.deepEqual(ui.calls, [["/products/31", "PATCH", { area_id: null, summary: null }]]);
+});
+
+test("El área elegida que acaba de retirarse sigue visible hasta que se la cambie explícitamente", async () => {
+  const ui = panel({ editor: current, draft: { area: "9" } });
+  assert.match(ui.html, /<option value="9"[^>]*selected[^>]*>Área elegida no disponible/);
+  assert.match(ui.html, /El área elegida ya no está disponible/);
+  assert.match(ui.html, /type="submit" disabled/);
+  await ui.send({ name: "Edición", area: "9" });
+  assert.deepEqual(ui.calls, []);
+  await ui.send({ area: "" });
+  assert.deepEqual(ui.calls, [["/products/31", "PATCH", { name: "Edición", area_id: null }]]);
+});
+
+test("Un error de actualización permite reintentar dentro del editor sin descartar el borrador", async () => {
+  const draft = { name: "Nombre pendiente", summary: "Resumen pendiente", area: "8" };
+  for (const [failedQuery, button] of [
+    [QK.productsManagement(), "Reintentar productos"], [QK.areas(), "Reintentar áreas"],
+  ]) {
+    const ui = panel({ editor: current, draft, failedQuery });
+    assert.ok(ui.html.includes(button));
+    assert.match(ui.html, /id="product-name"/);
+    assert.match(ui.html, /<option value="8"[^>]*selected/);
+    if (button === "Reintentar productos") {
+      await ui.send({ name: draft.name });
+      assert.deepEqual(ui.calls, []);
+    } else {
+      await ui.send({ name: draft.name });
+      assert.deepEqual(ui.calls, [["/products/31", "PATCH", { name: draft.name, summary: draft.summary }]]);
+    }
+  }
 });
 
 test("Un duplicado no invalida el catálogo ni simula éxito", async () => {
@@ -171,6 +208,8 @@ test("Desactivar un producto en uso exige consultar sus dependencias y confirmar
     },
   } });
   let toggle, confirmed = false, update;
+  const client = new query.QueryClient();
+  client.setQueryData(QK.projectsPage(), { products: [current] });
   const Page = load(settings + "page.tsx", {
     ...mocks,
     react: { ...React, useState: initial => React.useState(initial === "project-types" ? "products" : initial) },
@@ -185,17 +224,18 @@ test("Desactivar un producto en uso exige consultar sus dependencias y confirmar
     "./alert-threshold-settings": { AlertThresholdSettings: () => null },
     "@tanstack/react-query": {
       ...query, useMutation: options => ({
-        mutate(input) { update = options.mutationFn(input); },
+        mutate(input) { update = options.mutationFn(input).then(data => options.onSuccess(data, input)); },
       }),
     },
   }).default;
   renderToStaticMarkup(React.createElement(query.QueryClientProvider,
-    { client: new query.QueryClient() }, React.createElement(Page)));
+    { client }, React.createElement(Page)));
   await toggle(31, current.name, true);
   assert.deepEqual(calls, [["/products/31/usage", "GET", undefined]]);
   confirmed = true;
   await toggle(31, current.name, true);
   await update;
+  assert.equal(client.getQueryState(QK.projectsPage()).isInvalidated, true);
   assert.deepEqual(calls.slice(1), [
     ["/products/31/usage", "GET", undefined],
     ["/products/31", "PUT", { is_active: false, confirm_deactivation: true }],

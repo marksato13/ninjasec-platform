@@ -21,6 +21,7 @@ from app.modules.catalogs.schemas import (
     AreaRead,
     AreaUpdate,
     ProductCreate,
+    ProductEdit,
     ProductRead,
     ProductUpdate,
     ProjectTypeCreate,
@@ -366,6 +367,18 @@ def list_products_for_management(
         .order_by(Product.name, Product.id)
     )
     return [ProductRead.model_validate(item) for item in db.scalars(stmt).all()]
+
+
+@router.patch("/products/{product_id}", response_model=ProductRead)
+def edit_product(
+    product_id: int,
+    payload: ProductEdit,
+    current_user: CurrentUser = Depends(_ADMIN),
+    db: Session = Depends(get_db),
+) -> ProductRead:
+    return _actualizar(
+        db, Product, ProductRead, product_id, payload, current_user, "products"
+    )
 
 
 @router.put("/products/{product_id}", response_model=ProductRead)
