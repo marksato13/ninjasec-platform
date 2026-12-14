@@ -6,6 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import { getMisMenus } from "@/lib/api";
 import { getStoredUser } from "@/lib/auth";
+import { rutaDisponible } from "@/lib/capsulas";
 import { useMiAcceso } from "@/lib/hooks/use-mi-acceso";
 import { TRAINING_PATH, usePendingApprovals } from "@/lib/hooks/use-pending-approvals";
 import { QK } from "@/lib/query-keys";
@@ -39,6 +40,9 @@ function Formacion() {
 
   const menus = useQuery({ queryKey: QK.navMe(), queryFn: getMisMenus, staleTime: 60_000 });
   const { count, retry } = usePendingApprovals(user, menus);
+  const batchViewer = esAdmin && menus.isSuccess && !menus.isPlaceholderData && menus.data.role === user.role
+    && menus.data.staff?.includes(TRAINING_PATH) && !menus.data.blocked.includes(TRAINING_PATH)
+    && rutaDisponible(TRAINING_PATH) ? user.id : undefined;
 
   const pestanias: { id: Pestania; label: string; visible: boolean }[] = [
     { id: "certificaciones", label: "Mis certificaciones", visible: true },
@@ -107,7 +111,14 @@ function Formacion() {
             </button>
           </p>
         )}
-        {activa === "validar" && esAdmin && <Validar puedeValidar={esSuper} puedeValidarCertificaciones={puedeValidarCertificaciones} />}
+        {activa === "validar" && esAdmin && (
+          <Validar
+            key={`${user.id}-${user.role}-${batchViewer}-${puedeValidarCertificaciones}`}
+            batchViewer={batchViewer}
+            puedeValidar={esSuper}
+            puedeValidarCertificaciones={puedeValidarCertificaciones}
+          />
+        )}
         {activa === "equipo" && esAdmin && <MatrizEquipo />}
       </div>
     </section>

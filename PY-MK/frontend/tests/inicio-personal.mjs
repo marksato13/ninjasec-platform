@@ -54,7 +54,7 @@ function render(role, { path = role === "partner" ? "projects" : "home", visible
   const enabled = [];
   const client = new QueryClient();
   const values = {
-    getMe: viewer,
+    getMe: viewer, getAlerts: [],
     getMiAcceso: { role, menus: Object.fromEntries(routes.collaborator.map(route => [route, "read"])) },
     getMisMenus: { role: menuRole, portal: visible, staff: visible, blocked },
     getProjectDocs: [doc], getProjects: [], getDevices: [], getAllianceProjects: [],
@@ -62,6 +62,8 @@ function render(role, { path = role === "partner" ? "projects" : "home", visible
   };
   const fixtures = {
     "@/lib/api": api,
+    "@/lib/capsulas": { rutaDisponible: () => true },
+    "@/lib/hooks/use-pending-approvals": { TRAINING_PATH: "/dashboard/formacion" },
     "@/lib/api/alliances": api,
     "@/lib/auth": { getStoredUser: () => viewer },
     "@/components/dashboard/portal-guard": { usePortalUser: () => viewer },
@@ -87,6 +89,7 @@ function render(role, { path = role === "partner" ? "projects" : "home", visible
     },
   };
   fixtures["@/lib/dashboard-filters"] = load("lib/dashboard-filters.ts", { "@/lib/lineas": {}, "@/lib/modo": {} });
+  fixtures["./gestion"] = load(`${folder}/gestion.ts`, fixtures);
   fixtures["@/lib/query-keys"] = load("lib/query-keys.ts", fixtures);
   fixtures["@/components/dashboard/inicio/personal-chart"] = fixtures["./personal-chart"] =
     load(`${folder}/personal-chart.tsx`, fixtures);
@@ -111,6 +114,30 @@ test("Mi trabajo cuenta solo asignaciones propias y abre la tarea o el ticket co
   assert.match(html, /mis-tareas\?tarea=1/);
   assert.match(html, /support-tickets\?ticket=7/);
   assert.doesNotMatch(html, /Ajena|Otro ticket|Cerrado|Finalizada|tarea=4/);
+});
+
+test("Mi trabajo reutiliza la campana para avisar de certificaciones propias mientras Formación esté habilitada", () => {
+  const route = "/dashboard/formacion";
+  const visible = [...routes.collaborator, route];
+  const certification = {
+    type: "certification_expiring", entity_type: "user_certification", severity: "warning",
+    entity_id: 12, line_id: null, created_at: "2026-12-14T05:00:00Z", message: "Redes vence mañana.",
+  };
+  const data = {
+    getAlerts: [certification, { ...certification, entity_id: 13, message: "Cloud vence en 7 días." },
+      { ...certification, type: "license_expired", message: "Licencia vencida" }],
+    getMiAcceso: { role: "collaborator", menus: { [route]: "read" } },
+  };
+  const { html, enabled } = render("collaborator", { visible, data });
+  assert.equal(html.match(/href="\/dashboard\/formacion"/g).length, 2);
+  assert.match(html, /Redes vence mañana/);
+  assert.match(html, /Cloud vence en 7 días/);
+  assert.doesNotMatch(html, /Licencia vencida|tab=equipo/);
+  assert.ok(!enabled.includes("getAlerts"));
+  for (const option of [{ visible: routes.collaborator }, { blocked: [route] }, { failed: ["getAlerts"] },
+    { data: { ...data, getMiAcceso: { role: "collaborator", menus: { [route]: "none" } } } }]) {
+    assert.doesNotMatch(render("collaborator", { visible, data, ...option }).html, /Redes vence|Cloud vence|formacion/);
+  }
 });
 
 test("una ruta oculta o bloqueada tampoco aporta cifras de caché al colaborador", () => {

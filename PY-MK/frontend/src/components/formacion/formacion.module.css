@@ -236,6 +236,40 @@
 
 /* --- Validar ----------------------------------------------------------------- */
 
+.batch {
+  display: grid;
+  gap: 12px;
+}
+.batch h3, .batch p { margin: 0; }
+.batch select { max-width: 100%; }
+.batch progress { display: block; width: 100%; margin-top: 6px; accent-color: var(--success); }
+
+.reviewList {
+  margin: 8px 0 12px;
+  padding-left: 1.5rem;
+  list-style: decimal;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+.reviewList li + li { margin-top: 6px; }
+.reviewSkill { grid-template-columns: minmax(0, 1.4fr) auto minmax(0, 1.4fr); overflow-wrap: anywhere; }
+.batchCheck {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+.batchCheck input { width: 18px; height: 18px; accent-color: var(--primary-fill); }
+.batchCheck input:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.batchCheck:has(:checked) { color: var(--primary); }
+
+@media (max-width: 680px) {
+  .reviewSkill { grid-template-columns: minmax(0, 1fr) auto; }
+  .reviewSkill > :last-child { grid-column: 1 / -1; }
+}
+
 .revision {
   display: grid;
   gap: 16px;
