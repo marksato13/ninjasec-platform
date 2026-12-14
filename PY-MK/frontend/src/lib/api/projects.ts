@@ -8,7 +8,9 @@ export type ProductItem = { id: number; name: string; slug: string; summary?: st
 export type ProjectMemberItem = { id: number; project_id: number; user_id: number; role_in_project?: string | null; allocation_percentage?: number | null; can_publish_docs: boolean; assignment_type: string; is_required: boolean; joined_at?: string | null; user_name?: string | null; user_email?: string | null; user_role_code?: string | null };
 export type ProjectRequirementItem = { id: number; project_id: number; skill_id: number; level?: string | null; is_required: boolean; created_at?: string | null; skill_name?: string | null };
 export type ProjectRecommendationItem = { id: number; project_id: number; user_id: number; score: number; status?: string | null; reason_json?: string | null; created_at?: string | null; user_name?: string | null; user_email?: string | null };
-export type ProjectTaskItem = { id: number; organization_id: number; project_id: number; project_name: string; assigned_user_id: number; assigned_user_name: string; title: string; description?: string | null; status: string; created_at?: string | null; updated_at?: string | null };
+export type TaskEvidence = { kind: "ticket" | "finding"; id: number; title: string; review_id?: number | null };
+export type TaskEvidenceInput = { ticket_id?: number | null; finding_id?: number | null };
+export type ProjectTaskItem = { evidence?: TaskEvidence | null; id: number; organization_id: number; project_id: number; project_name: string; assigned_user_id: number; assigned_user_name: string; title: string; description?: string | null; status: string; created_at?: string | null; updated_at?: string | null };
 
 export function getProjectSummaries() {
   return request<{ name: string; summary: string }[]>("/projects/summaries/available");
@@ -76,8 +78,8 @@ export const getTeamGitHubTasks = (projectId: number, signal?: AbortSignal) =>
   request<{ issues: TeamGitHubTask[]; unavailable_repositories: number }>(
     `/project-tasks/github/team?project_id=${projectId}`, { signal },
   );
-export async function createProjectTask(payload: { project_id: number; assigned_user_id: number; expected_member_id?: number; title: string; description?: string | null; status?: string }): Promise<ProjectTaskItem> { return request<ProjectTaskItem>("/project-tasks/", { method: "POST", body: JSON.stringify(payload) }); }
-export async function updateProjectTask(id: number, payload: { title?: string | null; description?: string | null; status?: string | null; assigned_user_id?: number | null }): Promise<ProjectTaskItem> { return request<ProjectTaskItem>(`/project-tasks/${id}`, { method: "PUT", body: JSON.stringify(payload) }); }
+export async function createProjectTask(payload: TaskEvidenceInput & { project_id: number; assigned_user_id: number; expected_member_id?: number; title: string; description?: string | null; status?: string }): Promise<ProjectTaskItem> { return request<ProjectTaskItem>("/project-tasks/", { method: "POST", body: JSON.stringify(payload) }); }
+export async function updateProjectTask(id: number, payload: TaskEvidenceInput & { expected_member_id?: number; title?: string | null; description?: string | null; status?: string | null; assigned_user_id?: number | null }): Promise<ProjectTaskItem> { return request<ProjectTaskItem>(`/project-tasks/${id}`, { method: "PUT", body: JSON.stringify(payload) }); }
 export async function deleteProjectTask(id: number): Promise<{ message: string }> { return request<{ message: string }>(`/project-tasks/${id}`, { method: "DELETE" }); }
 
 /** El colaborador mueve el estado de SU tarea; un admin, la de cualquiera. Titulo y responsable siguen siendo del admin. */
@@ -111,3 +113,17 @@ export const answerRepositoryAccess = (projectId: number, id: number, status: "c
   request<PedidoAcceso>(`/projects/${projectId}/repositories/access-requests/${id}`, { method: "PUT", body: JSON.stringify({ status }) });
 export const deleteProjectRepository = (projectId: number, id: number) =>
   request<void>(`/projects/${projectId}/repositories/${id}`, { method: "DELETE" });
+
+export const getTaskEvidence = (projectId: number) =>
+  request<TaskEvidence[]>(`/project-tasks/evidence?project_id=${projectId}`);
+
+export const getLinkedTasks = (kind: TaskEvidence["kind"], id: number) =>
+  request<ProjectTaskItem[]>(`/project-tasks/?${kind}_id=${id}`);
+
+export type TicketProject = { project_id: number | null; project_name: string | null };
+export const getTicketProject = (ticketId: number) =>
+  request<TicketProject>(`/project-tasks/evidence/tickets/${ticketId}`);
+export const linkTicketProject = (ticketId: number, projectId: number) =>
+  request<TicketProject>(`/project-tasks/evidence/tickets/${ticketId}`, {
+    method: "PUT", body: JSON.stringify({ project_id: projectId }),
+  });

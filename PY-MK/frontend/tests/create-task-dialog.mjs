@@ -21,8 +21,8 @@ function load(file, fixtures, createElement = React.createElement) {
     },
   });
   const exports = {};
-  compileFunction(outputText, ["exports", "require", "createElement"])(
-    exports, (name) => fixtures[name] ?? require(name), createElement);
+  compileFunction(outputText, ["exports", "require", "createElement", "React"])(
+    exports, (name) => fixtures[name] ?? require(name), createElement, React);
   return exports;
 }
 
@@ -33,12 +33,17 @@ const team = [17, 38].map((id) => ({
 }));
 const title = "Revisar la entrega";
 
-async function submitTask(ownerId, latest) {
+const ticket = { id: 7, title: "Renovar", kind: "ticket" };
+const finding = { id: 7, title: "Renovar", kind: "finding", review_id: 44 };
+const existing = { id: 8, assigned_user_id: 17, assigned_user_name: "Daniel Soto", project_id: 9, project_name: "Piloto", title, description: null, evidence: ticket };
+
+async function submitTask(ownerId, latest, { task, selection, newTitle = title } = {}) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: Infinity } },
   });
   client.setQueryData(QK.projects(), [{ id: 9, name: "Piloto" }]);
   client.setQueryData(QK.projectMembers(9), team);
+  client.setQueryData(QK.taskEvidence(9), [ticket, finding]);
   const events = [];
   let submit, mutation;
   const { CreateTaskDialog } = load("../src/app/(admin)/dashboard/mis-tareas/create-task-dialog.tsx", {
@@ -54,14 +59,20 @@ async function submitTask(ownerId, latest) {
     },
     "@/components/ui/modal": { Modal: ({ children }) => children },
     "@/lib/query-keys": { QK },
+    "@/lib/task-evidence": require("../src/lib/task-evidence.ts"),
     "@/lib/task-assignees": require("../src/lib/task-assignees.ts"),
     "@/lib/alerts": { notifyError() {}, notifySuccess() {} },
     "@/lib/api": {
+      getTaskEvidence: async () => [],
       getProjects: async () => assert.fail("Los proyectos están en caché"),
       getProjectMembers: async (id) => {
         events.push(["equipo", id]);
         if (latest instanceof Error) throw latest;
         return latest;
+      },
+      updateProjectTask: async (id, input) => {
+        events.push(["editar", id, input]);
+        return { ...task, ...input };
       },
       createProjectTask: async (input) => {
         events.push(["crear", input]);
@@ -69,11 +80,14 @@ async function submitTask(ownerId, latest) {
       },
     },
     "react-hook-form": {
-      useForm(options) { return forms.useForm({ ...options, defaultValues: { title, description: "" } }); },
+      useForm(options) { return forms.useForm({ ...options, defaultValues: { title: newTitle, description: "" } }); },
     },
   }, (type, props, ...children) => {
     if (type === "label") {
       const [label, field] = children;
+      if (label === "Ticket o hallazgo (opcional)" && selection !== undefined && field.props.value !== selection) {
+        field.props.onChange({ target: { value: selection } });
+      }
       if (label === "Proyecto" && !field.props.value) field.props.onChange({ target: { value: "9" } });
       if (label === "Responsable" && field.props.value !== ownerId) {
         const options = React.Children.toArray(field.props.children);
@@ -86,7 +100,7 @@ async function submitTask(ownerId, latest) {
     return React.createElement(type, props, ...children);
   });
   renderToStaticMarkup(React.createElement(QueryClientProvider, { client },
-    React.createElement(CreateTaskDialog, { userId, onClose: () => events.push(["cerrar"]) })));
+    React.createElement(CreateTaskDialog, { userId, task, onClose: () => events.push(["cerrar"]) })));
   await submit();
   assert.ok(mutation, "El formulario debe iniciar el guardado");
   return { events, error: await mutation.then(() => null, (error) => error) };
@@ -127,4 +141,32 @@ test("al asignarse la tarea el administrador no necesita volver a consultar el e
   assert.deepEqual(events, [
     ["crear", { project_id: 9, assigned_user_id: userId, title, description: null }], ["cerrar"],
   ]);
+});
+
+test("al crear puede vincular un hallazgo del proyecto sin confundirlo con un ticket del mismo número", async () => {
+  const { events, error } = await submitTask(userId, team, { selection: "finding:7" });
+  assert.equal(error, null);
+  assert.deepEqual(events, [["crear", { project_id: 9, assigned_user_id: userId, title, description: null,
+    ticket_id: null, finding_id: 7 }], ["cerrar"]]);
+});
+
+test("editar solo el título conserva tanto el responsable como cualquier evidencia que no sea visible", async () => {
+  for (const evidence of [null, ticket]) {
+    const { events, error } = await submitTask(17, team, { task: { ...existing, evidence }, newTitle: "Nuevo título" });
+    assert.equal(error, null);
+    assert.deepEqual(events, [["editar", 8, { title: "Nuevo título" }], ["cerrar"]]);
+  }
+});
+
+test("reasignar y pasar de ticket a hallazgo verifica primero la membresía nueva", async () => {
+  const { events, error } = await submitTask(38, team, { task: existing, selection: "finding:7" });
+  assert.equal(error, null);
+  assert.deepEqual(events, [["equipo", 9], ["editar", 8, { assigned_user_id: 38, expected_member_id: 138,
+    ticket_id: null, finding_id: 7 }], ["cerrar"]]);
+});
+
+test("quitar un vínculo es una acción explícita y se pueden seguir usando tareas sin vínculo", async () => {
+  const { events, error } = await submitTask(17, team, { task: existing, selection: "" });
+  assert.equal(error, null);
+  assert.deepEqual(events, [["editar", 8, { ticket_id: null, finding_id: null }], ["cerrar"]]);
 });

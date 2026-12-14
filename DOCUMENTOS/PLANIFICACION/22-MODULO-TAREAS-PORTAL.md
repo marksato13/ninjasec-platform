@@ -24,3 +24,9 @@
 - La prueba mínima usa dos organizaciones, dos personas y dos repositorios con el mismo número de issue. Verificar visibilidad, denegación fuera de alcance, navegación por teclado y recuperación ante un fallo de GitHub.
 
 [Implementación y deuda de vínculos](../IMPLEMENTACION/22-MODULO-TAREAS-PORTAL.md) · [Proyectos](12-MODULO-PROYECTOS.md)
+
+## 22-P-06 · Tarea y evidencia · 2026-12-14
+
+Se puede relacionar una incidencia al proyecto de su mismo cliente desde Tickets. Los cambios aprobados conservan el proyecto de la conversión y las nuevas tareas generadas enlazan su ticket. Desde Mis tareas, administración puede crear o editar una tarea, asignarla y elegir un ticket o su hallazgo del proyecto, o dejarla sin vínculo. En el sentido inverso, el ticket o hallazgo permite abrir la tarea. Cada lectura vuelve a comprobar proyecto, organización, cliente y permisos del módulo de origen. La consulta de tareas del cliente no muestra el vínculo interno.
+
+La revisión `20261221_11` agrega referencias opcionales, sin inventar asociaciones históricas. Se mantiene el acceso personal del colaborador y la comprobación de membresía al cambiar la asignación desde el selector.

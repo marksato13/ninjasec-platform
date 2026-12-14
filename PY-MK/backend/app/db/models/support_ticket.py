@@ -74,6 +74,9 @@ class SupportTicket(Base):
     client_decision_note: Mapped[str | None] = mapped_column(String(1000), nullable=True)
     client_decision_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
     client_decision_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    evidence_project_id: Mapped[int | None] = mapped_column(
+        ForeignKey("projects.id", ondelete="SET NULL"), index=True
+    )
     converted_project_id: Mapped[int | None] = mapped_column(
         ForeignKey("projects.id", ondelete="SET NULL"), nullable=True
     )
