@@ -4,12 +4,12 @@ Requisitos: [`PLANIFICACION/36`](../PLANIFICACION/36-MODULO-ORDENES-DE-TRABAJO.m
 
 ## Trabajo restante
 
-Revisión documental de `develop` en `5ec0a0f`, 2026-12-14 (33-P-12). La primera entrega está integrada. El Excel sigue pendiente y la revisión de gerencia está implementada en rama.
+El [#424](https://github.com/marksato13/ninjasec-platform/pull/424) integró la revisión de gerencia en `develop` (`a10698d`). El [CI posterior](https://github.com/marksato13/ninjasec-platform/actions/runs/49369839142) terminó en `success`. El importador está en revisión.
 
 | Pendiente | Estado | Alcance |
 |---|---|---|
-| 36-P-07 | Parcial · Importación del Excel | ~~Añadir `clients.tax_id`~~ quedó cubierto por [03-P-07](03-MODULO-CLIENTES.md) en #229. Las [pruebas de alta y edición](../../PY-MK/backend/tests/test_editar_y_relacionar_proyectos.py#L141) verifican el RUC. Falta importar el Excel con informe de duplicados, rechazos y conciliación. |
-| ~~36-P-08~~ | Revisión y avisos · en rama | [Evidencia](#verificación-de-36-p-08). Topes por moneda, revisión independiente, aviso de vencimiento y orden sin asignar. |
+| 36-P-07 | Parcial · Importación del Excel | ~~Añadir `clients.tax_id`~~ quedó cubierto por [03-P-07](03-MODULO-CLIENTES.md) en #229. Las [pruebas de alta y edición](../../PY-MK/backend/tests/test_editar_y_relacionar_proyectos.py#L141) verifican el RUC. Importador en rama con vista previa y conciliación por fila. Pendiente validar el libro definitivo y su carga real. [Evidencia](#verificación-de-36-p-07). |
+| ~~36-P-08~~ | Revisión y avisos · integrado en #424 | [Evidencia](#verificación-de-36-p-08). Topes por moneda, revisión independiente, aviso de vencimiento y orden sin asignar. |
 
 ## Primera entrega · De la solicitud a la orden cerrada
 
@@ -67,3 +67,22 @@ Base `develop` en `172a744`. La migración `20261221_13` deja ambos topes desact
 | Despliegue y datos de producción | ⏭️ No se ejecutó | Producción en pausa. |
 
 Al probar la revisión interna, una aprobación de gerencia deja la cotización como borrador. Para generar una orden todavía hay que enviarla y registrar la decisión del cliente. La vista de cotizaciones trae el identificador de la orden con una unión en la consulta, sin una consulta adicional por cada fila.
+
+## Verificación de 36-P-07
+
+El lector y el diálogo se probaron por separado y en el flujo completo. Con frontend-design y webapp-testing se verificó la lectura por fila, el filtro de incidencias y la confirmación en Chrome dentro del [#426](https://github.com/marksato13/ninjasec-platform/pull/426). La API vuelve a contrastar el archivo y los registros al confirmar. Cada importación queda asociada a su organización y deja auditoría y evento interno. La migración `20261221_14` conserva los números internos y añade una referencia externa opcional, única por organización.
+
+| Control | Resultado observado |
+| --- | --- |
+| ✅ Pasó · pytest, importación, Excel, órdenes, estados, accesos, gerencia y Comercial en SQLite temporal | `101 passed, 2 warnings in 46.07s` |
+| ✅ Pasó · pruebas de interfaz en Node | `ℹ tests 244` · `ℹ pass 244` · `ℹ fail 0` · `ℹ skipped 0` |
+| ✅ Pasó · TypeScript y ESLint con cero advertencias | `TSC_EXIT=0` · `eslint . --max-warnings 0` terminó con código 0 sin salida |
+| ✅ Pasó · nueva prueba de reimportación y revisión del mismo archivo | `ℹ tests 14` · `ℹ pass 14` · `ℹ fail 0` · `ESLint exit 0` |
+| ✅ Pasó · lector y conciliación con una diferencia de un céntimo añadida a las regresiones | `31 passed, 2 warnings in 7.38s` |
+| ✅ Pasó · Chrome con API y SQLite aislados, orden de S/ 118, cotización desconocida y fila sin importe | `Confirmación: importada 1 de 3, filtro restablecido` · `Excel real en local: 1 orden, 1 referencia, 0 duplicados pending_assignment` |
+| ✅ Pasó · Chrome a 390 px tras iniciar sesión en la pestaña de laboratorio. El primer intento en una pestaña sin sesión devolvió `TimeoutError` en el paso de apertura. Se sustituyó la tabla ancha por una ficha por fila en espacios estrechos. | `Chrome móvil, modal y página [365, 365, 390, 390]` · `Revisión móvil por fila [318, 318]` · `Plantilla descargada · filtro móvil correcto` |
+| ✅ Pasó · documentación | `Ran 5 tests in 0.010s` · `OK` |
+| ⏭️ No se ejecutó · compilación limpia local | Espacio en disco limitado. Verificar la compilación limpia y los controles de seguridad en el CI del PR. |
+| ⏭️ No se ejecutó · importación en producción | Producción en pausa. La prueba de lectura del libro anterior detectó 11 filas con datos y 3 con incidencias. Se requiere conciliar el archivo definitivo antes de autorizar una carga. |
+
+Pruebas reproducibles en [test_order_sheet.py](../../PY-MK/backend/tests/test_order_sheet.py), [test_order_import.py](../../PY-MK/backend/tests/test_order_import.py) y [work-order-import.mjs](../../PY-MK/frontend/tests/work-order-import.mjs). El diseño separa revisión y confirmación, muestra el motivo por fila y conserva el resultado cuando se filtra.
