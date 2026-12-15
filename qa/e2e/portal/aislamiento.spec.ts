@@ -50,11 +50,11 @@ async function separateCustomers(request: APIRequestContext) {
   return { a, b };
 }
 
-test("el portal no expone datos de otra organización", async ({ request }) => {
+test("el portal no expone datos de otra organización", { tag: "@portal-listas" }, async ({ request }) => {
   await separateCustomers(request);
 });
 
-test("pedir un recurso de otra organización devuelve 404, no 403", async ({ request }) => {
+test("pedir un recurso de otra organización devuelve 404, no 403", { tag: "@portal-cruce" }, async ({ request }) => {
   const { a, b } = await separateCustomers(request);
   expect((await a.read(b.id)).status(), "A consulta la ficha de B").toBe(404);
   expect((await b.read(a.id)).status(), "B consulta la ficha de A").toBe(404);
@@ -65,13 +65,15 @@ test("el portal del cliente no da acceso a la administración", async ({
 }) => {
   const token = await obtenerToken(request, CUENTAS.cliente);
 
+  await ownCustomer(request, token);
+  // Una sesión inválida (401) no demuestra que el rol cliente carezca de acceso.
   // Endpoints que un cliente no debe poder tocar bajo ninguna circunstancia.
   for (const ruta of ["/api/v1/users", "/api/v1/audit", "/api/v1/leads"]) {
     const r = await request.get(ruta, {
       headers: { Authorization: `Bearer ${token}` },
     });
     expect(
-      [401, 403, 404],
+      [403, 404],
       `un cliente obtuvo ${r.status()} en ${ruta}`,
     ).toContain(r.status());
   }

@@ -263,3 +263,14 @@ Total: 4 tests in 1 file
 ```
 
 ⏭️ No se levantó Docker local por espacio limitado. La ejecución completa de Playwright contra el Compose desechable corresponde al CI del PR. No se usa la base publicada.
+
+✅ La [comprobación final del portal](../../qa/e2e/soporte/control-portal.ts) del CI exige los dos casos etiquetados y aprobados en el primer intento. En las consultas de administración se acredita primero el acceso propio y un 401 deja de contar como denegación válida. Se probaron cinco variantes sin servicios externos y se repitieron las dos pruebas de API con las rutas administrativas.
+
+```text
+pass EXIT=0
+skip EXIT=1
+absent EXIT=1
+other EXIT=1
+fail EXIT=1
+2 passed, 2 warnings in 13.44s
+```
