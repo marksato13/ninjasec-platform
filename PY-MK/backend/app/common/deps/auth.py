@@ -71,6 +71,10 @@ def get_current_user(
         role=user.role_code.value,
         full_name=user.full_name,
         must_change_password=user.must_change_password,
+        # Sin esto se quedaba en None en cada peticion: la foto se guardaba
+        # bien, pero `/auth/me` devolvia un usuario sin ella y la persona
+        # volvia a sus iniciales al recargar. El esquema ya la esperaba.
+        avatar_url=user.avatar_url,
     )
     # El acceso se calcula una vez por petición (37-P); una sesión reutilizada no arrastra el de la anterior.
     accesos.olvidar(db)
