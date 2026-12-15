@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from uuid import uuid4
+
 import pytest
 from sqlalchemy import func, select
 
@@ -29,12 +31,23 @@ def _n(db, modelo, *donde) -> int:
 
 
 @pytest.fixture
-def org(db):
-    o = Organization(name="Cartera Test", slug="cartera-test")
+def org(db, request):
+    """Una organización por prueba, y se lleva lo suyo al terminar.
+
+    El slug es único porque la base del conftest se comparte entre pruebas y
+    estas confirman: con un slug fijo, la segunda prueba choca contra la
+    organización que dejó la primera.
+    """
+    o = Organization(name=f"Cartera {request.node.name}", slug=f"cartera-{uuid4().hex[:12]}")
     db.add(o)
     db.commit()
     yield o
     db.rollback()
+    # En orden: lo que apunta al proyecto antes que el proyecto.
+    for modelo in (AuditLog, Lead, ProjectIdea, Project, Service, ProjectType, Area):
+        db.query(modelo).filter(modelo.organization_id == o.id).delete(synchronize_session=False)
+    db.delete(o)
+    db.commit()
 
 
 @pytest.fixture
@@ -53,6 +66,10 @@ def catalogo(db, org):
 
 def test_sin_organizacion_no_siembra(db):
     """Antes que escribir en la organización equivocada, no escribe."""
+    from app.db.seed_cartera_real import ORG_SLUG
+
+    if db.scalar(select(Organization.id).where(Organization.slug == ORG_SLUG)) is not None:
+        pytest.skip(f"Esta base ya trae '{ORG_SLUG}': no hay ausencia que comprobar")
     with pytest.raises(SinOrganizacion):
         sembrar_cartera(db, organization_id=None)
 
