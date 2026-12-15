@@ -41,6 +41,7 @@ ORG_SLUG = "ninjasec-internal"
 
 DOJO = "Dojo Ninja Tech"
 STEAM = "Videojuego para Steam (por completar)"
+LEYENDA = "Leyenda 7"
 
 IDEAS: list[dict[str, object]] = [
     {
@@ -62,6 +63,37 @@ IDEAS: list[dict[str, object]] = [
             "consultoría o como las dos cosas."
         ),
         # Ya está construido y en marcha: no es una idea por evaluar.
+        "status": "ready",
+        "proyecto": True,
+    },
+    # Leyenda 7 entra como proyecto, no como idea por evaluar, porque ya está
+    # construido y jugable: https://marksato13.github.io/leyenda-7/
+    # Todo lo de abajo está leído del repositorio, no supuesto.
+    {
+        "title": LEYENDA,
+        "problem": (
+            "Un juego de fútbol peruano que se pueda jugar sin instalar nada y "
+            "sin conexión. Los simuladores grandes piden consola, descarga de "
+            "decenas de gigas y servidores; este abre en el navegador, corre "
+            "desde un ZIP descomprimido y lleva su propia narración en "
+            "castellano peruano."
+        ),
+        "stack": "HTML, JavaScript, CSS, WebGL 2, Blender, Python",
+        "prompt": (
+            "Fútbol 11 contra 11 en cancha de 105 × 68 m y fútbol 7 en "
+            "64 × 40 m, con formaciones 4-3-3 y 4-4-2, arbitraje y penales a "
+            "11 y 8 metros. Modelos hechos en Blender: botines con toperoles, "
+            "manos con dedos, guantes de arquero y uniforme que conserva "
+            "franja y escudo al moverse.\n\n"
+            "Trae 43 locuciones propias que funcionan sin conexión, una cabina "
+            "de voz para grabar gol, apertura, atajada y cierre en WAV, y un "
+            "Estudio de Escenas aparte para analizar jugadas. «La Final · "
+            "1994» es un penal que empieza con sol y acaba bajo la lluvia, y "
+            "deja descargar el vídeo con el relato.\n\n"
+            "Pide Chrome o Edge con WebGL 2. Queda por decidir lo de siempre: "
+            "si es producto propio de Ninja Tech, hasta dónde llega el alcance "
+            "de la primera versión pública y quién lo sostiene."
+        ),
         "status": "ready",
         "proyecto": True,
     },
