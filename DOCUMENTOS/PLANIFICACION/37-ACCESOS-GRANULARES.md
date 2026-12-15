@@ -59,6 +59,7 @@ interface MatrizAccesos {
     line_ids: number[];
     modules: Record<string, { level: Nivel; source: Origen; override: Nivel | null }>;
     module_expirations?: Record<string, string>;
+    permission_expirations?: Record<string, string>;
     capabilities: Record<string, { granted: boolean; source: "role" | "user"; override: boolean | null }>;
   }[];
 }
@@ -66,9 +67,9 @@ interface MatrizAccesos {
 
 ### `PUT /module-access/{user_id}/levels`
 
-Cuerpo `{ modules?: Record<string, Nivel | null>, module_expirations?: Record<string, string | null>, capabilities?: Record<string, boolean | null> }`. `null` quita el ajuste personal (vuelve a mandar rol y línea). Solo lo enviado cambia. Devuelve la fila de `users` actualizada. 404 si la persona es de otra organización; 422 si el módulo o el permiso no existe, si la persona es super_admin o cliente, o si el nivel supera lo que permite su rol.
+Cuerpo `{ modules?: Record<string, Nivel | null>, module_expirations?: Record<string, string | null>, capabilities?: Record<string, boolean | null>, permission_expirations?: Record<string, string | null> }`. `null` quita el ajuste personal (vuelve a mandar rol y línea). Solo lo enviado cambia. Devuelve la fila de `users` actualizada. 404 si la persona es de otra organización; 422 si el módulo o el permiso no existe, si la persona es super_admin o cliente, o si el nivel supera lo que permite su rol.
 
-En 37-P-09, [`module_expirations`](../../PY-MK/frontend/src/lib/api/accesos.ts#L65) asigna a cada módulo una fecha ISO inclusiva en hora de Lima. Al día siguiente se recupera el nivel heredado vigente. Omitir la fecha conserva la actual y enviar `null` la retira sin borrar el ajuste. Esta función aún no cubre los permisos finos.
+En 37-P-09, [`module_expirations`](../../PY-MK/frontend/src/lib/api/accesos.ts#L65) asigna a cada módulo una fecha ISO inclusiva en hora de Lima. Al día siguiente se recupera el nivel heredado vigente. Omitir la fecha conserva la actual y enviar `null` la retira sin borrar el ajuste. Los permisos individuales usan `permission_expirations` con las mismas fechas de Lima para concesiones y restricciones. La matriz solo devuelve fechas de permisos vigentes y aplicables al rol. Una fecha sola no revive un permiso vencido. Para renovarlo hay que indicar expresamente el valor en `capabilities` y, si corresponde, su nueva fecha. Volver a heredar retira también la fecha. Una plantilla que pisa un permiso con fecha exige resolver primero esa vigencia.
 
 ### `PUT /module-access/lines/{line_id}`
 

@@ -58,8 +58,11 @@ se muestra la guía; solo se convierte en módulo lo que ahorra trabajo real.
 1. **Datos** (T4, agente principal): migración `areas.business_line`, con
    relleno inicial desde el slug y el nombre y prueba de subida y bajada en
    PostgreSQL desechable. Respaldo de producción antes de desplegar.
-2. **Menú** (T4): `linea` en cada `Opcion`; `/navigation/me` la devuelve;
-   prueba que fija qué opciones son `sec`, `dev` y `comun`.
+2. **Menú** (T4). `linea` en cada `Opcion`. `/navigation/me` devuelve `lines`
+   con las rutas visibles de la persona y su valor `sec`, `dev` o `comun`.
+   Los accesos directos y la barra lateral usan el mismo filtro. Si se declara
+   `lines`, toda ruta ausente o inválida se oculta. Solo las versiones anteriores
+   que omitan el campo permiten usar la clasificación del grupo.
 3. **Selector de modo y tema** (T3): cabecera, `localStorage` y tema.
 4. **Dashboard por modo** (T3): reutiliza los widgets del dashboard honesto
    (`#34`); solo datos reales.

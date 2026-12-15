@@ -37,7 +37,7 @@ Siempre `critical` → `warning` → `info`. El orden lo impone el backend, no l
 |---|---|---|
 | `overdue_days` | 7 | Días para considerar un ticket vencido |
 | `no_review_days` | 30 | Días sin revisión para marcar un dispositivo |
-| `_INACTIVE_DEVICE` | `retired`, `inactive` | Estados excluidos del barrido |
+| `refresh.INACTIVE` | `retired`, `inactive` | Estados excluidos del barrido |
 
 ---
 
@@ -91,9 +91,17 @@ Devuelve el conteo de registros afectados y **deja constancia en el audit log** 
 
 ---
 
+## Barrido programado por organización
+
+El servicio opcional `python -m app.modules.alerts.daily --enable` debe permanecer activo. La hora predeterminada son las 02:00 de Lima. Se puede elegir otra hora local entera con `--hour`. No se ejecuta al iniciar. Si la hora ya llegó, espera al día siguiente. La API no inicia el proceso y la instalación de este cambio no lo habilita.
+
+La fecha de licencia es inclusiva. Una integración pasa a riesgo el día siguiente en Lima. Se excluyen integraciones y dispositivos retirados o inactivos. Para las revisiones se compara el instante UTC con los días configurados por cada organización.
+
+Cada organización activa tiene su propia transacción. PostgreSQL bloquea su fila antes de comprobar el registro `alerts.refresh.scheduled` del día local. Se confirman los cambios y la auditoría juntos. Una falla revierte esa organización y permite continuar con las demás. No hay reintento en bucle. La ejecución manual sigue reservada a `super_admin` y se audita por separado.
+
 ## Pendientes
 
-Quedan los avisos de garantías vencidas, el correo de alertas críticas y la programación de `refresh`. Ver [18-P-05 a 18-P-07](../IMPLEMENTACION/18-MODULO-ALERTAS.md).
+Quedan los avisos de garantías vencidas y el correo de alertas críticas. Ver [18-P-05 y 18-P-06](../IMPLEMENTACION/18-MODULO-ALERTAS.md).
 
 ## Aviso de certificación por vencer · 18-P-03
 

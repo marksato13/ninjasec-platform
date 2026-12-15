@@ -146,10 +146,14 @@ def active_module_override():
     return UserModuleBlock.expires_on.is_(None) | (UserModuleBlock.expires_on >= access_date_in_lima())
 
 
+def active_permission_override():
+    return UserCapability.expires_on.is_(None) | (UserCapability.expires_on >= access_date_in_lima())
+
+
 def de_persona(db: Session, user) -> Acceso:
     """`user`: id, organization_id y role. Se calcula una vez por sesión (una petición)."""
     cache = db.info.setdefault("accesos", {})
-    clave = (user.id, user.role)
+    clave = (user.id, user.role, access_date_in_lima())
     if clave not in cache:
         cache[clave] = _calcular_persona(db, user)
     return cache[clave]
@@ -167,7 +171,7 @@ def _calcular_persona(db: Session, user) -> Acceso:
         ajustes = dict(db.execute(select(UserModuleBlock.module, UserModuleBlock.level).where(
             UserModuleBlock.user_id == user.id, active_module_override())).all())
         finos = dict(db.execute(select(UserCapability.capability, UserCapability.granted).where(
-            UserCapability.user_id == user.id)).all())
+            UserCapability.user_id == user.id, active_permission_override())).all())
     else:
         d, suyas, ajustes, finos = Datos({}), set(), {}, {}
     mods = calcular(user.role, suyas, {k: v for k, v in ajustes.items() if k in POR_CODIGO}, d)
