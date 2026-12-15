@@ -57,7 +57,8 @@ def catalogo(db, org):
     tipo = ProjectType(organization_id=org.id, name="Tipo cartera", slug="tipo-cartera", is_active=True)
     db.add_all([area, tipo])
     db.flush()
-    servicio = Service(organization_id=org.id, name="Servicio cartera", slug="servicio-cartera",
+    # `Service` llama `title` a lo que `Area` y `ProjectType` llaman `name`.
+    servicio = Service(organization_id=org.id, title="Servicio cartera", slug="servicio-cartera",
                        area_id=area.id, project_type_id=tipo.id)
     db.add(servicio)
     db.commit()
