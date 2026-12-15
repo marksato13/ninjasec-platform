@@ -194,6 +194,7 @@ export const QK = {
   workflowTemplates: ()                        => ["workflow-templates"]         as const,
   repositoryStructures: ()                    => ["repository-structures"]      as const,
   ideas:            ()                         => ["project-ideas"]               as const,
+  oficina:          ()                         => ["oficina-virtual"]             as const,
   relatedProjects:  (id: number)               => ["solutions", "related", id]    as const,
 
   // Claves raíz para invalidar por prefijo
