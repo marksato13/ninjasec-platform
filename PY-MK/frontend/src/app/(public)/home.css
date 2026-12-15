@@ -166,10 +166,18 @@ html:not([data-theme="light"]) .home-consulting {
       background-color var(--t-componente) ease,
       color var(--t-componente) ease;
   }
+  /* Las acciones no se encogen: son la ultima parada del usuario y el ancho
+     que les sobra se lo cede el menu, que si puede plegarse. Sin esto el
+     navegador les quitaba ~30px y el texto se salia de su propio boton. */
   .acciones {
     display: flex;
     align-items: center;
     gap: 10px;
+    flex: none;
+  }
+  .acciones .control,
+  .acciones .boton {
+    white-space: nowrap;
   }
   .control {
     display: inline-grid;
@@ -603,7 +611,12 @@ html:not([data-theme="light"]) .home-consulting {
       margin-top: 0;
     }
   }
-  @media (max-width: 900px) {
+  /* La cabecera se pliega antes que el resto de la pagina. Medido en el
+     navegador: logo 205 + menu 415 + acciones 338 + dos huecos de 20 = 998px
+     dentro de la envoltura, que es el ancho de la ventana menos 55; es decir
+     1053px de ventana. Por debajo de eso no cabia y el texto se salia de los
+     botones. 1080 deja margen para textos mas largos. */
+  @media (max-width: 1080px) {
     .menu-boton {
       display: inline-grid;
     }
@@ -631,7 +644,9 @@ html:not([data-theme="light"]) .home-consulting {
       padding: 14px 12px;
       font-size: 17px;
     }
+  }
 
+  @media (max-width: 900px) {
     .portada {
       padding: 28px 0 48px;
     }

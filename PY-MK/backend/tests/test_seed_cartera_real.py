@@ -20,6 +20,7 @@ from app.db.seed_cartera_real import (
     DOJO,
     IDEAS,
     PROSPECTOS,
+    STEAM,
     SinOrganizacion,
     borrar_cartera,
     sembrar_cartera,
@@ -188,15 +189,41 @@ def test_borrar_lo_retira(db, org):
 
 
 def test_borrar_respeta_la_idea_ya_emprendida(db, org, catalogo):
-    """Convertida en proyecto pudo recibir tareas y equipo: eso ya no lo puso la semilla."""
+    """Convertida en proyecto pudo recibir tareas y equipo: eso ya no lo puso la semilla.
+
+    Con catálogo solo se convierte la del Dojo, así que al retirar la cartera
+    se va la que sigue siendo una idea y se queda la que ya es un proyecto.
+    """
     sembrar_cartera(db, org.id)
     db.commit()
     quitadas = borrar_cartera(db, org.id)
     db.commit()
 
-    assert quitadas["ideas"] == 0
-    assert _n(db, ProjectIdea, ProjectIdea.organization_id == org.id) == 1
+    sin_convertir = sum(1 for datos in IDEAS if not datos.get("proyecto"))
+    assert quitadas["ideas"] == sin_convertir
+    assert db.scalar(select(ProjectIdea).where(ProjectIdea.title == DOJO)) is not None
     assert _n(db, Project, Project.organization_id == org.id) == 1
+
+
+def test_la_idea_del_videojuego_entra_incompleta_y_editable(db, org, catalogo):
+    """Se pidió expresamente que quedara por completar y se pudiera editar.
+
+    El panel esconde editar y borrar en cuanto una idea tiene proyecto, así
+    que no convertirla no es un descuido: es lo que la deja en manos de quien
+    la propuso. Y `stack` vacío es deliberado: no consta qué motor usará, y un
+    motor inventado aquí se leería después como una decisión tomada.
+    """
+    sembrar_cartera(db, org.id)
+    db.commit()
+
+    idea = db.scalar(select(ProjectIdea).where(
+        ProjectIdea.organization_id == org.id, ProjectIdea.title == STEAM,
+    ))
+    assert idea is not None
+    assert idea.status == "new"
+    assert idea.project_id is None, "convertida en proyecto ya no se podría editar desde el panel"
+    assert idea.stack is None
+    assert "Steam" in (idea.problem or "")
 
 
 def test_no_toca_otra_organizacion(db, org):

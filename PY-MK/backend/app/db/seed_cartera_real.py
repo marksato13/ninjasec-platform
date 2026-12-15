@@ -40,6 +40,7 @@ ORG_SLUG = "ninjasec-internal"
 # ─── Las ideas ───────────────────────────────────────────────────────────────
 
 DOJO = "Dojo Ninja Tech"
+STEAM = "Videojuego para Steam (por completar)"
 
 IDEAS: list[dict[str, object]] = [
     {
@@ -63,6 +64,38 @@ IDEAS: list[dict[str, object]] = [
         # Ya está construido y en marcha: no es una idea por evaluar.
         "status": "ready",
         "proyecto": True,
+    },
+    # La idea de Roxwell. Entra a propósito incompleta: de ella consta que es
+    # un videojuego para publicar en Steam y de quién es, y nada más. Se deja
+    # escrito lo que falta en vez de rellenarlo con algo verosímil, porque un
+    # género o un motor inventados aquí se leerían después como una decisión
+    # tomada. Es el mismo criterio que con el correo del prospecto de abajo.
+    #
+    # `status` es "new" y NO se convierte en proyecto: una idea ya convertida
+    # pierde en el panel los botones de editar y borrar, y esta nace para que
+    # Roxwell la complete él mismo desde la pantalla.
+    {
+        "title": STEAM,
+        "problem": (
+            "Idea de Roxwell, admin de Ninja Dev. Un videojuego propio para "
+            "publicar en Steam. Falta lo que decide si sale adelante: de qué "
+            "va, para quién, con qué motor, quién lo hace y en cuánto tiempo. "
+            "Mientras no esté eso, no hay nada que estimar ni que prometer."
+        ),
+        "stack": None,
+        "prompt": (
+            "Por completar desde el panel, idealmente por Roxwell:\n"
+            "1. Género y referencias: a qué se parece y en qué se diferencia.\n"
+            "2. Alcance de la primera versión publicable.\n"
+            "3. Motor y plataformas, y si hay trabajo previo reutilizable.\n"
+            "4. Equipo y horas por semana que puede sostener.\n"
+            "5. Lo que pide Steam: cuota de publicación, edad del estudio y "
+            "material de la ficha.\n"
+            "6. Si es producto propio de Ninja Tech o proyecto personal suyo "
+            "con apoyo del equipo. De esto depende todo lo demás."
+        ),
+        "status": "new",
+        "proyecto": False,
     },
 ]
 

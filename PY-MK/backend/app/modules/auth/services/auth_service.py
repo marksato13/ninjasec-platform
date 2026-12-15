@@ -87,15 +87,27 @@ class AuthService:
         )
         if user.role_code == RoleCode.PARTNER:
             redirect_to = "/clave" if user.must_change_password else "/portal/projects"
+        datos: dict[str, str | int] = {
+            "id": user.id,
+            "name": user.full_name,
+            "role": user.role_code.value,
+            "email": user.email,
+            "job_title": user.job_title or "",
+        }
+        # La cabecera pinta la foto con lo que guarda el login. Sin esto, quien
+        # entraba veia sus iniciales hasta volver a elegir avatar, aunque ya
+        # tuviera uno guardado.
+        #
+        # Se omite la clave en vez de mandarla a null: este diccionario declara
+        # `str | int`, y ensancharlo a `str | int | None` haria anulables TODOS
+        # sus campos a la vez, `name` y `email` incluidos. El contrato OpenAPI
+        # lo rechaza con razon. El frontend ya lee `user.avatar_url ?? null`,
+        # que trata igual la clave ausente.
+        if user.avatar_url:
+            datos["avatar_url"] = user.avatar_url
         return {
             "access_token": token,
             "token_type": "bearer",
             "redirect_to": redirect_to,
-            "user": {
-                "id": user.id,
-                "name": user.full_name,
-                "role": user.role_code.value,
-                "email": user.email,
-                "job_title": user.job_title or "",
-            },
+            "user": datos,
         }
