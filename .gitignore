@@ -107,3 +107,8 @@ PY-MK/frontend/out/
 
 # Base SQLite que crean y borran las pruebas del backend
 PY-MK/backend/tests/test.db
+
+# Copias de seguridad que alguien dejo caer. Versionarlas confunde: un
+# `api.ts.bak` de 52 KB sin `api.ts` vivo se lee como codigo del producto.
+*.bak
+*.orig
