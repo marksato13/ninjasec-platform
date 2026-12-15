@@ -26,10 +26,10 @@
 
 | # | Requisito | Estado | Archivos |
 |---|-----------|--------|----------|
-| 9 | `POST /alerts/refresh` restringido a super_admin | ✅ | `router.py:69` |
-| 10 | Integraciones con licencia vencida → `status = "risk"` | ✅ | `router.py:85-95` |
-| 11 | Dispositivos sin revisión durante `no_review_days` (30 días por defecto) → `pending_review` | ✅ | `router.py:refresh_alerts` |
-| 12 | Exclusión de devices `retired` / `inactive` | ✅ | `_INACTIVE_DEVICE` |
+| 9 | `POST /alerts/refresh` restringido a super_admin | ✅ | `routers/router.py:refresh_alerts` |
+| 10 | Integraciones con licencia vencida → `status = "risk"` | ✅ | `services/refresh.py` |
+| 11 | Dispositivos sin revisión durante `no_review_days` (30 días por defecto) → `pending_review` | ✅ | `services/refresh.py:refresh_organization` |
+| 12 | Exclusión de devices `retired` / `inactive` | ✅ | `refresh.INACTIVE` |
 | 13 | Registro en audit log con conteos | ✅ | `AuditService(db).record(..., "alerts.refresh", ...)` |
 | 14 | Respuesta con `integrations_marked_risk` + `devices_marked_pending_review` | ✅ | `schemas/alert.py` |
 
@@ -54,7 +54,7 @@
 | ~~18-P-04~~ | ~~**Alerta de dispositivo crítico caído**~~ | — | ✅ **Resuelto 2026-08-09**: nuevo helper derivado `_critical_device_offline_alerts()` (mismo patrón sin tabla `alerts` que el resto del motor) — dispositivos con `criticality == "critical"` y `status == "offline"` aparecen en `GET /alerts/active` con `severity: "critical"` en la siguiente lectura, sin esperar `/alerts/refresh`. No se toca `_INACTIVE_DEVICE` ni el mecanismo de refresh en batch. Validado con `tests/test_critical_device_alerts.py`: dispositivo crítico offline dispara la alerta, no crítico offline no la dispara, crítico pero online tampoco |
 | 18-P-05 | Alerta de garantía vencida | 🟢 Baja | Requiere el campo `warranty_expires_at`, aún no implementado |
 | 18-P-06 | Notificación por correo de alertas críticas | 🟡 Media | Hoy solo se ven entrando al dashboard. Conecta con la idea "SOC as a report" |
-| 18-P-07 | Job programado para `refresh` | 🟡 Media | Requiere ejecución manual por super_admin; debería correr por cron nocturno |
+| ~~18-P-07~~ | ~~Barrido programado~~ | — | ✅ [Reloj de Lima](../../PY-MK/backend/app/modules/alerts/services/schedule.py) y [barrido por organización](../../PY-MK/backend/app/modules/alerts/services/refresh.py). Activación explícita. |
 
 ---
 
@@ -138,3 +138,13 @@ FORMACION_NAV_EXIT=0
 ```
 
 ⏭️ Sin ejecución local de la compilación completa, los escáneres del repositorio y el recorrido de extremo a extremo contra un servidor real. Esas puertas corren en el CI del PR. El entorno de producción queda en pausa.
+
+## 18-P-07 · Barrido diario opcional
+
+✅ Pasaron en SQLite temporal las pruebas de `alert_schedule`, `alert_refresh`, `critical_device_alerts`, `alert_thresholds`, `alerts_websocket`, `certification_alerts` y `personal_review_alerts`. Incluyen día local, interrupción por señal simulada, reloj corregido, dos umbrales, empresa inactiva, no duplicación, reversión selectiva y reintento.
+
+```text
+======================= 51 passed, 2 warnings in 16.22s =======================
+```
+
+⏭️ No se probó contención concurrente en PostgreSQL. SQLite no reproduce el bloqueo de fila. El proceso real permanece apagado y las pruebas no modifican datos reales.
