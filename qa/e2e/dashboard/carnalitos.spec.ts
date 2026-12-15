@@ -25,7 +25,7 @@ async function fijarColaboradores(page: Page, respuesta: { status: number; body:
 
 // Un solo login para todo el archivo: el backend limita los intentos por minuto
 // (429) y cinco logins seguidos lo disparan.
-let sesion: Awaited<ReturnType<Page["context"]>["storageState"]> | undefined;
+let sesion: Awaited<ReturnType<ReturnType<Page["context"]>["storageState"]>> | undefined;
 
 async function iniciarUnaVez(browser: Browser, baseURL: string | undefined) {
   if (sesion) return;
@@ -40,7 +40,7 @@ test.describe.configure({ mode: "serial" });
 test.beforeAll(async ({ browser }, info) => {
   await iniciarUnaVez(browser, info.project.use.baseURL);
 });
-test.use({ storageState: async ({}, use) => { await use(sesion as never); } });
+test.use({ storageState: async ({}, use) => { await use(sesion); } });
 
 async function abrir(page: Page) {
   await page.goto("/dashboard/collaborators");
