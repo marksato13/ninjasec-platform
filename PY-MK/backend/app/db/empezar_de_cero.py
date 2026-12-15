@@ -40,6 +40,12 @@ SE_VACIAN = frozenset({
     "audits", "client_contacts", "client_lines", "client_control_status", "client_profiles", "client_services", "client_sites",
     "client_system_deployments", "client_system_environments", "client_systems", "clients", "collaborator_profiles",
     "collection_snapshots", "device_configs", "device_connections", "devices", "integrations", "job_applications",
+    # Se vacía, aunque sea configuración de la persona y no un dato de
+    # trabajo: `office_presences.user_id` es NOT NULL porque una presencia sin
+    # persona no existe, y conservarla exigiría hacerlo anulable, que sería
+    # mentir sobre el modelo. Al vaciarla nadie desaparece de la planta: quien
+    # no tiene fila se dibuja con los valores por defecto.
+    "office_presences",
     "leads", "level_changes", "password_links", "payment_milestones", "project_devices", "project_docs", "project_doc_versions", "project_evidence", "project_ideas", "project_links", "project_members", "project_team_confirmations", "project_teams",
     "alliance_partners", "alliance_assignments", "alliance_deliveries", "alliance_settlements", "alliance_profit_agreements",
     "project_messages", "project_phases", "project_plan_steps", "project_plans", "project_recommendations", "project_repositories", "repository_access_requests", "project_requirements", "project_tasks", "project_updates", "projects", "quote_items",
