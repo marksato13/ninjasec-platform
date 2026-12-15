@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, Award, Bell, CalendarClock, CheckCircle, ClipboardList, ChevronRight } from "lucide-react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { AlertTriangle, Award, Bell, CalendarClock, CheckCircle, ClipboardList, ChevronRight, MessageSquareText } from "lucide-react";
 import Link from "next/link";
 
 import { AlertItem, getAlerts, getMisLineas } from "@/lib/api";
@@ -41,10 +41,10 @@ export function formatRelativeDate(iso?: string) {
 function AlertRow({ alert, training, onNavigate }: { alert: AlertItem; training: string | null; onNavigate?: () => void }) {
   const target = workNotice(alert, training);
   if (target) {
-    const Icon = target.kind === "certification" ? Award : target.kind === "quote" ? CalendarClock : ClipboardList;
+    const Icon = { review: MessageSquareText, certification: Award, quote: CalendarClock, order: ClipboardList }[target.kind];
     return (
       <Link href={target.href} className="list-row min-w-0" onClick={onNavigate}>
-        <Icon size={19} className="shrink-0 text-[color:var(--warning)]" aria-hidden="true" />
+        <Icon size={19} className="shrink-0" color={target.kind === "review" ? "var(--info)" : "var(--warning)"} aria-hidden="true" />
         <span className="grid min-w-0 flex-1 gap-1 [overflow-wrap:anywhere]">
           <span className="muted-small">{target.label}</span>
           <strong className="text-sm">{alert.message}</strong>
@@ -101,6 +101,7 @@ export function NotificationCenter() {
   const [expanded, setExpanded] = useState(false);
   const { error, access } = useWorkAccess();
   const mode = useModo();
+  const queryClient = useQueryClient();
   const rootRef = useRef<HTMLDivElement>(null);
 
   const socketStatus = useAlertsSocket();
@@ -112,6 +113,7 @@ export function NotificationCenter() {
   });
 
   const allow = {
+    personal: true,
     training: access?.training ?? null,
     quotes: !!access?.canRead("quotes"),
     orders: !!access?.canRead("work-orders"),
@@ -126,6 +128,20 @@ export function NotificationCenter() {
   const alerts = failed || loading || !feed.isSuccess ? [] : feed.data.filter((item) => visibleNotice(item, allow, inScope));
   const criticalCount = alerts.filter((a) => a.severity === "critical").length;
   const totalCount = alerts.length;
+
+  function openNotice(alert: AlertItem) {
+    setOpen(false);
+    // También actualiza el estado si ya está abierta la misma pestaña de Formación.
+    if (access && (alert.type === "skill_reviewed" || alert.type === "certification_reviewed")) {
+      const [resource] = alert.type === "skill_reviewed" ? QK.userSkills() : QK.certifications();
+      const userId = access.viewer.id;
+      void queryClient.invalidateQueries({
+        // Solo la consulta raíz y la ficha personal. La matriz y los proyectos comparten el prefijo.
+        predicate: ({ queryKey }) => queryKey[0] === resource && (queryKey.length === 1 ||
+          (queryKey.length === 3 && queryKey[1] === "mine" && queryKey[2] === userId)),
+      });
+    }
+  }
 
   useEffect(() => {
     if (!open) return;
@@ -178,7 +194,7 @@ export function NotificationCenter() {
               <div className="empty-state"><CheckCircle size={16} aria-hidden="true" /> Sin alertas activas</div>
             ) : (expanded ? alerts : alerts.slice(0, BELL_PREVIEW_LIMIT)).map((alert) => (
               <AlertRow key={`${alert.type}-${alert.entity_id}`} alert={alert} training={allow.training}
-                onNavigate={() => setOpen(false)} />
+                onNavigate={() => openNotice(alert)} />
             ))}
           </div>
           {totalCount > BELL_PREVIEW_LIMIT && (
