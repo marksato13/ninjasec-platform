@@ -1,9 +1,10 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.common.deps.auth import get_current_user
 from app.common.rate_limit import rate_limit
+from app.common.storage import IMAGE_TYPES, storage
 from app.common.deps.database import get_db
 from app.core.config import settings
 from app.core.security import create_access_token, verify_password
@@ -25,6 +26,14 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 class ProfileUpdate(BaseModel):
     full_name: str | None = None
     job_title: str | None = None
+
+
+class AvatarDibujado(BaseModel):
+    """La variante de avatar que la persona eligió entre las que se le
+    ofrecen. Es un número y no una imagen: el dibujo lo hace el navegador a
+    partir del nombre, así que no hay nada que guardar ni que servir."""
+
+    variante: int = Field(ge=0, le=5)
 
 
 class PasswordChange(BaseModel):
@@ -88,6 +97,80 @@ def update_profile(
         user.job_title = payload.job_title
     db.commit()
     return {"message": "Profile updated"}
+
+
+# Tres formas de tener cara, y una sola columna para las tres. Ver el
+# comentario de `User.avatar_url`.
+AVATAR_MAX_BYTES = 2 * 1024 * 1024
+
+
+@router.post("/avatar")
+async def subir_avatar(
+    archivo: UploadFile = File(...),
+    current_user: CurrentUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, str]:
+    """Sube una imagen de perfil."""
+    user = db.get(User, current_user.id)
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    if archivo.content_type not in IMAGE_TYPES:
+        raise HTTPException(
+            status_code=400,
+            detail="Sólo se aceptan imágenes JPG, PNG o WEBP",
+        )
+    guardado = await storage.save(archivo, "avatares", IMAGE_TYPES, AVATAR_MAX_BYTES)
+    anterior = user.avatar_url
+    user.avatar_url = guardado.key
+    db.commit()
+    # El archivo viejo se borra después de confirmar, no antes: si la
+    # transacción falla, la persona se queda sin avatar y sin forma de
+    # recuperarlo.
+    if anterior and not anterior.startswith("gen:"):
+        storage.delete(anterior)
+    AuditService(db).record(
+        current_user.organization_id,
+        "user.avatar_changed",
+        "users",
+        user.id,
+        current_user.id,
+    )
+    return {"avatar_url": guardado.key}
+
+
+@router.post("/avatar/dibujado")
+def elegir_avatar_dibujado(
+    payload: AvatarDibujado,
+    current_user: CurrentUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, str]:
+    """Elige una de las caras dibujadas a partir del nombre."""
+    user = db.get(User, current_user.id)
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    anterior = user.avatar_url
+    user.avatar_url = f"gen:{payload.variante}"
+    db.commit()
+    if anterior and not anterior.startswith("gen:"):
+        storage.delete(anterior)
+    return {"avatar_url": user.avatar_url}
+
+
+@router.delete("/avatar")
+def quitar_avatar(
+    current_user: CurrentUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, str]:
+    """Vuelve al avatar por defecto, el que sale del nombre."""
+    user = db.get(User, current_user.id)
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    anterior = user.avatar_url
+    user.avatar_url = None
+    db.commit()
+    if anterior and not anterior.startswith("gen:"):
+        storage.delete(anterior)
+    return {"message": "Avatar quitado"}
 
 
 @router.post("/change-password")

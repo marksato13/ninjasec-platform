@@ -26,6 +26,9 @@ class CurrentUser(ORMModel):
     role: str
     full_name: str
     must_change_password: bool = False
+    # Viaja con el usuario y no en una llamada aparte: la cabecera lo pinta en
+    # cuanto carga, y pedirlo después haría parpadear el avatar en cada vista.
+    avatar_url: str | None = None
 
 
 class LoginResponse(ORMModel):

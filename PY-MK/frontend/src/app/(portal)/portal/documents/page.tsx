@@ -36,7 +36,7 @@ function fileIcon(typeName: string, url?: string | null) {
   if (lower.includes("pdf") || lower.includes("reporte") || lower.includes("contrato") || lower.includes("sla") || lower.includes("acta"))
     return { icon: <FileBarChart2 size={24} />, color: "#EF4444", bg: "rgba(239,68,68,0.12)" };
   if (lower.includes("word") || lower.includes("manual") || lower.includes("runbook") || lower.includes("procedimiento"))
-    return { icon: <FileText size={24} />, color: "#3B82F6", bg: "rgba(59,130,246,0.12)" };
+    return { icon: <FileText size={24} />, color: "#0098E0", bg: "rgba(59,130,246,0.12)" };
   return { icon: <File size={24} />, color: "var(--primary)", bg: "rgba(59,130,246,0.10)" };
 }
 

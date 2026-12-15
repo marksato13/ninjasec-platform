@@ -131,8 +131,8 @@ export function SendaNinja({ vista }: { vista: VistaSeguimiento }) {
       <svg className="senda-svg" viewBox="0 0 1000 220" aria-hidden focusable="false">
         <defs>
           <linearGradient id="senda-grad" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0" stopColor="var(--security, #22D3EE)" />
-            <stop offset="1" stopColor="var(--primary, #3B82F6)" />
+            <stop offset="0" stopColor="var(--security, #00B0F8)" />
+            <stop offset="1" stopColor="var(--primary, #0098E0)" />
           </linearGradient>
         </defs>
 
@@ -157,10 +157,10 @@ export function SendaNinja({ vista }: { vista: VistaSeguimiento }) {
           const actual = f?.state === "current";
           return (
             <g key={i} transform={`translate(${px} ${py})`}>
-              {actual && <circle className="senda-pulso" r="22" fill="var(--primary, #3B82F6)" />}
+              {actual && <circle className="senda-pulso" r="22" fill="var(--primary, #0098E0)" />}
               <circle
                 r={actual ? 17 : 14}
-                fill={hecho ? "var(--success, #10B981)" : actual ? "var(--primary, #3B82F6)" : "var(--panel, #0f1c2e)"}
+                fill={hecho ? "var(--success, #10B981)" : actual ? "var(--primary, #0098E0)" : "var(--panel, #0f1c2e)"}
                 stroke={hecho || actual ? "none" : "var(--line, #2a3a55)"}
                 strokeWidth="3"
               />

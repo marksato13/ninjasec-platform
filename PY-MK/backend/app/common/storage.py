@@ -70,5 +70,23 @@ class LocalStorage:
             raise HTTPException(status_code=404, detail="Archivo no encontrado")
         return candidate
 
+    def delete(self, key: str) -> bool:
+        """Borra un archivo subido. Devuelve si había algo que borrar.
+
+        Sin esto, reemplazar una imagen dejaba la anterior ocupando disco para
+        siempre, sin nada que la referenciara. No levanta si el archivo ya no
+        está: que falte es el estado que se quería conseguir, y tratarlo como
+        error obliga a envolver cada llamada en un try.
+        """
+        try:
+            destino = self.resolve(key)
+        except HTTPException:
+            # La clave apunta fuera del almacén: no es nuestra y no se toca.
+            return False
+        if not destino.is_file():
+            return False
+        destino.unlink()
+        return True
+
 
 storage = LocalStorage()
