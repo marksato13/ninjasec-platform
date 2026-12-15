@@ -33,6 +33,7 @@ function load(file, fixtures = {}) {
 
 const shared = {
   "@/lib/role-utils": load("lib/role-utils.ts"),
+  "@/lib/media": load("lib/media.ts"),
   "@/lib/alerts": {},
   "@/lib/dashboard-filters": load("lib/dashboard-filters.ts", { "@/lib/modo": {}, "@/lib/lineas": {} }),
   "./icon-container": load("components/ui/icon-container.tsx"),
