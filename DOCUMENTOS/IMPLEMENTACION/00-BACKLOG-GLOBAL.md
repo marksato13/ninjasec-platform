@@ -8,7 +8,7 @@
 
 | Bloque | Total | Cerrados | Abiertos | Falta |
 | --- | ---: | ---: | ---: | ---: |
-| 01–22 · Operación y portal | 185 | 177 | 8 | 4,3 % |
+| 01–22 · Operación y portal | 185 | 178 | 7 | 3,8 % |
 | 23–32 · Módulos por fases | 46 | 10 | 36 | 78,3 % |
 | 33 · Entrega y automatización | 11 | 5 | 6 | 54,5 % |
 | 34–37 · Líneas de negocio, órdenes y permisos | 33 | 27 | 6 | 18,2 % |
@@ -36,7 +36,7 @@ El nombre abre el checklist y la última columna abre los requisitos. La columna
 | [15 · Postulaciones (Reclutamiento)](15-MODULO-POSTULACIONES.md) | 6/7 | 14,3 % | 04 | [Plan 15](../PLANIFICACION/15-MODULO-POSTULACIONES.md) |
 | [16 · Auditoría (Audit Log)](16-MODULO-AUDITORIA.md) | 4/6 | 33,3 % | 05, 06 | [Plan 16](../PLANIFICACION/16-MODULO-AUDITORIA.md) |
 | [17 · Aprobaciones](17-MODULO-APROBACIONES.md) | 6/6 | 0,0 % | — | [Plan 17](../PLANIFICACION/17-MODULO-APROBACIONES.md) |
-| [18 · Alertas y Notificaciones](18-MODULO-ALERTAS.md) | 4/7 | 42,9 % | 05, 06, 07 | [Plan 18](../PLANIFICACION/18-MODULO-ALERTAS.md) |
+| [18 · Alertas y Notificaciones](18-MODULO-ALERTAS.md) | 5/7 | 28,6 % | 05, 06 | [Plan 18](../PLANIFICACION/18-MODULO-ALERTAS.md) |
 | [19 · Documentos y Recursos](19-MODULO-DOCUMENTOS.md) | 6/6 | 0,0 % | — | [Plan 19](../PLANIFICACION/19-MODULO-DOCUMENTOS.md) |
 | [20 · Configuración del sistema](20-MODULO-CONFIGURACION.md) | 10/11 | 9,1 % | 10 | [Plan 20](../PLANIFICACION/20-MODULO-CONFIGURACION.md) |
 | [21 · Habilidades y Certificaciones](21-MODULO-SKILLS-CERTIFICACIONES.md) | 10/10 | 0,0 % | — | [Plan 21](../PLANIFICACION/21-MODULO-SKILLS-CERTIFICACIONES.md) |
