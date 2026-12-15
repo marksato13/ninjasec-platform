@@ -149,7 +149,9 @@ test("Cada enlace abre la pestaña real del titular y el motivo se muestra solo 
     { id: 15, user_id: 2, name: "Registro ajeno", effective_status: "approved" },
   ];
   fixtures["@/lib/auth"] = { getStoredUser: () => data.me };
-  fixtures["@/lib/hooks/use-mi-acceso"] = { useMiAcceso: () => ({ tienePermiso: () => false }) };
+  fixtures["@/lib/hooks/use-mi-acceso"] = {
+    useMiAcceso: () => ({ tienePermiso: () => false, nivelDeRuta: path => data.myAccess.menus[path] }),
+  };
   fixtures["@/components/ui/empty-state"] = {};
   fixtures["@/components/ui/marca-icono"] = { ConMarca: ({ nombre }) => nombre };
   fixtures["./formacion.module.css"] = {};
