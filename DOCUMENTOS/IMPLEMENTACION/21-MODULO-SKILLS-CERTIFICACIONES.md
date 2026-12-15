@@ -2,7 +2,7 @@
 
 > [Plan de Formación](../PLANIFICACION/21-MODULO-SKILLS-CERTIFICACIONES.md) · Documentado el 2026-08-05 · Revisado en `5ec0a0f` el 2026-12-14 (33-P-12).
 
-**Queda un pendiente de diez.** En 21-P-06 falta normalizar los niveles de habilidad que recibe la API y los datos históricos. Los niveles de progresión del colaborador se integraron por separado en 21-P-08.
+**Diez de diez compromisos cubiertos.** La escala de habilidades de 21-P-06 se aplica sin modificar en bloque las fichas anteriores. El nivel de progresión de la persona se calcula por separado en 21-P-08.
 
 [Formación](../../PY-MK/frontend/src/app/%28admin%29/dashboard/formacion/page.tsx#L45) concentra las declaraciones, las validaciones y el seguimiento. La [ficha del proyecto en el portal](../../PY-MK/frontend/src/app/%28portal%29/portal/projects/%5BprojectId%5D/page.tsx#L51) muestra las certificaciones del equipo.
 
@@ -63,7 +63,7 @@
 | ~~21-P-03~~ | ~~Filtro de colaboradores por skill~~ | — | ✅ Implementado en el directorio. Las opciones salen de las skills aprobadas y se ordenan alfabéticamente. El filtro exige todas las skills elegidas, muestra chips que se pueden quitar y se reinicia con los demás filtros. El nombre del perfil se usa en tarjetas y filas si falta en el directorio de usuarios. |
 | ~~21-P-04~~ | ~~Certificaciones del equipo en el portal cliente~~ | ✅ **Implementado** | La ficha de proyecto muestra las certificaciones vigentes y validadas de sus miembros (`PY-MK/frontend/src/app/(portal)/portal/projects/[projectId]/page.tsx:51`; `PY-MK/frontend/src/components/formacion/equipo-certificado.tsx:16-49`; `PY-MK/backend/app/modules/certifications/routers/router.py:403`). Pruebas de visibilidad y alcance en `PY-MK/backend/tests/test_certificados_adjuntos.py:236-275`; commit `fbb8ef2`. |
 | ~~21-P-05~~ | ~~Adjuntar el certificado (PDF)~~ | ✅ **Implementado** | «Adjuntar certificado» admite PDF y lo guarda como archivo de la certificación (`PY-MK/frontend/src/components/formacion/mis-certificaciones.tsx:28-60`; `PY-MK/backend/app/modules/certifications/routers/router.py:319-401`). Prueba de subida y descarga en `PY-MK/backend/tests/test_certificados_adjuntos.py:99-127`; commit `fbb8ef2`. |
-| 21-P-06 | Normalizar el nivel de cada habilidad | 🟢 Baja | [Mis skills](../../PY-MK/frontend/src/components/formacion/mis-skills.tsx#L15) ofrece valores de 1 a 5 y admite mostrar etiquetas anteriores. [Los esquemas de alta y edición](../../PY-MK/backend/app/modules/skills/schemas/user_skill.py#L21) aceptan texto libre. Falta unificar la entrada de la API y los registros históricos. |
+| ~~21-P-06~~ | ~~Normalizar el nivel de cada habilidad~~ | — | ✅ Escala 1 a 5 en API, matriz y vista personal. Los datos ambiguos requieren elección expresa. Ver pruebas al final. |
 | ~~21-P-07~~ | ~~Matriz de capacidades del equipo~~ | — | ✅ **Resuelto 2026-12-02**. En Formación → Equipo, la vista Por skill usa la matriz ya cargada para mostrar una columna por persona, contar las validaciones y ordenar los puntos únicos primero. [Evidencia](#matriz-por-skill) |
 | ~~21-P-08~~ | ~~Niveles del colaborador~~ | — | ✅ [#216](https://github.com/marksato13/ninjasec-platform/pull/216) (`9b664d4`). Formación muestra [cinco niveles](../../PY-MK/backend/app/core/niveles.py#L34). Solo cuenta lo validado por otra persona y un administrador decide el [ascenso](../../PY-MK/frontend/src/components/formacion/niveles-equipo.tsx#L116). Backend `modules/growth`, migración `20261207_01` y [pruebas](../../PY-MK/backend/tests/test_niveles_del_colaborador.py). |
 
@@ -134,3 +134,31 @@
 **Un caso que no era obvio:** una certificación `rejected` y vencida sigue siendo `rejected`. La expiración no puede pisar un estado que ya era negativo — está cubierto por test.
 
 **En la UI:** el directorio de colaboradores cuenta solo las vigentes, ordena las válidas primero y pinta las vencidas en gris tachado. El perfil del propio colaborador avisa a 30 días del vencimiento.
+
+## 21-P-06 · Escala de habilidades · 2026-12-14
+
+La [escala](../../PY-MK/backend/app/common/skill_levels.py) convierte las etiquetas equivalentes en lectura y guarda su valor normalizado en la siguiente escritura. No se migran filas al consultarlas. «Senior» y «Mid» siguen visibles sin asignarles un nivel por defecto. Los rechazos conservan el motivo. Una edición y su auditoría comparten transacción.
+
+En [Formación](../../PY-MK/frontend/src/app/%28admin%29/dashboard/formacion/page.tsx), «Mis skills» y «Mis certificaciones» validan la sesión, el menú y la disponibilidad del módulo. Cada consulta personal incluye el ID del titular. En solo lectura se ocultan los controles de edición y la carga de archivos.
+
+✅ API en SQLite desechable. [Pruebas de nivel](../../PY-MK/backend/tests/test_skill_levels.py), reverificación, aislamiento, colaboradores, niveles, contador y lote. Frontend completo en Node, TypeScript y ESLint. Salida tras integrar el lote y corregir la simulación de cápsulas.
+
+```text
+======================= 44 passed, 6 warnings in 11.27s =======================
+ℹ tests 306
+ℹ pass 306
+ℹ fail 0
+ℹ skipped 0
+TSC_EXIT=0
+ESLINT_EXIT=0
+```
+
+❌ Primera ejecución de la suite integrada. `Error: Cannot find module '@/lib/capsulas'`. La prueba de la página ahora reproduce la cápsula activa y su desactivación con datos anteriores. La repetición completa figura arriba.
+
+✅ Chromium a 390 px, con respuestas ficticias, ambas pestañas de consulta.
+
+```text
+{"controls":0,"calls":[],"over":0,"errors":[]}
+```
+
+⏭️ Sin migración de registros históricos ni prueba sobre datos reales. La conversión es compatible con la lectura anterior y el entorno publicado permanece en pausa.
