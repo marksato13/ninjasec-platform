@@ -74,6 +74,10 @@ def test_menu(http_client, e, quien, familias, fuera):
     m = _menu(http_client, e, quien)
     assert m["families"] == familias and set(m["blocked"]) == fuera
     assert not fuera & set(m["staff"])
+    assert m["lines"] == {
+        path: "sec" if path in SEC else "dev" if path in DEV else "comun"
+        for path in m["staff"]
+    }
     assert "/dashboard/projects" in m["staff"] and "/dashboard/support-tickets" in m["staff"]
 
 
@@ -125,7 +129,9 @@ def test_se_suma_a_lo_que_apaga_el_super_admin(http_client, e):
     r = http_client.put(f"{API}/module-access/{e.u['dev']}", json={"blocked": ["leads"]}, headers=e.h["sup"])
     assert r.json()["blocked"] == ["leads"]
     assert set(r.json()["by_line"]) == {m.code for m in MODULOS if m.familia == "sec"}
-    assert set(_menu(http_client, e, "dev")["blocked"]) == SEC | {"/dashboard/leads"}
+    menu = _menu(http_client, e, "dev")
+    assert set(menu["blocked"]) == SEC | {"/dashboard/leads"}
+    assert "/dashboard/leads" not in menu["lines"]
 
 
 def test_la_pantalla_dice_que_no_es_de_sus_lineas(http_client, e):
@@ -133,3 +139,27 @@ def test_la_pantalla_dice_que_no_es_de_sus_lineas(http_client, e):
     assert por["todo"] == por["mixto"] == por["colab"] == []
     assert por["sec"] == ["deployments", "systems"]
     assert len(por["nada"]) == len([m for m in MODULOS if m.familia])
+
+
+def test_clasificacion_completa_por_ruta():
+    from app.core.navegacion import OPCIONES
+
+    for family, paths in (("sec", SEC), ("dev", DEV)):
+        assert {item.clave for item in OPCIONES if item.linea == family} == paths
+    assert all(item.linea == "comun" for item in OPCIONES if item.clave not in SEC | DEV)
+    assert all(item.linea == "comun" for item in OPCIONES if item.superficie != "staff")
+    for module in MODULOS:
+        for path in module.menus:
+            item = next(option for option in OPCIONES if option.clave == path)
+            assert item.linea == (module.familia or "comun"), path
+
+
+def test_cliente_recibe_solo_las_lineas_del_portal(db, http_client, seed_data):
+    from tests.test_modulos_por_persona import CL, _escenario
+
+    customer = _escenario(db)
+    response = http_client.get(f"{API}/navigation/me", headers=customer.h[CL])
+    assert response.status_code == 200
+    menu = response.json()
+    assert menu["staff"] is None and menu["portal"]
+    assert menu["lines"] == {path: "comun" for path in menu["portal"]}
