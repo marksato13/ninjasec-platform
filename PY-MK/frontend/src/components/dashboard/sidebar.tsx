@@ -37,6 +37,7 @@ import {
   X,
   LayoutGrid,
   Lightbulb,
+  Armchair,
 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
@@ -133,6 +134,7 @@ const navGroups: NavGroup[] = [
     id: "team",
     label: "Equipo",
     items: [
+      { label: "Oficina", href: "/dashboard/oficina", icon: IC(Armchair) },
       { label: "Carnalitos", href: "/dashboard/collaborators", icon: IC(UserCheck) },
       { label: "Formación", href: TRAINING_PATH, icon: IC(GraduationCap) },
       { label: "Usuarios", href: "/dashboard/users", icon: IC(Users), audience: "admin" },

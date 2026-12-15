@@ -57,6 +57,7 @@ MODULOS: tuple[Modulo, ...] = (
     _m("soc-report", "Informe SOC", "soc-report", "health-score", "sec"),
     _m("systems", "Sistemas", "sistemas", "client-systems", "dev"),
     _m("deployments", "Despliegues", "despliegues", "deployments", "dev"),
+    _m("office", "Oficina", "oficina", "office"),
     _m("collaborators", "Colaboradores", "collaborators", "collaborators"),
     _m("training", "Formación", "formacion", "study growth skills user-certifications"),
     _m("users", "Usuarios", "users", "users"),

@@ -22,6 +22,7 @@ from app.modules.audits.routers.router import router as audits_router
 from app.modules.docs.routers.router import router as docs_router
 from app.modules.integrations.routers.router import router as integrations_router
 from app.modules.leads.routers.router import router as leads_router
+from app.modules.office.router import router as office_router
 from app.modules.organizations.routers.router import router as organizations_router
 from app.modules.projects.routers.router import router as projects_router
 from app.modules.projects.routers.links import router as project_links_router
@@ -97,6 +98,7 @@ def _registrar(router) -> None:
 _registrar(auth_router)
 _registrar(dashboard_router)
 _registrar(dashboard_goals_router)
+_registrar(office_router)
 _registrar(organizations_router)
 _registrar(users_router)
 _registrar(navigation_router)

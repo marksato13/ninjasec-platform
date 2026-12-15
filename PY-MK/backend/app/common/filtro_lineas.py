@@ -129,6 +129,12 @@ SOLO_TODO: frozenset[str] = frozenset()
 # porque «usuarios sin empresa» se calcula por ausencia: filtrarla ofrecería los de otra línea.
 LIBRES = frozenset({
     "organizations", "roles", "users", "user_lines", "user_module_blocks", "line_module_policies", "user_capabilities", "password_links", "client_lines", "client_profiles", "business_lines", "areas",
+    # La oficina enseña la planta entera de la organización, sin filtrar por
+    # línea: su razón de ser es ver quién está disponible, y una planta donde
+    # cada quien ve solo a los de su línea no sirve para eso. Va con `users`,
+    # que tampoco se filtra. El aislamiento por `organization_id` sigue en el
+    # router, que es donde toca.
+    "office_presences",
     "project_types", "products", "services", "skills", "doc_types", "nav_visibility", "organization_alert_thresholds",
     "study_plans", "study_modules", "compliance_frameworks", "compliance_controls", "hardening_rules", "threats",
     "vulnerabilities", "netdoctor_issues", "catalog_devices", "catalog_device_links", "catalog_device_summaries",
