@@ -29,6 +29,9 @@ ningun cambio guardado nadie nota nada.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Literal
+
+MenuLine = Literal["comun", "sec", "dev"]
 
 # Superficie -> audiencias que tiene.
 SUPERFICIES: dict[str, tuple[str, ...]] = {
@@ -57,6 +60,7 @@ class Opcion:
     # Capsula de funcionalidad de la que depende. Si esta apagada, la opcion
     # no se muestra a nadie, diga lo que diga esta configuracion.
     capsula: str | None = None
+    linea: MenuLine = "comun"
 
 
 def _pub(clave: str, etiqueta: str, *, fija: bool = False) -> Opcion:
@@ -66,8 +70,8 @@ def _pub(clave: str, etiqueta: str, *, fija: bool = False) -> Opcion:
     )
 
 
-def _staff(clave, etiqueta, grupo, permitidas=_STAFF, *, fija=(), capsula=None) -> Opcion:
-    return Opcion("staff", clave, etiqueta, grupo, permitidas, tuple(fija), capsula)
+def _staff(clave, etiqueta, grupo, permitidas=_STAFF, *, fija=(), capsula=None, linea: MenuLine = "comun") -> Opcion:
+    return Opcion("staff", clave, etiqueta, grupo, permitidas, tuple(fija), capsula, linea)
 
 
 def _portal(clave, etiqueta, permitidas) -> Opcion:
@@ -99,20 +103,20 @@ OPCIONES: tuple[Opcion, ...] = (
     _staff("/dashboard/work-orders", "Órdenes de trabajo", "Proyectos y trabajo", _ADMINS),
     _staff("/dashboard/work-windows", "Agenda de trabajo", "Proyectos y trabajo"),
     _staff("/dashboard/support-tickets", "Tickets", "Proyectos y trabajo"),
-    _staff("/dashboard/panel-dev", "Panel Ninja Dev", "Ninja Dev"),
-    _staff("/dashboard/sistemas", "Sistemas", "Ninja Dev"),
-    _staff("/dashboard/despliegues", "Despliegues", "Ninja Dev"),
-    _staff("/dashboard/ninja-dev", "Guía Ninja Dev", "Ninja Dev"),
-    _staff("/dashboard/security-reviews", "Revisiones", "Ninja Sec"),
-    _staff("/dashboard/risks", "Riesgos", "Ninja Sec"),
-    _staff("/dashboard/vulnerabilities", "Vulnerabilidades", "Ninja Sec"),
-    _staff("/dashboard/devices", "Dispositivos", "Ninja Sec"),
-    _staff("/dashboard/catalog-devices", "Catálogo de equipos", "Ninja Sec"),
-    _staff("/dashboard/netdoctor", "NetDoctor", "Ninja Sec"),
-    _staff("/dashboard/sgsi", "Guía SGSI", "Ninja Sec"),
-    _staff("/dashboard/integrations", "Integraciones", "Ninja Sec", capsula="telemetria"),
-    _staff("/dashboard/hardening", "Hardening", "Ninja Sec", capsula="telemetria"),
-    _staff("/dashboard/soc-report", "Informe SOC", "Ninja Sec", capsula="telemetria"),
+    _staff("/dashboard/panel-dev", "Panel Ninja Dev", "Ninja Dev", linea="dev"),
+    _staff("/dashboard/sistemas", "Sistemas", "Ninja Dev", linea="dev"),
+    _staff("/dashboard/despliegues", "Despliegues", "Ninja Dev", linea="dev"),
+    _staff("/dashboard/ninja-dev", "Guía Ninja Dev", "Ninja Dev", linea="dev"),
+    _staff("/dashboard/security-reviews", "Revisiones", "Ninja Sec", linea="sec"),
+    _staff("/dashboard/risks", "Riesgos", "Ninja Sec", linea="sec"),
+    _staff("/dashboard/vulnerabilities", "Vulnerabilidades", "Ninja Sec", linea="sec"),
+    _staff("/dashboard/devices", "Dispositivos", "Ninja Sec", linea="sec"),
+    _staff("/dashboard/catalog-devices", "Catálogo de equipos", "Ninja Sec", linea="sec"),
+    _staff("/dashboard/netdoctor", "NetDoctor", "Ninja Sec", linea="sec"),
+    _staff("/dashboard/sgsi", "Guía SGSI", "Ninja Sec", linea="sec"),
+    _staff("/dashboard/integrations", "Integraciones", "Ninja Sec", linea="sec", capsula="telemetria"),
+    _staff("/dashboard/hardening", "Hardening", "Ninja Sec", linea="sec", capsula="telemetria"),
+    _staff("/dashboard/soc-report", "Informe SOC", "Ninja Sec", linea="sec", capsula="telemetria"),
     _staff("/dashboard/collaborators", "Colaboradores", "Equipo"),
     _staff("/dashboard/formacion", "Formación", "Equipo"),
     _staff("/dashboard/users", "Usuarios", "Equipo", _ADMINS),

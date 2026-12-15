@@ -4,14 +4,14 @@
 
 <!-- avance:inicio -->
 
-**Falta el 20,7 %** · 57 de 275 compromisos abiertos. Hay 218 cerrados (79,3 %).
+**Falta el 20,4 %** · 56 de 275 compromisos abiertos. Hay 219 cerrados (79,6 %).
 
 | Bloque | Total | Cerrados | Abiertos | Falta |
 | --- | ---: | ---: | ---: | ---: |
-| 01–22 · Operación y portal | 185 | 177 | 8 | 4,3 % |
+| 01–22 · Operación y portal | 185 | 178 | 7 | 3,8 % |
 | 23–32 · Módulos por fases | 46 | 10 | 36 | 78,3 % |
 | 33 · Entrega y automatización | 11 | 5 | 6 | 54,5 % |
-| 34–37 · Líneas de negocio, órdenes y permisos | 33 | 26 | 7 | 21,2 % |
+| 34–37 · Líneas de negocio, órdenes y permisos | 33 | 27 | 6 | 18,2 % |
 
 ## Por módulo
 
@@ -36,7 +36,7 @@ El nombre abre el checklist y la última columna abre los requisitos. La columna
 | [15 · Postulaciones (Reclutamiento)](15-MODULO-POSTULACIONES.md) | 6/7 | 14,3 % | 04 | [Plan 15](../PLANIFICACION/15-MODULO-POSTULACIONES.md) |
 | [16 · Auditoría (Audit Log)](16-MODULO-AUDITORIA.md) | 4/6 | 33,3 % | 05, 06 | [Plan 16](../PLANIFICACION/16-MODULO-AUDITORIA.md) |
 | [17 · Aprobaciones](17-MODULO-APROBACIONES.md) | 6/6 | 0,0 % | — | [Plan 17](../PLANIFICACION/17-MODULO-APROBACIONES.md) |
-| [18 · Alertas y Notificaciones](18-MODULO-ALERTAS.md) | 4/7 | 42,9 % | 05, 06, 07 | [Plan 18](../PLANIFICACION/18-MODULO-ALERTAS.md) |
+| [18 · Alertas y Notificaciones](18-MODULO-ALERTAS.md) | 5/7 | 28,6 % | 05, 06 | [Plan 18](../PLANIFICACION/18-MODULO-ALERTAS.md) |
 | [19 · Documentos y Recursos](19-MODULO-DOCUMENTOS.md) | 6/6 | 0,0 % | — | [Plan 19](../PLANIFICACION/19-MODULO-DOCUMENTOS.md) |
 | [20 · Configuración del sistema](20-MODULO-CONFIGURACION.md) | 10/11 | 9,1 % | 10 | [Plan 20](../PLANIFICACION/20-MODULO-CONFIGURACION.md) |
 | [21 · Habilidades y Certificaciones](21-MODULO-SKILLS-CERTIFICACIONES.md) | 10/10 | 0,0 % | — | [Plan 21](../PLANIFICACION/21-MODULO-SKILLS-CERTIFICACIONES.md) |
@@ -52,10 +52,10 @@ El nombre abre el checklist y la última columna abre los requisitos. La columna
 | [31 · Hardening Técnico Automatizado](31-MODULO-HARDENING-TECNICO.md) | 1/1 | 0,0 % | — | [Plan 31](../PLANIFICACION/31-MODULO-HARDENING-TECNICO.md) |
 | [32 · Inventario de Vulnerabilidades](32-MODULO-INVENTARIO-VULNERABILIDADES.md) | 1/2 | 50,0 % | P2 | [Plan 32](../PLANIFICACION/32-MODULO-INVENTARIO-VULNERABILIDADES.md) |
 | [33 · Entrega segura y automatización](33-PLATAFORMA-ENTREGA-Y-AUTOMATIZACION.md) | 5/11 | 54,5 % | 05, 06, 07, 09, 10, 11 | [Plan 33](../PLANIFICACION/33-PLATAFORMA-ENTREGA-Y-AUTOMATIZACION.md) |
-| [34 · Modos Ninja Sec y Ninja Dev](34-MODOS-NINJA-SEC-Y-NINJA-DEV.md) | 3/6 | 50,0 % | 02, 03, 04 | [Plan 34](../PLANIFICACION/34-MODOS-NINJA-SEC-Y-NINJA-DEV.md) |
+| [34 · Modos Ninja Sec y Ninja Dev](34-MODOS-NINJA-SEC-Y-NINJA-DEV.md) | 4/6 | 33,3 % | 03, 04 | [Plan 34](../PLANIFICACION/34-MODOS-NINJA-SEC-Y-NINJA-DEV.md) |
 | [35 · Ninja Dev: operación y gestión de clientes](35-NINJA-DEV-OPERACION-Y-CLIENTES.md) | 6/8 | 25,0 % | 04, 07 | [Plan 35](../PLANIFICACION/35-NINJA-DEV-OPERACION-Y-CLIENTES.md) |
 | [36 · Módulo de órdenes de trabajo](36-MODULO-ORDENES-DE-TRABAJO.md) | 9/10 | 10,0 % | 07 | [Plan 36](../PLANIFICACION/36-MODULO-ORDENES-DE-TRABAJO.md) |
-| [37 · Accesos por persona y por línea](37-ACCESOS-GRANULARES.md) | 8/9 | 11,1 % | 09 | [Plan 37](../PLANIFICACION/37-ACCESOS-GRANULARES.md) |
+| [37 · Accesos por persona y por línea](37-ACCESOS-GRANULARES.md) | 9/9 | 0,0 % | — | [Plan 37](../PLANIFICACION/37-ACCESOS-GRANULARES.md) |
 
 <!-- avance:fin -->
 

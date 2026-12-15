@@ -4,6 +4,8 @@ import { usePathname } from "next/navigation";
 
 import { useQuery } from "@tanstack/react-query";
 import { getMisMenus } from "@/lib/api";
+import { useModo, visibleMenuPath } from "@/lib/modo";
+import { rutaDisponible } from "@/lib/capsulas";
 import { QK } from "@/lib/query-keys";
 import { AppHeader } from "./app-header";
 import { UserMenu } from "./user-menu";
@@ -70,12 +72,15 @@ export function Topbar({ user, expanded, onMenuClick }: TopbarProps) {
   const copy = resolveTitle(pathname);
   const menus = useQuery({ queryKey: QK.navMe(), queryFn: getMisMenus, staleTime: 60_000 });
   const admin = user?.role === "super_admin" || user?.role === "admin";
-  const allowed = (path: string) => menus.isSuccess && menus.data.role === user?.role &&
-    menus.data.staff?.includes(path) && !menus.data.blocked.includes(path);
+  const mode = useModo();
+  const allowed = (path: string) => menus.isSuccess && !menus.isPlaceholderData && menus.data.role === user?.role &&
+    Array.isArray(menus.data.staff) && menus.data.staff.includes(path) && Array.isArray(menus.data.blocked)
+    && !menus.data.blocked.includes(path) && rutaDisponible(path)
+    && visibleMenuPath(menus.data, path, admin ? mode : "todo");
   const showSettings = Boolean(allowed("/dashboard/settings"));
   // Con una sola familia se mantienen visibles las asignaciones de otras líneas (#239).
-  const showMode = admin && menus.isSuccess && menus.data.role === user?.role &&
-    menus.data.staff != null && menus.data.families.includes("sec") && menus.data.families.includes("dev");
+  const showMode = admin && menus.isSuccess && !menus.isPlaceholderData && menus.data.role === user?.role &&
+    Array.isArray(menus.data.staff) && Array.isArray(menus.data.families) && menus.data.families.includes("sec") && menus.data.families.includes("dev");
 
   return (
     <AppHeader

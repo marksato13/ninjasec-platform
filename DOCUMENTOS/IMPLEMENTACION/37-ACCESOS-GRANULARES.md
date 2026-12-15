@@ -4,11 +4,11 @@ Requisitos: [contrato 37-P](../PLANIFICACION/37-ACCESOS-GRANULARES.md). Uso: [gu
 
 ## Trabajo restante
 
-Revisión documental de `develop` en `5ec0a0f`, 2026-12-14 (33-P-12). Ocho entregas integradas y una parcial.
+Revisión documental de `develop` en `5ec0a0f`, 2026-12-14 (33-P-12). Ocho entregas previas. La novena se completa en esta rama y queda pendiente de integración.
 
 | Pendiente | Estado | Alcance |
 |---|---|---|
-| 37-P-09 | Parcial · Prioridad baja | ~~Fecha de fin del ajuste personal de módulo~~ integrada en [#341](https://github.com/marksato13/ninjasec-platform/pull/341). El [editor](../../PY-MK/frontend/src/app/%28admin%29/dashboard/settings/accesos/page.tsx#L223) permite fijar o retirar la fecha. Las [pruebas](../../PY-MK/backend/tests/test_accesos_niveles.py#L275) cubren el retorno al nivel heredado. Falta la caducidad de permisos finos. |
+| ~~37-P-09~~ | ✅ Cubierto | [Ajustes de módulo](https://github.com/marksato13/ninjasec-platform/pull/341) y [caducidad de permisos individuales](../../PY-MK/backend/tests/test_permission_expirations.py). |
 
 ## Entregas integradas
 
@@ -75,7 +75,7 @@ La capacidad `reports.export` controla PDF y XLSX consolidados. El valor por rol
 
 ## 37-P-09 · Caducidad de ajustes por módulo en #341
 
-El API de niveles admite `module_expirations` como objeto de código de módulo a fecha ISO o `null`. La fecha es inclusiva en hora de Lima (UTC−05:00). A partir de la medianoche siguiente vuelve a regir la política actual de rol y líneas. Omitir la fecha la conserva. Cambiarla se audita junto con el resto del ajuste. El editor de Accesos permite guardar y retirar la fecha de un ajuste personal de módulo. La caducidad de capacidades finas queda pendiente.
+El API de niveles admite `module_expirations` como objeto de código de módulo a fecha ISO o `null`. La fecha es inclusiva en hora de Lima (UTC−05:00). A partir de la medianoche siguiente vuelve a regir la política actual de rol y líneas. Omitir la fecha la conserva. Cambiarla se audita junto con el resto del ajuste. El editor de Accesos permite guardar y retirar la fecha de un ajuste personal de módulo. La ampliación a permisos individuales se documenta más abajo.
 
 - Pasó en SQLite local: `21 passed, 7 warnings in 6.35s` (`test_accesos_niveles.py` y `test_regression_users_reports_permissions.py`).
 - Pasó la generación SQL PostgreSQL offline: `ALTER TABLE user_module_blocks ADD COLUMN expires_on DATE;`.
@@ -93,3 +93,28 @@ Instructor, Comercial y Auditor junior están integrados en `1aee376`. La confir
 - Pasó backend: `83 passed, 9 warnings in 130.16s`.
 - Pasó Chromium con FastAPI local: `PASS Instructor | vista previa 2 cambios | PUT 200 | persistencia al recargar`; `PASS Comercial | vista previa 2 cambios | PUT 200 | persistencia al recargar`; `PASS Auditor junior | vista previa 1 cambios | PUT 200 | persistencia al recargar`.
 - No se ejecutó en producción: publicación en pausa.
+
+## 37-P-09 · Permisos individuales con fecha de fin
+
+El superadministrador puede fijar una fecha inclusiva de Lima o quitar solo la fecha. Al día siguiente se aplica el rol y el límite del módulo. La retirada del ajuste está disponible incluso si el módulo se cerró. La migración `20261221_15` añade una columna opcional sin fijar fecha para datos anteriores. Las fechas quedan en `user.access_updated` dentro de la misma transacción.
+
+✅ Pasaron `test_permission_expirations.py`, `test_accesos_niveles.py` y `test_modulos_por_persona.py` en SQLite temporal, incluida la migración reversible en memoria. Se comprobaron permisos concedidos y restringidos, fecha inválida, otra organización, auditoría, plantilla y herencia. La suite web incluye `vigencia-permisos.mjs`. Edge usó respuestas simuladas.
+
+```text
+================= 88 passed, 11 warnings in 152.34s (0:02:32) =================
+ℹ tests 317
+ℹ suites 0
+ℹ pass 317
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 60862.9597
+TSC_EXIT=0
+ESLINT_EXIT=0
+Edge 159.0.4402.55
+390px light | cambio de persona, plantilla, fallo y reintento, quitar fecha, heredar y conceder | módulo intacto | limpieza con módulo cerrado | 7 PUT simulados | desborde 0px | red 0 | errores JS 0
+1440px dark | cambio de persona, plantilla, fallo y reintento, quitar fecha, heredar y conceder | módulo intacto | limpieza con módulo cerrado | 7 PUT simulados | desborde 0px | red 0 | errores JS 0
+```
+
+⏭️ No se ejecutó la migración sobre bases con datos ni en producción. La compilación completa se delega al CI por espacio local limitado.

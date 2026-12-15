@@ -177,6 +177,15 @@ def mis_menus(
         salida["portal"] = []
     if salida["staff"] is not None:
         salida["staff"] = [x for x in salida["staff"] if x not in sin_acceso]
+    # Clasificar únicamente las opciones de esta respuesta. La línea ordena la
+    # vista, sin ampliar los permisos de rol, los módulos o el contrato de un aliado.
+    visible = set(salida["staff"] or ()) | set(salida["portal"] or ())
+    salida["lines"] = {
+        item.clave: item.linea
+        for surface in ("staff", "portal")
+        for item in opciones_de(surface)
+        if item.clave in visible
+    }
     return salida
 
 
