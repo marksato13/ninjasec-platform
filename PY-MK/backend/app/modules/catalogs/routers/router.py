@@ -4,6 +4,7 @@ import unicodedata
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import or_, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.common.deps.auth import CurrentUser, require_roles
@@ -19,6 +20,8 @@ from app.modules.catalogs.schemas import (
     AreaCreate,
     AreaRead,
     AreaUpdate,
+    ProductCreate,
+    ProductEdit,
     ProductRead,
     ProductUpdate,
     ProjectTypeCreate,
@@ -203,13 +206,12 @@ def _actualizar(db, model, schema_read, item_id, payload, current_user, entidad:
     data = payload.model_dump(exclude_unset=True)
     confirm_deactivation = data.pop("confirm_deactivation", False)
 
-    if "name" in data and data["name"]:
-        nuevo = data["name"].strip()
-        if nuevo != item.name:
-            _assert_nombre_libre(
-                db, model, nuevo, current_user.organization_id, exclude_id=item.id
-            )
-        item.name = nuevo
+    if model is Product and "area_id" in data:
+        _check_product_area(db, data["area_id"], current_user.organization_id)
+
+    nuevo = (data.get("name") or item.name).strip()
+    if nuevo != item.name:
+        _assert_nombre_libre(db, model, nuevo, current_user.organization_id, exclude_id=item.id)
 
     en_uso = 0
     if data.get("is_active") is False and item.is_active:
@@ -222,6 +224,13 @@ def _actualizar(db, model, schema_read, item_id, payload, current_user, entidad:
                     "in_use_by": en_uso,
                 },
             )
+    if data.get("name"):
+        item.name = nuevo
+    if model is Product:
+        # El identificador original se conserva aunque cambie el nombre.
+        for field in ("area_id", "summary"):
+            if field in data:
+                setattr(item, field, data[field])
     if "is_active" in data and data["is_active"] is not None:
         item.is_active = data["is_active"]
     if "business_line" in data and hasattr(item, "business_line"):
@@ -306,6 +315,47 @@ def project_type_usage(
     return {"in_use_by": _contar_uso(db, ProjectType, type_id, current_user.organization_id)}
 
 
+def _check_product_area(db: Session, area_id: int | None, org_id: int) -> None:
+    if area_id is None:
+        return
+    visible = select(Area.id).where(
+        Area.id == area_id, _visible_to(Area, org_id), Area.is_active.is_(True)
+    )
+    if db.scalar(visible) is None:
+        raise HTTPException(status_code=404, detail="Área no disponible")
+
+
+@router.post("/products", response_model=ProductRead, status_code=status.HTTP_201_CREATED)
+def create_product(
+    payload: ProductCreate,
+    current_user: CurrentUser = Depends(_ADMIN),
+    db: Session = Depends(get_db),
+) -> ProductRead:
+    org_id = current_user.organization_id
+    _check_product_area(db, payload.area_id, org_id)
+    _assert_nombre_libre(db, Product, payload.name, org_id)
+    slug = slugify(payload.name)[:140].rstrip("-")
+    if not slug:
+        raise HTTPException(status_code=422, detail="Usa letras latinas o números en el nombre")
+    item = Product(organization_id=org_id, slug=slug, **payload.model_dump())
+    db.add(item)
+    try:
+        db.flush()
+    except IntegrityError as exc:
+        db.rollback()
+        duplicate = select(Product.id).where(Product.organization_id == org_id, Product.slug == slug)
+        if db.scalar(duplicate) is None:
+            raise
+        raise HTTPException(
+            status_code=409, detail="El identificador ya está en uso. Elige otro nombre."
+        ) from exc
+    AuditService(db).record(
+        org_id, "products.created", "products", str(item.id), current_user.id,
+        metadata_json=json.dumps({"name": item.name, "area_id": item.area_id}),
+    )
+    return ProductRead.model_validate(item)
+
+
 @router.get("/products/manage", response_model=list[ProductRead])
 def list_products_for_management(
     current_user: CurrentUser = Depends(_ADMIN),
@@ -317,6 +367,18 @@ def list_products_for_management(
         .order_by(Product.name, Product.id)
     )
     return [ProductRead.model_validate(item) for item in db.scalars(stmt).all()]
+
+
+@router.patch("/products/{product_id}", response_model=ProductRead)
+def edit_product(
+    product_id: int,
+    payload: ProductEdit,
+    current_user: CurrentUser = Depends(_ADMIN),
+    db: Session = Depends(get_db),
+) -> ProductRead:
+    return _actualizar(
+        db, Product, ProductRead, product_id, payload, current_user, "products"
+    )
 
 
 @router.put("/products/{product_id}", response_model=ProductRead)

@@ -4,14 +4,14 @@
 
 <!-- avance:inicio -->
 
-**Falta el 24,4 %** · 65 de 266 compromisos abiertos. Hay 201 cerrados (75,6 %).
+**Falta el 20,4 %** · 56 de 275 compromisos abiertos. Hay 219 cerrados (79,6 %).
 
 | Bloque | Total | Cerrados | Abiertos | Falta |
 | --- | ---: | ---: | ---: | ---: |
-| 01–22 · Operación y portal | 177 | 163 | 14 | 7,9 % |
+| 01–22 · Operación y portal | 185 | 178 | 7 | 3,8 % |
 | 23–32 · Módulos por fases | 46 | 10 | 36 | 78,3 % |
 | 33 · Entrega y automatización | 11 | 5 | 6 | 54,5 % |
-| 34–37 · Líneas de negocio, órdenes y permisos | 32 | 23 | 9 | 28,1 % |
+| 34–37 · Líneas de negocio, órdenes y permisos | 33 | 27 | 6 | 18,2 % |
 
 ## Por módulo
 
@@ -20,26 +20,26 @@ El nombre abre el checklist y la última columna abre los requisitos. La columna
 | Módulo | Cerrados / total | Falta | Pendientes | Requisitos |
 | --- | ---: | ---: | --- | --- |
 | [01 · Roles y Accesos](01-ROLES-Y-ACCESOS.md) | 20/20 | 0,0 % | — | [Plan 01](../PLANIFICACION/01-ROLES-Y-ACCESOS.md) |
-| [02 · Dashboard Principal](02-MODULO-DASHBOARD.md) | 7/7 | 0,0 % | — | [Plan 02](../PLANIFICACION/02-MODULO-DASHBOARD.md) |
-| [03 · Clientes](03-MODULO-CLIENTES.md) | 8/8 | 0,0 % | — | [Plan 03](../PLANIFICACION/03-MODULO-CLIENTES.md) |
+| [02 · Inicio de Ninja Tech](02-MODULO-DASHBOARD.md) | 9/9 | 0,0 % | — | [Plan 02](../PLANIFICACION/02-MODULO-DASHBOARD.md) |
+| [03 · Clientes](03-MODULO-CLIENTES.md) | 9/9 | 0,0 % | — | [Plan 03](../PLANIFICACION/03-MODULO-CLIENTES.md) |
 | [04 · Integraciones](04-MODULO-INTEGRACIONES.md) | 3/3 | 0,0 % | — | [Plan 04](../PLANIFICACION/04-MODULO-INTEGRACIONES.md) |
 | [05 · Dispositivos](05-MODULO-DISPOSITIVOS.md) | 5/5 | 0,0 % | — | [Plan 05](../PLANIFICACION/05-MODULO-DISPOSITIVOS.md) |
 | [06 · Revisiones de Seguridad](06-MODULO-REVISIONES.md) | 5/5 | 0,0 % | — | [Plan 06](../PLANIFICACION/06-MODULO-REVISIONES.md) |
 | [07 · Tickets de Soporte](07-MODULO-TICKETS.md) | 5/5 | 0,0 % | — | [Plan 07](../PLANIFICACION/07-MODULO-TICKETS.md) |
-| [08 · Leads / CRM Pipeline](08-MODULO-LEADS.md) | 7/7 | 0,0 % | — | [Plan 08](../PLANIFICACION/08-MODULO-LEADS.md) |
-| [09 · Reportes](09-MODULO-REPORTES.md) | 4/5 | 20,0 % | 05 | [Plan 09](../PLANIFICACION/09-MODULO-REPORTES.md) |
+| [08 · Leads / CRM Pipeline](08-MODULO-LEADS.md) | 8/8 | 0,0 % | — | [Plan 08](../PLANIFICACION/08-MODULO-LEADS.md) |
+| [09 · Reportes](09-MODULO-REPORTES.md) | 5/5 | 0,0 % | — | [Plan 09](../PLANIFICACION/09-MODULO-REPORTES.md) |
 | [10 · Colaboradores](10-MODULO-COLABORADORES.md) | 11/12 | 8,3 % | 09 | [Plan 10](../PLANIFICACION/10-MODULO-COLABORADORES.md) |
-| [11 · Servicios](11-MODULO-SERVICIOS.md) | 9/9 | 0,0 % | — | [Plan 11](../PLANIFICACION/11-MODULO-SERVICIOS.md) |
-| [12 · Proyectos](12-MODULO-PROYECTOS.md) | 21/21 | 0,0 % | — | [Plan 12](../PLANIFICACION/12-MODULO-PROYECTOS.md) |
-| [13 · Usuarios](13-MODULO-USUARIOS.md) | 4/4 | 0,0 % | — | [Plan 13](../PLANIFICACION/13-MODULO-USUARIOS.md) |
+| [11 · Servicios](11-MODULO-SERVICIOS.md) | 10/10 | 0,0 % | — | [Plan 11](../PLANIFICACION/11-MODULO-SERVICIOS.md) |
+| [12 · Proyectos](12-MODULO-PROYECTOS.md) | 23/23 | 0,0 % | — | [Plan 12](../PLANIFICACION/12-MODULO-PROYECTOS.md) |
+| [13 · Usuarios](13-MODULO-USUARIOS.md) | 5/5 | 0,0 % | — | [Plan 13](../PLANIFICACION/13-MODULO-USUARIOS.md) |
 | [14 · Portal Cliente](14-PORTAL-CLIENTE.md) | 6/6 | 0,0 % | — | [Plan 14](../PLANIFICACION/14-PORTAL-CLIENTE.md) |
 | [15 · Postulaciones (Reclutamiento)](15-MODULO-POSTULACIONES.md) | 6/7 | 14,3 % | 04 | [Plan 15](../PLANIFICACION/15-MODULO-POSTULACIONES.md) |
 | [16 · Auditoría (Audit Log)](16-MODULO-AUDITORIA.md) | 4/6 | 33,3 % | 05, 06 | [Plan 16](../PLANIFICACION/16-MODULO-AUDITORIA.md) |
-| [17 · Aprobaciones](17-MODULO-APROBACIONES.md) | 4/6 | 33,3 % | 03, 06 | [Plan 17](../PLANIFICACION/17-MODULO-APROBACIONES.md) |
-| [18 · Alertas y Notificaciones](18-MODULO-ALERTAS.md) | 3/7 | 57,1 % | 03, 05, 06, 07 | [Plan 18](../PLANIFICACION/18-MODULO-ALERTAS.md) |
+| [17 · Aprobaciones](17-MODULO-APROBACIONES.md) | 6/6 | 0,0 % | — | [Plan 17](../PLANIFICACION/17-MODULO-APROBACIONES.md) |
+| [18 · Alertas y Notificaciones](18-MODULO-ALERTAS.md) | 5/7 | 28,6 % | 05, 06 | [Plan 18](../PLANIFICACION/18-MODULO-ALERTAS.md) |
 | [19 · Documentos y Recursos](19-MODULO-DOCUMENTOS.md) | 6/6 | 0,0 % | — | [Plan 19](../PLANIFICACION/19-MODULO-DOCUMENTOS.md) |
-| [20 · Configuración del sistema](20-MODULO-CONFIGURACION.md) | 9/11 | 18,2 % | 03, 10 | [Plan 20](../PLANIFICACION/20-MODULO-CONFIGURACION.md) |
-| [21 · Habilidades y Certificaciones](21-MODULO-SKILLS-CERTIFICACIONES.md) | 9/10 | 10,0 % | 06 | [Plan 21](../PLANIFICACION/21-MODULO-SKILLS-CERTIFICACIONES.md) |
+| [20 · Configuración del sistema](20-MODULO-CONFIGURACION.md) | 10/11 | 9,1 % | 10 | [Plan 20](../PLANIFICACION/20-MODULO-CONFIGURACION.md) |
+| [21 · Habilidades y Certificaciones](21-MODULO-SKILLS-CERTIFICACIONES.md) | 10/10 | 0,0 % | — | [Plan 21](../PLANIFICACION/21-MODULO-SKILLS-CERTIFICACIONES.md) |
 | [22 · Tareas del equipo y del cliente](22-MODULO-TAREAS-PORTAL.md) | 7/7 | 0,0 % | — | [Plan 22](../PLANIFICACION/22-MODULO-TAREAS-PORTAL.md) |
 | [23 · Topología de Red y Config Visualizer](23-MODULO-TOPOLOGIA.md) | 4/4 | 0,0 % | — | [Plan 23](../PLANIFICACION/23-MODULO-TOPOLOGIA.md) |
 | [24 · Cumplimiento y SGSI (ISO 27001)](24-MODULO-CUMPLIMIENTO-SGSI.md) | 0/4 | 100,0 % | P1, P2, P3, P4 | [Plan 24](../PLANIFICACION/24-MODULO-CUMPLIMIENTO-SGSI.md) |
@@ -52,10 +52,10 @@ El nombre abre el checklist y la última columna abre los requisitos. La columna
 | [31 · Hardening Técnico Automatizado](31-MODULO-HARDENING-TECNICO.md) | 1/1 | 0,0 % | — | [Plan 31](../PLANIFICACION/31-MODULO-HARDENING-TECNICO.md) |
 | [32 · Inventario de Vulnerabilidades](32-MODULO-INVENTARIO-VULNERABILIDADES.md) | 1/2 | 50,0 % | P2 | [Plan 32](../PLANIFICACION/32-MODULO-INVENTARIO-VULNERABILIDADES.md) |
 | [33 · Entrega segura y automatización](33-PLATAFORMA-ENTREGA-Y-AUTOMATIZACION.md) | 5/11 | 54,5 % | 05, 06, 07, 09, 10, 11 | [Plan 33](../PLANIFICACION/33-PLATAFORMA-ENTREGA-Y-AUTOMATIZACION.md) |
-| [34 · Modos Ninja Sec y Ninja Dev](34-MODOS-NINJA-SEC-Y-NINJA-DEV.md) | 2/6 | 66,7 % | 02, 03, 04, 05 | [Plan 34](../PLANIFICACION/34-MODOS-NINJA-SEC-Y-NINJA-DEV.md) |
+| [34 · Modos Ninja Sec y Ninja Dev](34-MODOS-NINJA-SEC-Y-NINJA-DEV.md) | 4/6 | 33,3 % | 03, 04 | [Plan 34](../PLANIFICACION/34-MODOS-NINJA-SEC-Y-NINJA-DEV.md) |
 | [35 · Ninja Dev: operación y gestión de clientes](35-NINJA-DEV-OPERACION-Y-CLIENTES.md) | 6/8 | 25,0 % | 04, 07 | [Plan 35](../PLANIFICACION/35-NINJA-DEV-OPERACION-Y-CLIENTES.md) |
-| [36 · Módulo de órdenes de trabajo](36-MODULO-ORDENES-DE-TRABAJO.md) | 7/9 | 22,2 % | 07, 08 | [Plan 36](../PLANIFICACION/36-MODULO-ORDENES-DE-TRABAJO.md) |
-| [37 · Accesos por persona y por línea](37-ACCESOS-GRANULARES.md) | 8/9 | 11,1 % | 09 | [Plan 37](../PLANIFICACION/37-ACCESOS-GRANULARES.md) |
+| [36 · Módulo de órdenes de trabajo](36-MODULO-ORDENES-DE-TRABAJO.md) | 9/10 | 10,0 % | 07 | [Plan 36](../PLANIFICACION/36-MODULO-ORDENES-DE-TRABAJO.md) |
+| [37 · Accesos por persona y por línea](37-ACCESOS-GRANULARES.md) | 9/9 | 0,0 % | — | [Plan 37](../PLANIFICACION/37-ACCESOS-GRANULARES.md) |
 
 <!-- avance:fin -->
 

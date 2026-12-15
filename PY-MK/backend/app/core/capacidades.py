@@ -39,6 +39,18 @@ CAPACIDADES: tuple[Capacidad, ...] = (
         "projects", ("admin",), ("admin", "collaborator"),
     ),
     Capacidad(
+        "projects.alliance_finances", "Gestionar finanzas de alianzas",
+        "Ver liquidaciones y repartos de proyectos gestionados. Requiere acceso a importes "
+        "y, para registrar o confirmar, edición de proyectos.",
+        "projects", ("admin",), ("admin",),
+    ),
+    Capacidad(
+        "quotes.review", "Revisar cotizaciones por monto",
+        "Aprobar o devolver borradores de otras personas cuando superen el tope de su moneda. "
+        "Requiere edición de cotizaciones.",
+        "quotes", (), ("admin",),
+    ),
+    Capacidad(
         "reports.export", "Exportar reportes consolidados",
         "Descargar los reportes consolidados en PDF y XLSX.",
         "reports", ("admin",), ("admin",),

@@ -97,3 +97,7 @@ Columnas: ID, Cliente, Servicio, Estado, Fecha
 - Una sola marca, Ninja Tech, con tres áreas públicas: Ciberseguridad, Infraestructura y Desarrollo. La web no nombra líneas internas ni segmentos de cliente.
 - Se conservan el menú público configurable, la autenticación, los destacados de servicio elegidos por el Super Admin, los proyectos publicables y sus criterios de evidencia. La nube sigue como trabajo en preparación, sin contratación.
 - Las escenas cumplen las reglas de 11-P-08. En el acceso la escena queda quieta. El logo conserva su caja al cambiar de tema y mantiene la misma altura en ambos temas a 320 y 390 px.
+
+## Comercial · 11-P-10
+
+Separar catálogo y solicitudes. Asignar un área activa una sola vez, convertir en proyecto y restringir las relaciones según acceso. Ver [perfiles y criterios de aceptación](COMERCIAL.md).

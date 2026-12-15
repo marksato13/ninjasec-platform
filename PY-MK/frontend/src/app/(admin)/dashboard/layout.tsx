@@ -4,7 +4,7 @@ import { useSidebar } from "@/components/dashboard/use-sidebar";
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 
-import { AvisoSoloLectura } from "@/components/dashboard/aviso-solo-lectura";
+import { CommercialGuard } from "@/components/commercial/access";
 import { DashboardGuard } from "@/components/dashboard/dashboard-guard";
 import { RutaPermitida } from "@/components/dashboard/ruta-permitida";
 import { Sidebar } from "@/components/dashboard/sidebar";
@@ -14,7 +14,12 @@ import { getStoredToken } from "@/lib/auth";
 
 export default function DashboardLayout({ children }: { children: ReactNode }) {
   const sidebar = useSidebar();
-  const [topbarUser, setTopbarUser] = useState<{ name: string; role: string; email: string } | null>(null);
+  const [topbarUser, setTopbarUser] = useState<{
+    name: string;
+    role: string;
+    email: string;
+    avatar_url?: string | null;
+  } | null>(null);
 
   useEffect(() => {
     if (!getStoredToken()) return;
@@ -24,6 +29,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
           name: me.name || me.full_name || me.email,
           role: me.role,
           email: me.email,
+          avatar_url: me.avatar_url,
         }),
       )
       .catch(() => setTopbarUser(null));
@@ -43,8 +49,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
           <Topbar user={topbarUser} onMenuClick={sidebar.toggle} expanded={sidebar.expanded} />
           <div id="workspace-content" tabIndex={-1} className="workspace-content">
             <RutaPermitida>
-              <AvisoSoloLectura />
-              {children}
+              <CommercialGuard>{children}</CommercialGuard>
             </RutaPermitida>
           </div>
         </section>

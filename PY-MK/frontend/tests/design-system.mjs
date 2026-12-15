@@ -33,7 +33,9 @@ function load(file, fixtures = {}) {
 
 const shared = {
   "@/lib/role-utils": load("lib/role-utils.ts"),
+  "@/lib/media": load("lib/media.ts"),
   "@/lib/alerts": {},
+  "@/lib/dashboard-filters": load("lib/dashboard-filters.ts", { "@/lib/modo": {}, "@/lib/lineas": {} }),
   "./icon-container": load("components/ui/icon-container.tsx"),
   "./button": load("components/ui/button.tsx"),
   "./date-label": load("components/ui/date-label.tsx"),
@@ -107,6 +109,20 @@ test("ReportCard distingue cero, información no disponible, error y carga", () 
   const error = render(ReportCard, { ...values, status: "error" });
   assert.match(error, /No se pudieron cargar/);
   assert.doesNotMatch(error, /<dd>/);
+});
+
+test("ReportCard indica la última generación en Lima y distingue un historial vacío", () => {
+  const props = { icon: Server, title: "Inventario", status: "success" };
+  const lastExportAt = "2026-12-01T02:30:00Z";
+  const html = render(ReportCard, { ...props, lastExportAt });
+  assert.match(html, /Última generación/);
+  assert.match(html, /<time dateTime="2026-12-01T02:30:00\.000Z">30\/11\/2/);
+  for (const value of ["2026-12-01T02:30:00", "2026-11-30T21:30:00-05:00"]) {
+    assert.equal(render(ReportCard, { ...props, lastExportAt: value }), html);
+  }
+  assert.match(render(ReportCard, { ...props, lastExportAt: null }), /Sin exportaciones registradas/);
+  assert.doesNotMatch(render(ReportCard, props), /Sin exportaciones registradas/);
+  assert.doesNotMatch(render(ReportCard, { ...props, lastExportAt: "inválida" }), /Invalid Date|<time/);
 });
 
 test("Pagination oculta el control innecesario y respeta los límites", () => {

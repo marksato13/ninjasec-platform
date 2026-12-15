@@ -18,7 +18,12 @@ class ServiceRead(ORMModel):
     area_id: int | None = None
 
 
+class ServiceArea(ORMModel):
+    area_id: int = Field(gt=0)
+
+
 class ServiceCreate(ORMModel):
+    area_id: int | None = Field(default=None, gt=0)
     title: str = Field(min_length=2, max_length=120)
     slug: str = Field(min_length=2, max_length=120)
     category: str | None = Field(default=None, max_length=80)

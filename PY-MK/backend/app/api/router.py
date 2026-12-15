@@ -4,6 +4,7 @@ from app.modules.alerts.routers.router import router as alerts_router
 from app.modules.audit.routers.router import router as audit_router
 from app.modules.architecture.router import router as architecture_router
 from app.modules.auth.routers.router import router as auth_router
+from app.modules.dashboard.routers.goals import router as dashboard_goals_router
 from app.modules.dashboard.routers.router import router as dashboard_router
 from app.modules.clients.routers.router import router as clients_router
 from app.modules.clients.routers.sites import router as client_sites_router
@@ -95,6 +96,7 @@ def _registrar(router) -> None:
 
 _registrar(auth_router)
 _registrar(dashboard_router)
+_registrar(dashboard_goals_router)
 _registrar(organizations_router)
 _registrar(users_router)
 _registrar(navigation_router)

@@ -40,6 +40,7 @@ test("la pestaña se abre solo para administradores y no monta el formulario al 
     "@/lib/api": {}, "@/lib/api/projects": { getProductsForManagement: async () => [] },
     "@/lib/alerts": {}, "@/lib/role-utils": {},
     "@/lib/query-keys": { QK },
+    "./product-settings": { ProductSettings: () => null },
     "./alert-threshold-settings": { AlertThresholdSettings: ({ userId }) => "Formulario " + userId },
   }).default;
   const render = () => renderToStaticMarkup(React.createElement(query.QueryClientProvider,

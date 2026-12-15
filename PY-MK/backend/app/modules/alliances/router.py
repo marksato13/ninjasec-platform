@@ -4,9 +4,10 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field, StringConstraints
-from sqlalchemy import or_, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
+from app.common.accesos import de_persona
 from app.common.deps.auth import CurrentUser, get_current_user
 from app.common.deps.database import get_db
 from app.common.filtro_lineas import gestiona, solo_personas
@@ -83,6 +84,22 @@ def _managed(db, actor, project_id):
     return locked
 
 
+def _has_finance_access(db, actor):
+    access = de_persona(db, actor)
+    return access.puede("projects.view_budget") and access.puede("projects.alliance_finances")
+
+
+def _require_finance_access(db, actor):
+    if not _has_finance_access(db, actor):
+        raise HTTPException(403, "Se requiere acceso a finanzas de alianzas e importes")
+
+
+def _managed_finances(db, actor, project_id):
+    project = _managed(db, actor, project_id)
+    _require_finance_access(db, actor)
+    return project
+
+
 def _assignment(db, project, assignment_id):
     row = db.scalar(_assignments(project).where(AllianceAssignment.id == assignment_id))
     if row is None:
@@ -91,9 +108,31 @@ def _assignment(db, project, assignment_id):
 
 
 @router.get("/projects")
-def my_projects(actor: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)):
+def my_projects(with_counts: bool = False, actor: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)):
     if actor.role != RoleCode.PARTNER:
         raise HTTPException(403, "Ruta de aliados externos")
+    if with_counts:
+        a, d = AllianceAssignment, AllianceDelivery
+        own = a.user_id == actor.id
+        authorized = select(a.project_id).where(
+            a.organization_id == actor.organization_id, own
+        ).correlate(None)
+        # Incluye asignaciones sin entregas y cuenta una sola vez la entrega propia
+        # aunque se haya compartido. Mantiene fuera del resumen toda liquidación.
+        rows = db.execute(
+            select(
+                Project.id, Project.name,
+                func.count(a.id.distinct()).filter(own).label("assignments_count"),
+                func.count(d.id).filter(own).label("own_deliveries_count"),
+                func.count(d.id).filter(a.user_id != actor.id, d.shared.is_(True))
+                .label("shared_deliveries_count"),
+            ).select_from(Project).join(a, a.project_id == Project.id)
+            .outerjoin(d, and_(d.assignment_id == a.id, d.organization_id == actor.organization_id))
+            .where(Project.organization_id == actor.organization_id,
+                   Project.id.in_(authorized), a.organization_id == actor.organization_id)
+            .group_by(Project.id, Project.name).order_by(Project.id)
+        )
+        return [dict(row) for row in rows.mappings()]
     items = db.execute(
         select(Project.id, Project.name).join(AllianceAssignment, AllianceAssignment.project_id == Project.id)
         .where(Project.organization_id == actor.organization_id,
@@ -130,13 +169,16 @@ def project_view(project_id: int, actor: CurrentUser = Depends(get_current_user)
         AllianceDelivery.organization_id == org, AllianceDelivery.assignment_id.in_(assigned_ids),
         AllianceDelivery.shared.is_(True) | AllianceDelivery.assignment_id.in_(own_ids),
     ).order_by(AllianceDelivery.id))
-    settlements = [] if is_client else db.scalars(select(AllianceSettlement).where(
+    # Los aliados y colaboradores asignados conservan solo sus propias liquidaciones.
+    finances = (manage and _has_finance_access(db, actor)) if actor.role in ADMINS else bool(visible)
+    settlements = [] if not finances else db.scalars(select(AllianceSettlement).where(
         AllianceSettlement.organization_id == org, AllianceSettlement.assignment_id.in_(own_ids),
     ).order_by(AllianceSettlement.id)).all()
     partners = db.scalars(select(AlliancePartner).where(
         AlliancePartner.organization_id == org).order_by(AlliancePartner.name)) if manage else []
     return {
         "can_manage": manage,
+        "can_view_finances": finances,
         "partners": [{"id": p.id, "name": p.name} for p in partners],
         "assignments": [{"id": a.id, "partner_id": a.partner_id, "partner_name": name}
                         for a, name in assignments if not is_client and a.id in own_ids],
@@ -193,7 +235,7 @@ def create_delivery(project_id: int, payload: DeliveryInput,
 @router.post("/projects/{project_id}/settlements")
 def create_settlement(project_id: int, payload: SettlementInput,
                       actor: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)):
-    project = _managed(db, actor, project_id)
+    project = _managed_finances(db, actor, project_id)
     _assignment(db, project, payload.assignment_id)
     existing = db.scalar(select(AllianceSettlement).where(
         AllianceSettlement.organization_id == project.organization_id,
@@ -246,6 +288,7 @@ def profit_history(project_id: int, actor: CurrentUser = Depends(get_current_use
         project, _ = _cargar(db, actor, project_id)
         if not gestiona(db, project):
             raise HTTPException(403, "Permiso de gestión requerido")
+        _require_finance_access(db, actor)
         partner_ids = None
     else:
         raise HTTPException(403, "Ruta de administración o de aliados externos")
@@ -259,7 +302,7 @@ def profit_history(project_id: int, actor: CurrentUser = Depends(get_current_use
 @router.post("/projects/{project_id}/profit/agreements")
 def save_profit_agreement(project_id: int, payload: Agreement,
                           actor: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)):
-    project = _managed(db, actor, project_id)
+    project = _managed_finances(db, actor, project_id)
     partners = set(db.scalars(_assignments(project).with_only_columns(AllianceAssignment.partner_id)))
     if any(share.partner_id not in partners for share in payload.shares):
         raise _missing()
@@ -281,7 +324,7 @@ def save_profit_agreement(project_id: int, payload: Agreement,
 @router.post("/projects/{project_id}/profit/{agreement_id}/confirm")
 def confirm_profit(project_id: int, agreement_id: int,
                    actor: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)):
-    project = _managed(db, actor, project_id)
+    project = _managed_finances(db, actor, project_id)
     query = _profit_rows(project)
     row = db.scalar(query.where(AllianceProfitAgreement.id == agreement_id))
     if row is None:

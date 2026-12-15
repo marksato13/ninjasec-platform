@@ -1,4 +1,5 @@
 from app.modules.services.schemas.service import (
+    ServiceArea,
     ServiceCreate,
     ServiceRead,
     ServiceRequestConvert,
@@ -7,4 +8,4 @@ from app.modules.services.schemas.service import (
     ServiceRequestUpdate,
 )
 
-__all__ = ["ServiceCreate", "ServiceRead", "ServiceRequestConvert", "ServiceRequestCreate", "ServiceRequestRead", "ServiceRequestUpdate"]
+__all__ = ["ServiceArea", "ServiceCreate", "ServiceRead", "ServiceRequestConvert", "ServiceRequestCreate", "ServiceRequestRead", "ServiceRequestUpdate"]

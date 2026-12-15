@@ -30,6 +30,12 @@ class User(Base):
         Enum(RoleCode, name="role_code_enum"), nullable=False
     )
     job_title: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    # De dónde sale su imagen. Un solo campo para los tres casos, porque son
+    # el mismo dato y partirlo obliga a mantener dos columnas coherentes a
+    # mano: NULL se dibuja a partir del nombre, "gen:<sello>" es el dibujo
+    # con la variante que eligió, y cualquier otra cosa es la clave del
+    # archivo que subió.
+    avatar_url: Mapped[str | None] = mapped_column(String(255), nullable=True)
     is_active: Mapped[bool] = mapped_column(default=True)
     # Entró con una contraseña que puso otra persona: no hace nada más hasta cambiarla.
     must_change_password: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false(), nullable=False)

@@ -29,6 +29,9 @@ ningun cambio guardado nadie nota nada.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Literal
+
+MenuLine = Literal["comun", "sec", "dev"]
 
 # Superficie -> audiencias que tiene.
 SUPERFICIES: dict[str, tuple[str, ...]] = {
@@ -57,6 +60,7 @@ class Opcion:
     # Capsula de funcionalidad de la que depende. Si esta apagada, la opcion
     # no se muestra a nadie, diga lo que diga esta configuracion.
     capsula: str | None = None
+    linea: MenuLine = "comun"
 
 
 def _pub(clave: str, etiqueta: str, *, fija: bool = False) -> Opcion:
@@ -66,8 +70,8 @@ def _pub(clave: str, etiqueta: str, *, fija: bool = False) -> Opcion:
     )
 
 
-def _staff(clave, etiqueta, grupo, permitidas=_STAFF, *, fija=(), capsula=None) -> Opcion:
-    return Opcion("staff", clave, etiqueta, grupo, permitidas, tuple(fija), capsula)
+def _staff(clave, etiqueta, grupo, permitidas=_STAFF, *, fija=(), capsula=None, linea: MenuLine = "comun") -> Opcion:
+    return Opcion("staff", clave, etiqueta, grupo, permitidas, tuple(fija), capsula, linea)
 
 
 def _portal(clave, etiqueta, permitidas) -> Opcion:
@@ -86,44 +90,40 @@ OPCIONES: tuple[Opcion, ...] = (
     # Sin Login nadie podria entrar al panel para deshacer el cambio.
     _pub("/login", "Login", fija=True),
     # --- Panel del equipo ---------------------------------------------------
-    _staff("/dashboard", "Dashboard", "Inicio", _ADMINS),
-    _staff("/dashboard/projects", "Proyectos", "Operación"),
-    _staff("/dashboard/integrations", "Integraciones", "Herramientas Ninja Sec", capsula="telemetria"),
-    _staff("/dashboard/devices", "Dispositivos", "Herramientas Ninja Sec"),
-    _staff("/dashboard/security-reviews", "Revisiones", "Operación"),
-    _staff("/dashboard/risks", "Riesgos", "Herramientas Ninja Sec"),
-    _staff("/dashboard/hardening", "Hardening", "Herramientas Ninja Sec", capsula="telemetria"),
-    _staff("/dashboard/vulnerabilities", "Vulnerabilidades", "Herramientas Ninja Sec"),
-    _staff("/dashboard/sgsi", "Guía SGSI", "Herramientas Ninja Sec"),
-    _staff("/dashboard/netdoctor", "NetDoctor", "Herramientas Ninja Sec"),
-    _staff("/dashboard/catalog-devices", "Catálogo de equipos", "Herramientas Ninja Sec"),
-    _staff("/dashboard/soc-report", "Informe SOC", "Herramientas Ninja Sec", capsula="telemetria"),
-    # Ninja Dev (plan 35): lo que un dev necesita para llevar al cliente. Las
-    # tres pantallas son del equipo; el backend ya filtra al colaborador a los
-    # sistemas de sus proyectos.
-    _staff("/dashboard/panel-dev", "Panel Ninja Dev", "Ninja Dev"),
-    _staff("/dashboard/sistemas", "Sistemas", "Ninja Dev"),
-    _staff("/dashboard/despliegues", "Despliegues", "Ninja Dev"),
-    _staff("/dashboard/ninja-dev", "Guía Ninja Dev", "Ninja Dev"),
-    _staff("/dashboard/mis-tareas", "Mis tareas", "Operación"),
-    _staff("/dashboard/work-requests", "Solicitudes y cotizaciones", "Comercial", _ADMINS),
-    _staff("/dashboard/work-orders", "Órdenes de trabajo", "Operación", _ADMINS),
-    _staff("/dashboard/mis-ordenes", "Mis órdenes", "Operación", ("collaborator",)),
-    _staff("/dashboard/support-tickets", "Tickets", "Operación"),
-    _staff("/dashboard/work-windows", "Ventanas de trabajo", "Operación"),
-    _staff("/dashboard/clients", "Clientes", "Comercial"),
-    _staff("/dashboard/collaborators", "Colaboradores", "Equipo"),
+    _staff("/dashboard", "Resumen", "Inicio"),
+    _staff("/dashboard/mis-tareas", "Mis tareas", "Inicio"),
+    _staff("/dashboard/mis-ordenes", "Mis órdenes", "Inicio", ("collaborator",)),
     _staff("/dashboard/leads", "Posibles clientes", "Comercial", _ADMINS),
+    _staff("/dashboard/clients", "Clientes", "Comercial"),
     _staff("/dashboard/soluciones", "Soluciones", "Comercial", _ADMINS),
-    _staff("/dashboard/ideas", "Ideas de proyecto", "Comercial", _ADMINS),
     _staff("/dashboard/services", "Servicios", "Comercial", _ADMINS),
+    _staff("/dashboard/work-requests", "Solicitudes y cotizaciones", "Comercial", _ADMINS),
+    _staff("/dashboard/ideas", "Ideas de proyecto", "Proyectos y trabajo", _ADMINS),
+    _staff("/dashboard/projects", "Proyectos", "Proyectos y trabajo"),
+    _staff("/dashboard/work-orders", "Órdenes de trabajo", "Proyectos y trabajo", _ADMINS),
+    _staff("/dashboard/work-windows", "Agenda de trabajo", "Proyectos y trabajo"),
+    _staff("/dashboard/support-tickets", "Tickets", "Proyectos y trabajo"),
+    _staff("/dashboard/panel-dev", "Panel Ninja Dev", "Ninja Dev", linea="dev"),
+    _staff("/dashboard/sistemas", "Sistemas", "Ninja Dev", linea="dev"),
+    _staff("/dashboard/despliegues", "Despliegues", "Ninja Dev", linea="dev"),
+    _staff("/dashboard/ninja-dev", "Guía Ninja Dev", "Ninja Dev", linea="dev"),
+    _staff("/dashboard/security-reviews", "Revisiones", "Ninja Sec", linea="sec"),
+    _staff("/dashboard/risks", "Riesgos", "Ninja Sec", linea="sec"),
+    _staff("/dashboard/vulnerabilities", "Vulnerabilidades", "Ninja Sec", linea="sec"),
+    _staff("/dashboard/devices", "Dispositivos", "Ninja Sec", linea="sec"),
+    _staff("/dashboard/catalog-devices", "Catálogo de equipos", "Ninja Sec", linea="sec"),
+    _staff("/dashboard/netdoctor", "NetDoctor", "Ninja Sec", linea="sec"),
+    _staff("/dashboard/sgsi", "Guía SGSI", "Ninja Sec", linea="sec"),
+    _staff("/dashboard/integrations", "Integraciones", "Ninja Sec", linea="sec", capsula="telemetria"),
+    _staff("/dashboard/hardening", "Hardening", "Ninja Sec", linea="sec", capsula="telemetria"),
+    _staff("/dashboard/soc-report", "Informe SOC", "Ninja Sec", linea="sec", capsula="telemetria"),
+    _staff("/dashboard/collaborators", "Colaboradores", "Equipo"),
     _staff("/dashboard/formacion", "Formación", "Equipo"),
     _staff("/dashboard/users", "Usuarios", "Equipo", _ADMINS),
     _staff("/dashboard/applications", "Postulaciones", "Equipo", _ADMINS),
     _staff("/dashboard/reports", "Reportes", "Control", _ADMINS),
     _staff("/dashboard/audit", "Auditoría", "Control", ("super_admin",)),
-    # Aqui vive el editor de menus: sin esta, el super_admin se quedaria sin
-    # forma de volver a mostrar lo que ocultó.
+    # El super admin siempre puede recuperar el acceso al editor de menús.
     _staff("/dashboard/settings", "Configuración", "Control", _ADMINS,
            fija=("super_admin",)),
     # --- Portal -------------------------------------------------------------

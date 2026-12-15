@@ -1,5 +1,6 @@
 from app.db.models.audit import Audit
 from app.db.models.audit_log import AuditLog
+from app.db.models.dashboard_goal import DashboardGoal
 from app.db.models.application_assignment import ApplicationAssignment
 from app.db.models.application_attachment import ApplicationAttachment
 from app.db.models.application_event import ApplicationEvent
@@ -99,6 +100,7 @@ from app.db.models.vulnerability_inventory import CveInventoryCache
 __all__ = [
     "Audit",
     "AuditLog",
+    "DashboardGoal",
     "ApplicationAssignment",
     "ApplicationAttachment",
     "ApplicationEvent",

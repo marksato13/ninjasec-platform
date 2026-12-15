@@ -19,10 +19,25 @@
 
 .cabecera {
   display: grid;
-  grid-template-columns: 40px minmax(0, 1fr);
+  /* La tercera columna es el sello de Ninja Tech. Mide lo mismo tenga logo o
+     no, para que el título empiece y acabe donde mismo en todas las tarjetas:
+     una columna que aparece y desaparece movería el texto de unas respecto a
+     otras y la rejilla dejaría de leerse como una rejilla. */
+  grid-template-columns: 40px minmax(0, 1fr) 24px;
   gap: 12px;
   align-items: start;
 }
+
+.marca {
+  display: grid;
+  place-items: center;
+  inline-size: 24px;
+  block-size: 24px;
+  /* Es un sello de pertenencia, no un botón: se nota sin pedir la mirada. */
+  opacity: 0.65;
+}
+
+.marca img { inline-size: 100%; block-size: 100%; object-fit: contain; }
 
 .icono {
   display: grid;

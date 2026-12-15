@@ -7,21 +7,29 @@ from app.core.time_utils import utcnow
 
 from fastapi import APIRouter, Depends, HTTPException, WebSocket, WebSocketDisconnect
 from sqlalchemy import or_, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 from starlette.concurrency import run_in_threadpool
 
-from app.common.filtro_lineas import aplicar as aplicar_lineas
-from app.common.modulos_persona import apagados
+from app.common.accesos import de_persona
+from app.common.filtro_lineas import aplicar as aplicar_lineas, solo_personas
+from app.common.modulos_persona import apagados, permite_destino
 from app.core.modulos import POR_ALERTA
 from app.common.deps.auth import CurrentUser, get_current_user, require_roles
 from app.common.deps.database import get_db
 from app.db.models.client_site import ClientSite
 from app.db.models.device import Device
-from app.db.models.enums import FindingSeverity, FindingStatus, RoleCode, TicketStatus
+from app.db.models.enums import (
+    CertificationStatus, FindingSeverity, FindingStatus, RoleCode, SkillStatus, TicketStatus, UserStatus,
+)
 from app.db.models.integration import Integration
 from app.db.models.organization_alert_threshold import OrganizationAlertThreshold
 from app.db.models.security_review import ReviewFinding, ReviewRecommendation, SecurityReview
+from app.db.models.skill import Skill
 from app.db.models.support_ticket import SupportTicket
+from app.db.models.user_skill import UserSkill
+from app.db.models.user import User
+from app.db.models.user_certification import UserCertification
+from app.db.models.work_order import Quote, WorkOrder, WorkRequest
 from app.db.session import SessionLocal
 from app.modules.alerts.schemas import (
     AlertItem,
@@ -30,13 +38,12 @@ from app.modules.alerts.schemas import (
     AlertThresholdsUpdate,
 )
 from app.modules.alerts.services import get_alert_thresholds
+from app.modules.alerts.services.refresh import refresh_organization
 from app.modules.audit.services.audit_service import AuditService
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/alerts", tags=["alerts"])
-
-_INACTIVE_DEVICE = {"retired", "inactive"}
 
 
 def read_alert_thresholds(
@@ -116,12 +123,123 @@ def compute_active_alerts(
         )
     )
 
+    alerts.extend(_work_alerts(db, user, client_id, (now - timedelta(hours=5)).date()))
+    if client_id is None and de_persona(db, user).modulos["training"].level in ("read", "write"):
+        alerts.extend(_certificate_alerts(db, user, now))
+        alerts.extend(_review_alerts(db, user, now))
     sin_acceso = apagados(db, user)
     alerts = [a for a in alerts if POR_ALERTA.get(a.entity_type) not in sin_acceso]
 
     # Ordenar: critical primero, luego warning, luego info
     _order = {"critical": 0, "warning": 1, "info": 2}
     alerts.sort(key=lambda a: _order.get(a.severity, 9))
+    return alerts
+
+
+def _review_alerts(db: Session, user: CurrentUser, now: datetime) -> list[AlertItem]:
+    """17-P-06. Solo la última resolución de cada declaración propia, durante siete días."""
+    staff = (RoleCode.SUPER_ADMIN, RoleCode.ADMIN, RoleCode.COLLABORATOR)
+    if user.role not in staff:
+        return []
+    alerts = []
+    for model, status, name, entity, kind, title in (
+        (UserSkill, SkillStatus, Skill.name, "user_skill", "skill_reviewed", "Habilidad"),
+        (UserCertification, CertificationStatus, UserCertification.name,
+         "user_certification", "certification_reviewed", "Certificación"),
+    ):
+        stmt = (
+            select(model.id, model.status, model.verified_at, name)
+            .select_from(model)
+            .join(User, User.id == model.user_id)
+            .where(
+                model.user_id == user.id, User.organization_id == user.organization_id,
+                User.is_active.is_(True), User.status == UserStatus.ACTIVE, User.role_code.in_(staff),
+                model.status.in_((status.APPROVED, status.REJECTED)),
+                model.verified_by.is_not(None), model.verified_at > now - timedelta(days=7),
+                model.verified_at <= now,
+            )
+        )
+        if model is UserSkill:
+            stmt = stmt.join(Skill, Skill.id == UserSkill.skill_id)
+        for item_id, result, reviewed_at, label in db.execute(stmt):
+            decision = "aprobada" if result == status.APPROVED else "rechazada"
+            alerts.append(AlertItem(
+                type=kind, entity_type=entity, entity_id=item_id, severity="info",
+                message=f"{title} {decision} · {label}", created_at=reviewed_at,
+            ))
+    return sorted(alerts, key=lambda a: (a.created_at, a.entity_id), reverse=True)
+
+
+def _certificate_alerts(db: Session, user: CurrentUser, now: datetime) -> list[AlertItem]:
+    """Misma ventana que Formación (días completos restantes de 0 a 60)."""
+    cert = UserCertification
+    newer = aliased(UserCertification)
+    # Una renovación aprobada sustituye al documento anterior de la misma persona y emisor.
+    renewed = select(newer.id).where(
+        newer.user_id == cert.user_id, newer.name == cert.name,
+        newer.issuer.is_not_distinct_from(cert.issuer),
+        newer.status == CertificationStatus.APPROVED,
+        or_(newer.expires_at > cert.expires_at,
+            (newer.expires_at.is_(None) & (newer.id > cert.id)),
+            ((newer.expires_at == cert.expires_at) & (newer.id > cert.id))),
+    ).correlate(cert).exists()
+    stmt = (
+        select(cert.id, cert.name, cert.expires_at, User.full_name)
+        .join(User, User.id == cert.user_id)
+        .where(
+            User.organization_id == user.organization_id, User.is_active.is_(True),
+            User.status == UserStatus.ACTIVE,
+            User.role_code.in_([RoleCode.SUPER_ADMIN, RoleCode.ADMIN, RoleCode.COLLABORATOR]),
+            cert.status == CertificationStatus.APPROVED, cert.expires_at >= now,
+            cert.expires_at < now + timedelta(days=61), ~renewed,
+        )
+        .order_by(cert.expires_at, cert.id)
+    )
+    if user.role == RoleCode.COLLABORATOR.value:
+        stmt = stmt.where(cert.user_id == user.id)
+    elif user.role not in (RoleCode.SUPER_ADMIN.value, RoleCode.ADMIN.value):
+        return []
+    alerts = []
+    for cid, name, expiry, person in db.execute(solo_personas(db, stmt, cert.user_id)):
+        days = (expiry - now).days
+        when = "en menos de un día" if days == 0 else f"en {days} día" + ("s" if days != 1 else "")
+        alerts.append(AlertItem(
+            type="certification_expiring", entity_type="user_certification", entity_id=cid,
+            severity="warning", message=f"{person} · {name} vence {when}", created_at=now,
+        ))
+    return alerts
+
+
+def _work_alerts(db: Session, user: CurrentUser, client_id: int | None, today: date) -> list[AlertItem]:
+    """La solicitud aporta la línea visible. Los avisos desaparecen al resolver la causa."""
+    org = user.organization_id
+    alerts = []
+    scope = [WorkRequest.organization_id == org, Quote.organization_id == org]
+    if client_id is not None:
+        scope.append(WorkRequest.client_id == client_id)
+    if permite_destino(db, user, "quotes"):
+        stmt = (select(Quote, WorkRequest.line_id)
+                .join(WorkRequest, WorkRequest.id == Quote.request_id)
+                .where(*scope, Quote.status == "sent",
+                       Quote.valid_until.between(today, today + timedelta(days=7)))
+                .order_by(Quote.valid_until, Quote.id))
+        for quote, line in db.execute(stmt):
+            when = "hoy" if quote.valid_until == today else f"el {quote.valid_until:%d/%m/%Y}"
+            alerts.append(AlertItem(type="quote_expiring", severity="warning",
+                                    entity_type="quote", entity_id=quote.id, line_id=line,
+                                    message=f"La cotización {quote.number} vence {when}.",
+                                    created_at=quote.sent_at or quote.created_at))
+    if permite_destino(db, user, "work-orders"):
+        stmt = (select(WorkOrder, WorkRequest.line_id).select_from(WorkOrder)
+                .join(Quote, Quote.id == WorkOrder.quote_id)
+                .join(WorkRequest, WorkRequest.id == Quote.request_id)
+                .where(*scope, WorkOrder.organization_id == org, WorkOrder.client_id == WorkRequest.client_id,
+                       WorkOrder.status == "pending_assignment", WorkOrder.assigned_to.is_(None))
+                .order_by(WorkOrder.id))
+        for order, line in db.execute(stmt):
+            alerts.append(AlertItem(type="order_unassigned", severity="warning",
+                                    entity_type="work_order", entity_id=order.id, line_id=line,
+                                    message=f"Orden {order.number} sin responsable.", created_at=order.created_at))
     return alerts
 
 
@@ -151,70 +269,8 @@ def refresh_alerts(
     ),
     db: Session = Depends(get_db),
 ) -> AlertRefreshResult:
-    """
-    Actualiza estados en batch:
-    - Integrations con licencia vencida → status = "risk"
-    - Devices sin revisión en >30 días → status = "pending_review"  (Regla 19)
-    """
-    org_id = current_user.organization_id
-    today  = date.today()
-    thresholds = get_alert_thresholds(db, org_id)
-    cutoff = utcnow() - timedelta(days=thresholds.no_review_days)
-
-    # --- Integrations con licencia vencida → "risk" ---
-    expired_stmt = select(Integration).where(
-        Integration.organization_id == org_id,
-        Integration.license_expires_at.isnot(None),
-        Integration.license_expires_at < today,
-        Integration.status != "risk",
-    )
-    expired_integrations = db.scalars(expired_stmt).all()
-    for i in expired_integrations:
-        i.status = "risk"
-        db.add(i)
-
-    # --- Devices sin revisión en >30 días → "pending_review" ---
-    # Un device se considera revisado si su integration tiene alguna revisión
-    # cerrada con executed_at > (now - 30 días)
-    reviewed_integration_ids: set[int] = set(
-        db.scalars(
-            select(SecurityReview.integration_id)
-            .where(
-                SecurityReview.organization_id == org_id,
-                SecurityReview.executed_at.isnot(None),
-                SecurityReview.executed_at >= cutoff,
-            )
-        ).all()
-    )
-
-    unreviewed_stmt = select(Device).join(
-        Integration, Device.integration_id == Integration.id
-    ).where(
-        Device.organization_id == org_id,
-        Integration.organization_id == org_id,
-        Device.status.notin_(list(_INACTIVE_DEVICE) + ["pending_review"]),
-    )
-    unreviewed_devices = [
-        d for d in db.scalars(unreviewed_stmt).all()
-        if d.integration_id not in reviewed_integration_ids
-    ]
-    for d in unreviewed_devices:
-        d.status = "pending_review"
-        db.add(d)
-
-    db.commit()
-    AuditService(db).record(
-        org_id,
-        "alerts.refresh",
-        "alerts",
-        f"integrations:{len(expired_integrations)},devices:{len(unreviewed_devices)}",
-        current_user.id,
-    )
-
-    return AlertRefreshResult(
-        integrations_marked_risk=len(expired_integrations),
-        devices_marked_pending_review=len(unreviewed_devices),
-    )
+    """Aplica los umbrales de esta organización y registra quién solicitó el barrido."""
+    return refresh_organization(db, current_user.organization_id, current_user.id)
 
 
 # ---------------------------------------------------------------------------
@@ -322,10 +378,11 @@ def _license_expired_alerts(
     client_id: int | None,
     now: datetime,
 ) -> list[AlertItem]:
+    today = (now - timedelta(hours=5)).date()
     stmt = select(Integration).where(
         Integration.organization_id == user.organization_id,
         Integration.license_expires_at.isnot(None),
-        Integration.license_expires_at < date.today(),
+        Integration.license_expires_at < today,
     )
     stmt = limitar(stmt, user, Integration.client_id)
     if client_id:
@@ -333,7 +390,7 @@ def _license_expired_alerts(
 
     alerts = []
     for i in db.scalars(stmt).all():
-        days_ago = (date.today() - i.license_expires_at).days
+        days_ago = (today - i.license_expires_at).days
         alerts.append(AlertItem(
             type="license_expired",
             severity="critical",

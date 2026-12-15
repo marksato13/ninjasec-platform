@@ -2,11 +2,13 @@
 
 import { Suspense } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { getPendingApprovalsCount } from "@/lib/api";
+import { getMisMenus } from "@/lib/api";
 import { getStoredUser } from "@/lib/auth";
+import { rutaDisponible } from "@/lib/capsulas";
 import { useMiAcceso } from "@/lib/hooks/use-mi-acceso";
+import { TRAINING_PATH, usePendingApprovals } from "@/lib/hooks/use-pending-approvals";
 import { QK } from "@/lib/query-keys";
 import { MatrizEquipo } from "@/components/formacion/matriz-equipo";
 import { MisCertificaciones } from "@/components/formacion/mis-certificaciones";
@@ -31,16 +33,20 @@ function Formacion() {
   const esAdmin = user?.role === "admin" || user?.role === "super_admin";
   const esSuper = user?.role === "super_admin";
   const { tienePermiso, nivelDeRuta } = useMiAcceso();
-  const puedeValidarCertificaciones = tienePermiso("training.verify_certifications") && nivelDeRuta("/dashboard/formacion") === "write";
+  const access = nivelDeRuta(TRAINING_PATH);
+  const puedeValidarCertificaciones = tienePermiso("training.verify_certifications") && access === "write";
+  const client = useQueryClient();
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
 
-  const pendientes = useQuery({
-    queryKey: QK.pendingApprovals(),
-    queryFn: getPendingApprovalsCount,
-    enabled: esSuper,
-  });
+  const menus = useQuery({ queryKey: QK.navMe(), queryFn: getMisMenus, staleTime: 60_000 });
+  const { count, retry } = usePendingApprovals(user, menus);
+  const personalId = user && Number.isSafeInteger(user.id) && user.id > 0 && (esAdmin || user.role === "collaborator")
+    && menus.isSuccess && !menus.isPlaceholderData && menus.data.role === user.role
+    && menus.data.staff?.includes(TRAINING_PATH) && !menus.data.blocked.includes(TRAINING_PATH)
+    && rutaDisponible(TRAINING_PATH) && (access === "read" || access === "write") ? user.id : undefined;
+  const batchViewer = esAdmin && access === "write" ? personalId : undefined;
 
   const pestanias: { id: Pestania; label: string; visible: boolean }[] = [
     { id: "certificaciones", label: "Mis certificaciones", visible: true },
@@ -51,7 +57,7 @@ function Formacion() {
     { id: "niveles", label: "Niveles", visible: esAdmin },
     {
       id: "validar",
-      label: pendientes.data?.pending ? `Validar (${pendientes.data.pending})` : "Validar",
+      label: count ? `Validar (${count})` : "Validar",
       visible: esAdmin,
     },
     { id: "equipo", label: "Equipo", visible: esAdmin },
@@ -95,13 +101,41 @@ function Formacion() {
       </div>
 
       <div role="tabpanel" id={`panel-${activa}`} aria-labelledby={`tab-${activa}`}>
-        {activa === "certificaciones" && <MisCertificaciones userId={user?.id} />}
-        {activa === "skills" && <MisSkills userId={user?.id} />}
+        {(activa === "skills" || activa === "certificaciones") && personalId === undefined && (
+          menus.isPending ? <p role="status">Verificando acceso a Formación…</p> :
+          <p role="alert">No se pudo verificar el acceso a tus registros de Formación.{" "}
+            <button className="button button-secondary button-sm" type="button" onClick={() => {
+              void menus.refetch();
+              void client.invalidateQueries({ queryKey: QK.myAccess() });
+            }}>Reintentar</button>
+          </p>
+        )}
+        {activa === "certificaciones" && personalId !== undefined && (
+          <MisCertificaciones key={`${personalId}-${access}`} userId={personalId} canWrite={access === "write"} />
+        )}
+        {activa === "skills" && personalId !== undefined && (
+          <MisSkills key={`${personalId}-${access}`} userId={personalId} canWrite={access === "write"} />
+        )}
         {activa === "tecnologias" && <Tecnologias />}
         {activa === "rutas" &&<RutasEstudio userId={user?.id} />}
         {activa === "nivel" && <MiNivel />}
         {activa === "niveles" && esAdmin && <NivelesEquipo puedeCorregir={esSuper} />}
-        {activa === "validar" && esAdmin && <Validar puedeValidar={esSuper} puedeValidarCertificaciones={puedeValidarCertificaciones} />}
+        {activa === "validar" && retry && (
+          <p className="muted-small" role="status">
+            No se pudo actualizar el total de validaciones pendientes.{" "}
+            <button type="button" className="button button-secondary button-sm" onClick={() => void retry()}>
+              Reintentar
+            </button>
+          </p>
+        )}
+        {activa === "validar" && esAdmin && (
+          <Validar
+            key={`${user.id}-${user.role}-${batchViewer}-${puedeValidarCertificaciones}`}
+            batchViewer={batchViewer}
+            puedeValidar={esSuper}
+            puedeValidarCertificaciones={puedeValidarCertificaciones}
+          />
+        )}
         {activa === "equipo" && esAdmin && <MatrizEquipo />}
       </div>
     </section>

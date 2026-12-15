@@ -2,6 +2,7 @@ import { request } from "./client";
 
 export type AllianceProject = {
   can_manage: boolean;
+  can_view_finances: boolean;
   partners: { id: number; name: string }[];
   assignments: { id: number; partner_id: number; partner_name: string }[];
   deliveries: { id: number; title: string; assignment_id: number; shared: boolean }[];
@@ -9,7 +10,13 @@ export type AllianceProject = {
 };
 
 export function getAllianceProjects(signal: AbortSignal) {
-  return request<{ id: number; name: string }[]>("/alliances/projects", { signal, cache: "no-store" });
+  return request<{
+    id: number;
+    name: string;
+    assignments_count?: number;
+    own_deliveries_count?: number;
+    shared_deliveries_count?: number;
+  }[]>("/alliances/projects?with_counts=true", { signal, cache: "no-store" });
 }
 
 const projectPath = (id: number) => `/alliances/projects/${id}`;

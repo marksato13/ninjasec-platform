@@ -3,14 +3,14 @@
 import { Avatar } from "@/components/ui/avatar";
 import { Skeleton } from "@/components/ui/skeleton";
 import Link from "next/link";
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { DashboardClient, deleteClient, exportClientsXlsx, getClients, updateClient } from "@/lib/api";
 import { Building2, FileDown, MapPin, Server, Ticket as TicketIcon } from "lucide-react";
 import { EmptyState } from "@/components/ui/empty-state";
 
-import { getStoredUser } from "@/lib/auth";
+import { useCommercialAccess } from "@/components/commercial/access";
 import { ClientForm } from "@/components/forms/client-form";
 import { Modal } from "@/components/ui/modal";
 import { confirmDelete, notifyError, notifySuccess } from "@/lib/alerts";
@@ -19,18 +19,33 @@ import {
   getStatusBadgeClass,
 } from "@/lib/role-utils";
 import { QK } from "@/lib/query-keys";
+import { AvisoModo } from "@/components/dashboard/chip-linea";
+import { isActiveClient } from "@/lib/dashboard-filters";
+import { useClientScope, useDashboardList } from "@/lib/hooks/use-dashboard-list";
+import { NOMBRE_MODO } from "@/lib/modo";
 
 const STATUS_OPTIONS = ["prospect", "active", "paused"];
 const SECTOR_OPTIONS = ["Finanzas", "Salud", "Educación", "Retail", "Manufactura", "Gobierno", "Tecnología", "Otro"];
 
 export default function ClientsPage() {
-  const currentUser  = getStoredUser();
+  return <Suspense fallback={<Skeleton label="Cargando clientes" />}><ClientsRoute /></Suspense>;
+}
+
+function ClientsRoute() {
+  const list = useDashboardList(STATUS_OPTIONS, "");
+  if (list.accessPending) return <Skeleton label="Cargando clientes" />;
+  if (!list.canReadClients) return <p role="alert">No se puede consultar el listado de clientes con tu acceso actual.</p>;
+  return <ClientList list={list} />;
+}
+
+function ClientList({ list }: { list: ReturnType<typeof useDashboardList> }) {
+  const { status: estado, mode } = list;
+  const { viewer: currentUser, canRead, canWrite } = useCommercialAccess();
   const isSuperAdmin = currentUser?.role === "super_admin";
-  const isAdmin      = currentUser?.role === "admin" || isSuperAdmin;
+  const isAdmin = canWrite("clients");
   const queryClient  = useQueryClient();
   const [createOpen, setCreateOpen]   = useState(false);
   const [busqueda, setBusqueda] = useState("");
-  const [estado, setEstado] = useState("");
   const [editClient, setEditClient]   = useState<DashboardClient | null>(null);
   const [editForm, setEditForm]       = useState<Partial<DashboardClient>>({});
   const [editSaving, setEditSaving]   = useState(false);
@@ -40,6 +55,7 @@ export default function ClientsPage() {
     queryFn: () => getClients(),
   });
 
+  const scope = useClientScope(clients, mode, list.canReadProjects && canRead("projects"));
   const [exporting, setExporting] = useState(false);
 
   function openEdit(client: DashboardClient) {
@@ -97,7 +113,7 @@ export default function ClientsPage() {
     try {
       const updated = await updateClient(editClient.id, editForm);
       queryClient.setQueryData(QK.clients(), (prev?: DashboardClient[]) =>
-        prev ? prev.map((c) => (c.id === updated.id ? updated : c)) : [updated]
+        prev ? prev.map((c) => (c.id === updated.id ? { ...c, ...updated, service_families: c.service_families } : c)) : [updated]
       );
       notifySuccess("Cliente actualizado");
       setEditClient(null);
@@ -109,8 +125,9 @@ export default function ClientsPage() {
   }
 
   const texto = busqueda.trim().toLowerCase();
-  const visibles = clients.filter((c) =>
-    (!estado || c.commercial_status === estado) &&
+  const inMode = clients.filter((c) => scope.matches(c.id));
+  const visibles = inMode.filter((c) =>
+    (estado === "active" ? isActiveClient(c) : !estado || c.commercial_status === estado) &&
     (!texto || [c.company_name, c.sector, c.city].some((v) => v?.toLowerCase().includes(texto))),
   );
 
@@ -120,12 +137,17 @@ export default function ClientsPage() {
         <div>
           <p className="eyebrow">Módulo</p>
           <h2>Clientes</h2>
+          {list.localLine ? (
+            <button className="button button-ghost button-sm" type="button" onClick={list.clearLine}>
+              Quitar filtro de {NOMBRE_MODO[mode]}
+            </button>
+          ) : !scope.pending && !scope.error && <AvisoModo modo={mode} visibles={inMode.length} total={clients.length} />}
         </div>
         <div className="panel-actions">
           {isAdmin && (
             <button className="button button-ghost button-sm" type="button" onClick={handleExport} disabled={exporting}>
               <FileDown size={14} />
-              {exporting ? "Exportando…" : "Exportar XLSX"}
+              {exporting ? "Exportando…" : "Exportar todos los clientes (XLSX)"}
             </button>
           )}
           {isAdmin && (
@@ -136,9 +158,14 @@ export default function ClientsPage() {
         </div>
       </div>
 
-      {queryError ? <p className="form-error">{queryError instanceof Error ? queryError.message : "No se pudo cargar clientes"}</p> : null}
-
-      {isLoading ? (
+      {mode !== "todo" && !list.canReadProjects && (
+        <p className="muted-small" role="status">El filtro de línea solo considera servicios. Los proyectos no están disponibles.</p>
+      )}
+      {queryError || scope.error ? (
+        <p className="form-error" role="alert">
+          {queryError ? "No se pudieron cargar los clientes." : "No se pudo consultar la línea de los proyectos."}
+        </p>
+      ) : isLoading || scope.pending ? (
         <Skeleton label="Cargando clientes" />
       ) : clients.length === 0 ? (
         <EmptyState
@@ -152,13 +179,19 @@ export default function ClientsPage() {
         <article className="panel filters-panel">
           <div className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr))]">
             <input className="input" type="search" aria-label="Buscar cliente" placeholder="Empresa, sector o ciudad" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} />
-            <select className="input" aria-label="Estado del cliente" value={estado} onChange={(e) => setEstado(e.target.value)}>
+            <select className="input" aria-label="Estado del cliente" value={estado} onChange={(e) => list.setStatus(e.target.value)}>
               <option value="">Todos los estados</option>
               {STATUS_OPTIONS.map((s) => <option key={s} value={s}>{formatClientStatus(s)}</option>)}
             </select>
           </div>
         </article>
-        {visibles.length === 0 && <div className="empty-state">Ningún cliente coincide con la búsqueda.</div>}
+        <p className="muted-small" role="status">
+          {visibles.length ? `${visibles.length} de ${inMode.length} clientes` : "Ningún cliente coincide con los filtros."}
+          {(texto || estado) && (
+            <button className="button button-ghost button-sm" type="button"
+              onClick={() => { setBusqueda(""); list.setStatus(""); }}>Limpiar búsqueda y estado</button>
+          )}
+        </p>
         <div className="card-grid">
           {visibles.map((client) => (
             <article className="card person-card" key={client.id}>
@@ -172,12 +205,12 @@ export default function ClientsPage() {
                   <span className={`badge ${getStatusBadgeClass(client.commercial_status)}`}>
                     {formatClientStatus(client.commercial_status)}
                   </span>
-                  {(client.devices_count ?? 0) > 0 && (
+                  {canRead("devices") && canRead("integrations") && (client.devices_count ?? 0) > 0 && (
                     <span className="badge" title={`${client.devices_count} dispositivos monitoreados`}>
                       <Server size={16} aria-hidden="true" />{client.devices_count}
                     </span>
                   )}
-                  {(client.open_tickets_count ?? 0) > 0 && (
+                  {canRead("tickets") && (client.open_tickets_count ?? 0) > 0 && (
                     <span className="badge" title={`${client.open_tickets_count} tickets abiertos`}>
                       <TicketIcon size={16} aria-hidden="true" />{client.open_tickets_count}
                     </span>
@@ -218,7 +251,7 @@ export default function ClientsPage() {
       )}
 
       {/* Modal: crear cliente */}
-      <Modal isOpen={createOpen} title="Nuevo cliente" onClose={() => setCreateOpen(false)}>
+      <Modal isOpen={isAdmin && createOpen} title="Nuevo cliente" onClose={() => setCreateOpen(false)}>
         <ClientForm
           onCreated={(client) => {
             queryClient.setQueryData(QK.clients(), (prev?: DashboardClient[]) =>
@@ -230,7 +263,7 @@ export default function ClientsPage() {
       </Modal>
 
       {/* Modal: editar cliente */}
-      <Modal isOpen={!!editClient} title="Editar cliente" onClose={() => setEditClient(null)}>
+      <Modal isOpen={isAdmin && !!editClient} title="Editar cliente" onClose={() => setEditClient(null)}>
         {editClient ? (
           <div className="entity-form">
             <label className="form-field">Nombre de empresa

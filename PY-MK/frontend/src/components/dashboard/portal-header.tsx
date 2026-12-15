@@ -26,6 +26,7 @@ export function PortalHeader({ onToggleSidebar, expanded }: { onToggleSidebar?: 
         name={user.name || user.full_name || user.email}
         role={user.role}
         profile={partner ? undefined : "/portal/profile"}
+        photo={user.avatar_url}
       />
     </AppHeader>
   );

@@ -19,6 +19,8 @@ export type MisMenus = {
   blocked: string[];
   /** Familias en las que trabaja. */
   families: ("sec" | "dev")[];
+  /** Línea por ruta visible. Solo las respuestas anteriores omiten el mapa. */
+  lines?: Record<string, "sec" | "dev" | "comun">;
 };
 
 export type OpcionMenu = {

@@ -154,3 +154,19 @@ En proyectos sin cliente, el equipo debe poder distinguir el destinatario actual
 ## 12-P-18 · GitHub del equipo · 2026-12-14
 
 En **Proyectos → Centro de mando → GitHub del equipo**, los administradores que gestionan el proyecto pueden consultar responsables, estado, hito, repositorio, rama y dependencias. El acceso de solo resumen no habilita esta consulta. Se comprueba la concesión de la cuenta del administrador, la colaboración en GitHub y la habilitación del repositorio. Los repositorios que no se pueden leer se cuentan por separado. «Mis tareas» mantiene su alcance personal. La gestión de tareas internas se realiza en la vista del equipo de Mis tareas.
+
+## Comercial · 12-P-23
+
+Buscar por título, problema, servicio o tecnología. Preservar vínculos ocultos y validar permisos de destino antes de crear proyectos. Ver [perfiles y criterios de aceptación](COMERCIAL.md).
+
+## 12-P-24 · Finanzas de Alianzas
+
+En **Proyectos → Centro de mando → Alianzas**, el equipo puede registrar aliados, asignar personas y gestionar entregas con los permisos habituales del proyecto. La gestión de esas actividades no concede por sí sola acceso a importes, costos ni repartos.
+
+- Para consultar las finanzas del proyecto, un administrador necesita `projects.alliance_finances` y `projects.view_budget`, además del acceso al proyecto. El primer permiso se concede por defecto a los administradores y puede revocarse por persona en [Accesos](37-ACCESOS-GRANULARES.md). Retirar cualquiera de los dos impide consultar y registrar movimientos financieros.
+- El servidor indica el acceso efectivo con `can_view_finances` en `GET /alliances/projects/{project_id}`. Sin autorización devuelve `settlements` vacío y rechaza el acceso al reparto, el registro de liquidaciones y la creación o confirmación de acuerdos.
+- Para el equipo autorizado, **Finanzas** empieza cerrado. Las liquidaciones autorizadas llegan con el detalle y el reparto se consulta al abrir el panel. Registrar una liquidación o gestionar acuerdos requiere además permiso de escritura y gestión del proyecto.
+- Una persona con asignación contractual solo accede a los registros que le corresponden. El aliado conserva su historial de liquidaciones y sus repartos confirmados a la vista. El cliente solo ve los títulos de las entregas compartidas.
+- Si falta la señal de acceso o falla la actualización del detalle, la vista oculta los importes anteriores. Cambiar de perfil o proyecto no debe mostrar registros de la consulta anterior.
+
+Las liquidaciones y los acuerdos son registros internos. No se ordenan transferencias ni se alteran los hitos de pago del cliente.

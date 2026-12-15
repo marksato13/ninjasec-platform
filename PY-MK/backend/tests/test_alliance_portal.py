@@ -25,7 +25,9 @@ def test_project_links_and_revocation_with_active_sessions(db, http_client, mund
         return {row["id"] for row in history(http_client, projects, headers)}
 
     menu = f"{API}/navigation/me"
-    assert history(http_client, menu, north)["portal"] == ["/portal/projects"]
+    own = history(http_client, menu, north)
+    assert own["portal"] == ["/portal/projects"]
+    assert own["lines"] == {"/portal/projects": "comun"}
     initial_records = {}
     for headers, partner_id in ((north, north_id), (south, south_id)):
         assert project_id in listed(headers)
@@ -51,7 +53,8 @@ def test_project_links_and_revocation_with_active_sessions(db, http_client, mund
     db.delete(revoked)
     db.commit()
 
-    assert history(http_client, menu, north)["portal"] == []
+    without_contract = history(http_client, menu, north)
+    assert without_contract["portal"] == [] and without_contract["lines"] == {}
     assert history(http_client, menu, south)["portal"] == ["/portal/projects"]
     assert project_id not in listed(north)
     for path in (detail, profit):

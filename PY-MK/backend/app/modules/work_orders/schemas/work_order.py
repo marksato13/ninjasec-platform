@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -60,6 +60,36 @@ class QuoteIn(BaseModel):
     valid_until: date
     currency: Literal["PEN", "USD"] = "PEN"
     with_igv: bool = True
+
+
+QuoteLimit = Annotated[Decimal, Field(gt=0, max_digits=12, decimal_places=2)]
+
+
+class QuotePolicy(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    PEN: QuoteLimit | None
+    USD: QuoteLimit | None
+
+
+class QuoteReviewIn(_Limpio):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    revision: int = Field(gt=0)
+    decision: Literal["request", "approve", "return"]
+    note: str | None = Field(default=None, max_length=500)
+
+    @model_validator(mode="after")
+    def _require_reason(self):
+        if self.decision == "return" and not self.note:
+            raise ValueError("Indica qué se debe corregir.")
+        return self
+
+
+class QuoteReviewOut(BaseModel):
+    status: Literal["not_required", "required", "pending", "approved", "changes_requested"]
+    revision: int
+    limit: Decimal | None
+    can_review: bool
+    note: str | None
 
 
 class QuoteDecisionIn(_Limpio):
@@ -131,6 +161,7 @@ class QuoteItemOut(BaseModel):
 
 
 class QuoteOut(BaseModel):
+    review_pending: bool = False
     id: int
     request_id: int
     number: str
@@ -148,6 +179,7 @@ class QuoteOut(BaseModel):
 
 
 class QuoteDetailOut(QuoteOut):
+    review: QuoteReviewOut | None = None
     items: list[QuoteItemOut]
     events: list[WorkEventOut]
 
@@ -178,6 +210,7 @@ class WorkOrderOut(BaseModel):
 
 
 class WorkOrderTeamOut(WorkOrderOut):
+    external_number: str | None = None
     line_id: int | None
     assigned_to: int | None
     assignee_name: str | None
@@ -193,3 +226,21 @@ class WorkOrderDetailOut(WorkOrderOut):
 class WorkOrderTeamDetailOut(WorkOrderTeamOut):
     items: list[WorkOrderItemOut]
     events: list[WorkEventOut]
+
+
+class OrderImportRow(BaseModel):
+    row: int
+    number: str
+    quote: str
+    tax_id: str
+    currency: str
+    amount: Decimal | None
+    status: Literal["invalid", "duplicate", "conflict", "ready", "imported"]
+    reason: str
+
+
+class OrderImportReport(BaseModel):
+    digest: str
+    rows: list[OrderImportRow]
+    ready: int
+    imported: int

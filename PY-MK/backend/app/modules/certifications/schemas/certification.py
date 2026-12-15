@@ -4,6 +4,7 @@ from typing import Literal
 from pydantic import Field, computed_field, field_validator, model_validator
 
 from app.common.schemas.base import ORMModel
+from app.common.skill_levels import SkillLevelDisplay
 from app.core.time_utils import utcnow
 
 
@@ -137,7 +138,7 @@ class MiembroCertificado(ORMModel):
 
 class SkillEnMatriz(ORMModel):
     name: str
-    level: str | None = None
+    level: SkillLevelDisplay | None = None
 
 
 class FilaMatriz(ORMModel):
@@ -150,6 +151,7 @@ class FilaMatriz(ORMModel):
 
 class UserCertificationVerify(ORMModel):
     status: str
+    only_if_pending: bool = False
     rejection_reason: str | None = None
 
     @field_validator("rejection_reason")

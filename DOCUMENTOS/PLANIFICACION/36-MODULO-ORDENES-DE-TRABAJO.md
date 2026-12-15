@@ -20,8 +20,8 @@ Cada empresa es una **organización** (tenant). Sus clientes ya existen en
 
 ## Después de la primera entrega
 
-- **36-P-07** · ~~Añadir el RUC del cliente~~ se resolvió con [03-P-07](../IMPLEMENTACION/03-MODULO-CLIENTES.md) en #229. Falta migrar el Excel y conciliar los registros.
-- **36-P-08** · Quedan el tope de monto con revisión de gerencia (R-08) y los avisos de vencimiento y asignación.
+- **36-P-07** · ~~Añadir el RUC del cliente~~ se resolvió con [03-P-07](../IMPLEMENTACION/03-MODULO-CLIENTES.md) en #229. Conciliar pedidos históricos según el procedimiento de 36-P-07. Queda pendiente validar el libro definitivo antes de cualquier carga real.
+- **36-P-08** · Revisión del borrador por gerencia y avisos de vencimiento y asignación. Ver las reglas de R-08 y las pruebas del módulo.
 
 Siguen fuera de alcance la facturación electrónica (se conserva la lista «para facturar»), la aplicación móvil nativa, el almacén, los repuestos, las rutas y la geolocalización.
 
@@ -47,7 +47,7 @@ No se crea ningún rol (#119).
 | R-05 | Aprueba o rechaza el cliente desde el portal; si lo registra un `admin`, con nota obligatoria |
 | R-06 | Al aprobarse una cotización se crea una orden, una sola (`UNIQUE (quote_id)`) |
 | R-07 | Solo se asigna a un `collaborator` activo de la misma organización |
-| R-08 | *(rebanada 3)* Tope de monto con revisión de gerencia |
+| R-08 | Cuando el total con impuestos supera el tope de su moneda, el envío requiere visto bueno interno. |
 | R-09 | Una cotización vencida no se aprueba |
 | R-10 | Todo cambio de estado deja un `work_events` y un `AuditService.record`, en la misma transacción |
 | R-11 | Cancelar una orden exige nota y solo antes de empezar |
@@ -111,3 +111,23 @@ ciclo): mezclarlos rompe dos flujos que funcionan.
 | R-01, R-02, R-03, R-07, R-14 | `tests/test_work_orders_access.py` (#121) |
 | R-04, R-05, R-09, R-11, R-12, R-13 | `tests/test_work_order_states.py` (#122) y `tests/test_work_orders_flow.py` (#121) |
 | R-06, R-10 | `tests/test_work_orders_flow.py` (#121) |
+
+## 36-P-08 · Revisión y avisos
+
+1. En **Solicitudes y cotizaciones → Topes de revisión**, el superadmin activa soles, dólares o ambos por organización. Cada moneda empieza sin tope. Se compara el total calculado por el servidor, incluido el IGV si corresponde. Un monto igual al tope puede enviarse directamente.
+2. El administrador con edición guarda el borrador y solicita la revisión. **En gerencia** reúne las revisiones pendientes. Mientras se revisa, se bloquean los cambios y el envío. El superadmin o un administrador con edición y el permiso **Revisar cotizaciones por monto** pueden aprobar o devolver. Se excluyen al autor y a la última persona que editó. Antes de activar un tope, confirmar que exista un segundo revisor habilitado.
+3. La devolución exige motivo y una corrección antes de pedir revisión nuevamente. Un borrador vencido se puede devolver. Editar invalida el visto bueno. Cambiar el tope solo reinicia los borradores de esa moneda en la misma organización. Un formulario anterior recibe `409` y muestra una copia temporal de la edición en conflicto.
+4. Aprobar internamente permite enviar. El cliente recién ve la cotización enviada, sin notas de gerencia. La orden nace al registrar su aceptación, según R-05 y R-06.
+5. La campana y el inicio muestran cotizaciones enviadas que vencen desde hoy hasta dentro de siete días inclusive (Lima) y órdenes pendientes de asignación. Cada aviso lleva a su ficha y desaparece al resolver la causa en la siguiente actualización. El servidor filtra por rol, módulo, organización, línea y cliente. El técnico sigue usando **Mis órdenes**.
+
+## Comercial · 36-P-10
+
+Revisar versiones y vencimientos por solicitud. Exigir escritura en Órdenes para aprobar desde el panel. Ver [perfiles y criterios de aceptación](COMERCIAL.md).
+
+## 36-P-07 · Importación de órdenes desde Excel
+
+1. En **Órdenes de trabajo → Importar Excel**, descargar la plantilla. Se requiere un administrador de la organización con edición de órdenes y lectura de cotizaciones y clientes.
+2. Completar **Origen** con valores, una orden por fila. El número externo debe identificar una sola orden. Mantener la cotización aprobada, el RUC de 11 dígitos como texto, la moneda PEN o USD y el importe **total** de esa cotización. Límite de 200 filas y 2 MiB en formato XLSX.
+3. Revisar el archivo antes de guardar. Separar las referencias ya registradas de las repetidas dentro del archivo. Si hay diferencias, contrastar los datos con la cotización y corregir la fuente. Una fila con un número de cotización inventado nunca crea una aprobación.
+4. Confirmar únicamente si el conjunto de filas listas es correcto. El filtro sirve para revisar y la confirmación abarca todas las filas listas. Si cambian los datos entre ambas operaciones, repetir la revisión. Conservar los números internos, estados y asignaciones de las órdenes existentes. Para una aceptación histórica sin orden se exige además una solicitud convertida y se crea la orden pendiente de asignación.
+5. Volver a revisar el mismo libro. Las referencias conciliadas deben quedar como ya registradas. Contrastar importadas, ya registradas, rechazadas y pendientes con el total del libro. Una carga real requiere un respaldo verificado y la conformidad de la persona responsable.

@@ -12,6 +12,18 @@
 .panel > :is(h3, h4, p),
 .rows { margin: 0; }
 
+.panel .financeToggle {
+  width: 100%;
+  justify-content: space-between;
+  font-size: inherit;
+  font-weight: 600;
+}
+
+.financeToggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+
+.finances { display: grid; gap: 1rem; min-width: 0; }
+.finances > :is(h4, p) { margin: 0; }
+
 .rows { padding: 0; list-style: none; }
 
 .rows li {

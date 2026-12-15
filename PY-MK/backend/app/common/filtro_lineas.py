@@ -32,6 +32,7 @@ from app.db.models.enums import RoleCode
 from app.db.models.lead import Lead
 from app.db.models.project import Project
 from app.db.models.project_idea import ProjectIdea
+from app.db.models.report import AUTO_TEMPLATE
 from app.db.models.service import Service
 from app.db.models.support_ticket import SupportTicket
 from app.db.models.work_order import WorkRequest
@@ -116,7 +117,7 @@ POR_PERSONA = frozenset({
 
 # Con regla escrita en `condicion`.
 ESPECIALES = frozenset({
-    "clients", "client_systems", "client_services", "service_requests", "devices", "work_events", "audit_logs",
+    "clients", "client_systems", "client_services", "service_requests", "devices", "work_events", "audit_logs", "dashboard_goals",
     "study_progress", "risk_threats", "risk_vulnerabilities", "project_links",
     "work_order_projects", "project_team_confirmations",
 })
@@ -172,6 +173,20 @@ class Limite:
     def condicion(self, tabla: str, clase=None):
         """Sobre las columnas de la clase (para el ORM) o de la tabla (para las subconsultas)."""
         c = (lambda n: getattr(clase, n)) if clase is not None else (lambda n: _T[tabla].c[n])
+        if tabla == "reports":
+            # Las plantillas manuales de Sec conservan el filtro de cliente.
+            # Una descarga interna de Tickets o Comercial también existe en Dev.
+            automatico = c("template_name") == AUTO_TEMPLATE
+            propio = and_(
+                automatico, c("created_by") == self.user_id,
+                or_(c("client_id").is_(None), c("client_id").in_(self._clientes())),
+            )
+            if not self.sec:
+                return and_(propio, c("report_type").in_(("pipeline", "tickets")))
+            return or_(propio, and_(
+                c("template_name").is_distinct_from(AUTO_TEMPLATE),
+                c("client_id").in_(self._clientes()),
+            ))
         if tabla in _SEC and not self.sec:
             return c("id").in_(select(_T[tabla].c.id).where(false()))
         if tabla == "projects":
@@ -210,7 +225,7 @@ class Limite:
             return and_(c("from_project_id").in_(self._ids("projects")), c("to_project_id").in_(self._ids("projects")))
         if tabla == "work_order_projects":
             return and_(c("work_order_id").in_(self._ids("work_orders")), c("project_id").in_(self._ids("projects")))
-        if tabla == "audit_logs":
+        if tabla in {"audit_logs", "dashboard_goals"}:
             return c("user_id") == self.user_id
         if tabla == "study_progress":
             return c("enrollment_id").in_(self._ids("study_enrollments"))

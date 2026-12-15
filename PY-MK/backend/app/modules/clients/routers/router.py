@@ -1,14 +1,20 @@
 import io
+from datetime import timedelta
 
 import openpyxl
-from app.core.time_utils import utcnow
 from fastapi import APIRouter, Depends, status
 from fastapi.responses import StreamingResponse
+from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session
+
+from app.core.time_utils import utcnow
+from app.db.models.business_line import BusinessLine
+from app.db.models.client_service import ClientService as Contract
+from app.db.models.service import Service
 
 from app.common.deps.auth import CurrentUser, require_roles
 from app.common.deps.database import get_db
-from app.common.modulos_persona import apagados
+from app.common.modulos_persona import apagados, exigir_destino
 from app.db.models.enums import RoleCode
 from app.modules.clients.schemas import (
     ClientAccessCandidate,
@@ -108,10 +114,34 @@ def list_clients(
     db: Session = Depends(get_db),
 ) -> list[ClientRead]:
     clientes = ClientService(db, current_user).list()
-    if "clients" in apagados(db, current_user):
+    disabled = apagados(db, current_user)
+    if "clients" in disabled:
         return [ClientRead(id=c.id, organization_id=c.organization_id, company_name=c.company_name, commercial_status="")
                 for c in clientes]
-    return [ClientRead.model_validate(item) for item in clientes]
+    rows = [ClientRead.model_validate(item) for item in clientes]
+    if not rows or "services" in disabled or current_user.role not in {RoleCode.ADMIN, RoleCode.SUPER_ADMIN}:
+        return rows
+    # Una sola consulta para la cartera visible. Dos contratos de una familia
+    # no duplican el cliente. Los límites de vigencia se leen en fecha de Lima.
+    today = (utcnow() - timedelta(hours=5)).date()
+    organization = current_user.organization_id
+    index = {row.id: [] for row in rows}
+    families = db.execute(
+        select(Contract.client_id, BusinessLine.family).select_from(Contract)
+        .join(Service, Service.id == Contract.service_id)
+        .outerjoin(BusinessLine, and_(BusinessLine.id == Service.line_id,
+                                      BusinessLine.organization_id == organization))
+        .where(Contract.client_id.in_(list(index)), Service.organization_id == organization,
+               or_(Service.line_id.is_(None), BusinessLine.is_active.is_(True)),
+               or_(Contract.starts_at.is_(None), Contract.starts_at <= today),
+               or_(Contract.ends_at.is_(None), Contract.ends_at >= today))
+        .distinct().order_by(Contract.client_id, BusinessLine.family)
+    )
+    for client_id, family in families:
+        index[client_id].append(family)
+    for row in rows:
+        row.service_families = index[row.id]
+    return rows
 
 
 @router.post("/", response_model=ClientRead, status_code=status.HTTP_201_CREATED)
@@ -161,6 +191,7 @@ def list_client_access(
     ),
     db: Session = Depends(get_db),
 ) -> list[ClientAccessRead]:
+    exigir_destino(db, current_user, "users")
     return ClientService(db, current_user).list_access(client_id)
 
 
@@ -172,6 +203,7 @@ def list_client_access_candidates(
     ),
     db: Session = Depends(get_db),
 ) -> list[ClientAccessCandidate]:
+    exigir_destino(db, current_user, "users")
     return ClientService(db, current_user).list_access_candidates(client_id)
 
 
@@ -188,6 +220,7 @@ def grant_client_access(
     ),
     db: Session = Depends(get_db),
 ) -> ClientAccessRead:
+    exigir_destino(db, current_user, "users", editar=True)
     return ClientService(db, current_user).grant_access(client_id, payload)
 
 
@@ -200,6 +233,7 @@ def revoke_client_access(
     ),
     db: Session = Depends(get_db),
 ) -> dict[str, str]:
+    exigir_destino(db, current_user, "users", editar=True)
     ClientService(db, current_user).revoke_access(client_id, user_id)
     return {"message": "Acceso retirado"}
 

@@ -19,6 +19,7 @@ import { notifyError, notifySuccess } from "@/lib/alerts";
 import { QK } from "@/lib/query-keys";
 import { ConMarca } from "@/components/ui/marca-icono";
 import { Modal } from "@/components/ui/modal";
+import { EditorAvatar } from "@/components/perfil/editor-avatar";
 
 const ROLES: Record<string, string> = {
   client: "Cliente",
@@ -190,12 +191,15 @@ export function MiPerfil({ children, dashboard = false }: { children?: ReactNode
         {isLoading ? (
           <div className="empty-state">Cargando perfil…</div>
         ) : user ? (
-          <ul className="stack-list">
-            <li><strong>Nombre:</strong> {user.name || user.full_name}</li>
-            <li><strong>Email:</strong> {user.email}</li>
-            <li><strong>Rol:</strong> {roleLabel(user.role, dashboard)}</li>
-            <li><strong>Cargo:</strong> {user.job_title || "Sin cargo"}</li>
-          </ul>
+          <>
+            <EditorAvatar user={user} onCambio={() => queryClient.invalidateQueries({ queryKey: QK.myProfile() })} />
+            <ul className="stack-list">
+              <li><strong>Nombre:</strong> {user.name || user.full_name}</li>
+              <li><strong>Email:</strong> {user.email}</li>
+              <li><strong>Rol:</strong> {roleLabel(user.role, dashboard)}</li>
+              <li><strong>Cargo:</strong> {user.job_title || "Sin cargo"}</li>
+            </ul>
+          </>
         ) : (
           <div className="empty-state">No hay información disponible.</div>
         )}

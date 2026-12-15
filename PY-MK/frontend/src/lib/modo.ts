@@ -13,6 +13,7 @@
  */
 
 import { useSyncExternalStore } from "react";
+import type { MisMenus } from "@/lib/api/navigation";
 
 export type Modo = "todo" | "sec" | "dev";
 export type Linea = "sec" | "dev";
@@ -21,8 +22,8 @@ const CLAVE = "ninjatech_modo";
 const MODOS: readonly Modo[] = ["todo", "sec", "dev"];
 
 let actual: Modo = "todo";
-/** Familias de quien entró: un admin solo de Dev no puede elegir el modo Ninja Sec. */
-let familias: readonly Linea[] = ["sec", "dev"];
+// El filtro global solo aplica mientras haya un selector disponible para cambiarlo.
+let selectorEnabled = false;
 let leido = false;
 const oyentes = new Set<() => void>();
 
@@ -40,40 +41,35 @@ function aplicarAlDocumento(modo: Modo) {
   document.documentElement.dataset.mode = modo;
 }
 
-function asegurarLeido() {
-  if (leido || typeof window === "undefined") return;
-  leido = true;
-  actual = leerGuardado();
-  aplicarAlDocumento(actual);
+function effectiveMode(): Modo {
+  return selectorEnabled ? actual : "todo";
 }
 
-/**
- * El modo guardado puede ser de una línea que esta persona no tiene. Con una sola
- * familia no hay selector: filtrar escondería los proyectos que tiene asignados de otra.
- */
-function permitido(): Modo {
-  if (familias.length < 2) return "todo";
-  return actual === "todo" || familias.includes(actual) ? actual : "todo";
-}
-
-export function setFamilias(nuevas: readonly Linea[]) {
-  asegurarLeido();
-  familias = nuevas;
-  aplicarAlDocumento(permitido());
+function publish() {
+  aplicarAlDocumento(effectiveMode());
   oyentes.forEach((f) => f());
 }
 
+/** Al salir de un panel con selector se suspende el filtro sin borrar la preferencia. */
+export function setModeSelectorEnabled(enabled: boolean) {
+  if (enabled === selectorEnabled) return;
+  selectorEnabled = enabled;
+  if (enabled && !leido) {
+    actual = leerGuardado();
+    leido = true;
+  }
+  publish();
+}
+
 export function setModo(modo: Modo) {
-  asegurarLeido();
-  if (modo === actual) return;
+  if (!selectorEnabled || modo === actual) return;
   actual = modo;
   try {
     window.localStorage.setItem(CLAVE, modo);
   } catch {
     /* almacenamiento bloqueado: el modo dura lo que dure la pestaña */
   }
-  aplicarAlDocumento(permitido());
-  oyentes.forEach((f) => f());
+  publish();
 }
 
 function suscribir(f: () => void) {
@@ -81,19 +77,26 @@ function suscribir(f: () => void) {
   return () => oyentes.delete(f);
 }
 
-function instantanea(): Modo {
-  asegurarLeido();
-  return permitido();
-}
-
 /** En el servidor siempre "todo": el primer render coincide y luego se ajusta. */
 export function useModo(): Modo {
-  return useSyncExternalStore(suscribir, instantanea, () => "todo");
+  return useSyncExternalStore(suscribir, effectiveMode, () => "todo");
 }
 
 /** ¿Algo de esta línea se muestra en este modo? Sin línea (null) = de las dos. */
 export function visibleEnModo(linea: Linea | null | undefined, modo: Modo): boolean {
   return modo === "todo" || !linea || linea === modo;
+}
+
+/** La clasificación del servidor manda tanto en la barra como en los atajos. */
+export function visibleMenuPath(nav: MisMenus, path: string, mode: Modo, fallback?: Linea): boolean {
+  let line: Linea | "comun" = fallback ?? "comun";
+  if (Object.hasOwn(nav, "lines")) {
+    const { lines } = nav;
+    if (!lines || typeof lines !== "object" || Array.isArray(lines) || !Object.hasOwn(lines, path)) return false;
+    line = lines[path];
+  }
+  return line === "comun" || ((line === "sec" || line === "dev")
+    && Array.isArray(nav.families) && nav.families.includes(line) && visibleEnModo(line, mode));
 }
 
 export const NOMBRE_MODO: Record<Modo, string> = {

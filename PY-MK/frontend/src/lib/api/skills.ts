@@ -15,6 +15,7 @@ export type UserCertificationItem = {
   area?: AreaCert | null; has_file?: boolean; file_name?: string | null; file_type?: string | null; file_size?: number | null;
 };
 export type PendingApprovalsCount = { pending: number };
+type ApprovalOptions = { only_if_pending: true };
 
 /** Lo que el cliente ve de una certificacion: sin adjunto ni codigo de credencial. */
 export type CertificacionPublica = {
@@ -39,11 +40,19 @@ export async function createSkill(payload: { name: string; category?: string | n
 export async function getUserSkills(): Promise<UserSkillItem[]> { return request<UserSkillItem[]>("/skills/user-skills"); }
 export async function createUserSkill(payload: { skill_id: number; level?: string | null; user_id?: number | null }): Promise<UserSkillItem> { return request<UserSkillItem>("/skills/user-skills", { method: "POST", body: JSON.stringify(payload) }); }
 export async function updateUserSkill(id: number, payload: { level?: string | null }): Promise<UserSkillItem> { return request<UserSkillItem>(`/skills/user-skills/${id}`, { method: "PUT", body: JSON.stringify(payload) }); }
-export async function verifyUserSkill(id: number, status: string, rejectionReason?: string): Promise<UserSkillItem> { return request<UserSkillItem>(`/skills/user-skills/${id}/verify`, { method: "POST", body: JSON.stringify({ status, rejection_reason: rejectionReason }) }); }
+export async function verifyUserSkill(id: number, status: string, rejectionReason?: string, options?: ApprovalOptions): Promise<UserSkillItem> {
+  return request<UserSkillItem>(`/skills/user-skills/${id}/verify`, {
+    method: "POST", body: JSON.stringify({ status, rejection_reason: rejectionReason, only_if_pending: options?.only_if_pending }),
+  });
+}
 export async function getUserCertifications(): Promise<UserCertificationItem[]> { return request<UserCertificationItem[]>("/user-certifications/"); }
 export async function createUserCertification(payload: CertificationPayload): Promise<UserCertificationItem> { return request<UserCertificationItem>("/user-certifications/", { method: "POST", body: JSON.stringify(payload) }); }
 export async function updateUserCertification(id: number, payload: Partial<CertificationPayload>): Promise<UserCertificationItem> { return request<UserCertificationItem>(`/user-certifications/${id}`, { method: "PUT", body: JSON.stringify(payload) }); }
-export async function verifyUserCertification(id: number, status: string, rejectionReason?: string): Promise<UserCertificationItem> { return request<UserCertificationItem>(`/user-certifications/${id}/verify`, { method: "POST", body: JSON.stringify({ status, rejection_reason: rejectionReason }) }); }
+export async function verifyUserCertification(id: number, status: string, rejectionReason?: string, options?: ApprovalOptions): Promise<UserCertificationItem> {
+  return request<UserCertificationItem>(`/user-certifications/${id}/verify`, {
+    method: "POST", body: JSON.stringify({ status, rejection_reason: rejectionReason, only_if_pending: options?.only_if_pending }),
+  });
+}
 export async function getPendingApprovalsCount(): Promise<PendingApprovalsCount> { return request<PendingApprovalsCount>("/skills/approvals/pending-count"); }
 
 export async function uploadCertificateFile(id: number, file: File): Promise<UserCertificationItem> {

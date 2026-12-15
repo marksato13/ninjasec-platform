@@ -92,3 +92,7 @@ NUEVO → CONTACTADO → CALIFICADO → PROPUESTA → GANADO ✓
 
 - Endpoint: `GET /api/v1/leads`
 - Actualizar estado: `PATCH /api/v1/leads/{id}`
+
+## Comercial · 08-P-08
+
+Filtrar por etapa, línea, antigüedad y origen. Abrir la ficha sin edición en lectura y exigir escritura en Clientes para convertir. Ver [perfiles y criterios de aceptación](COMERCIAL.md).

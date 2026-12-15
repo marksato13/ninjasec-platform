@@ -1,7 +1,8 @@
 # 34 - Modos Ninja Sec y Ninja Dev
 
 > Plan del 2026-11-25 · [Checklist y evidencia](../IMPLEMENTACION/34-MODOS-NINJA-SEC-Y-NINJA-DEV.md) revisados el 2026-12-14.
-> El selector y la guía están integrados. Los pasos 02 a 05 conservan diferencias de alcance.
+> El selector y la guía están integrados. Los pasos 02 a 04 conservan diferencias de alcance.
+> [Extensión planificada por línea exacta](LINEAS-CLOUD-INFRA.md) para Cloud, Infra y el resto del catálogo.
 > Depende de: `#36` (menú ordenado por flujo) y del sistema visual con temas
 > `ninja-sec` y `ninja-dev`.
 
@@ -57,8 +58,11 @@ se muestra la guía; solo se convierte en módulo lo que ahorra trabajo real.
 1. **Datos** (T4, agente principal): migración `areas.business_line`, con
    relleno inicial desde el slug y el nombre y prueba de subida y bajada en
    PostgreSQL desechable. Respaldo de producción antes de desplegar.
-2. **Menú** (T4): `linea` en cada `Opcion`; `/navigation/me` la devuelve;
-   prueba que fija qué opciones son `sec`, `dev` y `comun`.
+2. **Menú** (T4). `linea` en cada `Opcion`. `/navigation/me` devuelve `lines`
+   con las rutas visibles de la persona y su valor `sec`, `dev` o `comun`.
+   Los accesos directos y la barra lateral usan el mismo filtro. Si se declara
+   `lines`, toda ruta ausente o inválida se oculta. Solo las versiones anteriores
+   que omitan el campo permiten usar la clasificación del grupo.
 3. **Selector de modo y tema** (T3): cabecera, `localStorage` y tema.
 4. **Dashboard por modo** (T3): reutiliza los widgets del dashboard honesto
    (`#34`); solo datos reales.

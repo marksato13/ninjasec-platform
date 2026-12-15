@@ -4,6 +4,8 @@ import { getStoredUser } from "@/lib/auth";
 // Usage: queryKey: QK.users()  |  queryClient.invalidateQueries({ queryKey: QK.users() })
 
 export const QK = {
+  dashboardGoals: (org: number | null | undefined, id: number, role: string) =>
+    ["dashboard-goals", org ?? null, id, role] as const,
   // Auth
   me:              ()                          => ["me"]                         as const,
   myProfile:       ()                          => ["me", "profile"]              as const,
@@ -49,6 +51,7 @@ export const QK = {
   // Projects
   projectSummaries: (viewer: number) => ["projects", "summaries", viewer] as const,
   projects:        ()                          => ["projects"]                   as const,
+  projectsPage:    ()                          => ["projects", "pagina"]         as const,
   project:         (id: number)               => ["projects", id]               as const,
   projectTeams:    ()                          => ["project-teams", getStoredUser()?.id ?? null] as const,
   projectMembers:  (id: number)               => ["projects", id, "members"]    as const,
@@ -108,7 +111,7 @@ export const QK = {
   // Seguimiento de proyectos
   tracking:        (id: number)                => ["tracking", id]               as const,
   allianceProjects: (viewerId: number) => ["alliance-projects", viewerId] as const,
-  projectAlliances: (id: number, team: boolean, viewerId: number | undefined) => ["project-alliances", id, team, viewerId] as const,
+  projectAlliances: (id: number, team: boolean, viewerId: number | undefined, role: string | undefined) => ["project-alliances", id, team, viewerId, role] as const,
   projectProfit: (id: number, viewerId: number, manage: boolean) => ["project-profit", id, viewerId, manage] as const,
   projectInbox:    (id: number, team: boolean) => ["project-inbox", id, team] as const,
   trackingPhases:  (id: number)                => ["tracking-phases", id]        as const,
@@ -203,7 +206,7 @@ export const QK = {
   myGitHubTasks: (userId?: number) => ["my-github-tasks", userId ?? null] as const,
   teamGitHubTasks: (projectId: number, userId: number) => ["team-github-tasks", projectId, userId] as const,
   portalProjectTasks: (id: number) => ["portal-project-tasks", id, getStoredUser()?.id ?? null] as const,
-  lastExports: () => ["last-exports"] as const,
+  lastExports: (scope?: object) => scope ? ["last-exports", scope] as const : ["last-exports"] as const,
   userCertificationsAll: () => ["user-certifications", "all"] as const,
   taskEvidence: (project: number) => ["task-evidence", getStoredUser()?.id ?? null, project] as const,
   linkedTasks: (kind: "ticket" | "finding", id: number) =>

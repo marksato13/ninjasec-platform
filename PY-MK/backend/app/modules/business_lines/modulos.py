@@ -206,6 +206,7 @@ class PersonaMatriz(BaseModel):
     modules: dict[str, NivelEfectivoOut]
     capabilities: dict[str, CapacidadOut]
     module_expirations: dict[str, date] = Field(default_factory=dict)
+    permission_expirations: dict[str, date] = Field(default_factory=dict)
 
 
 class MatrizOut(BaseModel):
@@ -222,6 +223,7 @@ class CambioPersonaIn(BaseModel):
     modules: dict[str, NivelT | None] = Field(default_factory=dict, max_length=100)
     capabilities: dict[str, bool | None] = Field(default_factory=dict, max_length=50)
     module_expirations: dict[str, date | None] = Field(default_factory=dict, max_length=100)
+    permission_expirations: dict[str, date | None] = Field(default_factory=dict, max_length=50)
 
 
 class CambioLineaIn(BaseModel):
@@ -253,15 +255,17 @@ def _module_expirations(db: Session, ids: list[int]) -> dict[int, dict[str, date
     return result
 
 
-def _fila(u: User, suyas: set[int], ajustes: dict[str, str], finos: dict[str, bool],
+def _fila(u: User, suyas: set[int], ajustes: dict[str, str], finos: dict[str, tuple[bool, date | None]],
           d: accesos.Datos, expirations: dict[str, date]) -> PersonaMatriz:
     rol = u.role_code.value
     mods = accesos.calcular(rol, suyas, {k: v for k, v in ajustes.items() if k in POR_CODIGO}, d)
-    perms = accesos.permisos(rol, mods, finos)
+    perms = accesos.permisos(rol, mods, {k: v for k, (v, _) in finos.items()})
     return PersonaMatriz(
         user_id=u.id, full_name=u.full_name, email=u.email, role_code=rol, is_active=u.is_active,
         line_ids=sorted(suyas & d.activas.keys()),
         module_expirations=expirations,
+        permission_expirations={k: end for k, (_, end) in finos.items()
+                                if end is not None and perms[k][2] is not None},
         modules={c: NivelEfectivoOut(level=n.level, source=n.source, override=n.override) for c, n in mods.items()},
         capabilities={c: CapacidadOut(granted=g, source=s, override=o) for c, (g, s, o) in perms.items()})
 
@@ -274,14 +278,16 @@ def _lineas_de(db: Session, ids: list[int]) -> dict[int, set[int]]:
     return por
 
 
-def _finos_de(db: Session, ids: list[int]) -> dict[int, dict[str, bool]]:
-    por: dict[int, dict[str, bool]] = {}
+def _finos_de(db: Session, ids: list[int]) -> dict[int, dict[str, tuple[bool, date | None]]]:
+    by_person: dict[int, dict[str, tuple[bool, date | None]]] = {}
     if ids:
-        for uid, c, g in db.execute(select(UserCapability.user_id, UserCapability.capability, UserCapability.granted)
-                                    .where(UserCapability.user_id.in_(ids))):
-            if c in cap.POR_CODIGO:
-                por.setdefault(uid, {})[c] = g
-    return por
+        valid = select(
+            UserCapability.user_id, UserCapability.capability, UserCapability.granted, UserCapability.expires_on
+        ).where(UserCapability.user_id.in_(ids), accesos.active_permission_override())
+        for uid, code, granted, end in db.execute(valid):
+            if code in cap.POR_CODIGO:
+                by_person.setdefault(uid, {})[code] = (granted, end)
+    return by_person
 
 
 def _fila_de(db: Session, u: User) -> PersonaMatriz:
@@ -335,6 +341,8 @@ def _template_preview(db: Session, persona: User, template_id: str):
     current = _fila_de(db, persona)
     if not persona.is_active:
         raise HTTPException(422, "La persona debe estar activa")
+    if any(code in current.permission_expirations for code in capabilities):
+        raise HTTPException(422, "Resuelve primero las fechas de fin de los permisos de esta plantilla")
     if any(code in current.module_expirations for code in modules):
         raise HTTPException(422, "Resuelve primero las fechas de fin de los módulos de esta plantilla")
     if any(accesos.techo(current.role_code, code) == "none" or current.modules[code].source == "family"
@@ -403,6 +411,44 @@ def ajustar_persona(
     return _save_person_access(db, user, persona, payload)
 
 
+def _permission_changes(db: Session, user_id: int, payload: CambioPersonaIn, today: date):
+    """La fila de usuario ya está bloqueada. Una fecha sola nunca reactiva un permiso vencido."""
+    codes = payload.capabilities.keys() | payload.permission_expirations.keys()
+    before, after, dates_before, dates_after = {}, {}, {}, {}
+    if not codes:
+        return before, after, dates_before, dates_after
+    rows = {item.capability: item for item in db.scalars(select(UserCapability).where(
+        UserCapability.user_id == user_id, UserCapability.capability.in_(codes)
+    ))}
+    for code in sorted(codes):
+        row = rows.get(code)
+        old = row.granted if row else None
+        old_end = row.expires_on if row else None
+        expired = old_end is not None and old_end < today
+        value = payload.capabilities.get(code, None if expired else old)
+        end = payload.permission_expirations.get(code, None if expired else old_end)
+        if end is not None and end < today:
+            raise HTTPException(422, "La fecha de fin del permiso ya pasó en Lima")
+        if value is None:
+            if code in payload.permission_expirations and (code not in payload.capabilities or end is not None):
+                raise HTTPException(422, "La fecha requiere un ajuste de permiso vigente")
+            end = None
+        if (value, end) == (old, old_end):
+            continue
+        if old != value or expired:
+            before[code], after[code] = old, value
+        if end != old_end:
+            dates_before[code] = old_end.isoformat() if old_end else None
+            dates_after[code] = end.isoformat() if end else None
+        if value is None:
+            db.delete(row)
+        elif row is None:
+            db.add(UserCapability(user_id=user_id, capability=code, granted=value, expires_on=end))
+        else:
+            row.granted, row.expires_on = value, end
+    return before, after, dates_before, dates_after
+
+
 def _save_person_access(
     db: Session, user: CurrentUser, persona: User, payload: CambioPersonaIn, template: dict | None = None,
 ) -> PersonaMatriz:
@@ -414,7 +460,7 @@ def _save_person_access(
         if lvl is not None and lvl != "none" and accesos.techo(rol, code) == "none":
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY,
                                 f"Su rol no puede usar el módulo {code}: cambia antes el rol")
-    for code in payload.capabilities:
+    for code in payload.capabilities.keys() | payload.permission_expirations.keys():
         c = cap.POR_CODIGO.get(code)
         if c is None:
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"El permiso {code} no existe")
@@ -433,32 +479,21 @@ def _save_person_access(
         if previous != expiration:
             expirations_before[code] = previous.isoformat() if previous else None
             expirations_after[code] = expiration.isoformat() if expiration else None
+    permission_changes = _permission_changes(db, user_id, payload, today)
     antes, despues = _fijar_niveles(db, user_id, dict(payload.modules))
     if expirations_after:
         db.flush()
         for code in expirations_after:
             db.get(UserModuleBlock, (user_id, code)).expires_on = payload.module_expirations[code]
-    actuales = dict(db.execute(select(UserCapability.capability, UserCapability.granted).where(
-        UserCapability.user_id == user_id)).all())
-    p_antes, p_despues = {}, {}
-    for code, si in payload.capabilities.items():
-        if actuales.get(code) == si:
-            continue
-        p_antes[code], p_despues[code] = actuales.get(code), si
-        if si is None:
-            db.execute(delete(UserCapability).where(
-                UserCapability.user_id == user_id, UserCapability.capability == code))
-        elif code in actuales:
-            db.get(UserCapability, (user_id, code)).granted = si
-        else:
-            db.add(UserCapability(user_id=user_id, capability=code, granted=si))
+    p_antes, p_despues, dates_before, dates_after = permission_changes
     accesos.olvidar(db)
-    if antes or p_antes or expirations_after:
+    if antes or p_antes or expirations_after or dates_after:
         # AuditService hace el commit: el cambio y su registro van juntos.
         AuditService(db).record(
             user.organization_id, "user.access_updated", "users", str(user_id), user.id,
             metadata_json=json.dumps({"modules": {"before": antes, "after": despues},
                                       "capabilities": {"before": p_antes, "after": p_despues},
+                                      "permission_expirations": {"before": dates_before, "after": dates_after},
                                       "module_expirations": {"before": expirations_before, "after": expirations_after},
                                       **({"template": template} if template else {})},
                                      sort_keys=True))

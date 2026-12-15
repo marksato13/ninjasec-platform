@@ -40,6 +40,10 @@ function TaskList() {
   const [projectFilter, setProjectFilter] = useState<number | null>(null);
   const [repositoryFilter, setRepositoryFilter] = useState<number | null>(null);
   const [showTeam, setShowTeam] = useState(false);
+  /** Propio, y no el `projectFilter` de los issues: cada panel trae sus
+      proyectos de una fuente distinta y compartirlo dejaría a uno de los dos
+      filtrando por un proyecto que su lista no contiene. */
+  const [tareaProyecto, setTareaProyecto] = useState<number | null>(null);
   const [creating, setCreating] = useState(false);
   const me = useQuery({ queryKey: QK.me(), queryFn: getMe });
   const admin = me.data?.role === "admin" || me.data?.role === "super_admin";
@@ -126,8 +130,26 @@ function TaskList() {
 
   const tasks = selectedId ? (selected ? [selected] : []) :
     admin && showTeam ? assignments : assignments.filter((task) => task.assigned_user_id === me.data?.id);
+  // Las opciones salen de `tasks` y no de `filtered`: si salieran de la lista
+  // ya filtrada, elegir un proyecto dejaría una sola opción en el desplegable
+  // y no habría forma de volver a otro.
+  const proyectosDeTareas = new Map<number, string>();
+  for (const t of tasks) {
+    if (t.project_name) proyectosDeTareas.set(t.project_id, t.project_name);
+  }
+  const opcionesProyecto = [...proyectosDeTareas].sort(
+    ([a, izq], [b, der]) => izq.localeCompare(der, "es") || a - b,
+  );
+
+  // Cambiar de «asignadas a mí» a «todas» puede dejar fuera el proyecto
+  // elegido, y entonces la lista saldría vacía sin que se vea por qué.
+  if (tareaProyecto !== null && !proyectosDeTareas.has(tareaProyecto)) {
+    setTareaProyecto(null);
+  }
+
   const filtered = tasks.filter((t) =>
-    !selectedId && statusFilter ? t.status === statusFilter : true
+    (selectedId || !statusFilter || t.status === statusFilter) &&
+    (selectedId || tareaProyecto === null || t.project_id === tareaProyecto)
   );
 
   const pendingCount    = tasks.filter((t) => t.status === "pending").length;
@@ -180,6 +202,18 @@ function TaskList() {
           <option value="in_progress">En curso</option>
           <option value="done">Hechas</option>
         </select>
+        {opcionesProyecto.length > 1 && (
+          <select
+            aria-label="Filtrar las tareas internas por proyecto"
+            value={tareaProyecto ?? ""}
+            onChange={(e) => setTareaProyecto(e.target.value ? Number(e.target.value) : null)}
+          >
+            <option value="">Todos los proyectos</option>
+            {opcionesProyecto.map(([id, nombre]) => (
+              <option key={id} value={id}>{nombre}</option>
+            ))}
+          </select>
+        )}
       </div>
 
       </>}
@@ -199,7 +233,8 @@ function TaskList() {
         ) : error || (selectedId && !selected) ? null : filtered.length === 0 ? (
           <div className="empty-state">
             <ListChecks size={28} style={{ opacity: 0.35, margin: "0 auto 8px", display: "block" }} />
-            No tienes tareas{statusFilter ? " con ese estado" : ""} todavía.
+            No tienes tareas{statusFilter ? " con ese estado" : ""}
+            {tareaProyecto !== null ? ` en ${proyectosDeTareas.get(tareaProyecto) ?? "ese proyecto"}` : ""} todavía.
           </div>
         ) : (
           <div className="table-like">

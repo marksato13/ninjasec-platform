@@ -20,6 +20,7 @@ const { outputText } = ts.transpileModule(readFileSync(new URL(file, import.meta
 
 const project = {
   can_manage: false,
+  can_view_finances: true,
   partners: [],
   assignments: [
     { id: 8, partner_id: 2, partner_name: "Textil" },
@@ -41,10 +42,10 @@ const project = {
 
 class ApiError extends Error {}
 
-function render({ role = "partner", data = project, selected = "", delivery = "", errorStatus, readOnly } = {}) {
+function render({ role = "partner", data = project, selected = "", delivery = "", errorStatus, readOnly, openFinance = false } = {}) {
   const viewer = { id: 25, role };
   const portalViewer = role === "partner" ? viewer : undefined;
-  const key = ["project-alliances", 7, role !== "client", 25];
+  const key = ["project-alliances", 7, role !== "client", 25, role];
   const client = new QueryClient();
   client.setQueryData(key, data);
   if (errorStatus) client.getQueryCache().find({ queryKey: key }).setState({
@@ -64,7 +65,12 @@ function render({ role = "partner", data = project, selected = "", delivery = ""
   // Ejercitar el onChange del filtro durante el render estático, sin tocar los formularios.
   let changed = false;
   let deliveryChosen = false;
+  let opened = false;
   function createElement(type, props, ...children) {
+    if (type === "button" && openFinance && !opened && props?.["aria-expanded"] === false) {
+      opened = true;
+      props.onClick();
+    }
     if (type === "select" && selected && !changed && props?.onChange) {
       changed = true;
       props.onChange({ currentTarget: { value: selected }, target: { value: selected } });
@@ -82,6 +88,7 @@ function render({ role = "partner", data = project, selected = "", delivery = ""
     React.createElement(exports.ProjectAlliances, { projectId: 7, team: role !== "client", portalViewer, readOnly })));
   if (selected) assert.ok(changed);
   if (delivery) assert.ok(deliveryChosen);
+  if (openFinance) assert.ok(opened);
   const rows = [...html.matchAll(/<li\b[^>]*>(.*?)<\/li>/gs)].map(([, row]) =>
     row.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim());
   return { html, rows, loadsUsers: client.getQueryCache().find({ queryKey: ["users"] })?.options.enabled };
@@ -89,7 +96,7 @@ function render({ role = "partner", data = project, selected = "", delivery = ""
 
 test("las entregas y liquidaciones identifican al aliado por asignación, sin atribuir la entrega ajena", () => {
   for (const role of ["partner", "admin"]) {
-    const { html, rows } = render({ role, data: { ...project, can_manage: role === "admin" } });
+    const { html, rows } = render({ role, data: { ...project, can_manage: role === "admin" }, openFinance: role === "admin" });
     assert.match(html, /Filtrar por asignación/);
     assert.doesNotMatch(html, /#77|Importe de otro contrato|Entrega restringida/);
     const deliveries = rows.filter((row) => row.includes("Entrega piloto"));
@@ -137,11 +144,11 @@ test("si falla la revalidación se ocultan las filas previas y el filtro", () =>
 
 test("la lectura mantiene el historial sin consultar usuarios ni ofrecer formularios o gestión de reparto", () => {
   const data = { ...project, can_manage: true };
-  const manager = render({ role: "admin", data });
+  const manager = render({ role: "admin", data, openFinance: true });
   assert.equal(manager.loadsUsers, true);
   assert.match(manager.html, /Registrar aliado/);
   assert.match(manager.html, /data-profit="admin"/);
-  const reader = render({ role: "admin", data, readOnly: true });
+  const reader = render({ role: "admin", data, readOnly: true, openFinance: true });
   assert.equal(reader.loadsUsers, false);
   assert.deepEqual(reader.rows, manager.rows);
   assert.match(reader.html, /Filtrar por asignación/);
@@ -149,6 +156,43 @@ test("la lectura mantiene el historial sin consultar usuarios ni ofrecer formula
   const partner = render({ readOnly: true });
   assert.match(partner.html, /data-profit="partner"/);
   assert.doesNotMatch(partner.html, /<form/);
+});
+
+test("sin permiso financiero, la gestión conserva entregas y no expone liquidaciones de una consulta anterior", () => {
+  for (const can_view_finances of [false, undefined]) {
+    const data = { ...project, can_manage: true, can_view_finances };
+    const { html, loadsUsers } = render({ role: "admin", data, selected: "8" });
+    assert.equal(loadsUsers, true);
+    assert.match(html, /Registrar aliado/);
+    assert.match(html, /Registrar entrega/);
+    assert.match(html, /1 entrega/);
+    assert.doesNotMatch(html, /finanzas|liquidaci|abono|importe|moneda|data-profit/i);
+    const partner = render({ data: { ...data, can_manage: false } });
+    assert.match(partner.html, /Entrega piloto/);
+    assert.doesNotMatch(partner.html, /finanzas|liquidaci|abono|importe|moneda|data-profit|<form/i);
+  }
+});
+
+test("el equipo abre Finanzas antes de montar el reparto y ve las liquidaciones de la asignación elegida", () => {
+  const data = { ...project, can_manage: true };
+  for (const role of ["admin", "super_admin"]) {
+    const closed = render({ role, data }).html;
+    assert.match(closed, /aria-expanded="false"[^>]*>Finanzas/);
+    assert.doesNotMatch(closed, /liquidaci|abono|importe|moneda|data-profit/i);
+    const opened = render({ role, data, selected: "9", openFinance: true }).html;
+    assert.match(opened, /aria-expanded="true"/);
+    assert.match(opened, /1 liquidación/);
+    assert.match(opened, /Segundo abono/);
+    assert.match(opened, /Registrar liquidación/);
+    assert.match(opened, /data-profit="admin"/);
+    assert.doesNotMatch(opened, /Primer abono|Importe de otro contrato/);
+  }
+});
+
+test("si falla la revalidación del equipo, se retiran también los importes y el reparto", () => {
+  const { html } = render({ role: "admin", data: { ...project, can_manage: true }, errorStatus: 403 });
+  assert.match(html, /Reintentar/);
+  assert.doesNotMatch(html, /finanzas|liquidaci|abono|importe|moneda|data-profit|<form/i);
 });
 
 test("el 404 sin asignación de equipo omite el panel y conserva los avisos de revocación o fallos reales", () => {
@@ -166,7 +210,7 @@ test("el 404 sin asignación de equipo omite el panel y conserva los avisos de r
 
 function assignmentForms(assignments, delivery) {
   const data = { ...project, assignments, can_manage: true };
-  const { html } = render({ role: "admin", data, delivery });
+  const { html } = render({ role: "admin", data, delivery, openFinance: true });
   const forms = [...html.matchAll(/<form\b[^>]*>.*?<\/form>/gs)]
     .map(([form]) => form).filter((form) => form.includes('name="assignment"'));
   assert.equal(forms.length, 2);

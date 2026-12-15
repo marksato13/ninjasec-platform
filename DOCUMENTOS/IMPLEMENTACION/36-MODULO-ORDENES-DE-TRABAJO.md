@@ -4,12 +4,12 @@ Requisitos: [`PLANIFICACION/36`](../PLANIFICACION/36-MODULO-ORDENES-DE-TRABAJO.m
 
 ## Trabajo restante
 
-Revisión documental de `develop` en `5ec0a0f`, 2026-12-14 (33-P-12). La primera entrega está integrada. Quedan dos pendientes.
+El [#424](https://github.com/marksato13/ninjasec-platform/pull/424) integró la revisión de gerencia en `develop` (`a10698d`). El [CI posterior](https://github.com/marksato13/ninjasec-platform/actions/runs/49369839142) terminó en `success`. El importador está en revisión.
 
 | Pendiente | Estado | Alcance |
 |---|---|---|
-| 36-P-07 | Parcial · Importación del Excel | ~~Añadir `clients.tax_id`~~ quedó cubierto por [03-P-07](03-MODULO-CLIENTES.md) en #229. Las [pruebas de alta y edición](../../PY-MK/backend/tests/test_editar_y_relacionar_proyectos.py#L141) verifican el RUC. Falta importar el Excel con informe de duplicados, rechazos y conciliación. |
-| 36-P-08 | Abierto · Revisión y avisos | Aplicar el tope de monto con revisión de gerencia (R-08) y avisar de cotizaciones por vencer y órdenes sin asignar. |
+| 36-P-07 | Parcial · Importación del Excel | ~~Añadir `clients.tax_id`~~ quedó cubierto por [03-P-07](03-MODULO-CLIENTES.md) en #229. Las [pruebas de alta y edición](../../PY-MK/backend/tests/test_editar_y_relacionar_proyectos.py#L141) verifican el RUC. Importador en rama con vista previa y conciliación por fila. Pendiente validar el libro definitivo y su carga real. [Evidencia](#verificación-de-36-p-07). |
+| ~~36-P-08~~ | Revisión y avisos · integrado en #424 | [Evidencia](#verificación-de-36-p-08). Topes por moneda, revisión independiente, aviso de vencimiento y orden sin asignar. |
 
 ## Primera entrega · De la solicitud a la orden cerrada
 
@@ -42,3 +42,47 @@ Sobre `develop` en `0b36810`, se ejecutó [la prueba de transiciones](../../PY-M
 | Tabla de transiciones original | ✅ Pasó | `19 passed in 0.53s` |
 | Detección de la mutación en una copia temporal de `states.py` (se sustituyó `return actor in allowed` por `return True`) | ✅ Pasó | `FAILED test_work_order_states.py::test_solo_el_tecnico_asignado_inicia[admin-False]` · `AssertionError: assert True is False` · `1 failed, 1 passed in 0.23s` |
 | Suite backend completa | ⏭️ No se ejecutó localmente | La corrección solo afecta al checklist. El resultado histórico de integración figura en los [controles del PR #167](https://github.com/marksato13/ninjasec-platform/pull/167/checks). |
+
+## Comercial · Solicitudes y cotizaciones
+
+| Pendiente | Trabajo | Evidencia |
+| --- | --- | --- |
+| ~~36-P-10~~ | Revisar versiones y vencimientos por solicitud. Exigir escritura en Órdenes para aprobar desde el panel. | ✅ [Pruebas y alcance](COMERCIAL.md) |
+
+## Verificación de 36-P-08
+
+Base `develop` en `172a744`. La migración `20261221_13` deja ambos topes desactivados. Las cotizaciones enviadas conservan su estado y su versión. La [prueba de la API](../../PY-MK/backend/tests/test_quote_review.py) cubre dos organizaciones, permisos y monedas, cambios de tope, plazos, devolución y reenvío, además de aplicar y revertir la migración sobre datos de ejemplo. El [recorrido Playwright](../../qa/e2e/dashboard/cotizaciones.spec.ts) usa datos sintéticos de bandeja y topes.
+
+| Puerta | Estado | Salida o motivo |
+| --- | --- | --- |
+| Primer ensayo de la revisión | ❌ Falló | `2 failed, 6 passed, 2 warnings in 15.60s`. `Demasiadas solicitudes. Espera unos minutos antes de volver a intentarlo.` |
+| Revisión y avisos, SQLite temporal | ✅ Pasó | `8 passed, 2 warnings in 14.39s`. Se reutilizó la fixture de otra organización sin generar cinco sesiones innecesarias. |
+| Regresión de Comercial, avisos, órdenes y permisos | ✅ Pasó | `168 passed, 9 warnings in 138.75s (0:02:18)` |
+| Conjunto final de API, incluida conversión a proyecto y bandeja con una consulta | ✅ Pasó | `185 passed, 9 warnings in 109.66s (0:01:49)` |
+| Inventario y pruebas de avance | ✅ Pasó | `MODULOS=37 TOTAL=272 CERRADOS=209 ABIERTOS=63 FALTA=23,2 %` · `Ran 5 tests in 0.012s` · `OK` |
+| Cambios preparados y Gitleaks | ✅ Pasó | `git diff --cached --check` sin salida, código 0 · `no leaks found` |
+| Frontend, suite Node | ✅ Pasó | `ℹ tests 238` · `ℹ pass 238` · `ℹ fail 0` · `ℹ skipped 0` |
+| Tipos y ESLint con cero avisos permitidos | ✅ Pasó | `TSC_EXIT=0` · ESLint sin salida, código 0 |
+| Compilación limpia, navegador, PostgreSQL completo, auditoría npm, Trivy, Semgrep y OpenAPI | ⏭️ No se ejecutó localmente | El equipo tiene espacio limitado y dependencias reutilizadas. Se delegan las pruebas completas al CI del PR. |
+| Despliegue y datos de producción | ⏭️ No se ejecutó | Producción en pausa. |
+
+Al probar la revisión interna, una aprobación de gerencia deja la cotización como borrador. Para generar una orden todavía hay que enviarla y registrar la decisión del cliente. La vista de cotizaciones trae el identificador de la orden con una unión en la consulta, sin una consulta adicional por cada fila.
+
+## Verificación de 36-P-07
+
+El lector y el diálogo se probaron por separado y en el flujo completo. Con frontend-design y webapp-testing se verificó la lectura por fila, el filtro de incidencias y la confirmación en Chrome dentro del [#426](https://github.com/marksato13/ninjasec-platform/pull/426). La API vuelve a contrastar el archivo y los registros al confirmar. Cada importación queda asociada a su organización y deja auditoría y evento interno. La migración `20261221_14` conserva los números internos y añade una referencia externa opcional, única por organización.
+
+| Control | Resultado observado |
+| --- | --- |
+| ✅ Pasó · pytest, importación, Excel, órdenes, estados, accesos, gerencia y Comercial en SQLite temporal | `101 passed, 2 warnings in 46.07s` |
+| ✅ Pasó · pruebas de interfaz en Node | `ℹ tests 244` · `ℹ pass 244` · `ℹ fail 0` · `ℹ skipped 0` |
+| ✅ Pasó · TypeScript y ESLint con cero advertencias | `TSC_EXIT=0` · `eslint . --max-warnings 0` terminó con código 0 sin salida |
+| ✅ Pasó · nueva prueba de reimportación y revisión del mismo archivo | `ℹ tests 14` · `ℹ pass 14` · `ℹ fail 0` · `ESLint exit 0` |
+| ✅ Pasó · lector y conciliación con una diferencia de un céntimo añadida a las regresiones | `31 passed, 2 warnings in 7.38s` |
+| ✅ Pasó · Chrome con API y SQLite aislados, orden de S/ 118, cotización desconocida y fila sin importe | `Confirmación: importada 1 de 3, filtro restablecido` · `Excel real en local: 1 orden, 1 referencia, 0 duplicados pending_assignment` |
+| ✅ Pasó · Chrome a 390 px tras iniciar sesión en la pestaña de laboratorio. El primer intento en una pestaña sin sesión devolvió `TimeoutError` en el paso de apertura. Se sustituyó la tabla ancha por una ficha por fila en espacios estrechos. | `Chrome móvil, modal y página [365, 365, 390, 390]` · `Revisión móvil por fila [318, 318]` · `Plantilla descargada · filtro móvil correcto` |
+| ✅ Pasó · documentación | `Ran 5 tests in 0.010s` · `OK` |
+| ⏭️ No se ejecutó · compilación limpia local | Espacio en disco limitado. Verificar la compilación limpia y los controles de seguridad en el CI del PR. |
+| ⏭️ No se ejecutó · importación en producción | Producción en pausa. La prueba de lectura del libro anterior detectó 11 filas con datos y 3 con incidencias. Se requiere conciliar el archivo definitivo antes de autorizar una carga. |
+
+Pruebas reproducibles en [test_order_sheet.py](../../PY-MK/backend/tests/test_order_sheet.py), [test_order_import.py](../../PY-MK/backend/tests/test_order_import.py) y [work-order-import.mjs](../../PY-MK/frontend/tests/work-order-import.mjs). El diseño separa revisión y confirmación, muestra el motivo por fila y conserva el resultado cuando se filtra.

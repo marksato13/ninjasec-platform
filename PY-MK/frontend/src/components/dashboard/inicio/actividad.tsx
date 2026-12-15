@@ -29,7 +29,7 @@ export function Actividad({ eventos, cargando, error }: { eventos: AuditItem[]; 
               <span className={styles.itemBody}>
                 <span className={styles.itemTitle} style={{ display: "block" }}>
                   {describirAccion(ev.action, ev.entity_type)}
-                  {ev.entity_id ? ` #${ev.entity_id}` : ""}
+                  {ev.entity_id && ev.entity_type !== "dashboard_goal" ? ` #${ev.entity_id}` : ""}
                 </span>
               </span>
               <span className={styles.itemWhen}>{haceCuanto(ev.created_at)}</span>

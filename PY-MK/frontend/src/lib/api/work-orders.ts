@@ -28,8 +28,19 @@ export type Cotizacion = {
   id: number; request_id: number; number: string; version: number; status: EstadoCotizacion; currency: "PEN" | "USD";
   subtotal: string; tax: string; total: string; valid_until: string; sent_at: string | null; decided_at: string | null;
   decision_note: string | null; work_order_id: number | null;
+  review_pending?: boolean;
 };
-export type CotizacionDetalle = Cotizacion & { items: ItemCotizacion[]; events: EventoTrabajo[] };
+export type QuoteReview = {
+  status: "not_required" | "required" | "pending" | "approved" | "changes_requested";
+  revision: number;
+  limit: string | null;
+  can_review: boolean;
+  note: string | null;
+};
+export type CotizacionDetalle = Cotizacion & {
+  items: ItemCotizacion[]; events: EventoTrabajo[];
+  review?: QuoteReview | null;
+};
 export type CotizacionInput = {
   items: { kind: TipoItem; description: string; quantity: string; unit_price: string }[];
   valid_until: string; currency: "PEN" | "USD"; with_igv: boolean;
@@ -37,6 +48,7 @@ export type CotizacionInput = {
 
 /** El cliente no recibe la línea, quién la atiende ni el contacto de la sede. */
 export type Orden = {
+  external_number?: string | null;
   id: number; number: string; status: EstadoOrden; client_id: number; client_name: string; site_name: string | null;
   site_address: string | null; title: string; scheduled_for: string | null; started_at: string | null;
   completed_at: string | null; accepted_at: string | null; closed_at: string | null; completion_note: string | null;
@@ -59,8 +71,12 @@ export const createQuote = (requestId: number, p: CotizacionInput) =>
 
 export const getQuotes = () => request<Cotizacion[]>("/quotes");
 export const getQuote = (id: number) => request<CotizacionDetalle>(`/quotes/${id}`);
-export const updateQuote = (id: number, p: CotizacionInput) => enviar<CotizacionDetalle>(`/quotes/${id}`, p, "PUT");
-export const sendQuote = (id: number) => enviar<CotizacionDetalle>(`/quotes/${id}/send`);
+export const updateQuote = (id: number, p: CotizacionInput, revision: number) =>
+  enviar<CotizacionDetalle>(`/quotes/${id}${buildQuery({ revision })}`, p, "PUT");
+export const sendQuote = (id: number, revision: number) =>
+  enviar<CotizacionDetalle>(`/quotes/${id}/send${buildQuery({ revision })}`);
+export const reviewQuote = (id: number, revision: number, decision: "request" | "approve" | "return", note?: string) =>
+  enviar<CotizacionDetalle>(`/quotes/${id}/review`, { revision, decision, note });
 export const decideQuote = (id: number, decision: "approved" | "rejected", note?: string | null) =>
   enviar<CotizacionDetalle>(`/quotes/${id}/decision`, { decision, note: note ?? null });
 export const newQuoteVersion = (id: number) => enviar<CotizacionDetalle>(`/quotes/${id}/versions`);

@@ -60,6 +60,7 @@ def get_current_user(
         method = request.method if request is not None else ""
         if not ((method == "GET" and (path in {"/api/v1/auth/me", "/api/v1/navigation/me", "/api/v1/alliances/projects"}
                                      or path.startswith("/api/v1/alliances/projects/")))
+                or (method in {"GET", "PUT"} and path == "/api/v1/dashboard-goals")
                 or (method == "POST" and path in _CON_CLAVE_TEMPORAL)):
             raise HTTPException(status.HTTP_403_FORBIDDEN, "Acceso limitado a Alianzas")
 

@@ -7,10 +7,12 @@ from fastapi import APIRouter, Depends, status
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
+from app.common.modulos_persona import exigir_destino
 from app.common.deps.auth import CurrentUser, get_current_user_optional, require_roles
 from app.common.deps.database import get_db
 from app.common.email import avisar_lead_nuevo
 from app.common.rate_limit import rate_limit
+from app.modules.reports.services.exports import record_export
 from app.db.models.enums import RoleCode
 from app.modules.leads.schemas import LeadConvertido, LeadCreate, LeadInfoUpdate, LeadRead, LeadUpdate
 from app.modules.leads.services.lead_service import LeadService
@@ -33,8 +35,8 @@ def export_leads_xlsx(
         from datetime import datetime as _dt
         df = _dt.fromisoformat(date_from) if date_from else None
         dt = _dt.fromisoformat(date_to)   if date_to   else None
-        if dt:
-            dt = dt.replace(hour=23, minute=59, second=59)
+        if dt and date_to and len(date_to) == 10:
+            dt = dt.replace(hour=23, minute=59, second=59, microsecond=999999)
         leads = [
             lead for lead in leads
             if lead.created_at
@@ -92,6 +94,7 @@ def export_leads_xlsx(
     wb.save(buffer)
     buffer.seek(0)
     filename = f"pipeline_{utcnow().strftime('%Y%m%d_%H%M%S')}.xlsx"
+    record_export(db, current_user, "lead.export", None, f"count:{len(leads)}")
     return StreamingResponse(
         buffer,
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -183,6 +186,7 @@ def convert_lead(
     ),
     db: Session = Depends(get_db),
 ) -> LeadConvertido:
+    exigir_destino(db, current_user, "clients", editar=True)
     lead, client = LeadService(db, current_user).convert(lead_id)
     return LeadConvertido(
         lead=LeadRead.model_validate(lead), client_id=client.id, company_name=client.company_name

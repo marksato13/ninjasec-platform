@@ -4,6 +4,8 @@ import { usePathname } from "next/navigation";
 
 import { useQuery } from "@tanstack/react-query";
 import { getMisMenus } from "@/lib/api";
+import { useModo, visibleMenuPath } from "@/lib/modo";
+import { rutaDisponible } from "@/lib/capsulas";
 import { QK } from "@/lib/query-keys";
 import { AppHeader } from "./app-header";
 import { UserMenu } from "./user-menu";
@@ -11,13 +13,13 @@ import { NotificationCenter } from "./alerts-widget";
 import { SelectorModo } from "./selector-modo";
 
 type TopbarProps = {
-  user: { name: string; role: string; email: string } | null;
+  user: { name: string; role: string; email: string; avatar_url?: string | null } | null;
   expanded: boolean;
   onMenuClick?: () => void;
 };
 
 const topbarTitles: Record<string, { title: string }> = {
-  "/dashboard":                    { title: "Dashboard" },
+  "/dashboard":                    { title: "Resumen" },
   "/dashboard/ninja-dev":          { title: "Guía Ninja Dev" },
   "/dashboard/panel-dev":          { title: "Panel Ninja Dev" },
   "/dashboard/sistemas":           { title: "Sistemas" },
@@ -31,8 +33,8 @@ const topbarTitles: Record<string, { title: string }> = {
   "/dashboard/leads":              { title: "Posibles clientes" },
   "/dashboard/soluciones":         { title: "Soluciones" },
   "/dashboard/ideas":              { title: "Ideas de proyecto" },
-  "/dashboard/work-windows":       { title: "Ventanas de trabajo" },
-  "/dashboard/work-requests":      { title: "Solicitudes" },
+  "/dashboard/work-windows":       { title: "Agenda de trabajo" },
+  "/dashboard/work-requests":      { title: "Solicitudes y cotizaciones" },
   "/dashboard/quotes":             { title: "Cotización" },
   "/dashboard/work-orders":        { title: "Órdenes de trabajo" },
   "/dashboard/mis-ordenes":        { title: "Mis órdenes" },
@@ -70,19 +72,27 @@ export function Topbar({ user, expanded, onMenuClick }: TopbarProps) {
   const copy = resolveTitle(pathname);
   const menus = useQuery({ queryKey: QK.navMe(), queryFn: getMisMenus, staleTime: 60_000 });
   const admin = user?.role === "super_admin" || user?.role === "admin";
-  const showSettings = menus.data?.staff?.includes("/dashboard/settings") ?? admin;
+  const mode = useModo();
+  const allowed = (path: string) => menus.isSuccess && !menus.isPlaceholderData && menus.data.role === user?.role &&
+    Array.isArray(menus.data.staff) && menus.data.staff.includes(path) && Array.isArray(menus.data.blocked)
+    && !menus.data.blocked.includes(path) && rutaDisponible(path)
+    && visibleMenuPath(menus.data, path, admin ? mode : "todo");
+  const showSettings = Boolean(allowed("/dashboard/settings"));
+  // Con una sola familia se mantienen visibles las asignaciones de otras líneas (#239).
+  const showMode = admin && menus.isSuccess && !menus.isPlaceholderData && menus.data.role === user?.role &&
+    Array.isArray(menus.data.staff) && Array.isArray(menus.data.families) && menus.data.families.includes("sec") && menus.data.families.includes("dev");
 
   return (
     <AppHeader
-      home="Dashboard"
-      section={pathname !== "/dashboard" && admin ? "/dashboard" : undefined}
-      title={copy.title}
+      home={user?.role === "collaborator" ? "Mi trabajo" : "Inicio"}
+      section={pathname !== "/dashboard" && allowed("/dashboard") ? "/dashboard" : undefined}
+      title={pathname === "/dashboard" && user?.role === "collaborator" ? "Mi trabajo" : copy.title}
       expanded={expanded}
       onToggle={onMenuClick}
       actions={
         <>
-          {admin && <SelectorModo />}
-          {admin && (
+          {showMode && <SelectorModo />}
+          {admin && allowed("/dashboard/reports") && (
             <Link className="button button-ghost topbar-reportes" href="/dashboard/reports">
               <FileBarChart2 size={18} aria-hidden="true" /> Reportes
             </Link>
@@ -91,7 +101,7 @@ export function Topbar({ user, expanded, onMenuClick }: TopbarProps) {
         </>
       }
     >
-      {user && <UserMenu name={user.name || user.email} role={user.role} profile="/dashboard/perfil" settings={showSettings} />}
+      {user && <UserMenu name={user.name || user.email} role={user.role} profile="/dashboard/perfil" settings={showSettings} photo={user.avatar_url} />}
     </AppHeader>
   );
 }

@@ -1,12 +1,13 @@
 import io
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from app.common.accesos import require_capacidad
-from app.common.alcance import limitar
+from app.common.alcance import limitar, ve_cliente
+from app.common.modulos_persona import exigir_fuentes_consolidado
 from app.core.time_utils import utcnow
 
 import openpyxl
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import StreamingResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
@@ -15,31 +16,20 @@ from app.common.deps.auth import CurrentUser, require_roles
 from app.common.deps.database import get_db
 from app.db.models.client import Client
 from app.db.models.client_profile import ClientProfile
-from app.db.models.audit_log import AuditLog
 from app.db.models.device import Device
 from app.db.models.enums import RoleCode, TicketStatus
 from app.db.models.integration import Integration
-from app.db.models.report import Report
+from app.db.models.report import AUTO_TEMPLATE, Report
 from app.db.models.report_run import ReportRun
 from app.db.models.security_review import SecurityReview
 from app.db.models.support_ticket import SupportTicket
 from app.db.repositories.base import Repository
-from app.modules.audit.services.audit_service import AuditService
+from app.modules.reports.services.exports import last_exports, record_export
 from app.modules.reports.schemas import ReportCreate, ReportRead, ReportRunRead
 from app.modules.reports.services.pdf_service import generate_consolidated_pdf
 from app.modules.reports.services.report_service import ReportService
 
 router = APIRouter(prefix="/reports", tags=["reports"])
-
-_LAST_EXPORT_ACTIONS: dict[str, tuple[str, ...]] = {
-    "consolidated": ("report.consolidated_export", "report.consolidated_pdf_export"),
-    "devices": ("device.export",),
-    "tickets": ("support_ticket.export",),
-    "reviews": ("security_review.export",),
-    "review-pdf": ("security_review.exported_pdf",),
-    "pipeline": ("lead.export",),
-}
-
 
 # ---------------------------------------------------------------------------
 # Rutas estáticas primero
@@ -53,7 +43,7 @@ def export_consolidated_xlsx(
     current_user: CurrentUser = Depends(require_capacidad("reports.export")),
     db: Session = Depends(get_db),
 ) -> StreamingResponse:
-    # Verificar que el cliente pertenece a la org del usuario
+    exigir_fuentes_consolidado(db, current_user, con_cliente=True)
     client = db.get(Client, client_id)
     if not client or client.organization_id != current_user.organization_id:
         raise HTTPException(status_code=404, detail="Client not found")
@@ -105,13 +95,7 @@ def export_consolidated_xlsx(
     buffer.seek(0)
 
     filename = f"informe_consolidado_{client.company_name.replace(' ', '_')}_{utcnow().strftime('%Y%m%d')}.xlsx"
-    AuditService(db).record(
-        current_user.organization_id,
-        "report.consolidated_export",
-        "reports",
-        f"client:{client_id}",
-        current_user.id,
-    )
+    record_export(db, current_user, "report.consolidated_export", client_id, f"client:{client_id}")
     return StreamingResponse(
         buffer,
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -127,6 +111,7 @@ def export_consolidated_pdf(
     current_user: CurrentUser = Depends(require_capacidad("reports.export")),
     db: Session = Depends(get_db),
 ) -> StreamingResponse:
+    exigir_fuentes_consolidado(db, current_user, con_cliente=True)
     client = db.get(Client, client_id)
     if not client or client.organization_id != current_user.organization_id:
         raise HTTPException(status_code=404, detail="Client not found")
@@ -172,13 +157,7 @@ def export_consolidated_pdf(
     pdf_bytes = generate_consolidated_pdf(client, period_label, reviews, tickets, devices)
 
     filename = f"informe_consolidado_{client.company_name.replace(' ', '_')}_{utcnow().strftime('%Y%m%d')}.pdf"
-    AuditService(db).record(
-        current_user.organization_id,
-        "report.consolidated_pdf_export",
-        "reports",
-        f"client:{client_id}",
-        current_user.id,
-    )
+    record_export(db, current_user, "report.consolidated_pdf_export", client_id, f"client:{client_id}")
     return StreamingResponse(
         io.BytesIO(pdf_bytes),
         media_type="application/pdf",
@@ -216,11 +195,16 @@ def list_report_runs(
             .where(Report.organization_id == current_user.organization_id)
         )
         stmt = limitar(stmt, current_user, Report.client_id)
+    stmt = stmt.where(
+        Report.organization_id == current_user.organization_id,
+        Report.template_name.is_distinct_from(AUTO_TEMPLATE),
+    )
     return [ReportRunRead.model_validate(item) for item in db.scalars(stmt).all()]
 
 
 @router.get("/last-exports")
 def get_last_exports(
+    client_id: int | None = Query(default=None, gt=0),
     current_user: CurrentUser = Depends(
         require_roles(
             RoleCode.SUPER_ADMIN.value,
@@ -231,24 +215,7 @@ def get_last_exports(
     ),
     db: Session = Depends(get_db),
 ) -> dict[str, str | None]:
-    stmt = select(AuditLog).where(
-        AuditLog.organization_id == current_user.organization_id,
-        AuditLog.action.in_([a for actions in _LAST_EXPORT_ACTIONS.values() for a in actions]),
-    )
-    logs = db.scalars(stmt).all()
-
-    by_type: dict[str, datetime | None] = {key: None for key in _LAST_EXPORT_ACTIONS}
-    for log in logs:
-        for export_type, actions in _LAST_EXPORT_ACTIONS.items():
-            if log.action in actions:
-                current = by_type[export_type]
-                if current is None or log.created_at > current:
-                    by_type[export_type] = log.created_at
-
-    return {
-        key: (value.isoformat() if value is not None else None)
-        for key, value in by_type.items()
-    }
+    return last_exports(db, current_user, client_id)
 
 
 @router.get("/", response_model=list[ReportRead])
@@ -275,6 +242,10 @@ def list_reports(
             Report.organization_id == current_user.organization_id
         )
         stmt = limitar(stmt, current_user, Report.client_id)
+    stmt = stmt.where(
+        Report.organization_id == current_user.organization_id,
+        Report.template_name.is_distinct_from(AUTO_TEMPLATE),
+    )
     return [ReportRead.model_validate(item) for item in db.scalars(stmt).all()]
 
 
@@ -288,6 +259,10 @@ def create_report(
 ) -> ReportRead:
     if payload.organization_id != current_user.organization_id:
         raise HTTPException(status_code=403, detail="Organization access denied")
+    if payload.template_name == AUTO_TEMPLATE:
+        raise HTTPException(422, "Plantilla reservada para descargas")
+    if payload.client_id is not None and not ve_cliente(db, current_user, payload.client_id):
+        raise HTTPException(404, "Cliente fuera del alcance")
     report = Report(**{**payload.model_dump(), "created_by": current_user.id})
     db.add(report)
     db.commit()
@@ -308,7 +283,7 @@ def run_report(
     db: Session = Depends(get_db),
 ) -> ReportRunRead:
     report = Repository(db).get_by_id(Report, report_id)
-    if not report:
+    if not report or report.template_name == AUTO_TEMPLATE:
         raise HTTPException(status_code=404, detail="Report not found")
     if report.organization_id != current_user.organization_id:
         raise HTTPException(status_code=404, detail="Report not found")
@@ -322,6 +297,12 @@ def run_report(
 
 def _period_label(date_from: datetime | None, date_to: datetime | None) -> str:
     fmt = "%Y-%m-%d"
+    # El panel envía inicio y fin del día limeño expresados en UTC.
+    # Conserva los filtros históricos que usaban fechas sin hora.
+    if date_from and date_from.hour == 5 and not date_from.minute and not date_from.second:
+        date_from -= timedelta(hours=5)
+    if date_to and (date_to.hour, date_to.minute, date_to.second) == (4, 59, 59):
+        date_to -= timedelta(hours=5)
     if date_from and date_to:
         return f"{date_from.strftime(fmt)} — {date_to.strftime(fmt)}"
     if date_from:

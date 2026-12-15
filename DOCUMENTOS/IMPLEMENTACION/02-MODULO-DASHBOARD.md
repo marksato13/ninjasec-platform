@@ -5,7 +5,7 @@
 
 ---
 
-## Inicio vigente en `develop` · 2026-12-14
+## Antecedentes de Inicio en `develop` · 2026-12-14
 
 | Componente | Evidencia en `PY-MK/frontend/src/components/dashboard/` |
 |---|---|
@@ -111,6 +111,47 @@ Los cierres de 02-P-01 y 02-P-03 corresponden al diseño anterior. La evolución
 | ~~02-P-05~~ | ~~WebSocket / push real-time para alertas críticas (en vez de polling 60s)~~ | ✅ **Resuelto 2026-08-09**: `GET /api/v1/alerts/ws?token=...` (auth por query param, no hay header en el handshake) recalcula alertas cada 12s server-side y solo empuja si el conjunto cambió (firma sin `created_at`, para no emitir de más). Aislado por `organization_id` del token, igual que `/alerts/active` — se refactorizó la lógica común a `compute_active_alerts()`. Frontend: `lib/hooks/use-alerts-socket.ts`, con reconexión automática y fallback transparente al polling existente si no conecta (timeout 5s) o se corta — el toggle "Auto ON/OFF" sigue siendo el único control. Verificado en `tests/test_alerts_websocket.py`: token inválido cierra la conexión, admin recibe alertas reales por el socket, aislamiento cross-tenant (otra organización no ve nada). **Cambio 2026-11-30:** la autenticación va en el primer mensaje (`{"type":"auth","token":"..."}`, plazo de 5 s, cierre 4401) y usa la misma validación que las rutas HTTP. |
 | ~~02-P-06~~ | ~~13 avisos por llamadas síncronas a `setState` en `useEffect`~~ | ✅ Resuelto | Los arreglos ya están integrados: auditoría (#111), alertas (#112), documentos del portal (#161) y los últimos avisos (#210). Verificado el 2026-12-02 sobre `4c53e0e`: `eslint src --rule 'react-hooks/set-state-in-effect:error' --max-warnings=0 -f stylish` y `tsc --noEmit -p .` terminaron sin salida (código 0). La regla sigue en `warn` en la configuración; CI no admite avisos. |
 | ~~02-P-07~~ | ~~Unificar la navegación, los controles y las tarjetas del panel y el portal~~ | ✅ Implementado y verificado localmente el 2026-12-14. [Alcance y evidencia](#02-p-07--sistema-de-diseño). Pendiente de publicación. |
+| ~~02-P-08~~ | ~~Inicio por perfil, metas e indicadores filtrados~~ | ✅ Validación local con datos sintéticos. [Evidencia de Inicio](#inicio-por-perfil). |
+| ~~02-P-09~~ | ~~Navegación del equipo por tarea y perfil~~ | ✅ [Pruebas de navegación](#menú-del-equipo-por-tarea) con los cinco perfiles y las rutas originales. |
+
+## Inicio por perfil
+
+**02-P-08 · 14 de diciembre de 2026.** [Alcance y reglas de cálculo](../PLANIFICACION/02-MODULO-DASHBOARD.md). Esta evidencia corresponde a la rama de trabajo. La ampliación de [Cloud e Infra](../PLANIFICACION/LINEAS-CLOUD-INFRA.md) sigue en planificación.
+
+- [Página de Inicio](../../PY-MK/frontend/src/app/%28admin%29/dashboard/page.tsx) y [vistas de gestión](../../PY-MK/frontend/src/components/dashboard/inicio/gestion.ts). Se verifica primero la identidad y se cruzan menús, módulos y familias permitidas. Carnalito entra a Mi trabajo.
+- [Metas](../../PY-MK/backend/app/modules/dashboard/routers/goals.py). Tabla `dashboard_goals` en la revisión `20261221_12`. GET y PUT de `/dashboard-goals` operan sobre la persona de la sesión. El umbral se puede quitar enviando `null`. Los cambios quedan auditados.
+- [Permisos y recuentos](../../PY-MK/backend/tests/test_dashboard_goals.py), [filtros por línea](../../PY-MK/frontend/tests/dashboard-filters.mjs), [gestión](../../PY-MK/frontend/tests/inicio-gestion.mjs), [vistas personales](../../PY-MK/frontend/tests/inicio-personal.mjs) y [Reportes](../../PY-MK/frontend/tests/inicio-reportes.mjs).
+
+### Evidencia local
+
+Escenario sintético de control. Un cliente activo de dos, tres proyectos abiertos en distintos estados y tres tickets por resolver de cinco. Dos de esos tickets son urgentes. El carnalito tiene dos tareas abiertas de tres propias. La cuarta, de otra persona, no aparece. Un proyecto del aliado tiene una entrega propia y una compartida por otro aliado. Solo la primera cuenta para su meta.
+
+Chrome aislado con Playwright, API FastAPI vía TestClient y SQLite desechable. Se comprobó la vista de cada perfil, la ausencia de navegación y consultas internas para roles externos, el cambio de vista de Dirección, las metas al recargar, la redirección desde `/dashboard` al portal correspondiente y el ancho de la página en ambos tamaños.
+
+```text
+Perfil: super_admin OK identidad, permisos, meta, recarga, 1440 y 390
+Perfil: admin OK identidad, permisos, meta, recarga, 1440 y 390
+Perfil: collaborator OK identidad, permisos, meta, recarga, 1440 y 390
+Perfil: client OK identidad, permisos, meta, recarga, 1440 y 390
+Perfil: partner OK identidad, permisos, meta, recarga, 1440 y 390
+Perfil: solo-dev OK identidad, permisos, meta, recarga, 1440 y 390
+Perfil: solo-sec OK identidad, permisos, meta, recarga, 1440 y 390
+1 passed, 2 warnings in 40.43s
+```
+
+| Puerta | Resultado |
+| --- | --- |
+| ✅ API, permisos por línea y listados | `214 passed, 10 warnings in 168.98s (0:02:48)` |
+| ✅ Reportes y accesos tras exigir la familia correspondiente | `66 passed, 2 warnings in 18.66s`. Es una repetición parcial, no se suma al total. |
+| ✅ Revisión del índice | `no leaks found` (Gitleaks) y `Ran 5 tests in 0.012s` (documentación). |
+| ✅ Frontend | `ℹ tests 187` · `ℹ pass 187` · `ℹ fail 0` · `ℹ skipped 0` |
+| ✅ ESLint | `node node_modules/eslint/bin/eslint.js . --max-warnings 0`, salida vacía, código 0. |
+| ✅ Compilación con webpack y caché de disco temporalmente deshabilitada | `✓ Compiled successfully in 28.5s` · `Finished TypeScript in 46s ...` · `✓ Generating static pages using 13 workers (65/65) in 4.2s` |
+| ✅ Metas y esquema local | `8 passed, 1 skipped, 2 warnings in 10.13s`. Incluye creación y reversión aisladas de la tabla de metas en SQLite. |
+| ⏭️ PostgreSQL local | Falta una base vacía desechable declarada para el ensayo completo de Alembic. |
+| ⏭️ Producción | Este cambio se presenta para revisión. No se aplicaron migraciones ni escrituras reales. |
+
+En la primera pasada se encontraron `403` al guardar la meta del aliado, `desborde (390, 3)` en el portal y `AssertionError: ('clients', 'service_families', [])` en la proyección de solo nombres. Se ajustaron la ruta de metas propias, la posición de la etiqueta para lectores de pantalla y el campo de familias cuando falta permiso. Se mantuvo el contrato del listado restringido.
 
 ## 02-P-07 — Sistema de diseño
 
@@ -212,3 +253,55 @@ SYNC_LOCAL 200
 CLIENTE_DESARROLLO_24=OK
 CLIENTE_LOCAL=OK CALENDARIO=OK LIMA_10:30-11:00
 ```
+
+## Menú del equipo por tarea
+
+**02-P-09 · 14 de diciembre de 2026.** [Criterios y estructura](../PLANIFICACION/02-MODULO-DASHBOARD.md#02-p-09--menú-del-equipo-por-tarea). Validación local en la rama de navegación.
+
+La barra de administración inicia con Resumen y Mis tareas. El carnalito encuentra Mi trabajo y sus propias órdenes. Comercial ofrece Cartera, Catálogo y Solicitudes y cotizaciones, con cada enlace sujeto a su permiso. Ideas pasa a Proyectos y trabajo, y Revisiones a Ninja Sec. El editor reúne opciones intercaladas bajo un encabezado único y conserva controles independientes por rol.
+
+Se aplicó Frontend Design para separar rótulos de enlaces, revelar el grupo del detalle y señalar un único destino actual con contraste, borde y `aria-current`. Webapp Testing comprobó el componente en Chrome aislado. Queda parcial [34-P-02](34-MODOS-NINJA-SEC-Y-NINJA-DEV.md) porque el vínculo de cada familia con su sección aún se define en la barra.
+
+### Evidencia local
+
+✅ En `PY-MK/frontend` se ejecutó `node --test --test-isolation=none tests/sidebar.mjs tests/inicio-gestion.mjs tests/inicio-personal.mjs tests/comercial-accesos.mjs tests/avisos-ordenes.mjs`. [Las siete pruebas nuevas](../../PY-MK/frontend/tests/sidebar.mjs) cubren grupos, roles, sesión anterior, filtros, destinos de detalle, modo compacto y configuración.
+
+```text
+ℹ tests 38
+ℹ suites 0
+ℹ pass 38
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 6773.9148
+```
+
+✅ ESLint con cero advertencias en los componentes modificados y el archivo de pruebas. Diagnósticos sintácticos y semánticos de TypeScript en memoria para `sidebar.tsx`, `topbar.tsx` y `settings/menus/page.tsx`. Comparación del registro de personal con `a10698d` por ruta, audiencias, opciones fijas y cápsulas.
+
+```text
+ESLINT_EXIT=0
+TS archivos=3 errores=0
+RUTAS=34 CAMBIOS_DE_AUDIENCIA_FIJAS_O_CAPSULA=0
+```
+
+✅ Backend con Python 3.12.13, SQLite de prueba y `pytest -q -p no:cacheprovider --assert=plain --tb=short` sobre `test_menu_por_linea.py`, `test_navegacion_registro.py`, `test_menus_por_rol.py` y `test_modos_backend.py`. Las advertencias son deprecaciones de Starlette. El intento inicial con Python 3.14 global falló al importar la aplicación con `AssertionError: Status code 204 must not have a response body`. Se repitió con las dependencias del proyecto.
+
+```text
+======================= 50 passed, 7 warnings in 18.75s =======================
+```
+
+✅ Playwright en Chrome aislado con marcado estático del componente, CSS del panel y un menú sintético. En cada tamaño se comprobó el enlace activo de una cotización, el ancho, el foco de teclado y el nombre de la opción en modo compacto.
+
+```text
+320 light abierta OK
+320 dark abierta OK
+390 light abierta OK
+390 dark abierta OK
+1366 light abierta OK
+1366 light compacta OK
+1366 dark abierta OK
+1366 dark compacta OK
+```
+
+⏭️ Esta prueba de componente no cubre la aplicación hidratada con sesión real. La compilación completa y las verificaciones de seguridad corresponden al CI del PR. Producción fuera del alcance de este cambio.
