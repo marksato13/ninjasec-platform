@@ -97,5 +97,9 @@ class AuthService:
                 "role": user.role_code.value,
                 "email": user.email,
                 "job_title": user.job_title or "",
+                # La cabecera pinta la foto con lo que guarda el login. Sin
+                # esto, quien entraba veia sus iniciales hasta volver a elegir
+                # avatar, aunque ya tuviera uno guardado.
+                "avatar_url": user.avatar_url,
             },
         }

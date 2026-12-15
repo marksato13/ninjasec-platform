@@ -35,4 +35,6 @@ class LoginResponse(ORMModel):
     access_token: str
     token_type: str = "bearer"
     redirect_to: str
-    user: dict[str, str | int]
+    # Admite None porque `avatar_url` viaja aqui y puede no haberla: quien no
+    # ha elegido foto ni dibujo se pinta con sus iniciales.
+    user: dict[str, str | int | None]
