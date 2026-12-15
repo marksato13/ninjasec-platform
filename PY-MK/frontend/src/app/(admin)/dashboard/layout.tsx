@@ -9,6 +9,7 @@ import { DashboardGuard } from "@/components/dashboard/dashboard-guard";
 import { RutaPermitida } from "@/components/dashboard/ruta-permitida";
 import { Sidebar } from "@/components/dashboard/sidebar";
 import { Topbar } from "@/components/dashboard/topbar";
+import { Latido } from "@/components/oficina/latido";
 import { getMe } from "@/lib/api";
 import { getStoredToken } from "@/lib/auth";
 
@@ -37,6 +38,10 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
 
   return (
     <DashboardGuard>
+      {/* No dibuja nada: avisa a la oficina de que esta persona está y en qué
+          pantalla, para que su estado no dependa de que se acuerde de
+          cambiarlo a mano. */}
+      <Latido />
       <main className={`admin-shell ${sidebar.collapsed ? "sidebar-collapsed" : ""}`}>
         <a className="skip-link" href="#workspace-content">Saltar al contenido</a>
         <Sidebar

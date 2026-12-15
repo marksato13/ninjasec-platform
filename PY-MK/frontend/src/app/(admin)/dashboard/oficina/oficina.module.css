@@ -160,6 +160,15 @@
   padding: 0;
 }
 
+/* Explica de dónde sale el estado. Va debajo del desplegable porque sin ella
+   «Que se note solo» no dice qué va a pasar. */
+.ayuda {
+  margin: 5px 0 0;
+  font-size: 0.72rem;
+  line-height: 1.45;
+  color: var(--muted-foreground);
+}
+
 .campo {
   width: 100%;
   padding: 7px 9px;

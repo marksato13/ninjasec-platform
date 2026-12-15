@@ -28,6 +28,9 @@ export const COLOR_ESTADO: Record<EstadoOficina, string> = {
   reunion: "#f59e0b",
   jugando: "#ec4899",
   descansando: "#64748b",
+  // Está en el portal y no se sabe en qué: gris claro, ni verde de «trabajando»
+  // ni el gris apagado de quien no está. Decir de más aquí sería inventar.
+  conectado: "#94a3b8",
   ausente: "#475569",
 };
 
@@ -38,6 +41,7 @@ export const NOMBRE_ESTADO: Record<EstadoOficina, string> = {
   reunion: "En reunión",
   jugando: "Jugando",
   descansando: "Descansando",
+  conectado: "En la oficina",
   ausente: "Fuera",
 };
 
@@ -472,6 +476,12 @@ export function montarOficina(contenedor: HTMLElement, gente: PersonaOficina[]):
         u.zzz.children.forEach((z, i) => {
           z.position.y = 1.85 + i * 0.26 + Math.sin(t * 1.4 + i) * 0.08;
         });
+        break;
+      case "conectado":
+        // Está, y no se sabe en qué. Solo respira: cualquier gesto con más
+        // intención (teclear, leer) diría algo que nadie ha comprobado.
+        u.torso.scale.set(1, 1 + Math.sin(t * 1.6 + f) * 0.02, 1);
+        u.cabeza.rotation.y = Math.sin(t * 0.5 + f) * 0.12;
         break;
       case "ausente":
         // Nadie en la silla. La planta enseña el puesto vacío, que informa.
