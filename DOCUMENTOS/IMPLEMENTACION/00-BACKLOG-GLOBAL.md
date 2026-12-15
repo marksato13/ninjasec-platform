@@ -4,14 +4,14 @@
 
 <!-- avance:inicio -->
 
-**Falta el 20,7 %** · 57 de 275 compromisos abiertos. Hay 218 cerrados (79,3 %).
+**Falta el 20,4 %** · 56 de 275 compromisos abiertos. Hay 219 cerrados (79,6 %).
 
 | Bloque | Total | Cerrados | Abiertos | Falta |
 | --- | ---: | ---: | ---: | ---: |
 | 01–22 · Operación y portal | 185 | 177 | 8 | 4,3 % |
 | 23–32 · Módulos por fases | 46 | 10 | 36 | 78,3 % |
 | 33 · Entrega y automatización | 11 | 5 | 6 | 54,5 % |
-| 34–37 · Líneas de negocio, órdenes y permisos | 33 | 26 | 7 | 21,2 % |
+| 34–37 · Líneas de negocio, órdenes y permisos | 33 | 27 | 6 | 18,2 % |
 
 ## Por módulo
 
@@ -55,7 +55,7 @@ El nombre abre el checklist y la última columna abre los requisitos. La columna
 | [34 · Modos Ninja Sec y Ninja Dev](34-MODOS-NINJA-SEC-Y-NINJA-DEV.md) | 3/6 | 50,0 % | 02, 03, 04 | [Plan 34](../PLANIFICACION/34-MODOS-NINJA-SEC-Y-NINJA-DEV.md) |
 | [35 · Ninja Dev: operación y gestión de clientes](35-NINJA-DEV-OPERACION-Y-CLIENTES.md) | 6/8 | 25,0 % | 04, 07 | [Plan 35](../PLANIFICACION/35-NINJA-DEV-OPERACION-Y-CLIENTES.md) |
 | [36 · Módulo de órdenes de trabajo](36-MODULO-ORDENES-DE-TRABAJO.md) | 9/10 | 10,0 % | 07 | [Plan 36](../PLANIFICACION/36-MODULO-ORDENES-DE-TRABAJO.md) |
-| [37 · Accesos por persona y por línea](37-ACCESOS-GRANULARES.md) | 8/9 | 11,1 % | 09 | [Plan 37](../PLANIFICACION/37-ACCESOS-GRANULARES.md) |
+| [37 · Accesos por persona y por línea](37-ACCESOS-GRANULARES.md) | 9/9 | 0,0 % | — | [Plan 37](../PLANIFICACION/37-ACCESOS-GRANULARES.md) |
 
 <!-- avance:fin -->
 
