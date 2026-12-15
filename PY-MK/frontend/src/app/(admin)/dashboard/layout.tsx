@@ -14,7 +14,12 @@ import { getStoredToken } from "@/lib/auth";
 
 export default function DashboardLayout({ children }: { children: ReactNode }) {
   const sidebar = useSidebar();
-  const [topbarUser, setTopbarUser] = useState<{ name: string; role: string; email: string } | null>(null);
+  const [topbarUser, setTopbarUser] = useState<{
+    name: string;
+    role: string;
+    email: string;
+    avatar_url?: string | null;
+  } | null>(null);
 
   useEffect(() => {
     if (!getStoredToken()) return;
@@ -24,6 +29,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
           name: me.name || me.full_name || me.email,
           role: me.role,
           email: me.email,
+          avatar_url: me.avatar_url,
         }),
       )
       .catch(() => setTopbarUser(null));

@@ -3,7 +3,7 @@
 @tailwind utilities;
 
 :root {
-  --chart: #3B82F6;
+  --chart: #0098E0;
   --violeta: #A78BFA;
   /* Curvas de movimiento (Emil Kowalski): las de CSS se quedan cortas. */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
@@ -17,17 +17,17 @@
   --muted: #7A9BBE;
   --disabled: #3D5A78;
   --line: rgba(255, 255, 255, 0.065);
-  --line-active: rgba(99, 179, 237, 0.22);
-  --primary: #60A5FA;
-  --primary-fill: #2563EB;
-  --primary-strong: #1D4ED8;
-  --primary-soft: rgba(59, 130, 246, 0.12);
+  --line-active: rgba(54, 189, 252, 0.22);
+  --primary: #36BDFC;
+  --primary-fill: #007DB8;
+  --primary-strong: #005B85;
+  --primary-soft: rgba(0, 150, 220, 0.12);
   --on-primary: #FFFFFF;
   --security: #10B981;
   --security-soft: rgba(16, 185, 129, 0.10);
-  --button-secondary-bg: rgba(59, 130, 246, 0.13);
-  --button-secondary-border: rgba(59, 130, 246, 0.32);
-  --button-secondary-text: #DBEAFE;
+  --button-secondary-bg: rgba(0, 150, 220, 0.13);
+  --button-secondary-border: rgba(0, 150, 220, 0.32);
+  --button-secondary-text: #CDEEFF;
   --button-ghost-bg: rgba(255, 255, 255, 0.035);
   --button-ghost-border: rgba(255, 255, 255, 0.10);
   --danger: #F87171;
@@ -35,10 +35,10 @@
   --success: #34D399;
   --shadow: 0 8px 28px rgb(0 0 0 / 24%);
   --shadow-card: 0 1px 3px rgb(0 0 0 / 12%);
-  --focus: rgba(59, 130, 246, 0.42);
+  --focus: rgba(0, 150, 220, 0.42);
   --row: rgba(255, 255, 255, 0.022);
-  --row-hover: rgba(59, 130, 246, 0.06);
-  --table-head: rgba(59, 130, 246, 0.09);
+  --row-hover: rgba(0, 150, 220, 0.06);
+  --table-head: rgba(0, 150, 220, 0.09);
   --sidebar-w: 256px;
   --sidebar-w-sm: 68px;
   --topbar-h: 64px;
@@ -55,7 +55,7 @@
 }
 
 :root[data-theme="light"] {
-  --chart: #2563EB;
+  --chart: #007DB8;
   --violeta: #6D28D9;
   color-scheme: light;
   --primary-fill: var(--primary);
@@ -70,10 +70,10 @@
   --line: #E2E8F0;
   --field-border: #CBD5E1;
   --line-active: #93C5FD;
-  --primary: #2563EB;
-  --primary-strong: #1D4ED8;
+  --primary: #007DB8;
+  --primary-strong: #005B85;
   --brand-text: var(--primary-strong);
-  --primary-soft: #EFF6FF;
+  --primary-soft: #EBF8FF;
   --on-primary: #FFFFFF;
   --security: #047857;
   --security-soft: #ECFDF5;
@@ -113,11 +113,11 @@
   --disabled: #3E5C7C;
   --line: rgba(125, 211, 252, 0.08);
   --line-active: rgba(34, 211, 238, 0.30);
-  --primary: #22D3EE;
-  --primary-strong: #22D3EE;
+  --primary: #00B0F8;
+  --primary-strong: #00B0F8;
   --primary-soft: rgba(34, 211, 238, 0.12);
   --on-primary: #03222B;
-  --security: #22D3EE;
+  --security: #00B0F8;
   --security-soft: rgba(34, 211, 238, 0.10);
   --button-secondary-bg: rgba(34, 211, 238, 0.10);
   --button-secondary-border: rgba(34, 211, 238, 0.34);
@@ -143,7 +143,7 @@
   --primary-strong: #A78BFA;
   --primary-soft: rgba(167, 139, 250, 0.14);
   --on-primary: #170A3A;
-  --security: #22D3EE;
+  --security: #00B0F8;
   --security-soft: rgba(34, 211, 238, 0.10);
   --button-secondary-bg: rgba(167, 139, 250, 0.12);
   --button-secondary-border: rgba(167, 139, 250, 0.36);
@@ -156,7 +156,7 @@
 /* Alto contraste para pantallas con mucho brillo o vista cansada. */
 :root[data-theme="medianoche"] {
   --primary-fill: var(--primary);
-  --chart: #3B82F6;
+  --chart: #0098E0;
   --bg: #010409;
   --bg-soft: #050A14;
   --panel: rgba(10, 15, 28, 0.98);
@@ -166,8 +166,8 @@
   --disabled: #6B7A90;
   --line: rgba(255, 255, 255, 0.20);
   --line-active: rgba(124, 184, 255, 0.70);
-  --primary: #7CB8FF;
-  --primary-strong: #7CB8FF;
+  --primary: #5ECAFD;
+  --primary-strong: #5ECAFD;
   --primary-soft: rgba(124, 184, 255, 0.16);
   --on-primary: #00142E;
   --button-secondary-bg: rgba(124, 184, 255, 0.12);
@@ -474,8 +474,8 @@ a {
   gap: 2px;
   padding: 10px 16px;
   border-radius: 14px;
-  background: rgba(59, 130, 246, 0.08);
-  border: 1px solid rgba(59, 130, 246, 0.22);
+  background: rgba(0, 150, 220, 0.08);
+  border: 1px solid rgba(0, 150, 220, 0.22);
   min-width: 108px;
 }
 .landing-stat strong {
@@ -509,7 +509,7 @@ a {
   width: 30px;
   height: 30px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #3B82F6, #06B6D4);
+  background: linear-gradient(135deg, #0098E0, #06B6D4);
   color: #fff;
   font-weight: 700;
   font-size: 0.85rem;
@@ -529,7 +529,7 @@ a {
   position: absolute;
   top: 26px;
   right: -22px;
-  color: rgba(59, 130, 246, 0.45);
+  color: rgba(0, 150, 220, 0.45);
   z-index: 2;
 }
 
@@ -1520,6 +1520,63 @@ button.metric-card[aria-pressed="true"] .inline-meta { color: var(--brand-text);
 .avatar[data-size="xl"] { --avatar-size: 64px; }
 .avatar[data-size="xxl"] { --avatar-size: 96px; }
 .avatar img { width: 100%; height: 100%; object-fit: cover; }
+
+/* Los seis dibujos de avatar, sacados del azul del logo y de la plata del
+   lobo. Son colores fijos a propósito: el avatar identifica a una persona,
+   así que no debe cambiar al pasar de claro a oscuro, igual que no cambia
+   una foto. Cada par se midió contra sus iniciales y pasa 4.5:1, siendo
+   4.54 el más justo. */
+.avatar[data-gen="0"] { background: #003068; color: #ffffff; }
+.avatar[data-gen="1"] { background: #007db8; color: #ffffff; }
+.avatar[data-gen="2"] { background: #00b0f8; color: #00243d; }
+.avatar[data-gen="3"] { background: #c0c8d0; color: #1a2430; }
+.avatar[data-gen="4"] { background: #005b85; color: #ffffff; }
+.avatar[data-gen="5"] { background: #36bdfc; color: #002033; }
+
+/* Elegir foto, en el perfil */
+.editor-avatar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 20px;
+  padding-block: 4px 16px;
+}
+.editor-avatar-acciones { flex: 1 1 18rem; min-width: 0; }
+.editor-avatar-botones { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.editor-avatar-dibujos {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+  border: 0;
+  padding: 0;
+}
+.editor-avatar-dibujos legend { float: left; width: 100%; margin: 0 0 8px; }
+.editor-avatar-dibujo {
+  /* 44px es el mínimo que puede tocarse con el pulgar sin fallar; el avatar
+     de dentro mide 32, así que el relleno es lo que completa el blanco. */
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+  transition: border-color 150ms ease, transform 150ms ease;
+}
+.editor-avatar-dibujo[aria-pressed="true"] { border-color: var(--primary); }
+.editor-avatar-dibujo:active:not(:disabled) { transform: scale(0.94); }
+.editor-avatar-dibujo:disabled { cursor: not-allowed; opacity: 0.55; }
+@media (hover: hover) and (pointer: fine) {
+  .editor-avatar-dibujo:hover:not(:disabled) { border-color: var(--line-strong, var(--line)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .editor-avatar-dibujo { transition: none; }
+  .editor-avatar-dibujo:active:not(:disabled) { transform: none; }
+}
 .modal-backdrop {
   position: fixed;
   inset: 0;
@@ -2128,8 +2185,8 @@ button.metric-card[aria-pressed="true"] .inline-meta { color: var(--brand-text);
   inset: 8%;
   border-radius: 50%;
   background: radial-gradient(circle at 50% 55%,
-    rgba(59, 130, 246, 0.45),
-    rgba(59, 130, 246, 0.15) 45%,
+    rgba(0, 150, 220, 0.45),
+    rgba(0, 150, 220, 0.15) 45%,
     transparent 70%);
   filter: blur(28px);
   z-index: 1;
@@ -2158,7 +2215,7 @@ button.metric-card[aria-pressed="true"] .inline-meta { color: var(--brand-text);
   padding: 18px 12px;
   border-radius: 18px;
   background:
-    radial-gradient(circle at 50% 0%, rgba(59, 130, 246, 0.18), transparent 60%),
+    radial-gradient(circle at 50% 0%, rgba(0, 150, 220, 0.18), transparent 60%),
     rgba(255, 255, 255, 0.02);
   border: 1px solid rgba(255, 255, 255, 0.06);
 }
@@ -2197,7 +2254,7 @@ button.metric-card[aria-pressed="true"] .inline-meta { color: var(--brand-text);
   padding: 6px 14px;
   border-radius: 999px;
   background: rgba(15, 23, 42, 0.85);
-  border: 1px solid rgba(59, 130, 246, 0.35);
+  border: 1px solid rgba(0, 150, 220, 0.35);
   font-size: 0.78rem;
   font-weight: 600;
   color: #93C5FD;
@@ -2242,8 +2299,8 @@ button.metric-card[aria-pressed="true"] .inline-meta { color: var(--brand-text);
   position: absolute;
   inset: 0;
   background-image:
-    linear-gradient(rgba(59, 130, 246, 0.07) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(59, 130, 246, 0.07) 1px, transparent 1px);
+    linear-gradient(rgba(0, 150, 220, 0.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 150, 220, 0.07) 1px, transparent 1px);
   background-size: 56px 56px;
   background-position: -1px -1px;
   mask-image: radial-gradient(ellipse at center, black 0%, transparent 75%);
@@ -2268,7 +2325,7 @@ button.metric-card[aria-pressed="true"] .inline-meta { color: var(--brand-text);
 .login-orb--blue {
   top: -120px;
   left: -120px;
-  background: radial-gradient(circle, #3B82F6, transparent 60%);
+  background: radial-gradient(circle, #0098E0, transparent 60%);
   animation: orb-drift 18s ease-in-out infinite;
 }
 .login-orb--cyan {
@@ -2290,14 +2347,14 @@ button.metric-card[aria-pressed="true"] .inline-meta { color: var(--brand-text);
   width: 68px;
   height: 68px;
   border-radius: 50%;
-  border: 2px solid rgba(59, 130, 246, 0.55);
+  border: 2px solid rgba(0, 150, 220, 0.55);
   background: linear-gradient(145deg, #0F172A, #1E293B);
   cursor: pointer;
   padding: 0;
   z-index: 1100;
   box-shadow:
     0 12px 32px rgba(0, 0, 0, 0.45),
-    0 0 24px rgba(59, 130, 246, 0.35);
+    0 0 24px rgba(0, 150, 220, 0.35);
   transition: transform 0.25s ease, box-shadow 0.25s ease, background 0.25s ease;
   display: grid;
   place-items: center;
@@ -2307,7 +2364,7 @@ button.metric-card[aria-pressed="true"] .inline-meta { color: var(--brand-text);
   transform: translateY(-3px) scale(1.04);
   box-shadow:
     0 18px 38px rgba(0, 0, 0, 0.55),
-    0 0 36px rgba(59, 130, 246, 0.55);
+    0 0 36px rgba(0, 150, 220, 0.55);
 }
 .kuro-fab:active {
   transform: translateY(-1px) scale(1.0);
@@ -2344,7 +2401,7 @@ button.metric-card[aria-pressed="true"] .inline-meta { color: var(--brand-text);
   position: absolute;
   inset: -6px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(59, 130, 246, 0.45), transparent 65%);
+  background: radial-gradient(circle, rgba(0, 150, 220, 0.45), transparent 65%);
   filter: blur(12px);
   z-index: 0;
   pointer-events: none;
@@ -2354,7 +2411,7 @@ button.metric-card[aria-pressed="true"] .inline-meta { color: var(--brand-text);
   position: absolute;
   inset: 0;
   border-radius: 50%;
-  border: 2px solid rgba(59, 130, 246, 0.6);
+  border: 2px solid rgba(0, 150, 220, 0.6);
   animation: kuro-pulse 2.2s ease-out infinite;
   pointer-events: none;
   z-index: 1;
@@ -2375,7 +2432,7 @@ button.metric-card[aria-pressed="true"] .inline-meta { color: var(--brand-text);
   font-weight: 600;
   padding: 7px 12px;
   border-radius: 10px;
-  border: 1px solid rgba(59, 130, 246, 0.4);
+  border: 1px solid rgba(0, 150, 220, 0.4);
   white-space: nowrap;
   opacity: 0;
   pointer-events: none;
@@ -2394,8 +2451,8 @@ button.metric-card[aria-pressed="true"] .inline-meta { color: var(--brand-text);
   width: 10px;
   height: 10px;
   background: rgba(15, 23, 42, 0.95);
-  border-right: 1px solid rgba(59, 130, 246, 0.4);
-  border-top: 1px solid rgba(59, 130, 246, 0.4);
+  border-right: 1px solid rgba(0, 150, 220, 0.4);
+  border-top: 1px solid rgba(0, 150, 220, 0.4);
 }
 
 /* Backdrop sutil */
@@ -2447,7 +2504,7 @@ button.metric-card[aria-pressed="true"] .inline-meta { color: var(--brand-text);
   align-items: center;
   gap: 12px;
   padding: 14px 16px;
-  background: rgba(59, 130, 246, 0.08);
+  background: rgba(0, 150, 220, 0.08);
   border-bottom: 1px solid rgba(255, 255, 255, 0.06);
 }
 .kuro-panel-avatar {
@@ -2455,7 +2512,7 @@ button.metric-card[aria-pressed="true"] .inline-meta { color: var(--brand-text);
   height: 44px;
   border-radius: 50%;
   overflow: hidden;
-  border: 2px solid rgba(59, 130, 246, 0.5);
+  border: 2px solid rgba(0, 150, 220, 0.5);
   display: grid;
   place-items: center;
   flex-shrink: 0;
@@ -2535,15 +2592,15 @@ button.metric-card[aria-pressed="true"] .inline-meta { color: var(--brand-text);
   transition: background 0.18s ease, border-color 0.18s ease, transform 0.18s ease;
 }
 .kuro-action:hover {
-  background: rgba(59, 130, 246, 0.1);
-  border-color: rgba(59, 130, 246, 0.4);
+  background: rgba(0, 150, 220, 0.1);
+  border-color: rgba(0, 150, 220, 0.4);
   transform: translateX(2px);
 }
 .kuro-action-icon {
   width: 34px;
   height: 34px;
   border-radius: 10px;
-  background: rgba(59, 130, 246, 0.18);
+  background: rgba(0, 150, 220, 0.18);
   color: #93C5FD;
   display: grid;
   place-items: center;
@@ -3240,6 +3297,17 @@ button.metric-card[aria-pressed="true"] .inline-meta { color: var(--brand-text);
   color: var(--muted);
   font-size: 0.8rem;
 }
+
+/* `form-hint` se usaba en 103 archivos sin estar definida en ninguna hoja:
+   cientos de textos de ayuda se veían con el mismo peso que el contenido al
+   que acompañan, que es justo lo contrario de lo que son. Mismo registro que
+   .muted-small, más el margen que un texto bajo un campo necesita. */
+.form-hint {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
 .muted-link {
   color: var(--primary);
   text-decoration: none;
@@ -3378,7 +3446,7 @@ button.metric-card[aria-pressed="true"] .inline-meta { color: var(--brand-text);
 
 .branch-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
 .branch-card { display: grid; gap: 12px; align-content: start; overflow: hidden; min-width: 0; }
-.branch-card--sec { border-top: 3px solid var(--security, #22d3ee); }
+.branch-card--sec { border-top: 3px solid var(--security, #00B0F8); }
 .branch-card--dev { border-top: 3px solid #8b5cf6; }
 .branch-card__head { display: flex; align-items: center; gap: 14px; }
 .branch-card__head h2 { margin: 0; }

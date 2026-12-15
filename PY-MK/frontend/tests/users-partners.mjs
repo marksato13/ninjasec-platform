@@ -23,7 +23,8 @@ function load(file, fixtures = {}) {
 }
 
 const roles = load("lib/role-utils.ts");
-const avatar = load("components/ui/avatar.tsx", { "@/lib/role-utils": roles });
+const media = load("lib/media.ts");
+const avatar = load("components/ui/avatar.tsx", { "@/lib/role-utils": roles, "@/lib/media": media });
 const date = load("components/ui/date-label.tsx");
 const cards = load("components/ui/user-card.tsx", { "./avatar": avatar, "./date-label": date, "@/lib/role-utils": roles });
 const toggle = load("components/ui/view-mode-toggle.tsx");

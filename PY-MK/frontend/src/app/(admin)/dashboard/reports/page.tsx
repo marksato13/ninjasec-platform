@@ -325,7 +325,7 @@ function Reports({ scope }: { scope: ReportScope }) {
               const count = summary.findings.by_severity[sev] as number;
               const total = summary.findings.total || 1;
               const pct = Math.round((count / total) * 100);
-              const color = sev === "critical" ? "var(--danger)" : sev === "high" ? "var(--warning)" : sev === "medium" ? "#F59E0B" : sev === "low" ? "var(--success)" : "#3B82F6";
+              const color = sev === "critical" ? "var(--danger)" : sev === "high" ? "var(--warning)" : sev === "medium" ? "#F59E0B" : sev === "low" ? "var(--success)" : "#0098E0";
               return (
                 <div key={sev} style={{ display: "flex", alignItems: "center", gap: 12 }}>
                   <span style={{ width: 60, fontSize: "0.78rem", color: "var(--muted)", textTransform: "capitalize" }}>{sev}</span>

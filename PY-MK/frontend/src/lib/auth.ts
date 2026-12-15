@@ -11,6 +11,8 @@ export type AuthUser = {
   role: string;
   email: string;
   job_title?: string | null;
+  /** Vacío: las iniciales. `gen:<n>`: uno de los dibujos. Otra cosa: la imagen subida. */
+  avatar_url?: string | null;
   is_active?: boolean;
   organization_id?: number | null;
   redirect_to?: string;

@@ -42,6 +42,26 @@ export async function updateMyProfile(payload: { full_name?: string | null; job_
   return request<{ message: string }>("/auth/profile", { method: "PATCH", body: JSON.stringify(payload) });
 }
 
+/** Lo que el backend deja guardado, para refrescar la sesión sin pedir /auth/me otra vez. */
+export type RespuestaAvatar = { avatar_url: string | null };
+
+export async function subirMiAvatar(archivo: File): Promise<RespuestaAvatar> {
+  const body = new FormData();
+  body.append("archivo", archivo);
+  return request<RespuestaAvatar>("/auth/avatar", { method: "POST", body });
+}
+
+export async function elegirMiAvatarDibujado(variante: number): Promise<RespuestaAvatar> {
+  return request<RespuestaAvatar>("/auth/avatar/dibujado", {
+    method: "POST",
+    body: JSON.stringify({ variante }),
+  });
+}
+
+export async function quitarMiAvatar(): Promise<RespuestaAvatar> {
+  return request<RespuestaAvatar>("/auth/avatar", { method: "DELETE" });
+}
+
 export async function changeMyPassword(payload: { current_password: string; new_password: string }): Promise<{ message: string }> {
   const r = await request<{ message: string; access_token: string }>("/auth/change-password", {
     method: "POST",

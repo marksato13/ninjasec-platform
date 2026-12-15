@@ -13,7 +13,7 @@ import { NotificationCenter } from "./alerts-widget";
 import { SelectorModo } from "./selector-modo";
 
 type TopbarProps = {
-  user: { name: string; role: string; email: string } | null;
+  user: { name: string; role: string; email: string; avatar_url?: string | null } | null;
   expanded: boolean;
   onMenuClick?: () => void;
 };
@@ -101,7 +101,7 @@ export function Topbar({ user, expanded, onMenuClick }: TopbarProps) {
         </>
       }
     >
-      {user && <UserMenu name={user.name || user.email} role={user.role} profile="/dashboard/perfil" settings={showSettings} />}
+      {user && <UserMenu name={user.name || user.email} role={user.role} profile="/dashboard/perfil" settings={showSettings} photo={user.avatar_url} />}
     </AppHeader>
   );
 }
