@@ -31,9 +31,10 @@ function Adjuntar({ cert }: { cert: UserCertificationItem }) {
     mutationFn: (file: File) => uploadCertificateFile(cert.id, file),
     onSuccess: (c) => {
       qc.invalidateQueries({ queryKey: QK.certifications() });
+      qc.invalidateQueries({ queryKey: QK.pendingApprovals() });
       notifySuccess(
         "Certificado adjuntado",
-        c.status === "pending" ? "Queda en validación hasta que el super admin lo revise." : undefined,
+        c.status === "pending" ? "Queda pendiente de validación." : undefined,
       );
     },
     onError: (e) => notifyError("No se pudo adjuntar", e instanceof Error ? e.message : undefined),
@@ -64,13 +65,15 @@ function Adjuntar({ cert }: { cert: UserCertificationItem }) {
   );
 }
 
-export function MisCertificaciones({ userId }: { userId: number | undefined }) {
+export function MisCertificaciones({ userId, canWrite }: { userId: number; canWrite: boolean }) {
   const qc = useQueryClient();
   const [abierto, setAbierto] = useState(false);
   const [b, setB] = useState<Borrador>(VACIO);
 
-  const certs = useQuery({ queryKey: QK.certifications(), queryFn: getUserCertifications });
-  const mias = (certs.data ?? []).filter((c) => c.user_id === userId);
+  const certs = useQuery({
+    queryKey: [...QK.certifications(), "mine", userId], queryFn: getUserCertifications, retry: false,
+  });
+  const mias = certs.isSuccess && !certs.isPlaceholderData ? certs.data.filter((c) => c.user_id === userId) : [];
   const porVencer = mias.filter(
     (c) => c.effective_status === "approved" && c.days_until_expiry !== null && c.days_until_expiry <= AVISO_DIAS,
   );
@@ -88,6 +91,7 @@ export function MisCertificaciones({ userId }: { userId: number | undefined }) {
       }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: QK.certifications() });
+      qc.invalidateQueries({ queryKey: QK.pendingApprovals() });
       setB(VACIO);
       setAbierto(false);
       notifySuccess("Certificación registrada", "Adjunta el certificado para que se pueda validar.");
@@ -97,6 +101,7 @@ export function MisCertificaciones({ userId }: { userId: number | undefined }) {
 
   const enviar = (e: FormEvent) => {
     e.preventDefault();
+    if (!canWrite || !certs.isSuccess || crear.isPending) return;
     if (b.name.trim().length < 2) {
       notifyError("Falta el nombre", "Escribe el nombre de la certificación, por ejemplo «Fortinet NSE 4».");
       return;
@@ -109,15 +114,23 @@ export function MisCertificaciones({ userId }: { userId: number | undefined }) {
     onChange: (e: { target: { value: string } }) => setB({ ...b, [k]: e.target.value }),
   });
 
+  if (certs.isError) return (
+    <div className="state-panel" role="alert">
+      No se pudieron cargar tus certificaciones.
+      <button className="button button-secondary" type="button" onClick={() => void certs.refetch()}>Reintentar</button>
+    </div>
+  );
+  if (!certs.isSuccess || certs.isPlaceholderData) return <p role="status">Cargando certificaciones…</p>;
+
   return (
     <div className="page-stack">
-      <article className="panel">
+      {canWrite ? <article className="panel">
         <div className={s.toolbar}>
           <p className={s.intro}>
             Te preparas donde ofrece el curso el fabricante. Aquí registras el resultado y adjuntas el certificado:
             cuando se valida, el cliente lo ve en los proyectos en los que participas.
           </p>
-          {!abierto ? (
+          {!abierto && mias.length > 0 ? (
             <button type="button" className="button button-primary" onClick={() => setAbierto(true)}>
               Registrar certificación
             </button>
@@ -167,25 +180,23 @@ export function MisCertificaciones({ userId }: { userId: number | undefined }) {
             </div>
           </form>
         ) : null}
-      </article>
+      </article> : <p className={s.intro}>Solo lectura. Puedes consultar tus certificaciones y su vigencia.</p>}
 
       {porVencer.length > 0 ? (
         <p className="form-error" role="status" style={{ margin: 0 }}>
           {porVencer.length === 1
-            ? `«${porVencer[0].name}» vence en ${porVencer[0].days_until_expiry} días. Renuévala y adjunta el certificado nuevo.`
-            : `${porVencer.length} certificaciones vencen en los próximos ${AVISO_DIAS} días. Renuévalas y adjunta los certificados nuevos.`}
+            ? `«${porVencer[0].name}» vence en ${porVencer[0].days_until_expiry} días.`
+            : `${porVencer.length} certificaciones vencen en los próximos ${AVISO_DIAS} días.`}
+          {canWrite && " Al renovar, adjunta el certificado actualizado."}
         </p>
       ) : null}
 
-      {certs.isLoading ? <div className="empty-state">Cargando certificaciones…</div> : null}
-      {certs.error ? <p className="form-error">No se pudieron cargar tus certificaciones.</p> : null}
-
-      {!certs.isLoading && !certs.error && mias.length === 0 ? (
+      {!abierto && mias.length === 0 ? (
         <EmptyState
           icon={Award}
           title="Aún no registras certificaciones"
-          description="Registra la primera y adjunta el PDF o la imagen del certificado."
-          action={abierto ? undefined : { label: "Registrar certificación", onClick: () => setAbierto(true) }}
+          description={canWrite ? "Registra la primera y adjunta el PDF o la imagen del certificado." : undefined}
+          action={canWrite ? { label: "Registrar certificación", onClick: () => setAbierto(true) } : undefined}
         />
       ) : null}
 
@@ -193,9 +204,9 @@ export function MisCertificaciones({ userId }: { userId: number | undefined }) {
         <div className={s.grid}>
           {mias.map((c) => (
             <Credencial key={c.id} cert={c}>
-              <div className={s.actions}>
+              {canWrite && <div className={s.actions}>
                 <Adjuntar cert={c} />
-              </div>
+              </div>}
             </Credencial>
           ))}
         </div>
