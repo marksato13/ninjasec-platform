@@ -169,10 +169,12 @@ gitleaks protect --staged --no-banner --redact
 
 ## Estado conocido
 
-Actualizado el **2026-11-30**.
+Actualizado el **2026-12-15**.
 
-- **729 pruebas backend pasan y 1 se omite** en la rama `fix/herramientas-sec` (PR #179)
-  el 2026-11-30, con Python 3.12 (461 el 2026-11-25, 219 el 2026-11-21).
+- **1650 pruebas backend pasan y 1 se omite**, medido el 2026-12-15 en
+  `develop` con Python 3.14 (729 el 2026-11-30, 461 el 2026-11-25, 219 el
+  2026-11-21). La suite entera tarda **11-18 minutos**; conviene correr
+  primero las del módulo que tocas.
 - El frontend compila **63 rutas** con Next.js 16.4.6. El build ya **no**
   ejecuta lint: `next lint` desapareció en Next 16 y el script pasó a
   `eslint .`, que hay que invocar aparte.
@@ -199,7 +201,20 @@ Qué corre GitHub y qué bloquea. Los workflows reales viven **solo** en
 | Security · Semgrep | reglas propias en `.semgrep/ninjasec.yml` | ✅ Sí |
 | Security · Trivy fs | escaneo de dependencias, HIGH y CRITICAL | ✅ Sí |
 | Frontend · lint (paso del build) | `cd PY-MK/frontend && npx eslint . --max-warnings 0` | ✅ Sí |
+| Contrato OpenAPI | compara el esquema contra la base con `oasdiff` | ✅ Sí |
+| E2E · Playwright | recorrido completo sobre la app levantada | ✅ Sí |
+| GitFlow / origen | la rama sale de donde debe | ✅ Sí |
 
 ⚠️ Trivy y el audit de npm escanean **todo el árbol**, no solo lo que
 cambiaste: una vulnerabilidad nueva publicada en una dependencia pone en
 rojo cualquier rama, aunque tu cambio sea de una línea de documentación.
+
+⚠️ **El contrato trata los diccionarios como un todo.** Un campo declarado
+`dict[str, str | int]` describe `additionalProperties`: si lo ensanchas a
+`str | int | None` para que *una* clave pueda faltar, `oasdiff` lo lee como
+que **todas** pasan a ser anulables y lo bloquea con
+`response-property-list-of-types-widened`. Tiene razón: ningún cliente
+podría seguir dando por hecho que `name` o `email` son texto. Cuando un
+valor sea opcional, **omite la clave** en lugar de mandarla a `null`; el
+frontend lee `?? null`, que trata igual la clave ausente. Pasó el
+2026-12-15 con `avatar_url` en `LoginResponse.user`.

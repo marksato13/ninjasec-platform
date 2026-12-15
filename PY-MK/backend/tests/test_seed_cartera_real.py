@@ -18,6 +18,7 @@ from app.db.models.project_type import ProjectType
 from app.db.models.service import Service
 from app.db.seed_cartera_real import (
     DOJO,
+    LEYENDA,
     IDEAS,
     PROSPECTOS,
     STEAM,
@@ -137,11 +138,17 @@ def test_sin_catalogo_deja_la_idea_sin_convertir(db, org):
     assert _n(db, Project, Project.organization_id == org.id) == 0
 
 
+def _convertibles() -> int:
+    """Las que nacen ya emprendidas. Se cuenta en vez de fijar el número:
+    añadir una idea más no debería romper estas pruebas."""
+    return sum(1 for datos in IDEAS if datos.get("proyecto"))
+
+
 def test_con_catalogo_la_idea_ya_es_proyecto(db, org, catalogo):
     hechas = sembrar_cartera(db, org.id)
     db.commit()
 
-    assert hechas["proyectos"] == 1
+    assert hechas["proyectos"] == _convertibles()
     idea = db.scalar(select(ProjectIdea).where(ProjectIdea.title == DOJO))
     proyecto = db.get(Project, idea.project_id)
     assert proyecto is not None
@@ -163,7 +170,7 @@ def test_convierte_una_idea_creada_antes_del_catalogo(db, org):
     segunda = sembrar_cartera(db, org.id)
     db.commit()
     assert segunda["ideas"] == 0
-    assert segunda["proyectos"] == 1
+    assert segunda["proyectos"] == _convertibles()
     assert db.scalar(select(ProjectIdea.project_id).where(ProjectIdea.title == DOJO)) is not None
 
 
@@ -191,8 +198,9 @@ def test_borrar_lo_retira(db, org):
 def test_borrar_respeta_la_idea_ya_emprendida(db, org, catalogo):
     """Convertida en proyecto pudo recibir tareas y equipo: eso ya no lo puso la semilla.
 
-    Con catálogo solo se convierte la del Dojo, así que al retirar la cartera
-    se va la que sigue siendo una idea y se queda la que ya es un proyecto.
+    Con catálogo se convierten las que nacen emprendidas —el Dojo y Leyenda
+    7—, así que al retirar la cartera se van las que siguen siendo ideas y se
+    quedan las que ya son proyectos.
     """
     sembrar_cartera(db, org.id)
     db.commit()
@@ -202,7 +210,7 @@ def test_borrar_respeta_la_idea_ya_emprendida(db, org, catalogo):
     sin_convertir = sum(1 for datos in IDEAS if not datos.get("proyecto"))
     assert quitadas["ideas"] == sin_convertir
     assert db.scalar(select(ProjectIdea).where(ProjectIdea.title == DOJO)) is not None
-    assert _n(db, Project, Project.organization_id == org.id) == 1
+    assert _n(db, Project, Project.organization_id == org.id) == _convertibles()
 
 
 def test_la_idea_del_videojuego_entra_incompleta_y_editable(db, org, catalogo):
@@ -224,6 +232,31 @@ def test_la_idea_del_videojuego_entra_incompleta_y_editable(db, org, catalogo):
     assert idea.project_id is None, "convertida en proyecto ya no se podría editar desde el panel"
     assert idea.stack is None
     assert "Steam" in (idea.problem or "")
+
+
+def test_leyenda_7_entra_ya_como_proyecto(db, org, catalogo):
+    """Al revés que la de Roxwell: esta ya está construida y jugable.
+
+    El repositorio existe, es público y se juega desde el navegador, así que
+    tratarla como idea por evaluar sería mentir sobre su estado. Lo que sigue
+    abierto —si es producto propio, el alcance de la primera versión— está
+    escrito en el prompt, no fingido como resuelto.
+    """
+    sembrar_cartera(db, org.id)
+    db.commit()
+
+    idea = db.scalar(select(ProjectIdea).where(
+        ProjectIdea.organization_id == org.id, ProjectIdea.title == LEYENDA,
+    ))
+    assert idea is not None
+    assert idea.status == "ready"
+    assert idea.project_id is not None, "ya está construido: debe nacer como proyecto"
+    proyecto = db.get(Project, idea.project_id)
+    assert proyecto.name == LEYENDA
+    assert proyecto.organization_id == org.id
+    # Lo que se afirma del juego sale del repositorio, no de suponer.
+    assert "WebGL" in (idea.stack or "")
+    assert "11 contra 11" in (idea.problem or "") or "11 contra 11" in (idea.prompt or "")
 
 
 def test_no_toca_otra_organizacion(db, org):
