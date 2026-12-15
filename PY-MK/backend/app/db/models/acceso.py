@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from sqlalchemy import Boolean, CheckConstraint, ForeignKey, String
+from datetime import date
+
+from sqlalchemy import Boolean, CheckConstraint, Date, ForeignKey, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
@@ -27,3 +29,4 @@ class UserCapability(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
     capability: Mapped[str] = mapped_column(String(60), primary_key=True)
     granted: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    expires_on: Mapped[date | None] = mapped_column(Date, nullable=True)

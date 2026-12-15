@@ -3,7 +3,7 @@
 import { formatDashboardModuleLabel } from "@/lib/role-utils";
 
 import { type KeyboardEvent, useId, useRef, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import {
   type AccessTemplatePreview,
@@ -43,6 +43,8 @@ const FOCUS = "focus-visible:outline focus-visible:outline-2 focus-visible:outli
 const ROW = "grid min-w-0 gap-2 border-b border-[color:var(--line)] py-3 [overflow-wrap:anywhere]";
 const INPUT = `min-h-11 w-full rounded-lg border border-[color:var(--muted)] bg-[color:var(--panel-strong)] px-3 text-[color:var(--text)] ${FOCUS}`;
 const RESET = "Volver a lo de su rol y línea";
+const limaDate = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Lima" });
+const todayInLima = () => limaDate.format(new Date());
 
 type Change =
   | { kind: "person"; id: number; code: string; patch: CambioAccesoPersona }
@@ -103,7 +105,7 @@ function AccessSettings() {
           </button>
         </div>
       ) : null}
-      {matrix.data ? <AccessViews matrix={matrix.data} editor={editor} /> : null}
+      {matrix.isSuccess ? <AccessViews matrix={matrix.data} editor={editor} /> : null}
     </section>
   );
 }
@@ -186,6 +188,7 @@ function PeopleView({ matrix, editor }: { matrix: MatrizAccesos; editor: Editor 
 }
 
 function PersonAccess({ person, matrix, editor }: { person: PersonaAcceso; matrix: MatrizAccesos; editor: Editor }) {
+  const templateBusy = useIsMutating({ mutationKey: QK.accessMatrix() }) > 0;
   const groups = new Map<string, ModuloAcceso[]>();
   for (const entry of matrix.modules) {
     const group = groups.get(entry.group);
@@ -201,7 +204,7 @@ function PersonAccess({ person, matrix, editor }: { person: PersonaAcceso; matri
         <div><h3>{person.full_name}</h3><p className="muted-small m-0"><PersonRole person={person} /></p></div>
       </div>
       {fixed ? <p className="muted-small">{fixedReason}</p> : null}
-      {!fixed && person.is_active ? <TemplateEditor userId={person.user_id} /> : null}
+      {!fixed && person.is_active ? <TemplateEditor person={person} disabled={Boolean(editor.pending) || templateBusy} /> : null}
       {groups.size === 0 ? <p className="empty-state">No hay módulos configurados.</p> : null}
       {[...groups].map(([group, modules]) => (
         <section key={group} className="mt-4">
@@ -243,7 +246,8 @@ function PersonAccess({ person, matrix, editor }: { person: PersonaAcceso; matri
         <h4 className="m-0">Permisos finos</h4>
         {matrix.capabilities.length === 0 ? <p className="muted-small">No hay permisos finos configurados.</p> : null}
         {matrix.capabilities.map((capability) => (
-          <CapabilitySwitch key={capability.code} capability={capability} person={person} editor={editor} fixed={fixed} />
+          <CapabilitySwitch key={capability.code} capability={capability} person={person} editor={editor}
+            fixed={fixed} templateBusy={templateBusy} />
         ))}
       </section>
     </article>
@@ -251,29 +255,34 @@ function PersonAccess({ person, matrix, editor }: { person: PersonaAcceso; matri
 }
 
 
-function TemplateEditor({ userId }: { userId: number }) {
+function TemplateEditor({ person, disabled }: { person: PersonaAcceso; disabled: boolean }) {
+  const userId = person.user_id;
   const qc = useQueryClient();
   const templates = useQuery({ queryKey: ["access", "templates"], queryFn: getAccessTemplates });
   const [selected, setSelected] = useState("");
-  const [preview, setPreview] = useState<AccessTemplatePreview | null>(null);
+  const [snapshot, setSnapshot] = useState<{ person: PersonaAcceso; preview: AccessTemplatePreview } | null>(null);
+  // La vista previa deja de ser válida al guardar otro ajuste o al actualizarse la fila.
+  const preview = snapshot?.person === person ? snapshot.preview : null;
   const previewRequest = useMutation({
+    mutationKey: QK.accessMatrix(),
     mutationFn: () => previewAccessTemplate(userId, selected),
-    onSuccess: setPreview,
+    onSuccess: (result) => setSnapshot({ person, preview: result }),
     onError: (error) => notifyError("No se pudo previsualizar la plantilla", error.message),
   });
   const applyRequest = useMutation({
+    mutationKey: QK.accessMatrix(),
     mutationFn: (confirmation: AccessTemplatePreview) => applyAccessTemplate(userId, selected, confirmation),
     onSuccess: async () => {
-      setPreview(null);
+      setSnapshot(null);
       await qc.invalidateQueries({ queryKey: QK.accessMatrix() });
       notifySuccess("Plantilla aplicada");
     },
     onError: (error) => {
-      setPreview(null);
+      setSnapshot(null);
       notifyError("No se pudo aplicar la plantilla", error.message);
     },
   });
-  const busy = previewRequest.isPending || applyRequest.isPending;
+  const busy = disabled || previewRequest.isPending || applyRequest.isPending;
   const display = (value: NivelAcceso | boolean) =>
     typeof value === "boolean" ? (value ? "Concedido" : "Sin permiso") : LEVEL_LABEL[value];
 
@@ -282,14 +291,14 @@ function TemplateEditor({ userId }: { userId: number }) {
       <label className="grid gap-1">
         Plantilla de acceso
         <select aria-label="Plantilla de acceso" className={INPUT} value={selected} disabled={busy || templates.isPending}
-          onChange={(event) => { setSelected(event.currentTarget.value); setPreview(null); }}>
+          onChange={(event) => { setSelected(event.currentTarget.value); setSnapshot(null); }}>
           <option value="">Selecciona una plantilla</option>
           {templates.data?.map((template) => <option key={template.id} value={template.id}>{template.label}</option>)}
         </select>
       </label>
       {templates.isError ? <p role="alert">No se pudieron cargar las plantillas.</p> : null}
       <button type="button" className="button button-secondary button-sm justify-self-start"
-        disabled={!selected || busy} onClick={() => { setPreview(null); previewRequest.mutate(); }}>
+        disabled={!selected || busy} onClick={() => { setSnapshot(null); previewRequest.mutate(); }}>
         Previsualizar plantilla
       </button>
       {preview ? (
@@ -309,42 +318,64 @@ function TemplateEditor({ userId }: { userId: number }) {
             Aplicar plantilla
           </button>
           <button type="button" className="button button-secondary button-sm" disabled={busy}
-            onClick={() => setPreview(null)}>Cancelar vista previa</button>
+            onClick={() => setSnapshot(null)}>Cancelar vista previa</button>
         </div>
       ) : null}
     </section>
   );
 }
 
-function ExpirationEditor({ label, current, disabled, onSave }: {
+function ExpirationEditor({ label, current, disabled, onSave, permission }: {
   label: string; current: string; disabled: boolean; onSave: (date: string) => void;
+  permission?: boolean;
 }) {
   const [date, setDate] = useState(current);
+  const hint = useId();
+  const min = permission ? todayInLima() : undefined;
+  const past = Boolean(min && date && date < min);
   return (
-    <form className="grid gap-1" onSubmit={(event) => {
+    <form className="grid min-w-0 gap-2" onSubmit={(event) => {
       event.preventDefault();
+      if (disabled || date === current || (permission && !date)) return;
+      if (permission && date < todayInLima()) {
+        notifyError("Fecha de fin inválida", "Elige hoy o un día posterior en hora de Lima.");
+        return;
+      }
       onSave(date);
     }}>
-      <label className="muted-small grid gap-1">
+      <label className="muted-small grid min-w-0 gap-1">
         Fecha de fin · {label}
-        <input className={INPUT} type="date" value={date} disabled={disabled}
-          onChange={(event) => setDate(event.currentTarget.value)} />
+        <input className={`${INPUT} min-w-0`} type="date" min={min} value={date} disabled={disabled}
+          aria-describedby={hint} aria-invalid={past || undefined} onChange={(event) => setDate(event.currentTarget.value)} />
       </label>
-      <span className="muted-small">Incluye todo el día en hora de Lima. Si quitas la fecha, el ajuste vuelve a ser indefinido.</span>
-      <button type="submit" className="button button-secondary button-sm justify-self-start"
-        disabled={disabled || date === current}>Guardar fecha</button>
+      <div id={hint} className="muted-small">
+        Incluye todo el día en hora de Lima. Si quitas la fecha, el ajuste vuelve a ser indefinido.
+        {past && <p className="form-error m-0" role="alert">Elige hoy o un día posterior en hora de Lima.</p>}
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <button type="submit" className="button button-secondary button-sm"
+          disabled={disabled || date === current || past || (permission && !date)}>Guardar fecha</button>
+        {permission && current && (
+          <button type="button" className="button button-ghost button-sm" disabled={disabled}
+            aria-label={`Quitar fecha · ${label}`} onClick={() => onSave("")}>Quitar fecha</button>
+        )}
+      </div>
     </form>
   );
 }
 
-function CapabilitySwitch({ capability, person, editor, fixed }: {
-  capability: CapacidadAcceso; person: PersonaAcceso; editor: Editor; fixed: boolean;
+function CapabilitySwitch({ capability, person, editor, fixed, templateBusy }: {
+  capability: CapacidadAcceso; person: PersonaAcceso; editor: Editor; fixed: boolean; templateBusy: boolean;
 }) {
   const id = useId();
   const access = person.capabilities[capability.code];
   const moduleLevel = person.modules[capability.module]?.level ?? "none";
   const granted = Boolean(access?.granted && moduleLevel !== "none");
   const blocked = moduleLevel === "none";
+  const assignable = capability.roles.includes(person.role_code);
+  const resetDisabled = fixed || !assignable || !person.is_active || !access || templateBusy || Boolean(editor.pending);
+  const disabled = resetDisabled || blocked;
+  const expiration = person.permission_expirations?.[capability.code] ?? "";
   const busy = editor.pending?.kind === "person" && editor.pending.id === person.user_id && editor.pending.code === capability.code;
   const save = (value: boolean | null) => editor.save({
     kind: "person", id: person.user_id, code: capability.code, patch: { capabilities: { [capability.code]: value } },
@@ -354,18 +385,29 @@ function CapabilitySwitch({ capability, person, editor, fixed }: {
     <div className={ROW}>
       <label className="relative flex min-h-11 w-fit cursor-pointer items-center gap-3">
         <input type="checkbox" role="switch" className="peer sr-only" checked={granted}
-          aria-describedby={id} disabled={fixed || blocked} aria-disabled={Boolean(editor.pending) || undefined}
-          onChange={(event) => { if (!editor.pending) save(event.currentTarget.checked); }} />
+          aria-describedby={id} disabled={disabled}
+          onChange={(event) => save(event.currentTarget.checked)} />
         <span aria-hidden="true" className="relative h-6 w-11 shrink-0 rounded-full border border-[color:var(--muted)] bg-[color:var(--panel-strong)] before:absolute before:left-1 before:top-[3px] before:size-4 before:rounded-full before:bg-[color:var(--muted)] peer-checked:before:translate-x-5 peer-checked:before:bg-[color:var(--primary)] peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[color:var(--primary)] peer-disabled:opacity-60" />
         <strong>{capability.label}</strong>
       </label>
       <div id={id} className="muted-small">
         <p className="m-0">{capability.description}</p>
         <p className="mb-0 mt-1">{granted ? "Concedido" : "Sin permiso"} {access ? <Source source={access.source} /> : null}</p>
-        {blocked ? <p className="mb-0 mt-1">Requiere al menos el nivel Ver en su módulo.</p> : null}
+        {!fixed && !assignable ? <p className="mb-0 mt-1">Su rol no admite este permiso.</p>
+          : blocked ? <p className="mb-0 mt-1">Requiere al menos el nivel Ver en su módulo.</p> : null}
       </div>
       <SaveStatus busy={busy} />
-      {!fixed && access?.override != null ? <ResetButton label={capability.label} disabled={Boolean(editor.pending)} onClick={() => save(null)} /> : null}
+      {!fixed && access?.override != null && (
+        <>
+          <ExpirationEditor key={`${access.override}-${expiration}`} label={capability.label} current={expiration}
+            disabled={disabled} permission
+            onSave={(date) => editor.save({
+              kind: "person", id: person.user_id, code: capability.code,
+              patch: { permission_expirations: { [capability.code]: date || null } },
+            })} />
+          <ResetButton label={capability.label} disabled={resetDisabled} onClick={() => save(null)} />
+        </>
+      )}
     </div>
   );
 }

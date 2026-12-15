@@ -50,6 +50,7 @@ export interface PersonaAcceso {
   modules: Record<string, NivelEfectivo>;
   module_expirations?: Record<string, string>;
   capabilities: Record<string, CapacidadEfectiva>;
+  permission_expirations?: Record<string, string>;
 }
 
 export interface MatrizAccesos {
@@ -64,6 +65,7 @@ export interface CambioAccesoPersona {
   modules?: Record<string, NivelAcceso | null>;
   module_expirations?: Record<string, string | null>;
   capabilities?: Record<string, boolean | null>;
+  permission_expirations?: Record<string, string | null>;
 }
 
 export interface MiAcceso {
