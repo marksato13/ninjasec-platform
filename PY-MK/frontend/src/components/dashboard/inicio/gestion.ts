@@ -91,6 +91,15 @@ export type Access = ReturnType<typeof managementAccess>;
 export function workNotice(alert: AlertItem, training: string | null) {
   const id = alert.entity_id;
   if (!Number.isSafeInteger(id) || id <= 0) return null;
+  // Las decisiones del declarante siempre abren su ficha, incluso si también gestiona el equipo.
+  if (training && alert.line_id === null && alert.severity === "info") {
+    if (alert.type === "skill_reviewed" && alert.entity_type === "user_skill") {
+      return { kind: "review", label: "Mis skills", href: `${TRAINING_PATH}?tab=skills` } as const;
+    }
+    if (alert.type === "certification_reviewed" && alert.entity_type === "user_certification") {
+      return { kind: "review", label: "Mis certificaciones", href: TRAINING_PATH } as const;
+    }
+  }
   if (training && alert.type === "certification_expiring" && alert.entity_type === "user_certification"
       && alert.line_id === null && alert.severity === "warning") {
     return { kind: "certification", label: "Certificación por vencer", href: training } as const;
@@ -104,9 +113,13 @@ export function workNotice(alert: AlertItem, training: string | null) {
   return null;
 }
 
-export function visibleNotice(alert: AlertItem, allow: { quotes: boolean; orders: boolean; telemetry: boolean; training: string | null },
-  inScope: (line?: number | null) => boolean) {
+export function visibleNotice(alert: AlertItem, allow: {
+  quotes: boolean; orders: boolean; telemetry: boolean; training: string | null; personal?: boolean;
+}, inScope: (line?: number | null) => boolean) {
   const notice = workNotice(alert, allow.training);
+  if (alert.type === "skill_reviewed" || alert.type === "certification_reviewed" || alert.entity_type === "user_skill") {
+    return allow.personal === true && notice?.kind === "review";
+  }
   if (alert.type === "certification_expiring" || alert.entity_type === "user_certification") return notice?.kind === "certification";
   if (notice) return (notice.kind === "quote" ? allow.quotes : allow.orders) && inScope(alert.line_id);
   return allow.telemetry && alert.entity_type !== "quote" && alert.entity_type !== "work_order" &&

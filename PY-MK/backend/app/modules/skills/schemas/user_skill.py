@@ -3,6 +3,7 @@ from datetime import datetime
 from pydantic import field_validator, model_validator
 
 from app.common.schemas.base import ORMModel
+from app.common.skill_levels import SkillLevelDisplay, SkillLevelInput
 
 
 class UserSkillRead(ORMModel):
@@ -10,7 +11,7 @@ class UserSkillRead(ORMModel):
     user_id: int
     skill_id: int
     skill_name: str | None = None
-    level: str | None = None
+    level: SkillLevelDisplay | None = None
     status: str
     verified_by: int | None = None
     verified_at: datetime | None = None
@@ -20,12 +21,12 @@ class UserSkillRead(ORMModel):
 
 class UserSkillCreate(ORMModel):
     skill_id: int
-    level: str | None = None
+    level: SkillLevelInput | None = None
     user_id: int | None = None
 
 
 class UserSkillUpdate(ORMModel):
-    level: str | None = None
+    level: SkillLevelInput | None = None
 
 
 class UserSkillVerify(ORMModel):
