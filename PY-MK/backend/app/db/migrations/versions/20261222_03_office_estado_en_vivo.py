@@ -36,6 +36,20 @@ def _columnas() -> set[str]:
     return {c["name"] for c in inspector.get_columns("office_presences")}
 
 
+def _cambiar_defecto(valor: str) -> None:
+    """Cambia el valor por defecto de `status`, donde se pueda.
+
+    SQLite no tiene `ALTER COLUMN ... SET DEFAULT`: cambiarlo exigiría copiar
+    la tabla entera. No merece la pena, porque el valor por defecto que acaba
+    importando lo pone el modelo al crear la fila, no la base. En producción es
+    Postgres y ahí sí queda coherente, que es donde alguien podría insertar
+    saltándose el modelo.
+    """
+    if op.get_bind().dialect.name == "sqlite":
+        return
+    op.alter_column("office_presences", "status", server_default=valor)
+
+
 def upgrade() -> None:
     existentes = _columnas()
     if not existentes:
@@ -49,7 +63,7 @@ def upgrade() -> None:
         op.add_column("office_presences", sa.Column("last_seen_at", sa.DateTime(), nullable=True))
 
     op.execute("UPDATE office_presences SET status = 'auto' WHERE status = 'ausente'")
-    op.alter_column("office_presences", "status", server_default="auto")
+    _cambiar_defecto("auto")
 
 
 def downgrade() -> None:
@@ -57,7 +71,7 @@ def downgrade() -> None:
     if not existentes:
         return
     op.execute("UPDATE office_presences SET status = 'ausente' WHERE status = 'auto'")
-    op.alter_column("office_presences", "status", server_default="ausente")
+    _cambiar_defecto("ausente")
     if "last_seen_at" in existentes:
         op.drop_column("office_presences", "last_seen_at")
     if "auto_status" in existentes:
