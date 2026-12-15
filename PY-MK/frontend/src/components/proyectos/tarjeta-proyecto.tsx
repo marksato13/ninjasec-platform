@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import { Building2, CalendarDays, Eye, FolderKanban, LockKeyhole, Pencil, Trash2, Users, Wallet } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
@@ -58,6 +59,12 @@ export function TarjetaProyecto({
           <h4 className={styles.titulo}><Link href={`/dashboard/projects/${p.id}`}>{p.name}</Link></h4>
           <p className={styles.cliente}><Building2 size={14} aria-hidden="true" />{cliente}</p>
         </div>
+        {/* Decorativo: que el proyecto es de Ninja Tech ya lo dice estar en
+            esta pantalla, así que leerlo en voz alta en cada tarjeta sería
+            repetir lo mismo una vez por proyecto. */}
+        <span className={styles.marca} aria-hidden="true">
+          <Image src="/brand/icono-cabeza.webp" alt="" width={24} height={24} />
+        </span>
       </div>
       <div className={styles.chips}>
         {edita && p.admin_summary != null && <span className={styles.privateTeam}><LockKeyhole size={13} aria-hidden="true" /> Solo equipo</span>}
