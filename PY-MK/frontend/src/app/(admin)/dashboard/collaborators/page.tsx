@@ -25,6 +25,7 @@ import {
 } from "@/lib/api";
 import { Award } from "lucide-react";
 import { confirmDelete, notifyError, notifySuccess } from "@/lib/alerts";
+import { resolverUrlArchivo } from "@/lib/media";
 import { getStoredUser } from "@/lib/auth";
 import { QK } from "@/lib/query-keys";
 import { CollaboratorForm } from "@/components/forms/collaborator-form";
@@ -66,22 +67,6 @@ function parseSkills(raw?: string | null): string[] {
   } catch {
     return raw.split(",").map((s) => s.trim()).filter(Boolean);
   }
-}
-
-function resolvePhotoUrl(photoUrl?: string | null): string | null {
-  if (!photoUrl) return null;
-  if (photoUrl.startsWith("http://") || photoUrl.startsWith("https://")) return photoUrl;
-  if (!photoUrl.startsWith("/")) return photoUrl;
-  const apiBase = process.env.NEXT_PUBLIC_API_URL ?? "";
-  if (apiBase.startsWith("http://") || apiBase.startsWith("https://")) {
-    try {
-      const u = new URL(apiBase);
-      return `${u.origin}${photoUrl}`;
-    } catch {
-      return photoUrl;
-    }
-  }
-  return photoUrl;
 }
 
 // ── Component ────────────────────────────────────────────────────────────────
@@ -522,7 +507,7 @@ export default function DashboardCollaboratorsPage() {
                 key={profile.id}
               >
                 <div className="card-header">
-                  <Avatar name={name} size="lg" photo={resolvePhotoUrl(profile.photo_url)} />
+                  <Avatar name={name} size="lg" photo={resolverUrlArchivo(profile.photo_url)} />
                   <div className="card-title">
                     <strong>{name}</strong>
                     <span className="card-subtitle">{user?.email || "Sin email"}</span>
@@ -647,7 +632,7 @@ export default function DashboardCollaboratorsPage() {
                   {isSuperAdmin ? (
                     <input type="checkbox" checked={bulk.isSelected(profile.id)} onChange={() => bulk.toggle(profile.id)} aria-label={`Seleccionar ${name}`} />
                   ) : <span />}
-                  <Avatar name={name} size="sm" photo={resolvePhotoUrl(profile.photo_url)} />
+                  <Avatar name={name} size="sm" photo={resolverUrlArchivo(profile.photo_url)} />
                   <span>
                     <div style={{ fontWeight: 600, fontSize: "0.85rem" }}>{name}</div>
                     <div style={{ color: "var(--muted)", fontSize: "0.73rem" }}>{user?.email}</div>
@@ -735,7 +720,7 @@ export default function DashboardCollaboratorsPage() {
           </select>
           </label>
           <div className="stack-row">
-            {editProfile && <Avatar name={usersById[editProfile.user_id]?.full_name || editProfile.full_name || "Carnalito"} size="xxl" photo={resolvePhotoUrl(editForm.photo_url)} />}
+            {editProfile && <Avatar name={usersById[editProfile.user_id]?.full_name || editProfile.full_name || "Carnalito"} size="xxl" photo={resolverUrlArchivo(editForm.photo_url)} />}
             <label className="form-field">
               Foto de perfil
               <input

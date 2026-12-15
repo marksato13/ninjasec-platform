@@ -104,12 +104,43 @@ def update_profile(
 AVATAR_MAX_BYTES = 2 * 1024 * 1024
 
 
+def _cambiar_avatar(
+    db: Session,
+    current_user: CurrentUser,
+    user: User,
+    nuevo: str | None,
+) -> dict[str, str | None]:
+    """Deja el avatar en `nuevo`, borra el archivo que sobra y lo audita.
+
+    Los tres endpoints hacen exactamente esto y sólo cambian en de dónde sale
+    `nuevo`; tenerlo en un sitio evita que uno de ellos olvide la auditoría o
+    el borrado, que es justo lo que pasaba.
+    """
+    anterior = user.avatar_url
+    user.avatar_url = nuevo
+    db.commit()
+    # El archivo viejo se borra después de confirmar, no antes: si la
+    # transacción falla, la persona se queda sin avatar y sin forma de
+    # recuperarlo. Un `gen:` no es un archivo, así que no hay nada que borrar.
+    if anterior and not anterior.startswith("gen:"):
+        storage.delete(anterior)
+    AuditService(db).record(
+        current_user.organization_id,
+        "user.avatar_changed",
+        "users",
+        user.id,
+        current_user.id,
+    )
+    db.commit()
+    return {"avatar_url": user.avatar_url}
+
+
 @router.post("/avatar")
 async def subir_avatar(
     archivo: UploadFile = File(...),
     current_user: CurrentUser = Depends(get_current_user),
     db: Session = Depends(get_db),
-) -> dict[str, str]:
+) -> dict[str, str | None]:
     """Sube una imagen de perfil."""
     user = db.get(User, current_user.id)
     if not user:
@@ -120,22 +151,7 @@ async def subir_avatar(
             detail="Sólo se aceptan imágenes JPG, PNG o WEBP",
         )
     guardado = await storage.save(archivo, "avatares", IMAGE_TYPES, AVATAR_MAX_BYTES)
-    anterior = user.avatar_url
-    user.avatar_url = guardado.key
-    db.commit()
-    # El archivo viejo se borra después de confirmar, no antes: si la
-    # transacción falla, la persona se queda sin avatar y sin forma de
-    # recuperarlo.
-    if anterior and not anterior.startswith("gen:"):
-        storage.delete(anterior)
-    AuditService(db).record(
-        current_user.organization_id,
-        "user.avatar_changed",
-        "users",
-        user.id,
-        current_user.id,
-    )
-    return {"avatar_url": guardado.key}
+    return _cambiar_avatar(db, current_user, user, guardado.key)
 
 
 @router.post("/avatar/dibujado")
@@ -143,34 +159,24 @@ def elegir_avatar_dibujado(
     payload: AvatarDibujado,
     current_user: CurrentUser = Depends(get_current_user),
     db: Session = Depends(get_db),
-) -> dict[str, str]:
+) -> dict[str, str | None]:
     """Elige una de las caras dibujadas a partir del nombre."""
     user = db.get(User, current_user.id)
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
-    anterior = user.avatar_url
-    user.avatar_url = f"gen:{payload.variante}"
-    db.commit()
-    if anterior and not anterior.startswith("gen:"):
-        storage.delete(anterior)
-    return {"avatar_url": user.avatar_url}
+    return _cambiar_avatar(db, current_user, user, f"gen:{payload.variante}")
 
 
 @router.delete("/avatar")
 def quitar_avatar(
     current_user: CurrentUser = Depends(get_current_user),
     db: Session = Depends(get_db),
-) -> dict[str, str]:
+) -> dict[str, str | None]:
     """Vuelve al avatar por defecto, el que sale del nombre."""
     user = db.get(User, current_user.id)
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
-    anterior = user.avatar_url
-    user.avatar_url = None
-    db.commit()
-    if anterior and not anterior.startswith("gen:"):
-        storage.delete(anterior)
-    return {"message": "Avatar quitado"}
+    return _cambiar_avatar(db, current_user, user, None)
 
 
 @router.post("/change-password")

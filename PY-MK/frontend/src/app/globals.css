@@ -1520,6 +1520,63 @@ button.metric-card[aria-pressed="true"] .inline-meta { color: var(--brand-text);
 .avatar[data-size="xl"] { --avatar-size: 64px; }
 .avatar[data-size="xxl"] { --avatar-size: 96px; }
 .avatar img { width: 100%; height: 100%; object-fit: cover; }
+
+/* Los seis dibujos de avatar, sacados del azul del logo y de la plata del
+   lobo. Son colores fijos a propósito: el avatar identifica a una persona,
+   así que no debe cambiar al pasar de claro a oscuro, igual que no cambia
+   una foto. Cada par se midió contra sus iniciales y pasa 4.5:1, siendo
+   4.54 el más justo. */
+.avatar[data-gen="0"] { background: #003068; color: #ffffff; }
+.avatar[data-gen="1"] { background: #007db8; color: #ffffff; }
+.avatar[data-gen="2"] { background: #00b0f8; color: #00243d; }
+.avatar[data-gen="3"] { background: #c0c8d0; color: #1a2430; }
+.avatar[data-gen="4"] { background: #005b85; color: #ffffff; }
+.avatar[data-gen="5"] { background: #36bdfc; color: #002033; }
+
+/* Elegir foto, en el perfil */
+.editor-avatar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 20px;
+  padding-block: 4px 16px;
+}
+.editor-avatar-acciones { flex: 1 1 18rem; min-width: 0; }
+.editor-avatar-botones { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.editor-avatar-dibujos {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+  border: 0;
+  padding: 0;
+}
+.editor-avatar-dibujos legend { float: left; width: 100%; margin: 0 0 8px; }
+.editor-avatar-dibujo {
+  /* 44px es el mínimo que puede tocarse con el pulgar sin fallar; el avatar
+     de dentro mide 32, así que el relleno es lo que completa el blanco. */
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+  transition: border-color 150ms ease, transform 150ms ease;
+}
+.editor-avatar-dibujo[aria-pressed="true"] { border-color: var(--primary); }
+.editor-avatar-dibujo:active:not(:disabled) { transform: scale(0.94); }
+.editor-avatar-dibujo:disabled { cursor: not-allowed; opacity: 0.55; }
+@media (hover: hover) and (pointer: fine) {
+  .editor-avatar-dibujo:hover:not(:disabled) { border-color: var(--line-strong, var(--line)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .editor-avatar-dibujo { transition: none; }
+  .editor-avatar-dibujo:active:not(:disabled) { transform: none; }
+}
 .modal-backdrop {
   position: fixed;
   inset: 0;
@@ -3239,6 +3296,17 @@ button.metric-card[aria-pressed="true"] .inline-meta { color: var(--brand-text);
 .muted-small {
   color: var(--muted);
   font-size: 0.8rem;
+}
+
+/* `form-hint` se usaba en 103 archivos sin estar definida en ninguna hoja:
+   cientos de textos de ayuda se veían con el mismo peso que el contenido al
+   que acompañan, que es justo lo contrario de lo que son. Mismo registro que
+   .muted-small, más el margen que un texto bajo un campo necesita. */
+.form-hint {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+  line-height: 1.45;
 }
 .muted-link {
   color: var(--primary);
