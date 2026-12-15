@@ -111,6 +111,11 @@ def test_sin_sesion_no_se_ve_la_oficina(http_client):
     assert http_client.put(f"{RUTA}/me", json={"status": "programando"}).status_code in (401, 403)
 
 
+# La oficina también respeta el filtro por línea. Esa prueba vive en
+# `test_filtro_por_linea.py`, que es donde está la fixture con las dos líneas
+# montadas y donde un lector la busca.
+
+
 def test_no_existe_forma_de_editar_a_otro(http_client, admin_token):
     """Deliberado: la oficina enseña quién está, no vigila a nadie.
 

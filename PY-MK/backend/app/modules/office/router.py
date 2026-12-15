@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session
 
 from app.common.deps.auth import CurrentUser, get_current_user
 from app.common.deps.database import get_db
+from app.common.filtro_lineas import limite
 from app.db.models.office_presence import EQUIPOS, ESTADOS, HERRAMIENTAS, OfficePresence
 from app.db.models.user import User
 
@@ -131,17 +132,25 @@ def ver_oficina(
     user: CurrentUser = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> OficinaOut:
-    """La planta entera de la organización de quien pregunta.
+    """La planta que le toca ver a quien pregunta.
 
     Solo gente activa: una oficina llena de sillas de quien ya no está no
     informa de nada.
+
+    Y solo gente visible: la oficina respeta el filtro por línea igual que el
+    resto de la plataforma. Tentaba enseñar la planta entera —se ve mejor—,
+    pero sería la única pantalla por la que se averigua quién trabaja en la
+    otra línea. Quien lo ve todo sigue viéndolo todo.
     """
-    usuarios = db.scalars(
+    usuarios = list(db.scalars(
         select(User).where(
             User.organization_id == user.organization_id,
             User.is_active.is_(True),
         ).order_by(User.id)
-    ).all()
+    ).all())
+    if (lim := limite(db)) is not None:
+        visibles = set(db.scalars(lim.personas()))
+        usuarios = [u for u in usuarios if u.id in visibles]
 
     filas = {
         p.user_id: p
