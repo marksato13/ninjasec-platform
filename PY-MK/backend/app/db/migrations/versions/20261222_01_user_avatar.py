@@ -1,7 +1,7 @@
 """Avatar de la persona
 
 Revision ID: 20261222_01
-Revises: 20261221_14
+Revises: 20261221_15
 Create Date: 2026-12-15
 
 Una sola columna cubre los tres casos, porque son el mismo dato —de dónde sale
@@ -19,7 +19,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "20261222_01"
-down_revision = "20261221_14"
+down_revision = "20261221_15"
 branch_labels = None
 depends_on = None
 
