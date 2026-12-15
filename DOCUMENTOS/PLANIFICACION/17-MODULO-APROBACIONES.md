@@ -84,7 +84,7 @@ El catálogo de documentos admite tipos de documento con `scope` (`public` / `pr
 3. `verified_by` y `verified_at` son inseparables — se graban juntos o no se graban.
 4. Los documentos se **desactivan** (`enabled = false`), no se borran: el histórico del proyecto se conserva.
 5. Toda verificación deja huella en el audit log ([[16-MODULO-AUDITORIA]]).
-6. Al consultar una certificación aprobada cuya vigencia terminó, `effective_status` devuelve `expired` y `is_expired` devuelve `true`. Se conserva el estado histórico. El aviso antes de vencer sigue pendiente en [18-P-03](../IMPLEMENTACION/18-MODULO-ALERTAS.md).
+6. Al consultar una certificación aprobada cuya vigencia terminó, `effective_status` devuelve `expired` y `is_expired` devuelve `true`. Se conserva el estado histórico. El aviso antes de vencer se detalla en [18-P-03](../IMPLEMENTACION/18-MODULO-ALERTAS.md).
 
 ---
 
@@ -100,3 +100,7 @@ El catálogo de documentos admite tipos de documento con `scope` (`public` / `pr
 Formación → Validar permite seleccionar hasta 20 solicitudes pendientes, confirmar una vez, seguir el avance y reintentar únicamente los fallos transitorios. Se excluyen las propias y se respeta el alcance de quien revisa.
 
 El superadministrador valida habilidades y certificaciones. Un administrador con escritura y la capacidad de verificación solo puede validar certificados de colaboradores. Cada solicitud se resuelve y audita por separado. `only_if_pending` activa la protección ante decisiones previas. El servidor bloquea la fila durante la operación y responde 409 si ya se resolvió. Cancelar antes de confirmar conserva las solicitudes. Un error parcial conserva los resultados previos. El rechazo sigue siendo individual y exige motivo.
+
+## Aviso de resolución · 17-P-06
+
+La campana del titular muestra el resultado más reciente de cada habilidad o certificación durante siete días desde su validación. Es un aviso informativo derivado del registro, sin correo ni estado de lectura persistente. El motivo se consulta en Formación. Se retira al volver a pendiente, caducar la ventana o perder el acceso. No aparece al filtrar por cliente ni en los avisos del equipo.

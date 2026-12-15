@@ -19,12 +19,14 @@ from app.common.deps.database import get_db
 from app.db.models.client_site import ClientSite
 from app.db.models.device import Device
 from app.db.models.enums import (
-    CertificationStatus, FindingSeverity, FindingStatus, RoleCode, TicketStatus, UserStatus,
+    CertificationStatus, FindingSeverity, FindingStatus, RoleCode, SkillStatus, TicketStatus, UserStatus,
 )
 from app.db.models.integration import Integration
 from app.db.models.organization_alert_threshold import OrganizationAlertThreshold
 from app.db.models.security_review import ReviewFinding, ReviewRecommendation, SecurityReview
+from app.db.models.skill import Skill
 from app.db.models.support_ticket import SupportTicket
+from app.db.models.user_skill import UserSkill
 from app.db.models.user import User
 from app.db.models.user_certification import UserCertification
 from app.db.models.work_order import Quote, WorkOrder, WorkRequest
@@ -125,6 +127,7 @@ def compute_active_alerts(
     alerts.extend(_work_alerts(db, user, client_id, (now - timedelta(hours=5)).date()))
     if client_id is None and de_persona(db, user).modulos["training"].level in ("read", "write"):
         alerts.extend(_certificate_alerts(db, user, now))
+        alerts.extend(_review_alerts(db, user, now))
     sin_acceso = apagados(db, user)
     alerts = [a for a in alerts if POR_ALERTA.get(a.entity_type) not in sin_acceso]
 
@@ -132,6 +135,40 @@ def compute_active_alerts(
     _order = {"critical": 0, "warning": 1, "info": 2}
     alerts.sort(key=lambda a: _order.get(a.severity, 9))
     return alerts
+
+
+def _review_alerts(db: Session, user: CurrentUser, now: datetime) -> list[AlertItem]:
+    """17-P-06. Solo la última resolución de cada declaración propia, durante siete días."""
+    staff = (RoleCode.SUPER_ADMIN, RoleCode.ADMIN, RoleCode.COLLABORATOR)
+    if user.role not in staff:
+        return []
+    alerts = []
+    for model, status, name, entity, kind, title in (
+        (UserSkill, SkillStatus, Skill.name, "user_skill", "skill_reviewed", "Habilidad"),
+        (UserCertification, CertificationStatus, UserCertification.name,
+         "user_certification", "certification_reviewed", "Certificación"),
+    ):
+        stmt = (
+            select(model.id, model.status, model.verified_at, name)
+            .select_from(model)
+            .join(User, User.id == model.user_id)
+            .where(
+                model.user_id == user.id, User.organization_id == user.organization_id,
+                User.is_active.is_(True), User.status == UserStatus.ACTIVE, User.role_code.in_(staff),
+                model.status.in_((status.APPROVED, status.REJECTED)),
+                model.verified_by.is_not(None), model.verified_at > now - timedelta(days=7),
+                model.verified_at <= now,
+            )
+        )
+        if model is UserSkill:
+            stmt = stmt.join(Skill, Skill.id == UserSkill.skill_id)
+        for item_id, result, reviewed_at, label in db.execute(stmt):
+            decision = "aprobada" if result == status.APPROVED else "rechazada"
+            alerts.append(AlertItem(
+                type=kind, entity_type=entity, entity_id=item_id, severity="info",
+                message=f"{title} {decision} · {label}", created_at=reviewed_at,
+            ))
+    return sorted(alerts, key=lambda a: (a.created_at, a.entity_id), reverse=True)
 
 
 def _certificate_alerts(db: Session, user: CurrentUser, now: datetime) -> list[AlertItem]:
