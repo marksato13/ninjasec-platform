@@ -13,6 +13,7 @@
  */
 
 import { useSyncExternalStore } from "react";
+import type { MisMenus } from "@/lib/api/navigation";
 
 export type Modo = "todo" | "sec" | "dev";
 export type Linea = "sec" | "dev";
@@ -84,6 +85,18 @@ export function useModo(): Modo {
 /** ¿Algo de esta línea se muestra en este modo? Sin línea (null) = de las dos. */
 export function visibleEnModo(linea: Linea | null | undefined, modo: Modo): boolean {
   return modo === "todo" || !linea || linea === modo;
+}
+
+/** La clasificación del servidor manda tanto en la barra como en los atajos. */
+export function visibleMenuPath(nav: MisMenus, path: string, mode: Modo, fallback?: Linea): boolean {
+  let line: Linea | "comun" = fallback ?? "comun";
+  if (Object.hasOwn(nav, "lines")) {
+    const { lines } = nav;
+    if (!lines || typeof lines !== "object" || Array.isArray(lines) || !Object.hasOwn(lines, path)) return false;
+    line = lines[path];
+  }
+  return line === "comun" || ((line === "sec" || line === "dev")
+    && Array.isArray(nav.families) && nav.families.includes(line) && visibleEnModo(line, mode));
 }
 
 export const NOMBRE_MODO: Record<Modo, string> = {

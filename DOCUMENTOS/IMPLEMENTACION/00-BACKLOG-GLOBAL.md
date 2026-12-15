@@ -52,7 +52,7 @@ El nombre abre el checklist y la última columna abre los requisitos. La columna
 | [31 · Hardening Técnico Automatizado](31-MODULO-HARDENING-TECNICO.md) | 1/1 | 0,0 % | — | [Plan 31](../PLANIFICACION/31-MODULO-HARDENING-TECNICO.md) |
 | [32 · Inventario de Vulnerabilidades](32-MODULO-INVENTARIO-VULNERABILIDADES.md) | 1/2 | 50,0 % | P2 | [Plan 32](../PLANIFICACION/32-MODULO-INVENTARIO-VULNERABILIDADES.md) |
 | [33 · Entrega segura y automatización](33-PLATAFORMA-ENTREGA-Y-AUTOMATIZACION.md) | 5/11 | 54,5 % | 05, 06, 07, 09, 10, 11 | [Plan 33](../PLANIFICACION/33-PLATAFORMA-ENTREGA-Y-AUTOMATIZACION.md) |
-| [34 · Modos Ninja Sec y Ninja Dev](34-MODOS-NINJA-SEC-Y-NINJA-DEV.md) | 3/6 | 50,0 % | 02, 03, 04 | [Plan 34](../PLANIFICACION/34-MODOS-NINJA-SEC-Y-NINJA-DEV.md) |
+| [34 · Modos Ninja Sec y Ninja Dev](34-MODOS-NINJA-SEC-Y-NINJA-DEV.md) | 4/6 | 33,3 % | 03, 04 | [Plan 34](../PLANIFICACION/34-MODOS-NINJA-SEC-Y-NINJA-DEV.md) |
 | [35 · Ninja Dev: operación y gestión de clientes](35-NINJA-DEV-OPERACION-Y-CLIENTES.md) | 6/8 | 25,0 % | 04, 07 | [Plan 35](../PLANIFICACION/35-NINJA-DEV-OPERACION-Y-CLIENTES.md) |
 | [36 · Módulo de órdenes de trabajo](36-MODULO-ORDENES-DE-TRABAJO.md) | 9/10 | 10,0 % | 07 | [Plan 36](../PLANIFICACION/36-MODULO-ORDENES-DE-TRABAJO.md) |
 | [37 · Accesos por persona y por línea](37-ACCESOS-GRANULARES.md) | 9/9 | 0,0 % | — | [Plan 37](../PLANIFICACION/37-ACCESOS-GRANULARES.md) |

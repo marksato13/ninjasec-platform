@@ -41,10 +41,11 @@ function panel({
   role = "admin", menuRole = role, paths = staff, blocked = [], families = ["sec", "dev"],
   mode = "todo", path = "/dashboard", collapsed = false, error = false, pending = false,
   disabled = [], options = [], selector, id = 17, count = 4, countStatus = "success",
+  navigation = {}, placeholder = false,
 } = {}) {
   const calls = [];
   const countKeys = [];
-  const menu = { role: menuRole, staff: paths, blocked, families };
+  const menu = { role: menuRole, staff: paths, blocked, families, ...navigation };
   const config = { superficies: { staff: { opciones: options, audiencias: ["admin", "super_admin"] } } };
   const fixtures = {
     "@/lib/auth": { getStoredUser: () => ({ role, id }) },
@@ -72,12 +73,12 @@ function panel({
         }
         const key = group === "config" ? "config" : prefix;
         if (enabled !== false) calls.push(key);
-        return { data: { nav: menu, config }[key], isSuccess: !error && !pending, isError: error };
+        return { data: { nav: menu, config }[key], isSuccess: !error && !pending, isError: error, isPlaceholderData: placeholder };
       },
     },
-    "./app-header": { AppHeader: ({ title, home, actions }) => h("header", null, home + " / " + title, actions) },
+    "./app-header": { AppHeader: ({ title, home, actions, section, children }) => h("header", { "data-home": section }, home + " / " + title, actions, children) },
     "./alerts-widget": { NotificationCenter: () => null },
-    "./user-menu": { UserMenu: () => null },
+    "./user-menu": { UserMenu: ({ settings }) => settings ? h("span", null, "Ajustes visibles") : null },
     "./selector-modo": selector ?? { SelectorModo: () => null },
   };
   fixtures["@/lib/query-keys"] = load("lib/query-keys.ts", fixtures);
@@ -219,7 +220,7 @@ test("Un menú anterior, de otra sesión o con error deja la barra sin destinos"
   assert.match(failed.html, /Reintentar menú/);
 });
 
-test("Revisiones pertenece a Sec. Modo, familias y cápsulas solo pueden reducir el menú", () => {
+test("Con un servidor anterior sin lines se conserva la clasificación por grupo, familias y cápsulas", () => {
   const paths = ["/dashboard/security-reviews", "/dashboard/panel-dev", "/dashboard/integrations", "/dashboard/projects"];
   const disabled = ["/dashboard/integrations"];
   const dev = panel({ mode: "dev", paths });
@@ -227,6 +228,67 @@ test("Revisiones pertenece a Sec. Modo, familias y cápsulas solo pueden reducir
   assert.deepEqual(panel({ families: ["dev"], paths }).hrefs, dev.hrefs);
   assert.deepEqual(panel({ paths, mode: "sec", disabled }).hrefs, ["/dashboard/projects", "/dashboard/security-reviews"]);
   assert.deepEqual(panel({ paths, families: [] }).hrefs, ["/dashboard/projects"]);
+});
+
+test("La línea de cada opción prevalece sobre su grupo y se conservan las rutas compartidas", () => {
+  const client = "/dashboard/clients", service = "/dashboard/services", project = "/dashboard/projects";
+  const guide = "/dashboard/ninja-dev", review = "/dashboard/security-reviews";
+  const lines = { [client]: "dev", [service]: "sec", [project]: "comun", [guide]: "comun", [review]: "sec" };
+  const options = { paths: Object.keys(lines), navigation: { lines } };
+  const sec = panel({ ...options, mode: "sec", families: ["sec"] });
+  assert.deepEqual(sec.hrefs, [service, project, guide, review]);
+  assert.match(sec.html, /Catálogo/);
+  assert.doesNotMatch(sec.html, /Cartera/);
+  const dev = panel({ ...options, mode: "dev", path: project + "/17" });
+  assert.deepEqual(dev.hrefs, [client, project, guide]);
+  assert.match(dev.html, /Cartera/);
+  assert.match(dev.html, /aria-current="location" href="\/dashboard\/projects"/);
+  assert.doesNotMatch(dev.html, /Catálogo|staff-nav-sec-tools/);
+  assert.deepEqual(panel(options).hrefs, [client, service, project, guide, review]);
+  assert.deepEqual(panel({ ...options, families: [] }).hrefs, [project, guide]);
+});
+
+test("En los cinco perfiles ningún modo amplía el menú, la audiencia, las familias o las cápsulas", () => {
+  const home = "/dashboard", orders = home + "/mis-ordenes", leads = home + "/leads", audit = home + "/audit";
+  const review = home + "/security-reviews", panelDev = home + "/panel-dev";
+  const client = home + "/clients", project = home + "/projects", guide = home + "/ninja-dev";
+  const paths = [home, orders, leads, audit, review, panelDev, client, project];
+  const lines = { ...Object.fromEntries([...paths, guide].map(path => [path, "comun"])), [review]: "sec", [panelDev]: "dev" };
+  const options = { paths, navigation: { lines }, blocked: [client], disabled: [project], families: ["dev"] };
+  for (const mode of ["todo", "sec", "dev"]) {
+    const tools = mode === "sec" ? [] : [panelDev];
+    for (const [role, expected] of [
+      ["super_admin", [home, leads, ...tools, audit]], ["admin", [home, leads, ...tools]],
+      ["collaborator", [home, orders, panelDev]], ["client", []], ["partner", []],
+    ]) {
+      assert.deepEqual(panel({ ...options, role, mode }).hrefs, expected, role + " en " + mode);
+    }
+  }
+});
+
+test("Un mapa presente incompleto o inválido descarta la opción y su contador incluso en Todo", () => {
+  const home = "/dashboard", training = "/dashboard/formacion";
+  const options = { role: "super_admin", paths: [home, training] };
+  for (const lines of [undefined, null, [], "comun", {}, Object.create({ [home]: "comun" })]) {
+    const view = panel({ ...options, navigation: { lines } });
+    assert.deepEqual(view.hrefs, []);
+    assert.doesNotMatch(view.html, /sidebar-group-header|por validar/);
+    assert.deepEqual(view.calls, ["nav"]);
+  }
+  for (const value of [null, "todo", "SEC", ["dev"], 1]) {
+    const view = panel({ ...options, navigation: { lines: { [home]: "comun", [training]: value } } });
+    assert.deepEqual(view.hrefs, [home]);
+    assert.doesNotMatch(view.html, /staff-nav-team|por validar/);
+    assert.deepEqual(view.calls, ["nav"]);
+  }
+  const navigation = { lines: { [home]: "comun", [training]: "sec" } };
+  assert.deepEqual(panel({ ...options, navigation, mode: "dev" }).calls, ["nav"]);
+  assert.deepEqual(panel({ ...options, navigation, mode: "sec" }).calls, ["nav", "pending"]);
+  for (const extra of [{ placeholder: true }, { menuRole: "admin" }, { error: true }, { paths: null }, { blocked: null }]) {
+    const view = panel({ ...options, navigation, ...extra });
+    assert.deepEqual(view.hrefs, []);
+    assert.deepEqual(view.calls, ["nav"]);
+  }
 });
 
 test("Desde un detalle se activa solo el destino del perfil, incluso con la barra compacta", () => {
@@ -344,4 +406,18 @@ test("Si el almacenamiento está restringido se conserva en memoria la elección
   assert.equal(store.useModo(), "todo");
   enter({ role: "admin" });
   assert.equal(store.useModo(), "dev");
+});
+
+test("Inicio, Reportes y Configuración respetan la línea y los bloqueos también en la cabecera", () => {
+  const lines = Object.fromEntries(staff.map(path => [path, "sec"]));
+  const options = { path: "/dashboard/projects", navigation: { lines } };
+  const allowed = panel({ ...options, mode: "sec" }).topbar();
+  const links = [/data-home="\/dashboard"/, /href="\/dashboard\/reports"/, /Ajustes visibles/];
+  for (const link of links) {
+    assert.match(allowed, link);
+    assert.doesNotMatch(panel({ ...options, mode: "dev" }).topbar(), link);
+    assert.doesNotMatch(panel({ ...options, blocked: staff }).topbar(), link);
+    assert.doesNotMatch(panel({ ...options, placeholder: true }).topbar(), link);
+    assert.doesNotMatch(panel({ ...options, disabled: staff }).topbar(), link);
+  }
 });
