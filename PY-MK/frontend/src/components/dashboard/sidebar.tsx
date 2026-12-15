@@ -50,7 +50,7 @@ import { getMisMenus } from "@/lib/api";
 import { TRAINING_PATH, usePendingApprovals } from "@/lib/hooks/use-pending-approvals";
 import { QK } from "@/lib/query-keys";
 import { rutaDisponible } from "@/lib/capsulas";
-import { type Linea, useModo, visibleEnModo } from "@/lib/modo";
+import { type Linea, useModo, visibleMenuPath } from "@/lib/modo";
 
 type NavItem = {
   label: string;
@@ -179,18 +179,25 @@ export function Sidebar({ isOpen = false, isCollapsed = false, onClose }: Sideba
     staleTime: 60_000,
   });
   // Nunca reutilizar una respuesta de otro perfil, ni datos anteriores tras un error.
-  const nav = menus.isSuccess && menus.data.role === role && (isAdmin || role === "collaborator")
+  const nav = menus.isSuccess && !menus.isPlaceholderData && menus.data?.role === role && (isAdmin || role === "collaborator")
+    && Array.isArray(menus.data.staff) && Array.isArray(menus.data.blocked)
     ? menus.data : null;
   const visible = new Set(nav?.staff?.filter(path => !nav.blocked.includes(path)));
-  const { count } = usePendingApprovals(user, menus);
   const current = currentItem(pathname, role);
   const [overrides, setOverrides] = useState<Record<string, { open: boolean; path: string }>>({});
 
-  function visibleItem(item: NavItem) {
-    if (!visible.has(item.href) || !rutaDisponible(item.href)) return false;
-    if (item.audience === "admin") return isAdmin;
-    return !item.audience || item.audience === role;
+  function visibleItem(item: NavItem, groupLine?: Linea) {
+    if (!nav || !visible.has(item.href) || !rutaDisponible(item.href)) return false;
+    if (item.audience && (item.audience === "admin" ? !isAdmin : item.audience !== role)) return false;
+
+    return visibleMenuPath(nav, item.href, modo, groupLine);
   }
+
+  const groups = navGroups.map(group => ({
+    ...group, items: group.items.filter(item => visibleItem(item, group.line)),
+  })).filter(group => group.items.length > 0);
+  const showTraining = groups.some(group => group.items.some(item => item.href === TRAINING_PATH));
+  const { count } = usePendingApprovals(showTraining ? user : null, menus);
 
   return (
     <aside id="main-sidebar" className={`sidebar ${isOpen ? "sidebar--open" : ""} ${isCollapsed ? "sidebar--collapsed" : ""}`}>
@@ -221,11 +228,8 @@ export function Sidebar({ isOpen = false, isCollapsed = false, onClose }: Sideba
       {/* Nav */}
       <nav className="sidebar-nav sidebar-staff" aria-label="Navegación principal">
         {menus.isError && <button type="button" className="button" onClick={() => menus.refetch()}>Reintentar menú</button>}
-        {navGroups.map((group) => {
-          if (group.line && (!nav?.families.includes(group.line) || !visibleEnModo(group.line, modo))) return null;
-          const items = group.items.filter(visibleItem);
-          if (!items.length) return null;
-
+        {groups.map((group) => {
+          const { items } = group;
           const active = items.some(item => item.href === current);
           const override = overrides[group.id];
           // Al entrar por un enlace de Inicio o de la campana se revela el destino.

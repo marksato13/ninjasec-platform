@@ -6,11 +6,11 @@ El panel permite elegir **Todo**, **Ninja Sec** o **Ninja Dev**. El selector cam
 
 ## Trabajo restante
 
-Tres de los seis pasos originales tienen alcance parcial. Los identificadores siguen la numeración del plan. El séptimo paso remitía a las herramientas de operación, que se contabilizan en el [módulo 35](35-NINJA-DEV-OPERACION-Y-CLIENTES.md).
+Dos de los seis pasos originales tienen alcance parcial. Los identificadores siguen la numeración del plan. El séptimo paso remitía a las herramientas de operación, que se contabilizan en el [módulo 35](35-NINJA-DEV-OPERACION-Y-CLIENTES.md).
 
 | ID | Qué funciona | Qué falta para cumplir el plan |
 |---|---|---|
-| 34-P-02 | El servidor entrega los menús y las familias de la persona en [`/navigation/me`](../../PY-MK/backend/app/modules/navigation/router.py#L152). La [barra lateral](../../PY-MK/frontend/src/components/dashboard/sidebar.tsx#L263) filtra cada opción por `line`. | El plan pide clasificar cada opción desde el servidor y probar la línea de cada una. Hoy la clasificación visual la define la barra lateral. |
+| ~~34-P-02~~ | ✅ [Clasificación por opción](../../PY-MK/backend/app/core/navegacion.py) y [filtro común](../../PY-MK/frontend/src/lib/modo.ts) de la cabecera y el menú. | Cubierto en cinco perfiles y tres modos. |
 | 34-P-03 | La [cabecera](../../PY-MK/frontend/src/components/dashboard/topbar.tsx#L88) muestra el [selector](../../PY-MK/frontend/src/components/dashboard/selector-modo.tsx#L27) a administradores con ambas familias. [El modo](../../PY-MK/frontend/src/lib/modo.ts#L29) se guarda en el navegador y funciona en memoria si el almacenamiento está bloqueado. | El modo escribe `data-mode` y los temas usan `data-theme`. Quedan pendientes la activación automática del tema y el modo inicial del colaborador previsto en el plan. Con una sola familia se mantiene «Todo» para conservar proyectos asignados (#239). |
 | 34-P-04 | [Inicio](../../PY-MK/frontend/src/components/dashboard/dashboard-shell.tsx) separa gestión por rol, vista conjunta de Dev y Sec, entregas semanales, ventanas pendientes, despliegues y metas por vista. | Las vulnerabilidades conservan un acceso al detalle por cliente. Falta acordar la unidad de conteo y la vigencia antes de sumar coincidencias. |
 
@@ -43,3 +43,27 @@ ESLINT_EXIT=0
 ✅ El [primer CI del menú](https://github.com/marksato13/ninjasec-platform/actions/runs/49372698422) pasó en el commit `1b23b42`. Verificar de nuevo los controles sobre la última revisión del [#425](https://github.com/marksato13/ninjasec-platform/pull/425).
 
 ⏭️ No se ejecutó la prueba con usuarios de producción. La validación está limitada a perfiles de laboratorio.
+
+## 34-P-02 · Menú por línea
+
+Las opciones comunes siguen disponibles dentro de los permisos del perfil. Una clasificación ajena a la familia del usuario no permite abrir el enlace. El selector solo filtra la presentación. Los controles de acceso de la API siguen vigentes. No se muestra un grupo vacío ni se solicita el contador de Formación si su enlace está oculto.
+
+✅ Pasó en SQLite temporal con `test_menu_por_linea.py`, `test_alliance_portal.py` y `test_modulos_por_persona.py`. La suite de interfaz incluye los atajos de Inicio, Reportes y Configuración. Chromium comprobó la barra con datos sintéticos.
+
+```text
+================= 74 passed, 4 warnings in 158.97s (0:02:38) ==================
+ℹ tests 315
+ℹ suites 0
+ℹ pass 315
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 52353.307
+TSC_EXIT=0
+ESLINT_EXIT=0
+CHROMIUM=159.0.8154.6
+MOBILE=390x844 KEYBOARD=OK REQUESTS=0 ERRORS=0
+```
+
+⏭️ No se ejecutó la compilación local completa por espacio insuficiente en disco. El PR ejecuta el build y los controles de seguridad. Producción en pausa.
