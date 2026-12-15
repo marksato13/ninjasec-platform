@@ -38,13 +38,12 @@ from app.modules.alerts.schemas import (
     AlertThresholdsUpdate,
 )
 from app.modules.alerts.services import get_alert_thresholds
+from app.modules.alerts.services.refresh import refresh_organization
 from app.modules.audit.services.audit_service import AuditService
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/alerts", tags=["alerts"])
-
-_INACTIVE_DEVICE = {"retired", "inactive"}
 
 
 def read_alert_thresholds(
@@ -270,70 +269,8 @@ def refresh_alerts(
     ),
     db: Session = Depends(get_db),
 ) -> AlertRefreshResult:
-    """
-    Actualiza estados en batch:
-    - Integrations con licencia vencida → status = "risk"
-    - Devices sin revisión en >30 días → status = "pending_review"  (Regla 19)
-    """
-    org_id = current_user.organization_id
-    today  = date.today()
-    thresholds = get_alert_thresholds(db, org_id)
-    cutoff = utcnow() - timedelta(days=thresholds.no_review_days)
-
-    # --- Integrations con licencia vencida → "risk" ---
-    expired_stmt = select(Integration).where(
-        Integration.organization_id == org_id,
-        Integration.license_expires_at.isnot(None),
-        Integration.license_expires_at < today,
-        Integration.status != "risk",
-    )
-    expired_integrations = db.scalars(expired_stmt).all()
-    for i in expired_integrations:
-        i.status = "risk"
-        db.add(i)
-
-    # --- Devices sin revisión en >30 días → "pending_review" ---
-    # Un device se considera revisado si su integration tiene alguna revisión
-    # cerrada con executed_at > (now - 30 días)
-    reviewed_integration_ids: set[int] = set(
-        db.scalars(
-            select(SecurityReview.integration_id)
-            .where(
-                SecurityReview.organization_id == org_id,
-                SecurityReview.executed_at.isnot(None),
-                SecurityReview.executed_at >= cutoff,
-            )
-        ).all()
-    )
-
-    unreviewed_stmt = select(Device).join(
-        Integration, Device.integration_id == Integration.id
-    ).where(
-        Device.organization_id == org_id,
-        Integration.organization_id == org_id,
-        Device.status.notin_(list(_INACTIVE_DEVICE) + ["pending_review"]),
-    )
-    unreviewed_devices = [
-        d for d in db.scalars(unreviewed_stmt).all()
-        if d.integration_id not in reviewed_integration_ids
-    ]
-    for d in unreviewed_devices:
-        d.status = "pending_review"
-        db.add(d)
-
-    db.commit()
-    AuditService(db).record(
-        org_id,
-        "alerts.refresh",
-        "alerts",
-        f"integrations:{len(expired_integrations)},devices:{len(unreviewed_devices)}",
-        current_user.id,
-    )
-
-    return AlertRefreshResult(
-        integrations_marked_risk=len(expired_integrations),
-        devices_marked_pending_review=len(unreviewed_devices),
-    )
+    """Aplica los umbrales de esta organización y registra quién solicitó el barrido."""
+    return refresh_organization(db, current_user.organization_id, current_user.id)
 
 
 # ---------------------------------------------------------------------------
@@ -441,10 +378,11 @@ def _license_expired_alerts(
     client_id: int | None,
     now: datetime,
 ) -> list[AlertItem]:
+    today = (now - timedelta(hours=5)).date()
     stmt = select(Integration).where(
         Integration.organization_id == user.organization_id,
         Integration.license_expires_at.isnot(None),
-        Integration.license_expires_at < date.today(),
+        Integration.license_expires_at < today,
     )
     stmt = limitar(stmt, user, Integration.client_id)
     if client_id:
@@ -452,7 +390,7 @@ def _license_expired_alerts(
 
     alerts = []
     for i in db.scalars(stmt).all():
-        days_ago = (date.today() - i.license_expires_at).days
+        days_ago = (today - i.license_expires_at).days
         alerts.append(AlertItem(
             type="license_expired",
             severity="critical",
