@@ -15,6 +15,7 @@ import {
   getOficina,
   type CambioPresencia,
   type EquipoOficina,
+  type EstadoElegible,
   type EstadoOficina,
   type HerramientaOficina,
   type PersonaOficina,
@@ -155,7 +156,7 @@ export default function PaginaOficina() {
           {miFicha && puedoEditar && (
             <Editor
               ficha={miFicha}
-              estados={data?.states ?? []}
+              estados={data?.choosable_states ?? []}
               equipos={data?.devices ?? []}
               herramientas={data?.tool_catalog ?? []}
               guardando={guardar.isPending}
@@ -170,7 +171,7 @@ export default function PaginaOficina() {
 
 interface EditorProps {
   ficha: PersonaOficina;
-  estados: EstadoOficina[];
+  estados: EstadoElegible[];
   equipos: EquipoOficina[];
   herramientas: HerramientaOficina[];
   guardando: boolean;
@@ -205,15 +206,27 @@ function Editor({ ficha, estados, equipos, herramientas, guardando, onGuardar }:
       <select
         id="of-estado"
         className={s.campo}
-        value={ficha.status}
-        onChange={(e) => onGuardar({ status: e.target.value as EstadoOficina })}
+        // `chosen_status` y no `status`: el desplegable debe enseñar lo que
+        // esta persona eligió, no el estado que se está dibujando. Si enseñara
+        // el resultado, quien está en `auto` vería «Programando» y creería
+        // haberlo fijado a mano.
+        value={ficha.chosen_status}
+        onChange={(e) => onGuardar({ status: e.target.value as EstadoElegible })}
       >
-        {estados.map((e) => (
-          <option key={e} value={e}>
-            {NOMBRE_ESTADO[e] ?? e}
-          </option>
-        ))}
+        <option value="auto">Que se note solo</option>
+        {estados
+          .filter((e) => e !== "auto")
+          .map((e) => (
+            <option key={e} value={e}>
+              {NOMBRE_ESTADO[e as EstadoOficina] ?? e}
+            </option>
+          ))}
       </select>
+      <p className={s.ayuda}>
+        {ficha.chosen_status === "auto"
+          ? `Sale de la pantalla en la que estés. Ahora: ${NOMBRE_ESTADO[ficha.status] ?? ficha.status}.`
+          : "Fijado a mano. No cambia aunque navegues por el panel."}
+      </p>
 
       <label className={s.etiqueta} htmlFor="of-equipo">
         Mi equipo

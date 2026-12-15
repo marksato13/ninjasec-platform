@@ -111,6 +111,74 @@ def test_sin_sesion_no_se_ve_la_oficina(http_client):
     assert http_client.put(f"{RUTA}/me", json={"status": "programando"}).status_code in (401, 403)
 
 
+def test_el_latido_deduce_el_estado_de_la_pantalla(http_client, admin_token):
+    """La gracia del latido: nadie tiene que acordarse de cambiar su estado."""
+    h = _cabeceras(admin_token)
+    # Se parte de `auto`, que es el valor por defecto.
+    http_client.put(f"{RUTA}/me", json={"status": "auto"}, headers=h)
+
+    for ruta, esperado in (
+        ("/dashboard/projects", "proyectos"),
+        ("/dashboard/projects/7", "proyectos"),   # con id, por prefijo
+        ("/dashboard/formacion", "formacion"),
+        ("/dashboard/mis-tareas", "programando"),
+        ("/dashboard/settings", "conectado"),     # no se inventa en qué anda
+        (None, "conectado"),
+    ):
+        res = http_client.post(f"{RUTA}/heartbeat", json={"path": ruta}, headers=h)
+        assert res.status_code == 200, res.text
+        assert res.json()["status"] == esperado, ruta
+
+
+def test_lo_que_se_elige_a_mano_gana_al_latido(http_client, admin_token):
+    """Sin esta regla no se podría decir «no me molestes»."""
+    h = _cabeceras(admin_token)
+    http_client.put(f"{RUTA}/me", json={"status": "descansando"}, headers=h)
+
+    res = http_client.post(f"{RUTA}/heartbeat", json={"path": "/dashboard/projects"}, headers=h)
+    assert res.json()["status"] == "descansando", "la pantalla pisó la elección de la persona"
+
+    # Y al volver a `auto` manda otra vez el latido.
+    http_client.put(f"{RUTA}/me", json={"status": "auto"}, headers=h)
+    res = http_client.post(f"{RUTA}/heartbeat", json={"path": "/dashboard/projects"}, headers=h)
+    assert res.json()["status"] == "proyectos"
+
+
+def test_sin_latido_reciente_se_sale_de_la_planta(db, http_client, admin_token):
+    """Quien cierra el portátil desaparece solo, sin marcar salida."""
+    from datetime import timedelta
+
+    from app.core.time_utils import utcnow
+    from app.db.models.office_presence import OfficePresence
+
+    h = _cabeceras(admin_token)
+    http_client.put(f"{RUTA}/me", json={"status": "auto"}, headers=h)
+    http_client.post(f"{RUTA}/heartbeat", json={"path": "/dashboard/projects"}, headers=h)
+
+    planta = http_client.get(RUTA, headers=h).json()["people"]
+    yo = next(p for p in planta if p["status"] == "proyectos")
+
+    fila = db.query(OfficePresence).filter(OfficePresence.user_id == yo["user_id"]).one()
+    fila.last_seen_at = utcnow() - timedelta(minutes=30)
+    db.commit()
+
+    planta = http_client.get(RUTA, headers=h).json()["people"]
+    ahora = next(p for p in planta if p["user_id"] == yo["user_id"])
+    assert ahora["status"] == "ausente"
+    assert ahora["chosen_status"] == "auto", "su elección no se toca, solo el estado que se dibuja"
+
+
+def test_no_se_puede_fijar_a_mano_un_estado_que_decide_el_latido(http_client, admin_token):
+    """Dejar ponerse «ausente» daría una planta vacía con todos dentro."""
+    for estado in ("ausente", "conectado"):
+        res = http_client.put(f"{RUTA}/me", json={"status": estado}, headers=_cabeceras(admin_token))
+        assert res.status_code == 422, estado
+
+
+def test_el_latido_necesita_sesion(http_client):
+    assert http_client.post(f"{RUTA}/heartbeat", json={"path": "/dashboard"}).status_code in (401, 403)
+
+
 # La oficina también respeta el filtro por línea. Esa prueba vive en
 # `test_filtro_por_linea.py`, que es donde está la fixture con las dos líneas
 # montadas y donde un lector la busca.

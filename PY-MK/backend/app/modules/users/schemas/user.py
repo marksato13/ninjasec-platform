@@ -12,6 +12,14 @@ class UserRead(ORMModel):
     role_code: str
     job_title: str | None = None
     is_active: bool
+    last_login_at: datetime | None = None
+    """Cuándo entró por última vez.
+
+    La pantalla de usuarios lo pedía desde el principio y nadie lo mandaba, así
+    que enseñaba «Sin accesos registrados» a todo el mundo, incluso a quien
+    había entrado esa misma mañana. Importa porque desde esa pantalla se borra
+    gente, y «nunca entró» es justo la razón por la que uno decide borrarla.
+    """
     created_at: datetime | None = None
     updated_at: datetime | None = None
 
