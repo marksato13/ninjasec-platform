@@ -1,6 +1,6 @@
 # Módulo: Habilidades y Certificaciones
 
-[Checklist y evidencia](../IMPLEMENTACION/21-MODULO-SKILLS-CERTIFICACIONES.md) · Revisión del 2026-12-14 en `5ec0a0f`. Queda pendiente normalizar el nivel de cada habilidad (21-P-06).
+[Checklist y evidencia](../IMPLEMENTACION/21-MODULO-SKILLS-CERTIFICACIONES.md) · Revisión del 2026-12-14 en `5ec0a0f`. La escala de habilidades se documenta en 21-P-06.
 
 **Rutas** · `/dashboard/formacion` (declaración, validación y desarrollo del equipo) y `/dashboard/collaborators` (directorio).
 **Acceso:** El equipo declara sus competencias. La validación depende del tipo de registro y los permisos efectivos.
@@ -64,7 +64,7 @@ Responde a dos preguntas operativas reales:
 
 ### Dos escalas diferentes
 
-El **nivel de una habilidad** describe el dominio declarado de una tecnología. La normalización de los valores en la API y de los registros anteriores queda en 21-P-06.
+El **nivel de una habilidad** describe el dominio declarado de una tecnología. La escala 21-P-06 usa 1 (lo conozco), 2 (lo uso con ayuda), 3 (lo uso solo), 4 (lo enseño) y 5 (referente). Si se indica un nivel, la API admite uno de esos valores o una equivalencia del catálogo. La lectura normaliza etiquetas conocidas, conserva las ambiguas hasta la elección de la persona y deja sin nivel lo no declarado. Cambiar una competencia aprobada exige nueva validación. Cambiar solo su representación conserva la aprobación.
 
 El **nivel del colaborador** reconoce el progreso acumulado (21-P-08, #216). El [baremo](../../PY-MK/backend/app/core/niveles.py#L34) distingue Practicante, Colaborador, Especialista, Referente y Líder técnico. Suma tareas, habilidades, módulos y certificaciones validados por otra persona.
 

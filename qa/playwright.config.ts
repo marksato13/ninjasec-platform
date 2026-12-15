@@ -33,7 +33,7 @@ export default defineConfig({
   workers: EN_CI ? 1 : undefined,
 
   reporter: EN_CI
-    ? [["html", { open: "never" }], ["github"], ["list"]]
+    ? [["html", { open: "never" }], ["github"], ["list"], ["./e2e/soporte/control-portal.ts"]]
     : [["html", { open: "never" }], ["list"]],
 
   use: {
