@@ -108,3 +108,9 @@ El interruptor en el modal de edición permite activar o desactivar una cuenta s
 - Desde Usuarios, el administrador de la línea puede solicitar el envío a colaboradores y clientes visibles. El superadministrador puede además emitir manualmente el enlace existente para una cuenta activa de su organización, excepto superadministradores. Nadie escribe la contraseña de otra persona ni cambia el destinatario desde esta operación.
 - Probar los cinco perfiles, vigencia, doble uso, aislamiento, límites, rechazo de direcciones inválidas y fallo de correo. Al completar el cambio se invalidan sesiones y medios de recuperación anteriores. La auditoría no contiene contraseñas, enlaces ni códigos.
 - El análisis del borrado de usuarios con historial es de solo lectura y se mantiene la protección de sus referencias.
+
+## 13-P-08 · Borrado con auditoría anonimizada
+
+- Permitir a superadministración borrar cuentas inactivas cuando solo tengan vínculos de auditoría y permisos temporales, sin perder eventos.
+- Limpiar el actor, la referencia a la cuenta y los metadatos que la identifiquen en la misma transacción. Conservar proyectos y otras referencias de negocio.
+- En producción, exigir sesiones vinculadas al ID de cuenta para impedir que un token antiguo se acepte al reutilizar el correo.
