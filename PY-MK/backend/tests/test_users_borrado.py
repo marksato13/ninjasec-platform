@@ -37,16 +37,17 @@ def base(db, seed_data):
     return seed_data["org"].id, rol, {"Authorization": f"Bearer {token}"}
 
 
-def _borrados(db, uid):
-    return db.query(AuditLog).filter_by(action="user.deleted", entity_id=str(uid)).count()
+def _borrados(db):
+    return db.query(AuditLog).filter_by(action="user.deleted", entity_id=None).count()
 
 
 def test_sin_referencias_se_borra_y_se_audita(db, http_client, base):
     org, rol, h = base
     uid = _usuario(db, org, rol).id
+    before = _borrados(db)
     assert http_client.delete(f"{API}/users/{uid}", headers=h).status_code == 200
     db.expire_all()
-    assert db.get(User, uid) is None and _borrados(db, uid) == 1
+    assert db.get(User, uid) is None and _borrados(db) == before + 1
 
 
 def test_con_un_dato_obligatorio_409(db, http_client, base):
@@ -57,10 +58,11 @@ def test_con_un_dato_obligatorio_409(db, http_client, base):
     db.flush()
     db.add(ProjectMember(project_id=p.id, user_id=u.id))
     db.commit()
+    before = _borrados(db)
     r = http_client.delete(f"{API}/users/{u.id}", headers=h)
     assert r.status_code == 409 and "Desactívalo" in r.text
     db.expire_all()
-    assert db.get(User, u.id) is not None and _borrados(db, u.id) == 0
+    assert db.get(User, u.id) is not None and _borrados(db) == before
     assert db.query(ProjectMember).filter_by(user_id=u.id).count() == 1
 
 
@@ -75,9 +77,48 @@ def test_no_se_pierde_quien_hizo_cada_cosa(db, http_client, base):
     assert db.get(AuditLog, log.id).user_id == u.id
 
 
+def test_baja_inactiva_conserva_eventos_y_libera_correo(db, http_client, base):
+    from app.core.config import settings
+    from app.core.time_utils import utcnow
+
+    org, rol, h = base
+    u = _usuario(db, org, rol)
+    uid, email = u.id, u.email
+    u.is_active = False
+    # El botón Desactivar cambia is_active y mantiene el estado anterior.
+    u.last_login_at = utcnow()
+    actor_log = AuditLog(organization_id=org, user_id=uid, action="login",
+                         entity_type="auth", metadata_json='{"identidad":"Persona de prueba"}')
+    subject_log = AuditLog(organization_id=org, action="user.updated", entity_type="users",
+                           entity_id=str(uid), metadata_json='{"correo":"' + email + '"}')
+    other_log = AuditLog(organization_id=org, action="project.updated", entity_type="projects",
+                         entity_id=str(uid), metadata_json='{"estado":"pendiente"}')
+    db.add_all([actor_log, subject_log, other_log])
+    db.commit()
+    log_ids = actor_log.id, subject_log.id, other_log.id
+    legacy_headers = {"Authorization": "Bearer " + create_access_token(email)}
+    assert http_client.delete(f"{API}/users/{uid}", headers=h).status_code == 200
+    db.expire_all()
+    assert db.get(User, uid) is None
+    actor, subject, other = [db.get(AuditLog, i) for i in log_ids]
+    assert actor.action == "login" and actor.user_id is None and actor.metadata_json is None
+    assert subject.action == "user.updated" and subject.entity_id is None and subject.metadata_json is None
+    assert other.entity_id == str(uid) and other.metadata_json == '{"estado":"pendiente"}'
+    replacement = _usuario(db, org, rol)
+    replacement.email = email
+    db.commit()
+    current_headers = {"Authorization": "Bearer " + create_access_token(email, extra={"uid": replacement.id})}
+    from unittest.mock import patch
+    with patch.object(settings, "is_production", True):
+        assert http_client.get(f"{API}/auth/me", headers=legacy_headers).status_code == 401
+        assert http_client.get(f"{API}/auth/me", headers=current_headers).status_code == 200
+
+
 def test_si_la_base_lo_rechaza_tambien_409(db, http_client, base, monkeypatch):
     org, rol, h = base
     uid = _usuario(db, org, rol).id
+
+    before = _borrados(db)
 
     def falla():
         raise IntegrityError("x", {}, Exception())
@@ -87,7 +128,7 @@ def test_si_la_base_lo_rechaza_tambien_409(db, http_client, base, monkeypatch):
         r = http_client.delete(f"{API}/users/{uid}", headers=h)
     assert r.status_code == 409
     db.expire_all()
-    assert db.get(User, uid) is not None and _borrados(db, uid) == 0
+    assert db.get(User, uid) is not None and _borrados(db) == before
 
 
 def test_otra_organizacion_404(db, http_client, base):

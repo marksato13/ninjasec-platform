@@ -89,6 +89,7 @@
 | ~~13-P-05~~ | Aliados en filtros y tarjetas de Usuarios | [Pruebas de directorio](#verificación-de-13-p-05). En revisión. |
 | ~~13-P-06~~ | Recuperación por correo, códigos de respaldo y ayuda desde Usuarios | [Pruebas de los cinco roles y del borrado](#verificación-de-13-p-06). En revisión. |
 | ~~13-P-07~~ | Archivo, borrado del perfil automático y ojo en Ingresar | [Verificación de baja de cuentas](#verificación-de-13-p-07). |
+| ~~13-P-08~~ | Baja definitiva con auditoría anonimizada | [Pruebas de baja y reutilización del correo](#verificación-de-13-p-08). |
 
 ## Verificación de 13-P-05
 
@@ -257,3 +258,12 @@ En **Usuarios → Acciones**, **Eliminar** puede retirar el perfil automático s
 - ✅ Pasó en la rama de desarrollo con una base sintética `96 passed, 3 warnings in 83.92s (0:01:23)`. Se comprobó el borrado del perfil vacío, archivo con un proyecto asociado y rechazo de sesiones anteriores tras reutilizar el correo.
 - ✅ Pasó la revisión local del frontend en la rama de desarrollo `RESULTADO_ESLINT=0`, después de la verificación de TypeScript.
 - ⏭️ No se ejecutó ninguna baja sobre usuarios reales. La migración de la rama de publicación se valida con el CI de su propio PR.
+
+## Verificación de 13-P-08
+
+En **Usuarios → Acciones → Eliminar**, superadministración confirma con el correo. Si la cuenta está desactivada y sus únicas referencias son de auditoría, se elimina la cuenta en la misma transacción que anonimiza los eventos asociados. Se conservan la acción, la fecha y los recursos ajenos a la cuenta. El nuevo evento de baja registra al superadministrador que la realizó sin conservar el identificador eliminado. Proyectos y otros vínculos de negocio siguen bloqueando la eliminación.
+
+Las sesiones antiguas que solo identificaban la cuenta por correo se rechazan en producción. Si una persona aún tiene una sesión de ese tipo, vuelve a ingresar para obtener una vinculada a su ID. Esta entrega no agrega una migración ni dispara bajas al desplegar.
+
+- ✅ Pasó la suite de baja de cuentas con datos sintéticos. Probó conservación de eventos, rechazo de baja con proyecto asociado, permisos, reversión y nuevo acceso con el correo liberado.
+- ⏭️ No se ejecutó una baja de cuentas reales como parte de las pruebas.
