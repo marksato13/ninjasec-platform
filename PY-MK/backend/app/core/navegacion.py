@@ -113,6 +113,7 @@ OPCIONES: tuple[Opcion, ...] = (
     _staff("/dashboard/devices", "Dispositivos", "Ninja Sec", linea="sec"),
     _staff("/dashboard/catalog-devices", "Catálogo de equipos", "Ninja Sec", linea="sec"),
     _staff("/dashboard/netdoctor", "NetDoctor", "Ninja Sec", linea="sec"),
+    _staff("/dashboard/architecture", "Arquitectura empresarial", "Ninja Sec", linea="sec"),
     _staff("/dashboard/sgsi", "Guía SGSI", "Ninja Sec", linea="sec"),
     _staff("/dashboard/integrations", "Integraciones", "Ninja Sec", linea="sec", capsula="telemetria"),
     _staff("/dashboard/hardening", "Hardening", "Ninja Sec", linea="sec", capsula="telemetria"),
