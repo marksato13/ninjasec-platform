@@ -4,11 +4,11 @@
 
 <!-- avance:inicio -->
 
-**Falta el 18,9 %** · 52 de 275 compromisos abiertos. Hay 223 cerrados (81,1 %).
+**Falta el 18,8 %** · 52 de 277 compromisos abiertos. Hay 225 cerrados (81,2 %).
 
 | Bloque | Total | Cerrados | Abiertos | Falta |
 | --- | ---: | ---: | ---: | ---: |
-| 01–22 · Operación y portal | 185 | 179 | 6 | 3,2 % |
+| 01–22 · Operación y portal | 187 | 181 | 6 | 3,2 % |
 | 23–32 · Módulos por fases | 46 | 11 | 35 | 76,1 % |
 | 33 · Entrega y automatización | 11 | 5 | 6 | 54,5 % |
 | 34–37 · Líneas de negocio, órdenes y permisos | 33 | 28 | 5 | 15,2 % |
@@ -31,7 +31,7 @@ El nombre abre el checklist y la última columna abre los requisitos. La columna
 | [10 · Colaboradores](10-MODULO-COLABORADORES.md) | 11/12 | 8,3 % | 09 | [Plan 10](../PLANIFICACION/10-MODULO-COLABORADORES.md) |
 | [11 · Servicios](11-MODULO-SERVICIOS.md) | 10/10 | 0,0 % | — | [Plan 11](../PLANIFICACION/11-MODULO-SERVICIOS.md) |
 | [12 · Proyectos](12-MODULO-PROYECTOS.md) | 23/23 | 0,0 % | — | [Plan 12](../PLANIFICACION/12-MODULO-PROYECTOS.md) |
-| [13 · Usuarios](13-MODULO-USUARIOS.md) | 5/5 | 0,0 % | — | [Plan 13](../PLANIFICACION/13-MODULO-USUARIOS.md) |
+| [13 · Usuarios](13-MODULO-USUARIOS.md) | 7/7 | 0,0 % | — | [Plan 13](../PLANIFICACION/13-MODULO-USUARIOS.md) |
 | [14 · Portal Cliente](14-PORTAL-CLIENTE.md) | 6/6 | 0,0 % | — | [Plan 14](../PLANIFICACION/14-PORTAL-CLIENTE.md) |
 | [15 · Postulaciones (Reclutamiento)](15-MODULO-POSTULACIONES.md) | 6/7 | 14,3 % | 04 | [Plan 15](../PLANIFICACION/15-MODULO-POSTULACIONES.md) |
 | [16 · Auditoría (Audit Log)](16-MODULO-AUDITORIA.md) | 4/6 | 33,3 % | 05, 06 | [Plan 16](../PLANIFICACION/16-MODULO-AUDITORIA.md) |

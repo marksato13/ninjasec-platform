@@ -94,3 +94,17 @@ El interruptor en el modal de edición permite activar o desactivar una cuenta s
 - Crear desde el panel con `POST /api/v1/users/`
 - Editar en el panel con `PUT /api/v1/users/{id}`
 - Eliminar: `DELETE /api/v1/users/{id}` (solo super_admin)
+
+## 13-P-07 · Retirar cuentas y conservar su historial
+
+- Superadministración puede quitar el perfil automático sin contenido y borrar una cuenta sin referencias de negocio. La base debe conservar toda referencia histórica.
+- Si hay historial, archivar quita la cuenta de Usuarios, revoca los accesos, impide reactivarla y libera su correo para otra cuenta. Las sesiones anteriores quedan rechazadas aunque se use el mismo correo.
+- Mostrar y ocultar la contraseña de Ingresar con un botón de ojo accesible por teclado.
+
+## 13-P-06 · Recuperar acceso a la cuenta
+
+- Desde Ingresar, pedir un enlace al correo registrado. Responder igual para direcciones desconocidas, cuentas inactivas y solicitudes aceptadas. Limitar solicitudes y no bloquear el ingreso. Una solicitud pública no debe anular el enlace que entregó un administrador.
+- Desde la propia cuenta, confirmar la contraseña actual para generar códigos de respaldo visibles una sola vez. Renovarlos revoca el juego anterior. Sin sesiones, un código válido junto con el correo permite elegir una contraseña.
+- Desde Usuarios, el administrador de la línea puede solicitar el envío a colaboradores y clientes visibles. El superadministrador puede además emitir manualmente el enlace existente para una cuenta activa de su organización, excepto superadministradores. Nadie escribe la contraseña de otra persona ni cambia el destinatario desde esta operación.
+- Probar los cinco perfiles, vigencia, doble uso, aislamiento, límites, rechazo de direcciones inválidas y fallo de correo. Al completar el cambio se invalidan sesiones y medios de recuperación anteriores. La auditoría no contiene contraseñas, enlaces ni códigos.
+- El análisis del borrado de usuarios con historial es de solo lectura y se mantiene la protección de sus referencias.

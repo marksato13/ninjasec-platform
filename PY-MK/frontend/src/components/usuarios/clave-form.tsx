@@ -28,7 +28,7 @@ export function ClaveForm() {
   if (listo) {
     return (
       <div className="login-form">
-        <p role="status">Contraseña guardada. Ya puedes entrar con ella.</p>
+        <p role="status">Contraseña guardada. Vuelve a ingresar y genera nuevos códigos de respaldo desde el menú de tu cuenta.</p>
         <Link className="button button-primary" href="/login">Ingresar</Link>
       </div>
     );
@@ -38,7 +38,7 @@ export function ClaveForm() {
     return (
       <div className="login-form">
         <p>Abre el enlace completo que te pasaron. Si ya lo usaste o caducó, pide uno nuevo.</p>
-        <Link className="button button-primary" href="/login">Ir a ingresar</Link>
+        <Link className="button button-primary" href="/recuperar">Solicitar enlace</Link>
       </div>
     );
   }
@@ -90,6 +90,7 @@ export function ClaveForm() {
         <input type="password" autoComplete="new-password" required minLength={8} maxLength={128} value={otra} onChange={(e) => setOtra(e.target.value)} />
       </label>
       {error ? <p className="form-error" role="alert">{error}</p> : null}
+      {error && token && <Link href="/recuperar">Solicitar otro enlace</Link>}
       <button className="button button-primary" type="submit" disabled={guardando}>
         {guardando ? "Guardando…" : "Guardar contraseña"}
       </button>

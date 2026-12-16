@@ -41,6 +41,10 @@ export async function crearEnlaceClave(userId: number): Promise<{ token: string;
   return request<{ token: string; expires_at: string }>(`/users/${userId}/password-link`, { method: "POST" });
 }
 
+export async function archiveUser(userId: number): Promise<{ message: string }> {
+  return request(`/users/${userId}/archive`, { method: "POST" });
+}
+
 export async function deleteUser(userId: number): Promise<{ message: string }> {
   return request<{ message: string }>(`/users/${userId}`, { method: "DELETE" });
 }
