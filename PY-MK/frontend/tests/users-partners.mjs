@@ -64,6 +64,7 @@ function directory(role = "admin") {
     "@/lib/hooks/use-bulk-selection": { useBulkSelection: () => ({ isSelected: () => false }) },
     "@/lib/role-utils": roles,
     "@/components/forms/user-form": { UserForm: () => null },
+    "@/components/usuarios/backup-codes": { BackupCodes: () => null },
     "@/components/usuarios/enlace-clave": { EnlaceClave: () => null },
     "@/components/ui/user-card": cards,
     "@/components/ui/view-mode-toggle": toggle,

@@ -4,11 +4,12 @@ import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { ArrowLeft, KeyRound, Mail, MailCheck, ShieldCheck } from "lucide-react";
 import { recoverAccess, redeemBackupCode } from "@/lib/api/auth-api";
+import { recoveryEmailEnabled } from "@/lib/recovery-options";
 import { clearSession } from "@/lib/auth";
 import styles from "./recovery.module.css";
 
 export function RecoveryForm() {
-  const [byCode, setByCode] = useState(false);
+  const [byCode, setByCode] = useState(!recoveryEmailEnabled);
   const [done, setDone] = useState(false);
   const [email, setEmail] = useState("");
   const [error, setError] = useState("");
@@ -51,14 +52,17 @@ export function RecoveryForm() {
         </div>
       ) : (
         <>
-          <div className={styles.tabs} role="group" aria-label="Método de recuperación">
+          {recoveryEmailEnabled && <div className={styles.tabs} role="group" aria-label="Método de recuperación">
             <button type="button" disabled={busy} aria-pressed={!byCode} onClick={() => { setByCode(false); setError(""); }}>
               <Mail size={18} aria-hidden /> Correo
             </button>
             <button type="button" disabled={busy} aria-pressed={byCode} onClick={() => { setByCode(true); setError(""); }}>
               <KeyRound size={18} aria-hidden /> Código
             </button>
-          </div>
+          </div>}
+          {!recoveryEmailEnabled && (
+            <p className={styles.help}>Si no guardaste un código, contacta al responsable de tu cuenta para solicitar ayuda.</p>
+          )}
           <form className="login-form" onSubmit={submit}>
             <p className={styles.help}>{byCode
               ? "Usa un código de respaldo que guardaste antes de perder el acceso."

@@ -4,19 +4,25 @@ import { useState } from "react";
 import { Mail, Link2 } from "lucide-react";
 import { crearEnlaceClave, sendRecoveryEmail, type DashboardUser } from "@/lib/api";
 import { notifyError, notifySuccess } from "@/lib/alerts";
+import { recoveryEmailEnabled } from "@/lib/recovery-options";
 import { Modal } from "@/components/ui/modal";
 
-export function EnlaceClave({ user, manual = false }: { user: DashboardUser; manual?: boolean }) {
-  const [open, setOpen] = useState(false);
+export function EnlaceClave({ user, manual = false, onClose }: {
+  user: DashboardUser;
+  manual?: boolean;
+  onClose?: () => void;
+}) {
+  const [open, setOpen] = useState(Boolean(onClose));
   const [link, setLink] = useState("");
   const [busy, setBusy] = useState(false);
   if (!user.is_active || user.role_code === "super_admin" || !user.email) return null;
-  if (!manual && user.role_code !== "client" && user.role_code !== "collaborator") return null;
+  if (!manual && (!recoveryEmailEnabled || (user.role_code !== "client" && user.role_code !== "collaborator"))) return null;
 
   function close() {
     if (busy) return;
     setOpen(false);
     setLink("");
+    onClose?.();
   }
 
   async function issue(viaMail: boolean) {
@@ -25,6 +31,7 @@ export function EnlaceClave({ user, manual = false }: { user: DashboardUser; man
       if (viaMail) {
         const { message } = await sendRecoveryEmail(user.id);
         setOpen(false);
+        onClose?.();
         notifySuccess(message);
       } else {
         const { token } = await crearEnlaceClave(user.id);
@@ -48,9 +55,9 @@ export function EnlaceClave({ user, manual = false }: { user: DashboardUser; man
 
   return (
     <>
-      <button className="button button-ghost button-sm" type="button" onClick={() => setOpen(true)}>
+      {!onClose && <button className="button button-ghost button-sm" type="button" onClick={() => setOpen(true)}>
         Restablecer contraseña
-      </button>
+      </button>}
       <Modal isOpen={open} title={`Recuperar acceso de ${user.full_name}`} onClose={close}>
         <div className="entity-form">
           {link ? (
@@ -64,13 +71,17 @@ export function EnlaceClave({ user, manual = false }: { user: DashboardUser; man
             </>
           ) : (
             <>
-              <p>Se enviará un enlace de 15 minutos al correo registrado <strong style={{ overflowWrap: "anywhere" }}>{user.email}</strong>. La persona elige su contraseña y se cierran sus sesiones al guardarla.</p>
-              <button className="button button-primary" type="button" disabled={busy} onClick={() => issue(true)}>
-                <Mail size={16} aria-hidden /> Enviar enlace por correo
-              </button>
               {manual && (
-                <button className="button button-ghost" type="button" disabled={busy} onClick={() => issue(false)}>
-                  <Link2 size={16} aria-hidden /> Generar enlace para compartir
+                <>
+                  <p>Genera un enlace de un solo uso y compártelo en privado. La persona elige su nueva contraseña.</p>
+                  <button className="button button-primary" type="button" disabled={busy} onClick={() => issue(false)}>
+                    <Link2 size={16} aria-hidden /> Generar enlace para compartir
+                  </button>
+                </>
+              )}
+              {recoveryEmailEnabled && (
+                <button className={manual ? "button button-ghost" : "button button-primary"} type="button" disabled={busy} onClick={() => issue(true)}>
+                  <Mail size={16} aria-hidden /> Enviar enlace por correo
                 </button>
               )}
               <button className="button button-ghost" type="button" disabled={busy} onClick={close}>Cancelar</button>

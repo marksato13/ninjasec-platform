@@ -42,7 +42,7 @@ export function BackupCodes({ close }: { close: () => void }) {
         <form onSubmit={generate} className="entity-form">
           <div className={styles.notice}>
             <ShieldCheck aria-hidden />
-            <p>Si pierdes acceso al correo, podrás elegir «Código» en Recupera tu acceso. Recibirás cinco códigos válidos por un año.</p>
+            <p>Genera cinco códigos personales antes de perder el acceso. Podrás usar uno desde «¿Olvidaste tu contraseña?» con el correo de tu cuenta.</p>
           </div>
           <p className={styles.help}>Generarlos reemplaza los anteriores. Cambiar tu contraseña también los invalida.</p>
           <label>Contraseña actual
