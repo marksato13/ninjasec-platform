@@ -96,6 +96,59 @@ export function AlertsWidget({ alerts: items }: AlertsWidgetProps) {
 
 const BELL_PREVIEW_LIMIT = 6;
 
+const CRITICAL_KINDS = [
+  { type: "license_expired", entity: "integration", module: "integrations", one: "licencia vencida", many: "licencias vencidas" },
+  { type: "critical_finding_open", entity: "review_finding", module: "reviews", one: "hallazgo crítico abierto", many: "hallazgos críticos abiertos" },
+  { type: "critical_device_offline", entity: "device", module: "devices", one: "dispositivo crítico sin conexión", many: "dispositivos críticos sin conexión" },
+] as const;
+
+function criticalKind(alert: AlertItem) {
+  return alert.severity === "critical" ? CRITICAL_KINDS.find(kind => kind.type === alert.type) : undefined;
+}
+
+// El borrador se construye solo con cantidades y textos fijos. Los mensajes pueden contener datos del cliente.
+function criticalDraft(alerts: AlertItem[]) {
+  const rows = [];
+  let total = 0;
+  for (const kind of CRITICAL_KINDS) {
+    const count = alerts.filter(item => criticalKind(item) === kind).length;
+    if (!count) continue;
+    total += count;
+    rows.push(`• ${count} ${count === 1 ? kind.one : kind.many}`);
+  }
+  if (!total) return null;
+  return {
+    subject: `Ninja Tech · ${total} ${total === 1 ? "alerta crítica activa" : "alertas críticas activas"}`,
+    body: `Alertas críticas de la vista actual\n\n${rows.join("\n")}\n\nRevisa la campana de Ninja Tech para ver los detalles.`,
+  };
+}
+
+function DraftPart({ label, text }: { label: "Asunto" | "Cuerpo"; text: string }) {
+  const [status, setStatus] = useState<"idle" | "copying" | "copied" | "failed">("idle");
+  async function copy() {
+    setStatus("copying");
+    try {
+      await navigator.clipboard.writeText(text);
+      setStatus("copied");
+    } catch {
+      setStatus("failed");
+    }
+  }
+  return (
+    <div className="grid min-w-0 gap-1">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <strong className="text-sm">{label}</strong>
+        <button type="button" className="button button-secondary button-sm" onClick={copy} disabled={status === "copying"}>
+          Copiar {label.toLowerCase()}
+        </button>
+      </div>
+      <div className="select-text whitespace-pre-line text-sm leading-5">{text}</div>
+      {status === "copied" && <span role="status" className="muted-small">{label} copiado</span>}
+      {status === "failed" && <span role="alert" className="form-error">Selecciona el texto y cópialo manualmente.</span>}
+    </div>
+  );
+}
+
 /** Campana de notificaciones — visible en el topbar de todas las páginas del dashboard. */
 export function NotificationCenter() {
   const [open, setOpen] = useState(false);
@@ -120,15 +173,32 @@ export function NotificationCenter() {
     orders: !!access?.canRead("work-orders"),
     telemetry: true,
   };
-  const scoped = mode !== "todo" && feed.isSuccess &&
-    feed.data.some((alert) => !!alert.line_id && visibleNotice(alert, { ...allow, telemetry: false }, () => true));
+  const readable = feed.isSuccess && access ? feed.data.filter((item) => {
+    const kind = criticalKind(item);
+    return !kind || (kind.entity === item.entity_type && access.canRead(kind.module) &&
+      Number.isSafeInteger(item.entity_id) && item.entity_id > 0 &&
+      (item.line_id == null || (Number.isSafeInteger(item.line_id) && item.line_id > 0)));
+  }) : [];
+  const scoped = mode !== "todo" && readable.some((alert) => !!alert.line_id &&
+    (criticalKind(alert) || visibleNotice(alert, { ...allow, telemetry: false }, () => true)));
   const lines = useQuery({ queryKey: QK.misLineas(), queryFn: getMisLineas, enabled: scoped, staleTime: 60_000 });
   const failed = feed.isError || error || (scoped && lines.isError);
   const loading = !feed.isSuccess || !access || (scoped && !lines.isSuccess);
   const inScope = lineInMode(lines.data, mode);
-  const alerts = failed || loading || !feed.isSuccess ? [] : feed.data.filter((item) => visibleNotice(item, allow, inScope));
+  const seen = new Set<string>();
+  const alerts = failed || loading ? [] : readable.filter((item) => {
+    if (!visibleNotice(item, allow, inScope)) return false;
+    if (!criticalKind(item)) return true;
+    if (item.line_id && mode !== "todo" && !lines.data?.some(line => line.id === item.line_id && line.family === mode)) return false;
+    const key = `${item.type}-${item.entity_id}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
   const criticalCount = alerts.filter((a) => a.severity === "critical").length;
   const totalCount = alerts.length;
+  const current = socketStatus === "push" || (socketStatus === "fallback" && feed.isFetchedAfterMount && !feed.isPaused);
+  const draft = open && current && criticalCount && !(scoped && lines.isPaused) ? criticalDraft(alerts) : null;
 
   function openNotice(alert: AlertItem) {
     setOpen(false);
@@ -188,7 +258,17 @@ export function NotificationCenter() {
             <strong>Notificaciones</strong>
             {!failed && !loading && <span className="muted-small">{totalCount} activa{totalCount !== 1 ? "s" : ""}</span>}
           </div>
-          <div className="notification-panel__body">
+          <div className="notification-panel__body grid-cols-1">
+            {draft && (
+              <details className="min-w-0 px-2">
+                <summary className="cursor-pointer py-2 text-sm font-semibold text-[var(--primary)]">Preparar correo de alertas críticas</summary>
+                <div className="grid min-w-0 gap-4 pb-3" key={draft.body}>
+                  <span className="muted-small">Borrador con cantidades. El envío es manual.</span>
+                  <DraftPart label="Asunto" text={draft.subject} />
+                  <DraftPart label="Cuerpo" text={draft.body} />
+                </div>
+              </details>
+            )}
             {failed ? (
               <p className="form-error" role="alert">No se pudieron consultar las notificaciones.</p>
             ) : loading ? <p role="status">Cargando notificaciones…</p> : !totalCount ? (
