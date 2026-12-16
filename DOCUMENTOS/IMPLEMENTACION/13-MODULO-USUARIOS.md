@@ -109,7 +109,7 @@ En **Equipo → Usuarios**, elegir **Aliado** o buscar «aliados». Al pasar de 
 2. **Sin acceso al buzón**. Antes de perder la sesión, abrir el menú de usuario → Códigos de respaldo y confirmar la contraseña. Guardar los cinco códigos en un lugar seguro. Duran hasta un año y se muestran una vez. Para volver a entrar, elegir Código e indicar el correo, un código y la nueva contraseña. Tras usar uno, generar un juego nuevo. Se revoca el lote entero.
 3. **Con asistencia**. En Equipo → Usuarios → Ver perfil → Restablecer contraseña, un administrador puede solicitar el envío al correo registrado de colaboradores y clientes de su alcance. El superadministrador también puede hacerlo para administradores y aliados. Solo el superadministrador puede generar un enlace manual de 24 horas. Comprobar primero la identidad por un canal conocido y entregarlo en privado. Los superadministradores recuperan su propia cuenta por correo o código. Nadie elige la contraseña de otra persona.
 
-Los enlaces viajan en el fragmento de la URL. La interfaz lo retira al leerlo. El servidor almacena únicamente resúmenes criptográficos. Un restablecimiento invalida los demás enlaces, códigos y sesiones, y solicita un aviso al titular. Desactivar la cuenta o cambiarle el rol invalida las pruebas anteriores. Se mantiene el control de organización y de línea de negocio.
+Los enlaces viajan en el fragmento de la URL. La interfaz lo retira al guardar la nueva contraseña. El servidor almacena únicamente resúmenes criptográficos. Un restablecimiento invalida los demás enlaces, códigos y sesiones, y solicita un aviso al titular. Desactivar la cuenta o cambiarle el rol invalida las pruebas anteriores. Se mantiene el control de organización y de línea de negocio.
 
 ### Preparación de un entorno autorizado
 
@@ -200,6 +200,34 @@ PG_TEMP_REMOVED=True
 docker-compose.yml SYNTHETIC_CONFIG_EXIT=0
 docker-compose.staging.yml SYNTHETIC_CONFIG_EXIT=0
 docker-compose.prod.yml SYNTHETIC_CONFIG_EXIT=0
+```
+
+**✅ Pasó · Generación de códigos en los cinco perfiles**. Chrome local, un contexto limpio por perfil y datos de prueba.
+
+```text
+CHROMIUM=158.0.8127.108
+partner LOGIN=OK BACKUP_CODES=5 CLEARED_ON_CLOSE=OK
+client LOGIN=OK BACKUP_CODES=5 CLEARED_ON_CLOSE=OK
+collaborator LOGIN=OK BACKUP_CODES=5 CLEARED_ON_CLOSE=OK
+admin LOGIN=OK BACKUP_CODES=5 CLEARED_ON_CLOSE=OK
+super_admin LOGIN=OK BACKUP_CODES=5 CLEARED_ON_CLOSE=OK
+QA_SERVERS_STOPPED=OK
+QA_FOLDER_REMOVED=True
+```
+
+**❌ Falló · [Primer CI](https://github.com/marksato13/py-00/actions/runs/49849643157/job/153605076784) en 9132266**. Faltaba clasificar la tabla en el inventario. La prueba de extremo a extremo quedó omitida por la dependencia del servidor.
+
+```text
+FAILED tests/test_empezar_de_cero.py::test_toda_tabla_esta_clasificada - AssertionError: assert frozenset({'a...ements', ...}) == {'acceptance_...artners', ...}
+=========== 1 failed, 1732 passed, 64 warnings in 317.78s (0:05:17) ============
+```
+
+**✅ Pasó · Repetición local tras clasificar la recuperación como dato temporal**. Pruebas de inventario y recuperación sobre SQLite de prueba. El resultado de la ejecución completa se consulta en el [PR #473](https://github.com/marksato13/py-00/pull/473/checks).
+
+```text
+============================= test session starts =============================
+================== 47 passed, 2 warnings in 62.37s (0:01:02) ==================
+TEST_EXIT=0 SQLITE_TEMP_REMOVED=True
 ```
 
 **⏭️ No se ejecutó · Entrega a buzón real, migración en una base persistente ni acciones en producción.** Esta validación usa correo interceptado y datos sintéticos. El CI del PR comprueba la suite completa del servidor, el contrato, el navegador y los análisis de seguridad.
