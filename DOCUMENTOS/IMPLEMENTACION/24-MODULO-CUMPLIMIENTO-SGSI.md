@@ -2,11 +2,11 @@
 
 > [Plan y alcance](../PLANIFICACION/24-MODULO-CUMPLIMIENTO-SGSI.md) · Creado el 2026-08-05 · Revisado el 2026-12-14 en `5ec0a0f` (33-P-12).
 
-**P1 parcial.** La [API de cumplimiento](../../PY-MK/backend/app/modules/compliance/routers/router.py) gestiona el catálogo y la SoA. Quedan la pantalla de consulta y la edición de controles.
+**P1 completa.** La [API de cumplimiento](../../PY-MK/backend/app/modules/compliance/routers/router.py) y la pantalla de controles permiten mantener la Declaración de Aplicabilidad de cada cliente. La guía sigue en `/dashboard/sgsi`.
 
 ---
 
-## 🟡 P1 — Catálogo y Declaración de Aplicabilidad
+## ✅ P1 — Catálogo y Declaración de Aplicabilidad
 
 | # | Requisito | Estado | Notas |
 |---|-----------|--------|-------|
@@ -20,12 +20,52 @@
 | 8 | `GET /compliance/soa?client_id=` | ✅ | Resumen + arreglo completo de controles con estado |
 | 9 | Validación: `not_applicable` exige justificación | ✅ | 422 si falta — validado ANTES de tocar la sesión de BD (ver nota de bug abajo) |
 | 10 | Cálculo de % sobre controles aplicables | ✅ | Excluye `not_applicable` del denominador |
-| 11 | Página `/dashboard/compliance` con listado y filtros | ⏳ | La API ya permite consultar los controles |
-| 12 | Edición inline de estado y madurez | ⏳ | Requiere la UI (#11) |
+| 11 | ~~Página `/dashboard/compliance` con listado y filtros~~ | ✅ | `/dashboard/compliance` muestra filtros, resumen global y controles por cliente. |
+| 12 | ~~Edición inline de estado y madurez~~ | ✅ | El editor valida la justificación y la madurez, impide cambiar de cliente mientras se edita y conserva el borrador si falla el guardado. |
 
 Validado con `tests/test_compliance_soa.py`: seed carga exactamente 93 controles (vía la función real de seed, no datos insertados a mano en el test), defaults sin fila previa, persistencia de campos, `not_applicable` sin justificación → 422, cálculo de % excluyendo no aplicables, aislamiento cross-tenant, colaborador consulta pero no edita.
 
 **Bug encontrado y corregido en el camino:** la validación de `not_applicable`/`justification` originalmente ocurría *después* de mutar el objeto SQLAlchemy y hacer `db.add()`, así que un rechazo (422) dejaba la sesión con un registro pendiente sin commit — el siguiente request sobre esa misma sesión fallaba con 500. Se reordenó para validar antes de tocar la sesión.
+
+### Verificación local de 24-P1 · 16 de diciembre de 2026
+
+Las evidencias automáticas de otros módulos y el análisis de brechas siguen en P2 y P3.
+
+La página usa la habilitación SGSI y el menú de Ninja Sec. Ocultar el módulo también deshabilita su acceso en el servidor.
+
+**✅ Pasó** la selección de pruebas con datos ficticios y SQLite temporal. Desde `PY-MK/backend` se ejecutó `PYTHONPATH=. pytest -q tests/test_compliance_soa.py tests/test_modulos_por_persona.py tests/test_menus_por_rol.py tests/test_accesos_niveles.py tests/test_navegacion_registro.py tests/test_alcance_por_cliente.py tests/test_menu_por_linea.py`.
+
+```text
+============================= test session starts =============================
+================ 179 passed, 14 warnings in 348.98s (0:05:48) =================
+TEST_EXIT=0 SQLITE_TEMP_REMOVED=True
+```
+
+**✅ Pasaron** las pruebas de componentes con `node --test --test-concurrency=2 tests/sidebar.mjs tests/compliance.mjs`, ESLint sobre los archivos modificados y TypeScript sin emitir archivos.
+
+```text
+ℹ tests 26
+ℹ suites 0
+ℹ pass 26
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 57885.5493
+NODE_EXIT=0
+ESLINT_EXIT=0
+TSC_EXIT=0
+```
+
+**✅ Pasó** la comprobación en Chromium con respuestas simuladas en memoria.
+
+```text
+360 OK mensajes 403, 404, 422 y 500 con SweetAlert2, borrador conservado
+1180 OK guardado, cambio de cliente, sin desborde ni errores JS
+playwright exit=0
+```
+
+**⏭️ No se ejecutó** el recorrido completo contra un servidor real durante esta prueba local. El CI del PR se consulta por separado.
 
 ## ⏳ P2 — Evidencia derivada
 

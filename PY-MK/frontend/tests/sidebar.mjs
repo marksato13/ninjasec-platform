@@ -33,7 +33,7 @@ const staff = [
   "/ideas", "/projects", "/work-orders", "/work-windows", "/support-tickets",
   "/panel-dev", "/sistemas", "/despliegues", "/ninja-dev",
   "/security-reviews", "/audits", "/risks", "/vulnerabilities", "/devices", "/catalog-devices", "/netdoctor",
-  "/sgsi", "/integrations", "/hardening", "/soc-report",
+  "/sgsi", "/compliance", "/integrations", "/hardening", "/soc-report",
   "/collaborators", "/formacion", "/users", "/applications", "/reports", "/audit", "/settings",
 ].map((suffix) => "/dashboard" + suffix);
 
@@ -208,7 +208,7 @@ test("El colaborador ve su trabajo. Los otros dos perfiles se quedan en el porta
   assert.match(html, /Mi trabajo.*Mis tareas.*Mis órdenes/);
   assert.match(topbar(), /Mi trabajo/);
   assert.ok(hrefs.includes("/dashboard/clients"));
-  assert.doesNotMatch(html, /Usuarios|Control|Posibles clientes|certificaciones|Órdenes de trabajo|Solicitudes y cotizaciones/);
+  assert.doesNotMatch(html, /Usuarios|Control\b|Posibles clientes|certificaciones|Órdenes de trabajo|Solicitudes y cotizaciones/);
   for (const role of ["client", "partner"]) assert.deepEqual(panel({ role }).hrefs, []);
 });
 
@@ -485,13 +485,24 @@ test("Inicio, Reportes y Configuración respetan la línea y los bloqueos tambi�
   }
 });
 
-
 test("Encargos de auditoría respeta el acceso de Ninja Sec y tiene una cabecera propia", () => {
   const path = "/dashboard/audits";
   for (const role of ["super_admin", "admin", "collaborator"]) {
     const page = panel({ role, path });
     assert.equal(page.hrefs.filter((href) => href === path).length, 1);
     assert.match(page.topbar(), /Encargos de auditoría/);
+  }
+  assert.equal(panel({ paths: staff.filter((item) => item !== path) }).hrefs.includes(path), false);
+  assert.equal(panel({ blocked: [path] }).hrefs.includes(path), false);
+  assert.equal(panel({ mode: "dev" }).hrefs.includes(path), false);
+});
+
+test("Controles SGSI respeta el acceso de Ninja Sec y tiene una cabecera propia", () => {
+  const path = "/dashboard/compliance";
+  for (const role of ["super_admin", "admin", "collaborator"]) {
+    const page = panel({ role, path });
+    assert.equal(page.hrefs.filter((href) => href === path).length, 1);
+    assert.match(page.topbar(), /Controles SGSI/);
   }
   assert.equal(panel({ paths: staff.filter((item) => item !== path) }).hrefs.includes(path), false);
   assert.equal(panel({ blocked: [path] }).hrefs.includes(path), false);
