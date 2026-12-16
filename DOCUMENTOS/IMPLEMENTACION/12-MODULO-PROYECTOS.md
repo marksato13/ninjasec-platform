@@ -1234,3 +1234,20 @@ instalar syntax 0
 ```
 
 ⏭️ No se ejecutó la sincronización autenticada con la GitHub App de producción. El repositorio público respondió HTTP 200 y el nombre anterior HTTP 301. En la consulta no había hitos. El 24 % comprueba la fórmula, no representa el avance real de py-00. El build y las puertas integrales quedan en CI.
+
+### 12-P-17 · Comprobación del manifiesto de py-00 · 2026-12-16
+
+El validador admite la etiqueta de progreso que usa Mis tareas y un directorio raíz opcional para monorrepos. En py-00, las carpetas de la plantilla se comprueban desde `PY-MK/`. Las dos excepciones documentales figuran en `ninjatech.json`. Las rutas que salen del árbol y los enlaces simbólicos siguen rechazándose.
+
+Evidencia local en Windows con Python 3.14.3 y SQLite desechable.
+
+```text
+python -B PY-MK/plantillas-repo/comprobar_estructura.py .
+Estructura correcta: todas las carpetas obligatorias presentes o justificadas.
+
+cd PY-MK/backend
+python -B -m pytest -q -p no:cacheprovider tests/test_manifiesto_de_repositorio.py tests/test_catalogo_plantillas.py tests/test_sincronizar_github.py::test_personal_issue_progress_labels tests/test_sincronizar_github.py::test_el_manifiesto_dice_que_hito_es_de_que_etapa tests/test_sincronizar_github.py::test_sin_manifiesto_se_busca_por_nombre_o_clave
+================= 42 passed, 2 warnings in 117.34s (0:01:57) ==================
+```
+
+El validador revisa el contrato del repositorio. El acceso efectivo a GitHub y el contenido de la base de datos se verifican por separado.
