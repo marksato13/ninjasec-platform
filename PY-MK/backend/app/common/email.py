@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import logging
 import smtplib
+import ssl
 from email.message import EmailMessage
 
 from pydantic import EmailStr, TypeAdapter
@@ -60,7 +61,7 @@ def enviar_correo(asunto: str, cuerpo: str, destino: str | None = None) -> bool:
     El valor de retorno existe para los tests y para quien quiera registrar
     el resultado; los llamadores normales pueden ignorarlo.
     """
-    if not correo_configurado():
+    if not settings.smtp_host or not (destino or settings.notify_email):
         logger.debug("Correo no configurado; no se envia '%s'", asunto)
         return False
 
@@ -77,6 +78,7 @@ def enviar_correo(asunto: str, cuerpo: str, destino: str | None = None) -> bool:
             cliente = smtplib.SMTP_SSL(
                 settings.smtp_host,
                 settings.smtp_port,
+                context=ssl.create_default_context(),
                 timeout=settings.smtp_timeout,
             )
         else:
@@ -88,7 +90,7 @@ def enviar_correo(asunto: str, cuerpo: str, destino: str | None = None) -> bool:
 
         with cliente:
             if settings.smtp_use_tls and not settings.smtp_use_ssl:
-                cliente.starttls()
+                cliente.starttls(context=ssl.create_default_context())
             if settings.smtp_user:
                 cliente.login(settings.smtp_user, settings.smtp_password)
             cliente.send_message(mensaje)

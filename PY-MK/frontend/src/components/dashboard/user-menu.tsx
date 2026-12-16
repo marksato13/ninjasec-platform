@@ -1,4 +1,6 @@
-import { ChevronDown, LogOut, Settings, User } from "lucide-react";
+import { useState } from "react";
+import { BackupCodes } from "@/components/usuarios/backup-codes";
+import { ChevronDown, KeyRound, LogOut, Settings, User } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
@@ -17,6 +19,7 @@ type UserMenuProps = {
 
 export function UserMenu({ name, role, profile, settings, photo }: UserMenuProps) {
   const router = useRouter();
+  const [showCodes, setShowCodes] = useState(false);
   function handleLogout() {
     clearSession();
     router.push("/login");
@@ -24,6 +27,7 @@ export function UserMenu({ name, role, profile, settings, photo }: UserMenuProps
   }
 
   return (
+    <>
     <DropdownMenu
       label={"Menú de " + name}
       trigger={
@@ -42,8 +46,11 @@ export function UserMenu({ name, role, profile, settings, photo }: UserMenuProps
         <span>{formatDashboardRoleLabel(role)}</span>
       </div>
       {profile && <Link href={profile}><User size={16} aria-hidden="true" />Mi perfil</Link>}
+      <button type="button" onClick={() => setShowCodes(true)}><KeyRound size={16} aria-hidden="true" />Códigos de respaldo</button>
       {settings && <Link href="/dashboard/settings"><Settings size={16} aria-hidden="true" />Configuración</Link>}
       <button type="button" onClick={handleLogout}><LogOut size={16} aria-hidden="true" />Cerrar sesión</button>
     </DropdownMenu>
+    {showCodes && <BackupCodes close={() => setShowCodes(false)} />}
+    </>
   );
 }

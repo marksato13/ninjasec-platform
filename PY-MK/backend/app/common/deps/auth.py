@@ -1,11 +1,14 @@
 from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordBearer
 from jwt import ExpiredSignatureError, InvalidTokenError
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.common import accesos, filtro_lineas, modulos_persona
 from app.common.deps.database import get_db
-from app.core.security import decode_access_token
+from app.core.config import settings
+from app.core.security import decode_access_token, email_fingerprint
+from app.db.models.user import User
 from app.db.models.enums import RoleCode, UserStatus
 from app.db.repositories.users import UserRepository
 from app.modules.auth.schemas import CurrentUser
@@ -45,6 +48,17 @@ def get_current_user(
     # Un token sin versión es anterior a este control y vale como versión 0.
     if not user or payload.get("tv", 0) != user.token_version:
         raise credentials_error
+    if "uid" in payload:
+        if payload["uid"] != user.id:
+            raise credentials_error
+    elif settings.is_production:
+        # La cuenta nueva puede reutilizar un correo que tuvo otro titular.
+        raise credentials_error
+    elif db.scalar(select(User.id).where(
+        User.archived_email_digest == email_fingerprint(email)
+    ).limit(1)) is not None:
+        # Un token antiguo basado únicamente en el correo no identifica al titular nuevo.
+        raise credentials_error
 
     if not user.is_active or user.status != UserStatus.ACTIVE:
         raise HTTPException(
@@ -61,7 +75,7 @@ def get_current_user(
         if not ((method == "GET" and (path in {"/api/v1/auth/me", "/api/v1/navigation/me", "/api/v1/alliances/projects"}
                                      or path.startswith("/api/v1/alliances/projects/")))
                 or (method in {"GET", "PUT"} and path == "/api/v1/dashboard-goals")
-                or (method == "POST" and path in _CON_CLAVE_TEMPORAL)):
+                or (method == "POST" and path in _CON_CLAVE_TEMPORAL | {"/api/v1/auth/recovery/codes"})):
             raise HTTPException(status.HTTP_403_FORBIDDEN, "Acceso limitado a Alianzas")
 
     actual = CurrentUser(

@@ -25,6 +25,11 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
     return hashlib.sha256(plain_password.encode("utf-8")).hexdigest() == hashed_password
 
 
+def email_fingerprint(email: str) -> str:
+    import hashlib
+    return hashlib.sha256(email.strip().casefold().encode("utf-8")).hexdigest()
+
+
 def create_access_token(
     subject: str,
     expires_delta: timedelta | None = None,

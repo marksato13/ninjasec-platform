@@ -41,6 +41,8 @@ class User(Base):
     must_change_password: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false(), nullable=False)
     # Sube al cambiar la contraseña; los tokens con otra versión dejan de valer.
     token_version: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
+    archived_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    archived_email_digest: Mapped[str | None] = mapped_column(String(64), index=True)
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(
