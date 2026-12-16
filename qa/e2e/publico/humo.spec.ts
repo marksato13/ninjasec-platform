@@ -19,11 +19,6 @@ const RUTAS_PUBLICAS = [
   "/login",
 ];
 
-// `/solucion` describe conectores por API, y esos conectores son simulados.
-// Pertenece a la capsula de telemetria: con ella apagada la pagina NO EXISTE
-// (404 de Next, no una pagina vacia), y con ella encendida responde 200. La
-// prueba exige lo que corresponde a cada estado, porque "siempre 200" fue
-// justo lo que dejo de ser verdad al apagarla.
 const TELEMETRIA_ENCENDIDA = (process.env.NEXT_PUBLIC_CAPSULAS_ACTIVAS ?? "")
   .split(",")
   .map((c) => c.trim())
@@ -40,13 +35,11 @@ test("/colabora no existe mientras su cápsula esté apagada", async ({ page }) 
   expect(respuesta!.status()).toBe(encendida ? 200 : 404);
 });
 
-test(`la ruta /solucion ${TELEMETRIA_ENCENDIDA ? "responde 200" : "no existe (404)"} según la cápsula`, async ({
-  page,
-}) => {
+test("/solucion devuelve 404 con o sin telemetría", async ({ page }) => {
   const respuesta = await page.goto("/solucion");
 
   expect(respuesta, "sin respuesta para /solucion").not.toBeNull();
-  expect(respuesta!.status()).toBe(TELEMETRIA_ENCENDIDA ? 200 : 404);
+  expect(respuesta!.status()).toBe(404);
 });
 
 test("con la cápsula apagada la portada no promete reporting por API", async ({
@@ -77,7 +70,7 @@ test("sitemap.xml lista el sitio público y nada privado", async ({ request }) =
   const texto = await respuesta.text();
   expect(texto).toContain("/servicios</loc>");
   expect(texto).not.toMatch(/\/(dashboard|portal|login)\b/);
-  if (!TELEMETRIA_ENCENDIDA) expect(texto).not.toContain("/solucion");
+  expect(texto).not.toContain("/solucion");
 });
 
 for (const ruta of RUTAS_PUBLICAS) {
