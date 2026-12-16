@@ -184,7 +184,7 @@ def _padres(c: httpx.Client, h: dict[str, str], owner: str, repo: str,
     los issues presentes en el listado local, comparando el id de GitHub.
     Los números por sí solos se repiten entre repositorios.
     """
-    locales = {x["id"]: x["number"] for x in crudos if x.get("id") is not None}
+    locales = {x["id"]: x["number"] for x in crudos if type(x.get("id")) is int and x["id"] > 0}
     padres = [x["number"] for x in crudos if (x.get("sub_issues_summary") or {}).get("total")]
     de_quien: dict[int, int] = {}
     for numero in padres[:_MAX_PADRES]:
@@ -194,11 +194,46 @@ def _padres(c: httpx.Client, h: dict[str, str], owner: str, repo: str,
         # jerarquia y sus hijos se muestran sueltos, que es como estaban antes.
         if r.status_code != 200:
             continue
-        for hijo in r.json():
-            local = locales.get(hijo.get("id"))
+        try:
+            children = r.json()
+        except ValueError:
+            continue
+        if not isinstance(children, list):
+            continue
+        for child in children:
+            child_id = child.get("id") if isinstance(child, dict) else None
+            if type(child_id) is not int or child_id <= 0:
+                continue
+            local = locales.get(child_id)
             if local is not None:
                 de_quien[local] = numero
     return de_quien
+
+
+def _validate_issue(item: dict) -> None:
+    """Rechaza filas incompletas antes de vincular padres o repartir tareas."""
+    number = item.get("number")
+    title = item.get("title")
+    if (type(number) is not int or number <= 0 or not isinstance(title, str) or not title.strip()
+            or item.get("state") not in ("open", "closed")):
+        raise ValueError("Issue incompleto")
+    users = item.get("assignees", [])
+    if not isinstance(users, list) or any(
+        not isinstance(user, dict) or not isinstance(user.get("login"), str) or not user["login"].strip()
+        for user in users
+    ):
+        raise ValueError("Responsables de issue no válidos")
+    milestone = item.get("milestone")
+    if milestone is not None and (not isinstance(milestone, dict)
+                                  or not isinstance(milestone.get("title"), str) or not milestone["title"].strip()):
+        raise ValueError("Hito de issue no válido")
+    summary = item.get("sub_issues_summary")
+    if summary is not None:
+        if not isinstance(summary, dict):
+            raise ValueError("Resumen de subtareas no válido")
+        done, total = summary.get("completed", 0), summary.get("total", 0)
+        if type(done) is not int or type(total) is not int or not 0 <= done <= total:
+            raise ValueError("Recuentos de subtareas no válidos")
 
 
 def leer_issues(owner: str, repo: str, *, github_user: str | None = None, team: bool = False) -> list[Issue]:
@@ -242,16 +277,26 @@ def leer_issues(owner: str, repo: str, *, github_user: str | None = None, team: 
         # Se recogen TODOS antes de filtrar por persona. Si se filtrara aqui,
         # una subtarea mia cuyo padre es de otra persona quedaria huerfana: se
         # veria la hoja sin saber de que arbol cuelga.
-        crudos: list[dict] = []
+        by_number: dict[int, dict] = {}
         completo = False
         for pagina in range(1, 11):
             r = c.get(f"{API}/repos/{owner}/{repo}/issues", headers=h,
                       params={"state": "all", "per_page": 100, "page": pagina})
             r.raise_for_status()
-            for item in r.json():
-                # GitHub devuelve los pull requests en este mismo endpoint.
-                if "pull_request" not in item:
-                    crudos.append(item)
+            page = r.json()
+            if not isinstance(page, list):
+                raise ValueError("Página de issues incompleta")
+            for item in page:
+                if not isinstance(item, dict):
+                    raise ValueError("Issue no válido")
+                if "pull_request" in item:
+                    continue
+                _validate_issue(item)
+                # El orden de GitHub puede cambiar entre dos páginas. El número
+                # identifica una tarea solo dentro de este repositorio.
+                previous = by_number.setdefault(item["number"], item)
+                if previous != item:
+                    raise ValueError("Versiones incompatibles del mismo issue")
             if "next" not in r.links:
                 completo = True
                 break
@@ -259,6 +304,7 @@ def leer_issues(owner: str, repo: str, *, github_user: str | None = None, team: 
             # No devuelvas un inventario truncado como si fuera completo.
             raise ValueError("La lectura de issues excede el límite de diez páginas")
 
+        crudos = list(by_number.values())
         titulos = {x["number"]: x["title"] for x in crudos}
         de_quien = _padres(c, h, owner, repo, crudos)
 

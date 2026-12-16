@@ -1,0 +1,83 @@
+.cardLink {
+  display: grid;
+  gap: 16px;
+  text-decoration: none;
+  color: inherit;
+}
+.pick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  min-height: 44px;
+  cursor: pointer;
+}
+.pick input { width: 18px; height: 18px; }
+.pick:has(input:disabled) { color: var(--muted); cursor: not-allowed; }
+.pick:has(input:checked) { color: var(--brand-text); font-weight: 600; }
+.toolbar, .selection {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  justify-content: space-between;
+}
+.selection {
+  min-width: 0;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--panel-strong);
+}
+.selected {
+  display: flex;
+  flex-wrap: wrap;
+  flex: 1 1 320px;
+  align-items: center;
+  min-width: 0;
+  gap: 6px;
+}
+.selected button { text-align: left; padding-inline: 10px; }
+.note { margin: 0; color: var(--muted); font-size: .875rem; }
+.viewport {
+  max-height: min(54dvh, 540px);
+  overflow: auto;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--line);
+}
+.table {
+  border-spacing: 0;
+  width: 100%;
+  font-size: .875rem;
+  font-variant-numeric: tabular-nums;
+}
+.table :is(th, td) {
+  text-align: left;
+  vertical-align: top;
+  min-width: 136px;
+  max-width: 220px;
+  overflow-wrap: anywhere;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+}
+.table th {
+  position: sticky;
+  background: var(--bg-soft);
+  font-weight: 600;
+}
+.table thead th { top: 0; z-index: 1; }
+.table th:first-child { left: 0; border-right: 1px solid var(--line); }
+.table thead th:first-child { z-index: 2; }
+.table [data-different] td { background: var(--primary-soft); }
+.table [data-different] th { box-shadow: inset 3px 0 var(--primary); }
+.marker { display: block; color: var(--brand-text); font-size: .75rem; }
+.printFrame { position: fixed; width: 1px; height: 1px; border: 0; opacity: 0; pointer-events: none; }
+@media (max-width: 640px) {
+  .table :is(th, td) { min-width: 108px; padding: 8px; font-size: .8125rem; }
+  .table th:first-child { min-width: 98px; max-width: 112px; }
+  .table thead th:first-child { font-size: .75rem; }
+  .selection { padding: 12px; }
+  .selected button { min-height: 44px; }
+}

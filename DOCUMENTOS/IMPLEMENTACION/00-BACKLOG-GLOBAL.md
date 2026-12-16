@@ -4,12 +4,12 @@
 
 <!-- avance:inicio -->
 
-**Falta el 18,9 %** · 52 de 275 compromisos abiertos. Hay 223 cerrados (81,1 %).
+**Falta el 18,5 %** · 51 de 275 compromisos abiertos. Hay 224 cerrados (81,5 %).
 
 | Bloque | Total | Cerrados | Abiertos | Falta |
 | --- | ---: | ---: | ---: | ---: |
 | 01–22 · Operación y portal | 185 | 180 | 5 | 2,7 % |
-| 23–32 · Módulos por fases | 46 | 10 | 36 | 78,3 % |
+| 23–32 · Módulos por fases | 46 | 11 | 35 | 76,1 % |
 | 33 · Entrega y automatización | 11 | 5 | 6 | 54,5 % |
 | 34–37 · Líneas de negocio, órdenes y permisos | 33 | 28 | 5 | 15,2 % |
 
@@ -47,7 +47,7 @@ El nombre abre el checklist y la última columna abre los requisitos. La columna
 | [26 · Auditorías de Sistemas (COBIT 2019 / ISO 19011)](26-MODULO-AUDITORIAS-COBIT.md) | 0/6 | 100,0 % | P1, P2, P3, P4, P5, P6 | [Plan 26](../PLANIFICACION/26-MODULO-AUDITORIAS-COBIT.md) |
 | [27 · Arquitectura Empresarial (TOGAF / ArchiMate)](27-MODULO-ARQUITECTURA-EMPRESARIAL.md) | 0/5 | 100,0 % | P1, P2, P3, P4, P5 | [Plan 27](../PLANIFICACION/27-MODULO-ARQUITECTURA-EMPRESARIAL.md) |
 | [28 · NetDoctor — Diagnóstico Multi-Vendor](28-MODULO-NETDOCTOR.md) | 0/6 | 100,0 % | P1, P2, P3, P4, P5, P6 | [Plan 28](../PLANIFICACION/28-MODULO-NETDOCTOR.md) |
-| [29 · Catálogo de Equipos de Red](29-MODULO-CATALOGO-EQUIPOS.md) | 2/6 | 66,7 % | P3, P4, P5, P6 | [Plan 29](../PLANIFICACION/29-MODULO-CATALOGO-EQUIPOS.md) |
+| [29 · Catálogo de Equipos de Red](29-MODULO-CATALOGO-EQUIPOS.md) | 3/6 | 50,0 % | P3, P5, P6 | [Plan 29](../PLANIFICACION/29-MODULO-CATALOGO-EQUIPOS.md) |
 | [30 · Integraciones Open Source y Mini-SOAR](30-MODULO-INTEGRACIONES-OPENSOURCE.md) | 1/7 | 85,7 % | P1, P2, P3, P5, P6, P7 | [Plan 30](../PLANIFICACION/30-MODULO-INTEGRACIONES-OPENSOURCE.md) |
 | [31 · Hardening Técnico Automatizado](31-MODULO-HARDENING-TECNICO.md) | 1/1 | 0,0 % | — | [Plan 31](../PLANIFICACION/31-MODULO-HARDENING-TECNICO.md) |
 | [32 · Inventario de Vulnerabilidades](32-MODULO-INVENTARIO-VULNERABILIDADES.md) | 1/2 | 50,0 % | P2 | [Plan 32](../PLANIFICACION/32-MODULO-INVENTARIO-VULNERABILIDADES.md) |

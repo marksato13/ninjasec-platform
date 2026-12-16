@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Download } from "lucide-react";
 
@@ -10,6 +10,7 @@ import { downloadOrderTemplate, importOrders, workbookIssue, type OrderReport } 
 import { QK } from "@/lib/query-keys";
 import { ApiError } from "@/lib/session-expired";
 
+import { correctionLines, downloadCorrections } from "./import-corrections";
 import styles from "./import-dialog.module.css";
 
 const labels = {
@@ -22,6 +23,18 @@ const statuses = Object.keys(labels) as (keyof typeof labels)[];
 
 export function ImportSummary({ report, done }: { report: OrderReport; done: boolean }) {
   const [filter, setFilter] = useState("");
+  const descriptionId = useId();
+  const [downloadFailed, setDownloadFailed] = useState(false);
+  const corrections = correctionLines(report.rows);
+
+  function saveCorrections() {
+    try {
+      downloadCorrections(corrections);
+      setDownloadFailed(false);
+    } catch {
+      setDownloadFailed(true);
+    }
+  }
   const visible = report.rows.filter(row => !filter || row.status === filter);
   return (
     <section className={styles.report} aria-label="Conciliación de órdenes">
@@ -30,6 +43,19 @@ export function ImportSummary({ report, done }: { report: OrderReport; done: boo
           : report.ready ? `${report.ready} de ${report.rows.length} filas listas para importar.`
             : "No hay filas listas para importar. Puedes volver a revisar este archivo o elegir otro."}
       </strong>
+      {corrections.length > 0 && (
+        <div className={styles.source}>
+          <p id={descriptionId} className={styles.note}>
+            El TXT incluye solo la fila, el estado y el motivo de cada incidencia, sin aplicar filtros.
+          </p>
+          <Button variant="secondary" aria-describedby={descriptionId} onClick={saveCorrections}>
+            <Download size={16} aria-hidden="true" /> Descargar incidencias ({corrections.length})
+          </Button>
+          {downloadFailed && (
+            <span className="form-error" role="alert">No pudimos generar el TXT. Vuelve a intentar la descarga.</span>
+          )}
+        </div>
+      )}
       <div className={styles.filters} role="group" aria-label="Filtrar resultado">
         <button type="button" aria-pressed={!filter} onClick={() => setFilter("")}>Todas ({report.rows.length})</button>
         {statuses.map(status => {
@@ -84,8 +110,8 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
   });
   const issue = file && workbookIssue(file);
   const busy = upload.isPending;
-  const report = upload.data;
-  const done = !!upload.variables?.preview && upload.isSuccess;
+  const report = upload.isSuccess && upload.variables.file === file ? upload.data : undefined;
+  const done = !!report && !!upload.variables?.preview;
   const issueCode = upload.error instanceof ApiError && upload.error.status;
   const detail = upload.error?.message;
   const ready = !!report && !done && report.ready > 0;

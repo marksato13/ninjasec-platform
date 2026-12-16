@@ -151,6 +151,22 @@ DIFF_EXIT=0
 
 ⏭️ No se ejecutó la aplicación ni se cambió producción desde la rama documental. Las pruebas funcionales de etiquetas y umbrales están en sus respectivos borradores.
 
+### Revisión del orden de trabajo · 2026-12-16
+
+[Prioridades](../ROADMAP.md) contrastadas con las fichas de [avance](00-BACKLOG-GLOBAL.md) y `origin/develop` en `982cc83`. Se retiraron de la cola activa `20-P-03`, `34-P-02`, `34-P-05`, `36-P-08` y `37-P-09`. Los cambios #463–465 ya pertenecen a este corte. Los borradores #466–468 quedan fuera del recuento. El resumen manual de alertas mantiene abierto `18-P-06`. La designación del representante de [#317](12-MODULO-PROYECTOS.md) sigue pendiente del cliente.
+
+El [inventario automático #115](https://github.com/marksato13/py-00/issues/115) corresponde a `d2e8d3b`. El [cambio #368](https://github.com/marksato13/py-00/pull/368) eliminó la asignación que originaba F841 y mantuvo [la consulta del ticket](../../PY-MK/backend/app/modules/support_tickets/services/ticket_service.py#L354). Ver [la ficha 07](07-MODULO-TICKETS.md). Los dos avisos por `Titulo` son falsos positivos. JSX utiliza la etiqueta elegida en [Ventanas](../../PY-MK/frontend/src/components/work-windows/work-windows-board.tsx#L210) y en [la vista de error](../../PY-MK/frontend/src/components/ui/error-vista.tsx#L13).
+
+✅ Pasó la comprobación documental de este corte.
+
+```text
+python -B -X utf8 DOCUMENTOS/actualizar_avance.py --check
+MODULOS=37 TOTAL=275 CERRADOS=222 ABIERTOS=53 FALTA=19,3 %
+FICHAS_MD=2 ENLACES_LOCALES=50 SIN_DESTINO=0
+```
+
+⏭️ No se ejecutaron la aplicación ni el despliegue por tratarse de documentación. La revisión de #115 fue por lectura de código. Ruff no está instalado.
+
 ## 33-P-08 · Restauración de ensayo del 14 de diciembre
 
 Para incorporar el resumen administrativo de proyectos se verificó un respaldo lógico nuevo de la base activa. Se comprobó su integridad y se restauró en PostgreSQL aislado, sin red, con datos temporales. Se verificaron las tablas del buzón y Alianzas. Sobre la copia se ensayó la columna opcional de la revisión siguiente y se revirtió la transacción. No se exponen registros ni ubicaciones privadas.
