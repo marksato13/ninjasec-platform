@@ -1,4 +1,5 @@
 import io
+from xml.sax.saxutils import escape
 
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
@@ -78,11 +79,11 @@ def generate_audit_plan_pdf(audit: Audit, client: Client, auditor: User) -> byte
     story = []
 
     story.append(Paragraph("Plan de Auditoría", st["title"]))
-    story.append(Paragraph(f"{audit.code} · {client.company_name}", st["subtitle"]))
+    story.append(Paragraph(f"{escape(audit.code)} · {escape(client.company_name)}", st["subtitle"]))
     story.append(Spacer(1, 6))
     story.append(HRFlowable(width="100%", color=_BORDER, thickness=1))
 
-    story.append(Paragraph(audit.title, st["section"]))
+    story.append(Paragraph(escape(audit.title), st["section"]))
     meta = Table(
         [
             ["Marco", _FRAMEWORK_LABEL.get(audit.framework, audit.framework)],
@@ -108,20 +109,20 @@ def generate_audit_plan_pdf(audit: Audit, client: Client, auditor: User) -> byte
     story.append(meta)
 
     story.append(Paragraph("Objetivo", st["section"]))
-    story.append(Paragraph(audit.objective or "No especificado.", st["body"]))
+    story.append(Paragraph(escape(audit.objective or "No especificado."), st["body"]))
 
     story.append(Paragraph("Alcance", st["section"]))
-    story.append(Paragraph(audit.scope or "No especificado.", st["body"]))
+    story.append(Paragraph(escape(audit.scope or "No especificado."), st["body"]))
 
     story.append(Paragraph("Criterios de auditoría", st["section"]))
     story.append(Paragraph(
-        f"El encargo se evalúa contra el marco {_FRAMEWORK_LABEL.get(audit.framework, audit.framework)}, "
+        f"El encargo se evalúa contra el marco {escape(_FRAMEWORK_LABEL.get(audit.framework, audit.framework))}, "
         "siguiendo las directrices de ISO 19011:2018 para la conducción de la auditoría.",
         st["body"],
     ))
 
     story.append(Paragraph("Equipo", st["section"]))
-    story.append(Paragraph(f"Auditor líder: {auditor.full_name} ({auditor.email})", st["body"]))
+    story.append(Paragraph(f"Auditor líder: {escape(auditor.full_name)} ({escape(auditor.email)})", st["body"]))
 
     story.append(Paragraph("Cronograma", st["section"]))
     story.append(Paragraph(

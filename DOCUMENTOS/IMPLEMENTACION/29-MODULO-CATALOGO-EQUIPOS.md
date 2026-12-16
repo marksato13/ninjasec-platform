@@ -2,7 +2,7 @@
 
 > [Plan y alcance](../PLANIFICACION/29-MODULO-CATALOGO-EQUIPOS.md) · Creado el 2026-08-05 · Revisado el 2026-12-14 en `5ec0a0f` (33-P-12).
 
-**P1 y P2 integradas (#85).** Las mejoras de búsqueda y recuento por filtro se detallan en las filas 8 y 9. **P3 parcial.** La [ficha del modelo](../../PY-MK/frontend/src/app/%28admin%29/dashboard/catalog-devices/%5Bid%5D/page.tsx) muestra las coincidencias con el inventario. Faltan la vinculación persistente, las alertas de fin de soporte y el informe.
+**P1 y P2 integradas (#85).** Las mejoras de búsqueda y recuento por filtro se detallan en las filas 8 y 9. **P3 parcial.** La [ficha del modelo](../../PY-MK/frontend/src/app/%28admin%29/dashboard/catalog-devices/%5Bid%5D/page.tsx) muestra las coincidencias con el inventario. El informe y las alertas ya están disponibles. Falta la vinculación persistente.
 
 ---
 
@@ -41,9 +41,9 @@ Validado con `tests/test_catalog_devices.py`: filtros combinados, filtro por `li
 | 17 | Campo `catalog_device_id` en `devices` (nullable) | ⏳ | El cruce actual (#85) es por texto vendor/model, no por FK — más frágil (dos formas de escribir el mismo modelo no matchean) pero cero fricción de datos. Migrar a FK es la mejora real de P3. |
 | 18 | Vinculación automática por marca + modelo | 🟡 **Parcial** | El conteo (`instance_count`) ya hace este match por texto (case-insensitive) desde #85; falta la vinculación persistente (escribir el `catalog_device_id` en cada `Device`) |
 | 19 | Número de instancias en la ficha del modelo | ✅ | La [API del catálogo](../../PY-MK/backend/app/modules/device_catalog/routers/router.py) devuelve `instance_count` para la organización, por coincidencia de marca y modelo (#85). |
-| 20 | **Alerta de EOL sobre el inventario del cliente** | ⏳ 🔥 | Sigue siendo la funcionalidad de mayor retorno del módulo, sin implementar |
-| 21 | Alerta anticipada 6 meses antes del EOL | ⏳ | |
-| 22 | Informe de renovación por cliente | ⏳ | |
+| 20 | ~~**Alerta de EOL sobre el inventario del cliente**~~ | ✅ | Las alertas requieren una coincidencia única por marca y modelo, una fecha de fin de vida y un enlace web válido de tipo `eol_notice`. Requieren acceso a Dispositivos y Catálogo. |
+| 21 | ~~Alerta anticipada 6 meses antes del EOL~~ | ✅ | El corte es la fecha de Lima y el horizonte incluye el último día del sexto mes si ese mes es más corto. |
+| 22 | ~~Informe de renovación por cliente~~ | ✅ | Dispositivos → Inventario. El informe por cliente se puede guardar en HTML e imprimir. Separa los casos vencidos, próximos, posteriores, sin evidencia, ambiguos y sin coincidencia. |
 
 ## ✅ P4 — Comparador
 
@@ -106,3 +106,42 @@ Política obligatoria:
 3. Resumen ejecutivo **propio** con cita de la fuente
 
 Misma política que [[19-MODULO-DOCUMENTOS]]: la plataforma aloja punteros, no archivos de terceros.
+
+### Verificación local de 29-P3 · 16 de diciembre de 2026
+
+Se reutiliza el cruce de texto. Siguen abiertos 17 y 18 para la vinculación persistente. El sistema valida el formato del enlace registrado. La autenticidad de la fuente requiere revisión humana. No se contactan fabricantes ni equipos.
+
+El informe usa `GET /catalog/devices/renewal?client_id=…`. Si la sede y la integración atribuyen el equipo a clientes distintos, queda fuera de ambos informes. Los avisos de renovación y la garantía de un dispositivo se presentan por separado.
+
+**✅ Pasó** la selección de pruebas con datos ficticios y SQLite temporal. Desde `PY-MK/backend` se ejecutó `PYTHONPATH=. pytest -q tests/test_device_renewal.py tests/test_critical_device_alerts.py tests/test_device_warranty.py tests/test_catalog_device_detail.py tests/test_catalog_devices.py tests/test_catalog_role_access.py tests/test_alert_refresh.py tests/test_alerts_websocket.py tests/test_modulos_por_persona.py`.
+
+```text
+============================= test session starts =============================
+================= 110 passed, 4 warnings in 197.61s (0:03:17) =================
+TEST_EXIT=0 SQLITE_TEMP_REMOVED=True
+```
+
+**✅ Pasaron** las pruebas de componentes con `node --test --test-concurrency=2 tests/device-renewal.mjs tests/device-warranty.mjs tests/inicio-gestion.mjs tests/avisos-ordenes.mjs tests/resumen-alertas.mjs`, ESLint sobre los archivos modificados y TypeScript sin emitir archivos.
+
+```text
+ℹ tests 36
+ℹ suites 0
+ℹ pass 36
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 12850.4315
+NODE_EXIT=0
+ESLINT_EXIT=0
+TSC_EXIT=0
+```
+
+**✅ Pasó** la comprobación en Chromium con respuestas simuladas en memoria.
+
+```text
+[360,360,[".modal",336,336],[".modal-body",312,312],[".report",304,304],["table",304,304]]
+{"exportRows":6,"scripts":0,"images":0,"sources":3,"title":"Informe de renovación"}
+```
+
+**⏭️ No se ejecutó** el recorrido completo contra un servidor real durante esta prueba local. El CI del PR se consulta por separado.

@@ -68,6 +68,7 @@ function inventory(devices = []) {
     "@/lib/labels": { getDeviceStatusLabel: () => "Activo" },
     "@/components/ui/marca-icono": {},
     "@/components/ui/modal": { Modal: ({ isOpen, children }) => isOpen ? children : null },
+    "@/components/devices/renewal-report": { RenewalReport: () => null },
     "@/components/devices/network-topology": {},
     "@/components/devices/config-visualizer": {},
   }).default;

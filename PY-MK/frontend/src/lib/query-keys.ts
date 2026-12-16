@@ -30,6 +30,7 @@ export const QK = {
   collaborators:   ()                          => ["collaborators"]              as const,
 
   // Devices
+  deviceRenewal:   (viewerId: number, clientId: number) => ["devices", "renewal", viewerId, clientId] as const,
   devices:         (f?: object)               => ["devices", f]                 as const,
   topology:        (clientId: number)          => ["devices", "topology", clientId] as const,
 
@@ -72,6 +73,7 @@ export const QK = {
   alertThresholds: (userId: number)            => ["alert-thresholds", userId]   as const,
 
   // Audit
+  audits:          (viewerId: number)          => ["audits", viewerId]            as const,
   auditLogs:       (limit?: number)            => ["audit-logs", limit]          as const,
 
   // Dashboard
@@ -149,6 +151,7 @@ export const QK = {
 
   // Risks
   riskAssets:      (clientId?: number)         => ["risk-assets", clientId]       as const,
+  complianceSoa:    (clientId: number)          => ["compliance-soa", clientId]     as const,
   risks:           (clientId?: number)         => ["risks", clientId]             as const,
   riskThreats:     ()                          => ["risk-threats"]                as const,
   riskVulnerabilities: ()                      => ["risk-vulnerabilities"]        as const,

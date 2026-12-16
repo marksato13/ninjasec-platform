@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -14,6 +16,8 @@ from app.db.models.enums import RoleCode
 from app.db.models.integration import Integration
 from app.db.repositories.base import Repository
 from app.modules.audit.services.audit_service import AuditService
+from app.core.time_utils import utcnow
+from app.modules.device_catalog.renewal import RenewalReport, renewal_report
 from app.modules.device_catalog.schemas import (
     CatalogDeviceCreate,
     CatalogDeviceDetail,
@@ -105,6 +109,16 @@ def list_catalog_devices(
         )
     stmt = stmt.order_by(CatalogDevice.brand, CatalogDevice.model)
     return [CatalogDeviceRead.model_validate(d) for d in db.scalars(stmt).all()]
+
+
+@router.get("/renewal", response_model=RenewalReport)
+def get_renewal_report(
+    client_id: int,
+    current_user: CurrentUser = Depends(require_roles(*_READ_ROLES)),
+    db: Session = Depends(get_db),
+) -> RenewalReport:
+    today = (utcnow() - timedelta(hours=5)).date()
+    return renewal_report(db, current_user, client_id, today)
 
 
 @router.get("/{device_id}", response_model=CatalogDeviceDetail)
