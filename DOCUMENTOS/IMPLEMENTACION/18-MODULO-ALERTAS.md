@@ -66,6 +66,49 @@ Si se necesita esa métrica, la vía correcta es una tabla `alert_snapshots` que
 
 ---
 
+## 18-P-06 · Preparación manual del correo · 2026-12-16
+
+**Avance parcial.** En la campana, «Preparar correo de alertas críticas» permite revisar y copiar el asunto y el cuerpo por separado. El envío sigue pendiente de habilitación explícita. La aplicación no abre un cliente de correo, no asigna destinatarios ni guarda el borrador.
+
+[La campana](../../PY-MK/frontend/src/components/dashboard/alerts-widget.tsx) cuenta licencias vencidas, hallazgos críticos abiertos y dispositivos críticos sin conexión. Aplica los permisos y el filtro de línea antes del límite de seis filas. Cuenta una sola vez cada combinación de tipo y entidad. Usa cantidades y frases fijas para que los mensajes de los avisos, nombres e identificadores queden fuera del texto copiado.
+
+Si falla la lectura o faltan permisos, el resumen afectado deja de estar disponible. La primera lectura HTTP de respaldo debe confirmar los datos de la caché. Si falla el portapapeles, se puede seleccionar el texto o reintentar la copia.
+
+### Verificación local del borrador
+
+✅ [Pruebas del resumen](../../PY-MK/frontend/tests/resumen-alertas.mjs) y regresión de la campana desde `PY-MK/frontend`. Dependencias locales con el mismo `package-lock.json`. TypeScript y ESLint se ejecutaron antes del ajuste de ancho. Tras ese ajuste se repitieron las pruebas de Node y del navegador.
+
+```text
+node node_modules/typescript/bin/tsc --noEmit --incremental false
+TSC_EXIT=0
+node node_modules/eslint/bin/eslint.js src/components/dashboard/alerts-widget.tsx tests/resumen-alertas.mjs --max-warnings=0
+ESLINT_EXIT=0
+node --test --test-isolation=none tests/resumen-alertas.mjs tests/avisos-ordenes.mjs tests/avisos-validacion.mjs
+ℹ tests 19
+ℹ suites 0
+ℹ pass 19
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 14386.8841
+TEST_EXIT=0
+DIFF_EXIT=0
+```
+
+❌ El primer recorrido móvil detectó desborde horizontal (`AssertionError: 56`, `BROWSER_EXIT=1`). Se limitó la cuadrícula de la lista al ancho de la campana.
+
+✅ Segundo recorrido en Edge con componentes reales, respuestas y portapapeles simulados, y red bloqueada. Se comprobó la apertura con Enter, la copia del asunto, el error y reintento de copia del cuerpo, el cambio de línea, la pérdida de acceso y el retorno del foco con Escape.
+
+```text
+Edge 159.0.4402.55
+390 light activas 9, visibles 6, críticas 8, cambio de línea 1, copias 2 desborde 0 red 0 errores 0
+1440 dark activas 9, visibles 6, críticas 8, cambio de línea 1, copias 2 desborde 0 red 0 errores 0
+BROWSER_EXIT=0
+```
+
+⏭️ No se ejecutaron envíos ni conexiones a servicios reales. La prueba se limitó a preparar el borrador local. La compilación completa, el resto de las pruebas y los escáneres del repositorio quedan para el CI del PR.
+
 ## ✅ Campana de alertas por WebSocket — 2026-12-02
 
 - **TypeScript:** `node node_modules/typescript/bin/tsc --noEmit -p .` → salida vacía, código 0.
