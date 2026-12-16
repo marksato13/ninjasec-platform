@@ -999,6 +999,28 @@ Module not found: Can't resolve '@/lib/auth'
 1440 px | desborde de grupos = 0 px | 3 rutas simuladas | 0 llamadas externas o mutaciones
 ```
 
+### 12-P-21 · Comprobar Leyenda 7 · 2026-12-16
+
+- [x] Al convertir la idea de cartera, enlazar [Leyenda 7](https://github.com/marksato13/leyenda-7) una sola vez. La repetición conserva las ediciones y los proyectos existentes.
+- [x] El modo específico `--leyenda-privada RESPONSABLE_ID SERVICIO_ID` de `app.db.seed_cartera_real` procesa solo este proyecto. Requiere un superadministrador activo y un servicio de Desarrollo con área y tipo válidos de la organización. Comprobar que el resto de administradores de la línea solo ve el resumen. No asigna permisos en GitHub.
+- [x] En un proyecto ya creado, revisar el vínculo desde el panel. El modo privado no completa ni reemplaza un equipo existente. La carga general sin opciones sigue siendo distinta de la carga privada.
+
+❌ El primer ensayo en SQLite desechable detectó una fila ajena al proyecto. Se limitó la carga privada a Leyenda 7.
+
+```text
+FAILED tests/test_idea_private_projects.py::test_leyenda_private_seed_only_creates_the_chosen_project
+{'prospectos': 1} != {'prospectos': 0}
+```
+
+✅ Pasó tras corregir el alcance, con dos organizaciones de prueba y una segunda ejecución sin duplicados.
+
+```text
+pytest -q tests/test_seed_cartera_real.py tests/test_idea_private_projects.py tests/test_ideas_de_proyecto.py
+25 passed, 2 warnings in 19.76s
+```
+
+⏭️ No se ejecutó una carga real, migración, cambio de acceso ni despliegue. La consulta pública del repositorio no encontró hitos ni `ninjatech.json` en la rama predeterminada. Enlazar la URL no habilita por sí solo la lectura de tareas de GitHub.
+
 ## 12-P-21 · Desde la idea hasta el seguimiento privado · 2026-12-14
 
 **Estado** Implementado y comprobado en local. Pendiente de revisión y despliegue.
