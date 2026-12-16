@@ -944,6 +944,22 @@ TSC_EXIT=0
 
 ⏭️ No se ejecutó sincronización sobre repositorios o clientes reales. Se probaron las notificaciones en Node con TanStack Query y respuestas simuladas. El límite de tres páginas se mantiene para acotar las peticiones.
 
+### 12-P-19 · Rechazar recuentos inválidos de GitHub · 2026-12-16
+
+Un hito sin título útil o con un contador negativo, booleano, decimal o de texto deja la lectura incompleta. La respuesta identifica el repositorio con error. No se guarda un porcentaje parcial ni se cambia la hora de la última sincronización correcta. El entero cero sigue siendo un valor válido.
+
+**Prueba de regresión.** El caso de Desarrollo usa 5 de 21 cierres (24 %), después simula un dato booleano y verifica que se conserva tanto el porcentaje como la fecha. Cuando GitHub vuelve a entregar un recuento válido con cero cierres, el avance baja correctamente al 0 %.
+
+```text
+E   AssertionError: assert 'ok' == 'error'
+=========== 6 failed, 2 passed, 46 deselected, 2 warnings in 13.77s ===========
+
+python -B -m pytest -q -p no:cacheprovider --disable-warnings --tb=short tests/test_sincronizar_github.py tests/test_tracking_github_progress.py tests/test_subtareas_de_github.py tests/test_seguimiento.py tests/test_idea_private_projects.py tests/test_seed_cartera_real.py tests/test_order_import.py
+================= 119 passed, 5 warnings in 177.50s (0:02:57) =================
+```
+
+La primera salida es anterior al arreglo. Las 119 pruebas posteriores usaron SQLite desechable y respuestas HTTP simuladas sin acceso a datos reales.
+
 ### 12-P-19 · Recuentos por hito en Mis tareas · 2026-12-12
 
 - [x] Distinguir una tarea sin hito de un hito real llamado «Sin hito asignado». La ausencia de hito conserva el valor nulo hasta el renderizado y el grupo va al final. La fase con nombre aparece como Hito «Sin hito asignado».
