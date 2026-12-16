@@ -119,6 +119,7 @@ const navGroups: NavGroup[] = [
     line: "sec",
     items: [
       { label: "Revisiones", href: "/dashboard/security-reviews", icon: IC(ShieldCheck) },
+      { label: "Encargos de auditoría", href: "/dashboard/audits", icon: IC(ClipboardList) },
       { label: "Riesgos", href: "/dashboard/risks", icon: IC(AlertTriangle) },
       { label: "Vulnerabilidades", href: "/dashboard/vulnerabilities", icon: IC(ShieldAlert) },
       { label: "Dispositivos", href: "/dashboard/devices", icon: IC(Server) },
@@ -126,6 +127,7 @@ const navGroups: NavGroup[] = [
       { label: "NetDoctor", href: "/dashboard/netdoctor", icon: IC(Stethoscope) },
       { label: "Arquitectura empresarial", href: "/dashboard/architecture", icon: IC(Layers) },
       { label: "Guía SGSI", href: "/dashboard/sgsi", icon: IC(BookOpen) },
+      { label: "Controles SGSI", href: "/dashboard/compliance", icon: IC(ListChecks) },
       { label: "Integraciones", href: "/dashboard/integrations", icon: IC(Plug) },
       { label: "Hardening", href: "/dashboard/hardening", icon: IC(Lock) },
       { label: "Informe SOC", href: "/dashboard/soc-report", icon: IC(Gauge) },

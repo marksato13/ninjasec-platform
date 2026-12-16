@@ -2,11 +2,11 @@
 
 > [Plan y alcance](../PLANIFICACION/26-MODULO-AUDITORIAS-COBIT.md) · Creado el 2026-08-05 · Revisado el 2026-12-14 en `5ec0a0f` (33-P-12).
 
-**P1 parcial.** La [API de auditorías](../../PY-MK/backend/app/modules/audits/routers/router.py) gestiona encargos y exporta el plan a PDF. Faltan la lista y el formulario del panel.
+**P1 completa.** La [API de auditorías](../../PY-MK/backend/app/modules/audits/routers/router.py) y el panel permiten crear encargos y descargar sus planes. El colaborador consulta solo sus encargos asignados dentro de su alcance de clientes.
 
 ---
 
-## 🟡 P1 — Encargo y plan de auditoría
+## ✅ P1 — Encargo y plan de auditoría
 
 | # | Requisito | Estado | Notas |
 |---|-----------|--------|-------|
@@ -15,11 +15,52 @@
 | 3 | Correlativo automático `AUD-2026-NNN` | ✅ | Por organización y año — cuenta auditorías del año actual de esa org y suma 1, sin colisión entre organizaciones |
 | 4 | `GET/POST/PUT /audits` con guard por organización | ✅ | `modules/audits/routers/router.py` |
 | 5 | **Validación de independencia del auditor** | ✅ | Derivada de `ProjectMember`: si el auditor propuesto es miembro de algún proyecto del cliente auditado, se rechaza con 422. No existe un campo "responsable operativo" dedicado en `Client`, así que se usa la señal ya existente en el modelo de datos |
-| 6 | Página `/dashboard/audits` con listado y filtros | ⏳ | La lista está disponible por API |
-| 7 | Formulario de alta: objetivo, alcance, criterios, equipo | ⏳ | Requiere la UI (#6) |
+| 6 | ~~Página `/dashboard/audits` con listado y filtros~~ | ✅ | `/dashboard/audits` incluye búsqueda, paginación, filtros y descarga de cada plan en PDF. El servidor valida también el alcance para la descarga. |
+| 7 | ~~Formulario de alta: objetivo, alcance, criterios, equipo~~ | ✅ | Alta con objetivo, alcance, marco, tipo, fechas y responsable activo. Se valida la independencia del auditor al crear y reasignar. |
 | 8 | **Export del Plan de Auditoría a PDF** | ✅ | `GET /audits/{id}/plan-pdf` — objetivo, alcance, criterios, equipo, cronograma y recursos, motor ReportLab propio (no acoplado a `reports/services/pdf_service.py`) |
 
 Validado con `tests/test_audits.py`: correlativo incremental, auditor responsable operativo bloqueado (422), auditor sin conflicto permitido, PDF válido (`%PDF` + secciones), aislamiento cross-tenant, colaborador consulta pero no crea.
+
+### Verificación local de 26-P1 · 16 de diciembre de 2026
+
+El equipo del plan se representa con un auditor líder y el criterio con el marco elegido. La asignación de pruebas a más auditores sigue en P2.
+
+La página usa la habilitación SGSI y el menú de Ninja Sec. Ocultar el módulo también deshabilita su acceso en el servidor.
+
+**✅ Pasó** la selección de pruebas con datos ficticios y SQLite temporal. Desde `PY-MK/backend` se ejecutó `PYTHONPATH=. pytest -q tests/test_audits.py tests/test_audits_esquema.py tests/test_modulos_por_persona.py tests/test_menus_por_rol.py tests/test_accesos_niveles.py tests/test_navegacion_registro.py tests/test_alcance_por_cliente.py tests/test_menu_por_linea.py`.
+
+```text
+============================= test session starts =============================
+================ 187 passed, 14 warnings in 232.61s (0:03:52) =================
+TEST_EXIT=0 SQLITE_TEMP_REMOVED=True
+```
+
+**✅ Pasaron** las pruebas de componentes con `node --test --test-concurrency=2 tests/sidebar.mjs tests/audits.mjs`, ESLint sobre los archivos modificados y TypeScript sin emitir archivos.
+
+```text
+ℹ tests 27
+ℹ suites 0
+ℹ pass 27
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 16731.6171
+NODE_EXIT=0
+ESLINT_EXIT=0
+TSC_EXIT=0
+```
+
+**✅ Pasó** la comprobación en Chromium con respuestas simuladas en memoria.
+
+```text
+OK alta ficticia, envío bloqueado durante guardado, cierre, recarga y filtros limpios. 1320x725 oscuro y 375x810 claro sin desbordamiento horizontal.
+OK colaborador solo ve encargos asignados, admin de lectura sin alta, acceso denegado, error de listado, reintento y estado vacío.
+Solicitudes de red: 0
+exit=0
+```
+
+**⏭️ No se ejecutó** el recorrido completo contra un servidor real durante esta prueba local. El CI del PR se consulta por separado.
 
 ## ⏳ P2 — Programa de trabajo
 
