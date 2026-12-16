@@ -33,13 +33,31 @@ export function readStoredTheme(): ThemeId | null {
   }
 }
 
-export function applyTheme(id: ThemeId, persist: boolean) {
+// Se conserva en memoria incluso si el navegador bloquea el almacenamiento.
+let personalTheme: ThemeId = "dark";
+
+function displayTheme(id: ThemeId) {
   const option = THEMES.find((t) => t.id === id) ?? THEMES[0];
   document.documentElement.dataset.theme = option.id;
   document.documentElement.style.colorScheme = option.scheme;
+  return option.id;
+}
+
+/** El modo cambia la apariencia hasta salir de la línea o elegir un tema a mano. */
+export function applyLineTheme(id: "ninja-sec" | "ninja-dev") {
+  // Respeta la elección de alto contraste en todas las líneas.
+  if (personalTheme === "medianoche") return;
+  displayTheme(id);
+  return () => {
+    displayTheme(personalTheme);
+  };
+}
+
+export function applyTheme(id: ThemeId, persist: boolean) {
+  personalTheme = displayTheme(id);
   if (!persist) return;
   try {
-    window.localStorage.setItem(THEME_KEY, option.id);
+    window.localStorage.setItem(THEME_KEY, personalTheme);
   } catch {
     // Sin almacenamiento (ventana privada, datos bloqueados): el tema dura la sesion.
   }

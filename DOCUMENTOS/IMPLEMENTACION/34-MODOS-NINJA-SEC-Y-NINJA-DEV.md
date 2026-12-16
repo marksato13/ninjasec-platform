@@ -11,7 +11,7 @@ Dos de los seis pasos originales tienen alcance parcial. Los identificadores sig
 | ID | Qué funciona | Qué falta para cumplir el plan |
 |---|---|---|
 | ~~34-P-02~~ | ✅ [Clasificación por opción](../../PY-MK/backend/app/core/navegacion.py) y [filtro común](../../PY-MK/frontend/src/lib/modo.ts) de la cabecera y el menú. | Cubierto en cinco perfiles y tres modos. |
-| 34-P-03 | La [cabecera](../../PY-MK/frontend/src/components/dashboard/topbar.tsx#L88) muestra el [selector](../../PY-MK/frontend/src/components/dashboard/selector-modo.tsx#L27) a administradores con ambas familias. [El modo](../../PY-MK/frontend/src/lib/modo.ts#L29) se guarda en el navegador y funciona en memoria si el almacenamiento está bloqueado. | El modo escribe `data-mode` y los temas usan `data-theme`. Quedan pendientes la activación automática del tema y el modo inicial del colaborador previsto en el plan. Con una sola familia se mantiene «Todo» para conservar proyectos asignados (#239). |
+| 34-P-03 | La [cabecera](../../PY-MK/frontend/src/components/dashboard/topbar.tsx#L88) muestra el [selector](../../PY-MK/frontend/src/components/dashboard/selector-modo.tsx) a administradores con ambas familias. [El modo](../../PY-MK/frontend/src/lib/modo.ts#L29) se guarda en el navegador y funciona en memoria si el almacenamiento está bloqueado. El tema cambia con la línea y la vista «Todo» recupera el tema personal. | Falta decidir el modo inicial del colaborador previsto en el plan. Con una sola familia se mantiene «Todo» para conservar proyectos asignados (#239). |
 | 34-P-04 | [Inicio](../../PY-MK/frontend/src/components/dashboard/dashboard-shell.tsx) separa gestión por rol, vista conjunta de Dev y Sec, entregas semanales, ventanas pendientes, despliegues y metas por vista. | Las vulnerabilidades conservan un acceso al detalle por cliente. Falta acordar la unidad de conteo y la vigencia antes de sumar coincidencias. |
 
 ## Pasos implementados
@@ -23,6 +23,37 @@ Dos de los seis pasos originales tienen alcance parcial. Los identificadores sig
 | ~~34-P-06~~ | Guía Ninja Dev | #43 y #307. La [página de la guía](../../PY-MK/frontend/src/app/%28admin%29/dashboard/ninja-dev/page.tsx#L5) usa `GuiaNinjaDev`. [Las pruebas de menús](../../PY-MK/backend/tests/test_modos_backend.py#L13) cubren la opción de la guía, el grupo Dev y el área de cada servicio. |
 
 Consultar [02-P-08](02-MODULO-DASHBOARD.md) para la validación de esta rama y [Cloud e Infra](../PLANIFICACION/LINEAS-CLOUD-INFRA.md) para la ampliación futura.
+
+## 34-P-03 · Tema automático del panel
+
+Al elegir Ninja Sec o Ninja Dev, el [selector](../../PY-MK/frontend/src/components/dashboard/selector-modo.tsx) aplica el [tema de la línea](../../PY-MK/frontend/src/components/theme/themes.ts) sin guardar ese cambio como preferencia personal. Al volver a «Todo» o salir del panel, reaparece la última elección manual o el tema inicial del sistema. Si se elige «Alto contraste», ambas líneas respetan esa preferencia. Si el navegador impide guardar los cambios, la elección manual se conserva en la pestaña. Con una sola familia sigue vigente la regla de #239.
+
+✅ Pasaron las [pruebas del selector y el menú](../../PY-MK/frontend/tests/sidebar.mjs), los filtros y el sistema de diseño el 2026-12-16. Se ejecutó `node --test tests/sidebar.mjs tests/design-system.mjs tests/dashboard-filters.mjs` desde `PY-MK/frontend`. ESLint revisó los tres archivos de código y pruebas con `--max-warnings 0`. TypeScript revisó el frontend con `tsc --noEmit --incremental false`.
+
+```text
+ℹ tests 36
+ℹ suites 0
+ℹ pass 36
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 48364.1172
+TEST_EXIT=0
+ESLINT_EXIT=0
+TSC_EXIT=0
+```
+
+✅ Pasó la prueba de teclado, recarga, nombre accesible de la paleta, alto contraste y salida del panel con Playwright en Chromium. Se montaron los selectores de modo y tema y el proveedor de temas en una página aislada con preferencias ficticias.
+
+```text
+CHROMIUM=159.0.8154.6
+MOBILE=390x844 KEYBOARD=OK RELOAD=OK PERSONAL=OK UNMOUNT=OK
+HIGH_CONTRAST=OK PALETTE_LABELS=OK
+BLOCKED_STORAGE=OK EXTERNAL_REQUESTS=0 ERRORS=0
+```
+
+⏭️ No se ejecutaron la compilación completa ni el recorrido con el servidor. La verificación local se limitó a los componentes, sus filtros y los perfiles simulados. El modo inicial del colaborador sigue pendiente.
 
 ## Validación de 34-P-03 en el menú
 

@@ -442,6 +442,72 @@ def test_team_tasks_per_project_and_own_grant(db, http_client, mundo, org, monke
     assert http_client.get(url+"99999", headers=mundo["h"]).status_code == 404
 
 
+def test_leyenda_issue_pages_keep_each_project_task_once(db, http_client, mundo, org, monkeypatch):
+    """Una tarea repetida en la página siguiente cuenta una vez por repositorio."""
+    pid, headers = mundo["p_dev"], mundo["h"]
+    for name in ("leyenda-7", "py-00"):
+        url = f"https://github.com/marksato13/{name}"
+        _repo(db, org, pid, url)
+        repo = db.query(ProjectRepository).filter_by(project_id=pid, url=url).one()
+        db.add(RepositoryAccessRequest(organization_id=org.id, project_id=pid, repository_id=repo.id,
+                                      requested_by=mundo["admin"].id, github_user="dev-a", status="concedido"))
+    db.commit()
+    manifest = {"version": 1, "template": "web-estatica", "root": "codigo/", "omitted": [],
+                "tareas": {"habilitadas": True}}
+    content = base64.b64encode(json.dumps(manifest).encode()).decode()
+    task = {"number": 7, "state": "open", "assignees": [{"login": "dev-a"}], "labels": ["En curso"]}
+    page_two = [{**task, "title": "Partidas"}, {**task, "number": 8, "title": "Sonido", "assignees": []}]
+
+    def respond(request):
+        path = request.url.path
+        assert request.method == "GET" and path.startswith("/repos/marksato13/")
+        if path.endswith("/collaborators/dev-a"):
+            return httpx.Response(204)
+        if path.endswith("/contents/ninjatech.json"):
+            return httpx.Response(200, json={"encoding": "base64", "content": content})
+        if path.endswith("/py-00/issues"):
+            return httpx.Response(200, json=[{**task, "title": "Seguimiento"}])
+        assert path.endswith("/leyenda-7/issues")
+        if request.url.params["page"] == "1":
+            return httpx.Response(200, json=[{**task, "title": "Partidas"}, {"pull_request": {}}],
+                                  headers={"Link": f'<{github_sync.API}{path}?page=2>; rel="next"'})
+        return httpx.Response(200, json=page_two)
+
+    client = httpx.Client
+    monkeypatch.setattr(github_sync.httpx, "Client", lambda **kw: client(transport=httpx.MockTransport(respond), **kw))
+    monkeypatch.setattr(github_sync, "_token", lambda *_: "prueba")
+    personal = f"{API}/project-tasks/github"
+    team = f"{personal}/team?project_id={pid}"
+
+    def check(address, expected, unavailable=0):
+        response = http_client.get(address, headers=headers)
+        assert response.status_code == 200
+        data = response.json()
+        assert data["unavailable_repositories"] == unavailable
+        assert sorted(row["title"] for row in data["issues"]) == expected
+
+    check(personal, ["Partidas", "Seguimiento"])
+    check(team, ["Partidas", "Seguimiento", "Sonido"])
+    # La segunda página ahora contradice la primera. Evitar publicar datos parciales.
+    page_two[0]["state"] = "closed"
+    for address in (personal, team):
+        check(address, ["Seguimiento"], 1)
+
+
+@pytest.mark.parametrize("payload", [
+    {}, [None], [{"number": True}], [{"title": None}], [{"state": "invalido"}],
+    [{"assignees": [None]}], [{"milestone": "Desarrollo"}], [{"sub_issues_summary": {"total": 1, "completed": 2}}],
+])
+def test_incomplete_issue_page_is_unavailable(monkeypatch, payload):
+    base = {"number": 8, "title": "Sonido", "state": "open"}
+    if isinstance(payload, list):
+        payload = [{**base, **row} if isinstance(row, dict) else row for row in payload]
+    client = httpx.Client(transport=httpx.MockTransport(lambda _: httpx.Response(200, json=payload)))
+    monkeypatch.setattr(github_sync.httpx, "Client", lambda **_: client)
+    monkeypatch.setattr(github_sync, "_token", lambda *_: "prueba")
+    with pytest.raises(ValueError):
+        github_sync.leer_issues("marksato13", "leyenda-7")
+
 OLD_URL = "https://github.com/marksato13/ninjasec-platform"
 CURRENT_URL = "https://github.com/marksato13/py-00"
 
