@@ -72,6 +72,7 @@ export const QK = {
   alertThresholds: (userId: number)            => ["alert-thresholds", userId]   as const,
 
   // Audit
+  audits:          (viewerId: number)          => ["audits", viewerId]            as const,
   auditLogs:       (limit?: number)            => ["audit-logs", limit]          as const,
 
   // Dashboard

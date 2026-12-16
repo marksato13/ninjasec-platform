@@ -32,7 +32,7 @@ const staff = [
   "", "/mis-tareas", "/mis-ordenes", "/leads", "/clients", "/soluciones", "/services", "/work-requests",
   "/ideas", "/projects", "/work-orders", "/work-windows", "/support-tickets",
   "/panel-dev", "/sistemas", "/despliegues", "/ninja-dev",
-  "/security-reviews", "/risks", "/vulnerabilities", "/devices", "/catalog-devices", "/netdoctor",
+  "/security-reviews", "/audits", "/risks", "/vulnerabilities", "/devices", "/catalog-devices", "/netdoctor",
   "/sgsi", "/integrations", "/hardening", "/soc-report",
   "/collaborators", "/formacion", "/users", "/applications", "/reports", "/audit", "/settings",
 ].map((suffix) => "/dashboard" + suffix);
@@ -483,4 +483,17 @@ test("Inicio, Reportes y Configuración respetan la línea y los bloqueos tambi�
     assert.doesNotMatch(panel({ ...options, placeholder: true }).topbar(), link);
     assert.doesNotMatch(panel({ ...options, disabled: staff }).topbar(), link);
   }
+});
+
+
+test("Encargos de auditoría respeta el acceso de Ninja Sec y tiene una cabecera propia", () => {
+  const path = "/dashboard/audits";
+  for (const role of ["super_admin", "admin", "collaborator"]) {
+    const page = panel({ role, path });
+    assert.equal(page.hrefs.filter((href) => href === path).length, 1);
+    assert.match(page.topbar(), /Encargos de auditoría/);
+  }
+  assert.equal(panel({ paths: staff.filter((item) => item !== path) }).hrefs.includes(path), false);
+  assert.equal(panel({ blocked: [path] }).hrefs.includes(path), false);
+  assert.equal(panel({ mode: "dev" }).hrefs.includes(path), false);
 });

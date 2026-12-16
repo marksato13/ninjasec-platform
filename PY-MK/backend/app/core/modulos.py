@@ -51,7 +51,7 @@ MODULOS: tuple[Modulo, ...] = (
     _m("risks", "Riesgos", "risks", "risks risk-scoring", "sec"),
     _m("hardening", "Hardening", "hardening", "hardening", "sec"),
     _m("vulnerabilities", "Vulnerabilidades", "vulnerabilities", "vulnerability-inventory", "sec"),
-    _m("sgsi", "Guía SGSI", "sgsi", "compliance audits architecture", "sec"),
+    _m("sgsi", "Gestión SGSI", "sgsi audits", "compliance audits architecture", "sec"),
     _m("netdoctor", "NetDoctor", "netdoctor", "netdoctor", "sec"),
     _m("catalog-devices", "Catálogo de equipos", "catalog-devices", "catalog", "sec"),
     _m("soc-report", "Informe SOC", "soc-report", "health-score", "sec"),
