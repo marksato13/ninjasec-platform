@@ -141,6 +141,48 @@ tests\test_menus_por_rol.py .......................                      [100%]
 ======================= 23 passed, 6 warnings in 6.18s ========================
 ```
 
+### 11-P-07 · Prueba de humo con y sin telemetría · 2026-12-16
+
+- [x] En `qa/e2e/publico/humo.spec.ts`, exigir HTTP 404 en `/solucion` y excluir la ruta de `/sitemap.xml` con la telemetría encendida y apagada. Se conservan las condiciones de `/colabora` y del texto de portada.
+
+Playwright 1.65.1 con Chromium y un servidor HTTP temporal en `127.0.0.1`. Se ejecutaron los casos de ruta y sitemap del proyecto `publico` con `NEXT_PUBLIC_CAPSULAS_ACTIVAS` vacío o con `telemetria,colabora`. Las respuestas válidas también se probaron con los dos casos condicionales. La única omisión corresponde al texto de portada que se comprueba con telemetría apagada.
+
+❌ Antes del ajuste, la prueba dejó pasar una regresión simulada en `4dbef97`.
+
+```text
+telemetría=activa /solucion=200 sitemap=con ruta EXIT=0
+2 passed (11.3s)
+```
+
+✅ Pasaron los casos con 404 y sitemap sin la ruta, la comprobación de tipos del archivo y `git diff --check`.
+
+```text
+telemetría=apagada /solucion=404 sitemap=sin ruta EXIT=0
+4 passed (4.6s)
+telemetría=activa /solucion=404 sitemap=sin ruta EXIT=0
+1 skipped
+3 passed (3.9s)
+humo.spec.ts TS=5.9.2 DIAGNOSTICS=0
+DIFF_EXIT=0
+```
+
+✅ Los controles negativos detectaron las dos regresiones simuladas en ambos modos. Los fallos de Playwright son los esperados al devolver HTTP 200 y volver a incluir la ruta en el sitemap.
+
+```text
+telemetría=apagada /solucion=200 sitemap=con ruta EXIT=1
+Expected: 404
+Received: 200
+Expected substring: not "/solucion"
+2 failed
+telemetría=activa /solucion=200 sitemap=con ruta EXIT=1
+Expected: 404
+Received: 200
+Expected substring: not "/solucion"
+2 failed
+```
+
+⏭️ No se ejecutó el build ni se consultó un despliegue. El cambio se limita a comprobar que las pruebas detecten el incumplimiento de 11-P-07.
+
 ## ~~11-P-08~~ · Portada pública de Ninja Tech
 
 - [x] Integrar en la ruta raíz el HTML aprobado de Hibiki, con navegación pública configurable, acceso al portal y una sola marca. Se conservan la selección de servicios de 11-P-06 y la autorización editorial de 12-P-12. Las tarjetas del prototipo no suplen una selección editorial vacía.
