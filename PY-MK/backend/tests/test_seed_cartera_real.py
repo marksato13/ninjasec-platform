@@ -14,6 +14,7 @@ from app.db.models.lead import Lead
 from app.db.models.organization import Organization
 from app.db.models.project import Project
 from app.db.models.project_idea import ProjectIdea
+from app.db.models.project_repository import ProjectRepository
 from app.db.models.project_type import ProjectType
 from app.db.models.service import Service
 from app.db.seed_cartera_real import (
@@ -46,7 +47,7 @@ def org(db, request):
     yield o
     db.rollback()
     # En orden: lo que apunta al proyecto antes que el proyecto.
-    for modelo in (AuditLog, Lead, ProjectIdea, Project, Service, ProjectType, Area):
+    for modelo in (AuditLog, Lead, ProjectRepository, ProjectIdea, Project, Service, ProjectType, Area):
         db.query(modelo).filter(modelo.organization_id == o.id).delete(synchronize_session=False)
     db.delete(o)
     db.commit()
@@ -254,6 +255,15 @@ def test_leyenda_7_entra_ya_como_proyecto(db, org, catalogo):
     proyecto = db.get(Project, idea.project_id)
     assert proyecto.name == LEYENDA
     assert proyecto.organization_id == org.id
+    sembrar_cartera(db, org.id)
+    links = db.scalars(select(ProjectRepository).where(ProjectRepository.organization_id == org.id)).all()
+    assert [(r.project_id, r.url) for r in links] == [(proyecto.id, "https://github.com/marksato13/leyenda-7")]
+    # Una edición posterior es una decisión del equipo.
+    links[0].url = "https://github.com/ejemplo/otro"
+    db.commit()
+    sembrar_cartera(db, org.id)
+    assert db.get(ProjectRepository, links[0].id).url == "https://github.com/ejemplo/otro"
+    assert _n(db, ProjectRepository, ProjectRepository.organization_id == org.id) == 1
     # Lo que se afirma del juego sale del repositorio, no de suponer.
     assert "WebGL" in (idea.stack or "")
     assert "11 contra 11" in (idea.problem or "") or "11 contra 11" in (idea.prompt or "")

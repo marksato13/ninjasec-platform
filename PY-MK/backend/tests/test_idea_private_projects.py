@@ -2,7 +2,11 @@
 import pytest
 from sqlalchemy import select
 
+from app.db.models.lead import Lead
+from app.db.models.project_idea import ProjectIdea
 from app.db.models.project_member import ProjectMember
+from app.db.models.service import Service
+from app.db.seed_cartera_real import LEYENDA, LEYENDA_REPO, sembrar_cartera
 from app.db.models.user import User
 from tests.test_ideas_de_proyecto import API, URL, _crear, _ids, _org
 
@@ -67,3 +71,45 @@ def test_creator_keeps_access_and_legacy_conversion_still_works(db, http_client)
         pid = result.json()["project_id"]
         assert c.get(f"{API}/projects/{pid}", headers=e.h["dev"]).status_code == 200
         assert idea["id"] in _ids(c, e, "dev")
+
+
+def test_leyenda_private_seed_only_creates_the_chosen_project(db, http_client):
+    e, other = _org(db), _org(db)
+
+    def owner(org, name):
+        return db.scalar(select(User.id).where(User.organization_id == org, User.full_name == name))
+
+    uid = owner(e.org, "sup")
+    service = db.get(Service, e.servicio)
+    service.project_type_id = e.tipo
+    db.commit()
+    for invalid in ((owner(other.org, "sup"), e.servicio), (owner(e.org, "dev"), e.servicio),
+                    (uid, other.servicio)):
+        with pytest.raises(ValueError):
+            sembrar_cartera(db, e.org, private_leyenda=invalid)
+    assert db.scalar(select(ProjectIdea.id).where(ProjectIdea.organization_id == e.org)) is None
+
+    selection = (uid, e.servicio)
+    service.line_id = e.sec
+    db.commit()
+    with pytest.raises(ValueError, match="Desarrollo"):
+        sembrar_cartera(db, e.org, private_leyenda=selection)
+    service.line_id = e.dev
+    db.commit()
+    assert sembrar_cartera(db, e.org, private_leyenda=selection) == {"ideas": 1, "proyectos": 1, "prospectos": 0}
+    assert sembrar_cartera(db, e.org, private_leyenda=selection) == {"ideas": 0, "proyectos": 0, "prospectos": 0}
+    assert db.scalar(select(Lead.id).where(Lead.organization_id == e.org)) is None
+    [idea] = db.scalars(select(ProjectIdea).where(ProjectIdea.organization_id == e.org)).all()
+    assert (idea.title, idea.line_id, idea.service_id) == (LEYENDA, e.dev, e.servicio)
+    [member] = db.scalars(select(ProjectMember).where(ProjectMember.project_id == idea.project_id)).all()
+    assert (member.user_id, member.role_in_project) == (uid, "Responsable")
+
+    path = f"{API}/projects/{idea.project_id}/repositories"
+    [repo] = http_client.get(path, headers=e.h["sup"]).json()
+    assert repo["url"] == LEYENDA_REPO
+    for headers in (e.h["dev"], e.h["sec"], other.h["sup"]):
+        assert http_client.get(path, headers=headers).status_code == 404
+    available = f"{API}/projects/summaries/available"
+    [summary] = http_client.get(available, headers=e.h["dev"]).json()
+    assert summary == {"name": LEYENDA, "summary": "Juego de fútbol peruano para el navegador."}
+    assert http_client.get(available, headers=e.h["sec"]).json() == []
