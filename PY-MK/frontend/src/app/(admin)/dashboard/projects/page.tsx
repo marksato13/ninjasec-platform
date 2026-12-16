@@ -39,6 +39,8 @@ import { ProjectForm } from "@/components/forms/project-form";
 import { Modal } from "@/components/ui/modal";
 import { EditarProyecto } from "@/components/proyectos/editar-proyecto";
 import { EquipoProyecto } from "@/components/proyectos/equipo-proyecto";
+import { memberLabel, TeamReadNotice } from "@/components/proyectos/project-team";
+import { useMiAcceso } from "@/lib/hooks/use-mi-acceso";
 import { fechaCorta, TarjetaProyecto } from "@/components/proyectos/tarjeta-proyecto";
 import { getProjectStatusLabel } from "@/lib/labels";
 
@@ -104,19 +106,21 @@ function ProjectList({ list }: { list: ReturnType<typeof useDashboardList> }) {
   const items = data?.projects ?? emptyProjects;
 
   // P-05: cargar miembros de proyectos
-  const { data: allMembers = [] } = useQuery<ProjectMemberItem[]>({
-    queryKey: ["project-members", "all"],
+  const { nivelDeRuta } = useMiAcceso();
+  const teamQuery = useQuery<ProjectMemberItem[]>({
+    queryKey: ["project-members", "all", currentUser?.id],
     queryFn: () => getAllProjectMembers(),
     enabled: isAdmin,
   });
   const membersByProject = useMemo(() => {
     const m: Record<number, ProjectMemberItem[]> = {};
-    for (const mb of allMembers) {
+    if (!isAdmin || !teamQuery.isSuccess) return m;
+    for (const mb of teamQuery.data) {
       if (!m[mb.project_id]) m[mb.project_id] = [];
       m[mb.project_id].push(mb);
     }
     return m;
-  }, [allMembers]);
+  }, [isAdmin, teamQuery.isSuccess, teamQuery.data]);
 
   // P-02: cambiar estado inline
   async function handleStatusChange(projectId: number, status: string) {
@@ -185,10 +189,11 @@ function ProjectList({ list }: { list: ReturnType<typeof useDashboardList> }) {
   };
 
   const { data: misLineas = [] } = useQuery({ queryKey: QK.misLineas(), queryFn: getMisLineas, enabled: isAdmin });
-  const gestiona = (p: ProjectItem) => isSuperAdmin || (isAdmin && (!p.line_id || misLineas.some((x) => x.id === p.line_id)));
+  const gestiona = (p: ProjectItem) => nivelDeRuta(`/dashboard/projects/${p.id}`) === "write"
+    && (isSuperAdmin || (isAdmin && (!p.line_id || misLineas.some((x) => x.id === p.line_id))));
   // Un asignado de otra línea ve el proyecto, pero no la ficha del cliente.
   const nombreCliente = (p: ProjectItem) => (p.client_id ? clientMap.get(p.client_id) ?? "Cliente de otra línea" : "Sin cliente");
-  const abierto = ventana ? items.find((p) => p.id === ventana.id) ?? null : null;
+  const abierto = ventana && !loadError ? items.find((p) => p.id === ventana.id) ?? null : null;
 
   function guardarEnCache(nuevo: ProjectItem) {
     queryClient.setQueryData<NonNullable<typeof data>>(CLAVE, (c) => c && { ...c, projects: c.projects.map((p) => (p.id === nuevo.id ? nuevo : p)) });
@@ -223,7 +228,7 @@ function ProjectList({ list }: { list: ReturnType<typeof useDashboardList> }) {
       </div>
 
       {summaries.isError && <p role="alert" className="form-error">No se pudieron consultar los resúmenes.</p>}
-      {summaries.data?.length ? (
+      {currentUser?.role === "admin" && summaries.isSuccess && summaries.data.length ? (
         <section className="panel" aria-labelledby="summary-heading">
           <h3 id="summary-heading">Otros proyectos de tus líneas</h3>
           <p className="muted-small">Solo resumen. El detalle está reservado al equipo.</p>
@@ -310,6 +315,9 @@ function ProjectList({ list }: { list: ReturnType<typeof useDashboardList> }) {
             </div>
           </div>
           {error || loadError ? <p className="form-error" role="alert">{error || loadError}</p> : null}
+          {isAdmin && !teamQuery.isSuccess && !loadError && filteredItems.length > 0 && (
+            <TeamReadNotice query={teamQuery} resource="los equipos" />
+          )}
           {(() => {
             const renderCard = (item: ProjectItem) => (
               <TarjetaProyecto
@@ -321,7 +329,7 @@ function ProjectList({ list }: { list: ReturnType<typeof useDashboardList> }) {
                   typeMap.get(item.project_type_id || 0), areaMap.get(item.area_id || 0),
                   serviceMap.get(item.service_id || 0), productMap.get(item.product_id || 0),
                 ].filter((x): x is string => !!x)}
-                equipo={membersByProject[item.id] ?? []}
+                equipo={isAdmin && teamQuery.isSuccess ? membersByProject[item.id] ?? [] : undefined}
                 edita={isAdmin}
                 gestiona={gestiona(item)}
                 elimina={isSuperAdmin}
@@ -451,7 +459,7 @@ function ProjectList({ list }: { list: ReturnType<typeof useDashboardList> }) {
               onCancelar={cerrar}
             />
           ) : null}
-          {abierto && ventana?.que === "equipo" ? <EquipoProyecto proyectoId={abierto.id} /> : null}
+          {abierto && ventana?.que === "equipo" && gestiona(abierto) ? <EquipoProyecto proyectoId={abierto.id} /> : null}
           {abierto && ventana?.que === "ver" ? (
             <div className="card-meta">
               {([
@@ -465,12 +473,14 @@ function ProjectList({ list }: { list: ReturnType<typeof useDashboardList> }) {
                 ["Presupuesto", abierto.budget_label || "Por completar"],
                 ["Inicio", fechaCorta(abierto.start_date) || "Por completar"],
                 ["Fin", fechaCorta(abierto.end_date) || "Por completar"],
-                ["Equipo", (membersByProject[abierto.id] ?? []).map((m) => m.user_name).filter(Boolean).join(", ") || "Sin asignar"],
+                ...(isAdmin ? [["Equipo", teamQuery.isSuccess
+                  ? (membersByProject[abierto.id] ?? []).map(memberLabel).join(", ") || "Sin asignar"
+                  : <TeamReadNotice key="equipo" query={teamQuery} />] as const] : []),
                 ["Descripción", abierto.description || "Sin descripción"],
               ] as const).map(([k, v]) => (
                 <div key={k}>
                   <span className="card-label">{k}</span>
-                  <span>{v}</span>
+                  {typeof v === "string" ? <span>{v}</span> : v}
                 </div>
               ))}
             </div>

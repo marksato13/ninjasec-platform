@@ -90,6 +90,44 @@
 | ~~12-P-15~~ | ~~Alianzas por proyecto~~ | ✅ #379 (`e1244d0`), #380 (`45f080b`) y #407 (`1a4444c`). Incluye contratos, entregas, liquidaciones y reparto. Se conservan las ampliaciones previstas en la planificación. |
 | ~~12-P-16~~ | ~~Subtareas de GitHub en Mis tareas~~ | ✅ #384 (`c631b21`) y #406 (`145e850`). Jerarquía por repositorio. Los pendientes derivados se detallan en la segunda tabla de este módulo. |
 
+### 12-P-05 y 12-P-21 · Equipo asignado en proyectos privados · 2026-12-16
+
+- [x] Mantener disponible la tarjeta y distinguir una carga pendiente, una consulta fallida y un equipo vacío. La lista, la vista rápida y la ficha ocultan los datos de una consulta fallida y permiten reintentar. Quien solo recibe el resumen ve el nombre y la descripción compartida.
+- [x] Usar la autorización de gestión del proyecto para las acciones de equipo. Ambos formularios comprueban que la persona siga disponible antes de enviar. Tras una asignación, se actualizan los miembros del proyecto y la lista de equipos.
+- [x] Probar Leyenda 7 con un responsable, fechas pendientes, parciales y completas y un miembro sin nombre. Se usaron cuentas y datos ficticios.
+
+✅ Pruebas de presentación desde `PY-MK/frontend` con Node 24.22.1. ESLint se ejecutó con `--max-warnings 0` en los seis archivos del frontend y TypeScript en el proyecto completo. Extracto de la salida.
+
+```text
+node --test tests/project-team-state.mjs tests/project-center-links.mjs
+✔ Leyenda 7 conserva la tarjeta durante la carga y el error, sin inventar un equipo vacío (375.3073ms)
+✔ las fechas no cambian de día, el usuario sin nombre sigue asignado y el resumen no abre el detalle (128.5143ms)
+✔ la asignación espera ambas consultas y descarta miembros, usuarios inactivos y clientes (67.6944ms)
+✔ sin gestión no se usa la caché y al asignar solo se invalidan el listado y el equipo afectado (6.9282ms)
+ℹ tests 7
+ℹ suites 0
+ℹ pass 7
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4904.2854
+TEST_EXIT=0
+LINT_EXIT=0
+TS=0
+DIFF_EXIT=0
+```
+
+✅ Chromium con Playwright en `127.0.0.1`. Se montaron los componentes reales de lista, tarjeta, diálogos y ficha con respuestas simuladas. Se comprobó el reintento desde la vista rápida, un fallo al cargar personas tras elegir una, la asignación y la recuperación de la ficha tras perder la lectura del equipo.
+
+```text
+390px | lista y ficha recuperadas | miembros=1->2 | altas=1 | solicitudes externas=0 | errores JS=0 | desborde lista=0px
+1440px | lista y ficha recuperadas | miembros=1->2 | altas=1 | solicitudes externas=0 | errores JS=0 | desborde lista=0px
+BROWSER_EXIT=0
+```
+
+⏭️ No se ejecutaron el build completo ni las pruebas de integración con el backend. La validación local se limitó al frontend aislado y no usó el sitio desplegado.
+
 ### Evidencia de 12-P-10
 
 El resumen usa el GET de requisitos del proyecto y su clave de caché existente. Distingue la versión más reciente de una aprobación histórica y abre la pestaña Requisitos. La previsualización y el portal del cliente excluyen el resumen. Las etapas conservan sus reglas de avance.
@@ -943,6 +981,22 @@ TSC_EXIT=0
 ```
 
 ⏭️ No se ejecutó sincronización sobre repositorios o clientes reales. Se probaron las notificaciones en Node con TanStack Query y respuestas simuladas. El límite de tres páginas se mantiene para acotar las peticiones.
+
+### 12-P-19 · Rechazar recuentos inválidos de GitHub · 2026-12-16
+
+Un hito sin título útil o con un contador negativo, booleano, decimal o de texto deja la lectura incompleta. La respuesta identifica el repositorio con error. No se guarda un porcentaje parcial ni se cambia la hora de la última sincronización correcta. El entero cero sigue siendo un valor válido.
+
+**Prueba de regresión.** El caso de Desarrollo usa 5 de 21 cierres (24 %), después simula un dato booleano y verifica que se conserva tanto el porcentaje como la fecha. Cuando GitHub vuelve a entregar un recuento válido con cero cierres, el avance baja correctamente al 0 %.
+
+```text
+E   AssertionError: assert 'ok' == 'error'
+=========== 6 failed, 2 passed, 46 deselected, 2 warnings in 13.77s ===========
+
+python -B -m pytest -q -p no:cacheprovider --disable-warnings --tb=short tests/test_sincronizar_github.py tests/test_tracking_github_progress.py tests/test_subtareas_de_github.py tests/test_seguimiento.py tests/test_idea_private_projects.py tests/test_seed_cartera_real.py tests/test_order_import.py
+================= 119 passed, 5 warnings in 177.50s (0:02:57) =================
+```
+
+La primera salida es anterior al arreglo. Las 119 pruebas posteriores usaron SQLite desechable y respuestas HTTP simuladas sin acceso a datos reales.
 
 ### 12-P-19 · Recuentos por hito en Mis tareas · 2026-12-12
 

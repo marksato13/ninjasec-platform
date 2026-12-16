@@ -157,10 +157,13 @@ def leer_repo(owner: str, repo: str) -> tuple[dict | None, list[Hito]]:
             if not isinstance(lote, list):
                 raise ValueError("Listado de hitos no válido")
             for item in lote:
-                if (not isinstance(item, dict) or not isinstance(item.get("title"), str)
-                        or not isinstance(item.get("open_issues"), int) or not isinstance(item.get("closed_issues"), int)):
+                if not isinstance(item, dict) or not isinstance(item.get("title"), str) or not item["title"].strip():
                     raise ValueError("Hito incompleto")
-                hitos.append(Hito(item["title"], item["open_issues"], item["closed_issues"]))
+                opened, closed = item.get("open_issues"), item.get("closed_issues")
+                # Un booleano es un subtipo de int en Python. No debe borrar un avance válido.
+                if any(type(value) is not int or value < 0 for value in (opened, closed)):
+                    raise ValueError("Hito con recuentos de issues no válidos")
+                hitos.append(Hito(item["title"], opened, closed))
             if "next" not in r.links:
                 return manifiesto, hitos
         # Mantener el límite de tres llamadas sin tomar una muestra por el total.

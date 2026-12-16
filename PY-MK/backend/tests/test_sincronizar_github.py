@@ -97,6 +97,60 @@ def test_milestone_read_requires_all_pages(monkeypatch, pages):
     assert calls == list(range(1, min(pages, 3) + 1))
 
 
+@pytest.mark.parametrize(("field", "value"), [
+    ("open_issues", -1),
+    ("closed_issues", -1),
+    ("open_issues", False),
+    ("closed_issues", True),
+    ("open_issues", "5"),
+    ("closed_issues", 2.5),
+    ("title", "   "),
+])
+def test_invalid_milestone_is_never_a_partial_count(monkeypatch, field, value):
+    good = {"title": "Desarrollo", "open_issues": 16, "closed_issues": 5}
+
+    def respond(request):
+        if request.url.path.endswith("/contents/ninjatech.json"):
+            return httpx.Response(404)
+        return httpx.Response(200, json=[good, {**good, field: value}])
+
+    client = httpx.Client(transport=httpx.MockTransport(respond))
+    monkeypatch.setattr(github_sync.httpx, "Client", lambda **_: client)
+    monkeypatch.setattr(github_sync, "_token", lambda *_: "prueba")
+    with pytest.raises(ValueError, match="Hito"):
+        github_sync.leer_repo("acme", "app")
+
+
+def test_bad_github_count_preserves_percentage_and_sync_date(db, http_client, mundo, org, monkeypatch):
+    pid, headers = mundo["p_dev"], mundo["h"]
+    _repo(db, org, pid, "https://github.com/acme/juego")
+    milestone = {"title": "Desarrollo", "open_issues": 16, "closed_issues": 5}
+
+    def respond(request):
+        if request.url.path.endswith("/contents/ninjatech.json"):
+            return httpx.Response(404)
+        return httpx.Response(200, json=[milestone])
+
+    def saved_progress(result):
+        phase = next(p for p in result["phases"] if p["key"] == "implementacion")
+        return phase["repo_percent"], phase["repo_synced_at"]
+
+    original = httpx.Client
+    monkeypatch.setattr(github_sync.httpx, "Client",
+                        lambda **kw: original(transport=httpx.MockTransport(respond), **kw))
+    monkeypatch.setattr(github_sync, "_token", lambda *_: "prueba")
+    before = saved_progress(sync(http_client, headers, pid).json())
+    assert before[0] == 24 and before[1]
+    milestone["closed_issues"] = False
+    broken = sync(http_client, headers, pid)
+    assert broken.status_code == 200
+    assert broken.json()["repositories"][0]["status"] == "error"
+    assert broken.json()["github_phases"] == {}
+    assert saved_progress(broken.json()) == before
+    milestone["closed_issues"] = 0
+    assert saved_progress(sync(http_client, headers, pid).json())[0] == 0
+
+
 def test_failed_manifest_read_is_not_a_missing_file(monkeypatch):
     def respond(request):
         if request.url.path.endswith("/contents/ninjatech.json"):
