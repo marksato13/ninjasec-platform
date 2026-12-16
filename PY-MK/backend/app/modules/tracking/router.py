@@ -482,8 +482,14 @@ class SyncOut(GitHubProgressOut):
 
 def _github_repositories(db: Session, p: Project) -> list[tuple[str, tuple[str, str]]]:
     repos = db.execute(select(ProjectRepository.name, ProjectRepository.url).where(
-        ProjectRepository.project_id == p.id))
-    return [(name, repo) for name, url in repos if (repo := github_sync.repo_de(url))]
+        ProjectRepository.project_id == p.id, ProjectRepository.organization_id == p.organization_id,
+    ).order_by(ProjectRepository.id))
+    # Un mismo proyecto puede conservar la dirección antigua y la nueva.
+    unique = {}
+    for name, url in repos:
+        if target := github_sync.repo_de(url):
+            unique.setdefault((target[0].lower(), target[1].lower()), (name, target))
+    return list(unique.values())
 
 
 def _read_github_progress(db: Session, p: Project) -> GitHubProgressOut:

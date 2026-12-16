@@ -4,14 +4,14 @@
 
 <!-- avance:inicio -->
 
-**Falta el 20,4 %** · 56 de 275 compromisos abiertos. Hay 219 cerrados (79,6 %).
+**Falta el 19,6 %** · 54 de 275 compromisos abiertos. Hay 221 cerrados (80,4 %).
 
 | Bloque | Total | Cerrados | Abiertos | Falta |
 | --- | ---: | ---: | ---: | ---: |
 | 01–22 · Operación y portal | 185 | 178 | 7 | 3,8 % |
 | 23–32 · Módulos por fases | 46 | 10 | 36 | 78,3 % |
 | 33 · Entrega y automatización | 11 | 5 | 6 | 54,5 % |
-| 34–37 · Líneas de negocio, órdenes y permisos | 33 | 27 | 6 | 18,2 % |
+| 34–37 · Líneas de negocio, órdenes y permisos | 33 | 28 | 5 | 15,2 % |
 
 ## Por módulo
 
