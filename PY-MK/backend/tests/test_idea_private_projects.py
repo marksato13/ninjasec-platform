@@ -2,12 +2,16 @@
 import pytest
 from sqlalchemy import select
 
+from app.db.models.area import Area
+from app.db.models.business_line import BusinessLine
 from app.db.models.lead import Lead
+from app.db.models.project import Project
 from app.db.models.project_idea import ProjectIdea
 from app.db.models.project_member import ProjectMember
 from app.db.models.service import Service
 from app.db.seed_cartera_real import LEYENDA, LEYENDA_REPO, sembrar_cartera
 from app.db.models.user import User
+from app.modules.projects import etapas, github_sync
 from tests.test_ideas_de_proyecto import API, URL, _crear, _ids, _org
 
 pytestmark = pytest.mark.usefixtures("seed_data")
@@ -113,3 +117,53 @@ def test_leyenda_private_seed_only_creates_the_chosen_project(db, http_client):
     [summary] = http_client.get(available, headers=e.h["dev"]).json()
     assert summary == {"name": LEYENDA, "summary": "Juego de fútbol peruano para el navegador."}
     assert http_client.get(available, headers=e.h["sec"]).json() == []
+
+
+def test_leyenda_uses_project_line_for_github_progress(db, http_client, monkeypatch):
+    """Sin categoría comercial, la línea Dev sigue reconociendo el hito Desarrollo."""
+    e = _org(db)
+    service = db.get(Service, e.servicio)
+    service.project_type_id = e.tipo
+    service.category = None
+    db.commit()
+    owner = db.scalar(select(User.id).where(User.organization_id == e.org, User.full_name == "sup"))
+    sembrar_cartera(db, e.org, private_leyenda=(owner, service.id))
+    pid = db.scalar(select(ProjectIdea.project_id).where(ProjectIdea.organization_id == e.org))
+    path = f"{API}/tracking/projects/{pid}"
+    headers = e.h["sup"]
+
+    def read(owner, repo):
+        assert (owner, repo) == ("marksato13", "leyenda-7")
+        return None, [github_sync.Hito("Desarrollo", 16, 5)]
+
+    monkeypatch.setattr(github_sync, "leer_repo", read)
+    assert http_client.get(f"{path}/phases/github", headers=e.h["dev"]).status_code == 404
+    preview = http_client.get(f"{path}/phases/github", headers=headers)
+    assert preview.status_code == 200
+    assert preview.json()["github_phases"] == {"implementacion": {"closed": 5, "total": 21, "percent": 24}}
+    saved = http_client.post(f"{path}/phases/sync-github", headers=headers)
+    assert saved.status_code == 200 and saved.json()["github_phases"] == preview.json()["github_phases"]
+    view = http_client.get(path, headers=headers).json()
+    assert view["line"] == "dev"
+    phase = next(item for item in view["phases"] if item["key"] == "implementacion")
+    assert (phase["label"], phase["percent"], phase["source"]) == ("Desarrollo", 24, "repo")
+
+
+def test_phase_line_precedence(db):
+    e = _org(db)
+    service = db.get(Service, e.servicio)
+    service.category = "desarrollo"
+    db.flush()
+    area = Area(business_line="dev")
+    project = Project(line_id=1, line=BusinessLine(family="sec"), area=area, service_id=service.id)
+    assert etapas.linea(db, project) == "infra"
+    project.service_id = None
+    project.line = BusinessLine(family="dev")
+    area.business_line = "sec"
+    assert etapas.linea(db, project) == "dev"
+    project.line = BusinessLine(family=None)
+    area.business_line = "dev"
+    assert etapas.linea(db, project) == "infra"
+    project.line_id = None
+    project.line = None
+    assert etapas.linea(db, project) == "dev"

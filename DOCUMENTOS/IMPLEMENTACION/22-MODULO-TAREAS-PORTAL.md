@@ -612,3 +612,36 @@ TS=0
 ```
 
 ⏭️ Sin escrituras de prueba sobre producción. [Pruebas del candidato integrado](33-PLATAFORMA-ENTREGA-Y-AUTOMATIZACION.md#pruebas-de-equipo-documentos-y-trazabilidad).
+
+## 22-P-04 y 22-P-08 · Lecturas de GitHub sin hitos o sin issues visibles · 2026-12-16
+
+- [x] En Mis tareas y en el panel personal del Centro de mando, una lista vacía indica que no hay issues visibles. La respuesta personal no distingue entre una lista sin asignaciones, una cuenta sin acceso y un repositorio con las tareas deshabilitadas. La interfaz sugiere qué revisar sin atribuir una causa.
+- [x] Mis tareas menciona los filtros solo cuando la consulta devolvió issues y ninguno coincide. Una lectura parcial conserva la advertencia y un fallo ofrece volver a actualizar.
+- [x] El seguimiento diferencia cero hitos, hitos sin issues vinculados a las etapas y cero cierres sobre un total conocido. Si no hay hitos, retira la cifra de la consulta en vivo y conserva el seguimiento guardado. Solo una lectura correcta con `manifest: false` indica que falta `ninjatech.json` y explica la búsqueda por nombre o clave de etapa.
+
+✅ Pasaron las pruebas de renderizado con datos sintéticos, ESLint con `--max-warnings 0` sobre los seis archivos del frontend modificados, `tsc --noEmit --incremental false` y `git diff --check`. Extracto de la salida en `PY-MK/frontend` con Node 24.22.1.
+
+```text
+node --test --test-isolation=none tests/project-issues.mjs tests/task-reference.mjs tests/tracking-github-progress.mjs
+✔ una lectura parcial no presenta como total ni como vacío el resultado de un proyecto (10.4774ms)
+✔ Mis tareas no atribuye una lista vacía a filtros o permisos sin evidencia (148.8778ms)
+✔ GitHub distingue resultados parciales de un fallo al actualizar y oculta el total anterior (89.3396ms)
+✔ En curso filtra tareas e issues, conserva vínculos y no suma cierres al hito (262.6113ms)
+✔ la sincronización completa informa los hitos de cada repositorio, incluso si no hay ninguno (274.8383ms)
+✔ la lectura conserva los porcentajes manuales y distingue un hito con cero cierres (358.2877ms)
+✔ el avance diferencia una lectura sin hitos de hitos sin issues vinculados a las etapas (401.3215ms)
+ℹ tests 50
+ℹ suites 0
+ℹ pass 50
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 12508.928
+TEST=0
+LINT=0
+DIFF=0
+TS=0
+```
+
+⏭️ No se ejecutaron pruebas con GitHub real ni en producción. Esta comprobación local cubre la presentación de respuestas simuladas. El build y las puertas integrales quedan para CI.

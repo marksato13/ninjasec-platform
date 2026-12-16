@@ -251,7 +251,12 @@ function githubStatus(error: Error | null, data: GitHubProgress | undefined, upd
     return reason + (data ? " Se muestra la última lectura completa." : " Se muestra el seguimiento guardado.");
   }
   if (!data) return "Esperando conexión con GitHub…";
-  if (!Object.keys(data.github_phases).length) return "No hay hitos con issues vinculados a estas etapas.";
+  if (!Object.keys(data.github_phases).length) {
+    if (data.repositories.length > 0 && data.repositories.every((repo) => repo.milestones === 0)) {
+      return "GitHub no devolvió hitos. Para calcular el avance, vincula un hito a una etapa y asígnale issues.";
+    }
+    return "No hay hitos con issues vinculados a estas etapas. Revisa los nombres de los hitos y sus issues.";
+  }
   const time = new Date(updatedAt).toISOString();
   return <>GitHub actualizado <time dateTime={time}>{activityTime(time, now)}</time>. Sincroniza para guardar el avance.</>;
 }
@@ -410,7 +415,10 @@ function PhaseSettingsForm({ view, phases, now, saving, onSave, onClose }: {
 function repositoryResult({ name, status, milestones, manifest }: PhaseSyncResult["repositories"][number]) {
   if (status === "sin_app") return `${name} necesita la aplicación de GitHub. Instálala y vuelve a sincronizar.`;
   if (status === "error") return `No se pudo leer ${name}. Intenta sincronizar de nuevo.`;
-  return `${name} · ${milestones === 1 ? "1 hito leído" : `${milestones} hitos leídos`}${manifest ? " · con ninjatech.json" : ""}`;
+  const count = milestones === 1 ? "1 hito leído" : `${milestones} hitos leídos`;
+  const result = `${name} · ${count}`;
+  if (manifest === false) return `${result} · sin ninjatech.json. Se buscan hitos por nombre o clave de etapa.`;
+  return manifest ? `${result} · con ninjatech.json` : result;
 }
 
 function TeamActions({ view, now, onChange }: { view: VistaSeguimiento; now: number; onChange: (view: VistaSeguimiento) => void }) {

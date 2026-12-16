@@ -295,7 +295,7 @@ function TaskList() {
             <p className="eyebrow">GitHub</p>
             <h3>Mis issues asignados</h3>
           </div>
-          {github.isSuccess && (
+          {github.isSuccess && github.data.issues.length > 0 && (
             <span className="muted-small" role="status">
               {totalIssues} {totalIssues === 1 ? "issue" : "issues"}{partial ? " · Parcial" : ""}
             </span>
@@ -361,8 +361,10 @@ function TaskList() {
             <div className="panel-actions">
               <p className="empty-state">{partial
                 ? "Sin coincidencias en los datos disponibles."
-                : "No hay issues asignados para mostrar con este filtro."}</p>
-              {statusFilter && <button type="button" className="button" onClick={() => {
+                : github.data.issues.length > 0
+                  ? "No hay issues que coincidan con los filtros seleccionados."
+                  : "No hay issues visibles para tu cuenta. Si esperabas verlos, revisa tu acceso al repositorio y la configuración de tareas en ninjatech.json."}</p>
+              {statusFilter && github.data.issues.length > 0 && <button type="button" className="button" onClick={() => {
                 setStatusFilter("");
                 refreshIssues.current?.focus();
               }}>Ver todos los estados</button>}
