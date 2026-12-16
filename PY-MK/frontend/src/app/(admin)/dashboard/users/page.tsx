@@ -18,6 +18,7 @@ import { confirmDeleteStrict, notifyError, notifySuccess } from "@/lib/alerts";
 import { getStoredUser } from "@/lib/auth";
 import { QK } from "@/lib/query-keys";
 import { UserForm } from "@/components/forms/user-form";
+import { BackupCodes } from "@/components/usuarios/backup-codes";
 import { EnlaceClave } from "@/components/usuarios/enlace-clave";
 import { JOB_TITLE_OPTIONS } from "@/lib/constants";
 import {
@@ -66,6 +67,8 @@ export default function UsersPage() {
   const [editRole, setEditRole] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
+  const [ownCodesOpen, setOwnCodesOpen] = useState(false);
+  const [recoveryUser, setRecoveryUser] = useState<DashboardUser | null>(null);
   const [viewOpen, setViewOpen] = useState(false);
   const [viewUser, setViewUser] = useState<DashboardUser | null>(null);
   const [page, setPage] = useState(1);
@@ -298,6 +301,12 @@ export default function UsersPage() {
         {!compact && <Button variant="secondary" onClick={() => startEdit(user)}>Editar</Button>}
         {(isSuperAdmin || compact) && (
           <DropdownMenu label={"Acciones de " + user.full_name}>
+            {isSuperAdmin && currentUser?.id === user.id && (
+              <button type="button" onClick={() => setOwnCodesOpen(true)}>Mis códigos de respaldo</button>
+            )}
+            {isSuperAdmin && user.is_active && user.role_code !== "super_admin" && user.email && (
+              <button type="button" onClick={() => setRecoveryUser(user)}>Restablecer contraseña</button>
+            )}
             {compact && <button type="button" onClick={() => startEdit(user)}><Pencil size={16} aria-hidden="true" />Editar</button>}
             {isSuperAdmin && currentUser?.id !== user.id && (
                 <button type="button" onClick={() => handleArchive(user)}>Archivar cuenta</button>
@@ -523,6 +532,8 @@ export default function UsersPage() {
             </form>
           ) : null}
         </Modal>
+        {ownCodesOpen && <BackupCodes close={() => setOwnCodesOpen(false)} />}
+        {recoveryUser && <EnlaceClave user={recoveryUser} manual onClose={() => setRecoveryUser(null)} />}
         <Modal isOpen={viewOpen && !!viewUser} title="Detalle de usuario" onClose={closeView}>
           {viewUser ? (
             <div className="card-meta">

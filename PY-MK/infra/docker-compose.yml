@@ -64,6 +64,7 @@ services:
       dockerfile: Dockerfile
       args:
         NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-/api/v1}
+        NEXT_PUBLIC_RECOVERY_EMAIL_ENABLED: ${NEXT_PUBLIC_RECOVERY_EMAIL_ENABLED:-false}
     container_name: ninjasec-frontend
     restart: unless-stopped
     depends_on:
