@@ -50,6 +50,35 @@ class RepositoryManifestTests(unittest.TestCase):
             (self.root / name).mkdir()
         self.assert_check(0, "Estructura correcta")
 
+    def test_nested_project_root(self):
+        self.write_manifest(
+            root="equipo/api/",
+            omitted=[{"path": "tests/", "reason": "Las pruebas se mantienen en app/pruebas/."}],
+        )
+        (self.root / "app").mkdir()
+        self.assert_check(1, "equipo/api/app/: no existe")
+        (self.root / "equipo/api/app/pruebas").mkdir(parents=True)
+        self.assert_check(0, "Estructura correcta")
+
+    def test_declared_root_must_exist_even_with_all_folders_omitted(self):
+        self.write_manifest(
+            template="web-estatica", root="web/",
+            omitted=[{"path": "src/", "reason": "La web se entrega como HTML estático."}],
+        )
+        self.assert_check(1, "web/: no existe")
+
+    def test_invalid_project_root(self):
+        for root in ("../", "app/../../", "/api/", "C:/api/", "a\\b/", "./", "api", "", None, []):
+            with self.subTest(root=root):
+                self.write_manifest(root=root)
+                self.assert_check(2, "ruta")
+
+    def test_manifest_still_requires_omitted_and_rejects_unknown_fields(self):
+        self.manifest.write_text('{"version": 1, "template": "api-fastapi"}', encoding="utf-8")
+        self.assert_check(2, "debe contener version, template y omitted")
+        self.write_manifest(extra="api/")
+        self.assert_check(2, "debe contener version, template y omitted")
+
     def test_valid_manifest_with_ascii_output(self):
         self.write_manifest()
         for name in ("app", "tests"):
@@ -174,7 +203,8 @@ class RepositoryManifestTests(unittest.TestCase):
         else:
             link.symlink_to(outside, target_is_directory=True)
         self.assert_check(1, "docs/adr/: no se permiten enlaces")
-
+        self.write_manifest(root="docs/adr/")
+        self.assert_check(1, "docs/adr/app/: no se permiten enlaces")
 
     def test_stages_accepted(self):
         for name in ("app", "tests"):
@@ -202,6 +232,8 @@ class RepositoryManifestTests(unittest.TestCase):
         for name in ("app", "tests"):
             (self.root / name).mkdir()
         for tareas in ({"habilitadas": True, "ramas": {"44": "chore/44-piloto"}},
+                       {"habilitadas": True, "etiqueta_en_curso": "En curso"},
+                       {"habilitadas": True, "etiqueta_en_curso": " En revisión ", "ramas": {"5": "fix/5"}},
                        {"habilitadas": False}):
             with self.subTest(tareas=tareas):
                 self.write_manifest(tareas=tareas)
@@ -213,6 +245,10 @@ class RepositoryManifestTests(unittest.TestCase):
             ({"habilitadas": "s\u00ed"}, "tareas.habilitadas"),
             ({"ramas": {}}, "tareas debe contener habilitadas"),
             ({"habilitadas": True, "extra": 1}, "tareas debe contener habilitadas"),
+            ({"habilitadas": True, "etiqueta_en_curso": ""}, "tareas.etiqueta_en_curso"),
+            ({"habilitadas": True, "etiqueta_en_curso": "  "}, "tareas.etiqueta_en_curso"),
+            ({"habilitadas": True, "etiqueta_en_curso": None}, "tareas.etiqueta_en_curso"),
+            ({"habilitadas": True, "etiqueta_en_curso": False}, "tareas.etiqueta_en_curso"),
             ({"habilitadas": True, "ramas": []}, "tareas.ramas debe ser un objeto"),
             ({"habilitadas": True, "ramas": {"0": "r"}}, "issue positivo"),
             ({"habilitadas": True, "ramas": {"x": "r"}}, "issue positivo"),
@@ -233,6 +269,14 @@ class RepositoryManifestTests(unittest.TestCase):
             etapas={"implementacion": {"hito": "Desarrollo"}},
         )
         self.assert_check(0, "presentes o justificadas")
+
+
+def test_py00_manifest_checks_the_three_code_directories():
+    checker = runpy.run_path(str(PACKAGE / CHECKER))
+    root = PACKAGE.parent.parent
+    required = checker["required_folders"](root)
+    assert set(required) == {"PY-MK/backend/app/", "PY-MK/backend/tests/", "PY-MK/frontend/"}
+    assert checker["check_folders"](root, required) == 0
 
 
 def test_export_matches_catalog():
