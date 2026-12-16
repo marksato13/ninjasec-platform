@@ -96,6 +96,18 @@ TEST_EXIT=0
 DIFF_EXIT=0
 ```
 
+✅ Regresión de un equipo con una garantía vencida, una desconexión crítica y una copia de esta última. Se muestran dos avisos y se incluye una sola alerta en el borrador. Al añadir el caso se repitieron los tres archivos de pruebas.
+
+```text
+✔ Una garantía vencida y una desconexión del mismo equipo solo aportan una alerta crítica (50.3939ms)
+ℹ tests 20
+ℹ pass 20
+ℹ fail 0
+ℹ skipped 0
+ℹ duration_ms 3398.945
+TEST_EXIT=0
+```
+
 ❌ El primer recorrido móvil detectó desborde horizontal (`AssertionError: 56`, `BROWSER_EXIT=1`). Se limitó la cuadrícula de la lista al ancho de la campana.
 
 ✅ Segundo recorrido en Edge con componentes reales, respuestas y portapapeles simulados, y red bloqueada. Se comprobó la apertura con Enter, la copia del asunto, el error y reintento de copia del cuerpo, el cambio de línea, la pérdida de acceso y el retorno del foco con Escape.

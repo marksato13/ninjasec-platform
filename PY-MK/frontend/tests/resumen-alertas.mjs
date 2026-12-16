@@ -148,3 +148,17 @@ test("Si falla el portapapeles, el texto sigue seleccionable y se permite reinte
   assert.match(view.render(), /Cuerpo copiado/);
   assert.equal(view.copied.length, 1);
 });
+
+test("Una garantía vencida y una desconexión del mismo equipo solo aportan una alerta crítica", async () => {
+  const warranty = { ...device, type: "warranty_expired", severity: "warning", message: "Garantía de Equipo 741" };
+  const view = bell([warranty, device, { ...device }]);
+  const html = view.render();
+  assert.match(html, /2 activas/);
+  assert.match(html, /Garantía de Equipo 741/);
+  assert.equal(html.match(/equipo-privado/g)?.length, 1);
+  await view.copy("asunto");
+  await view.copy("cuerpo");
+  assert.equal(view.copied[0], "Ninja Tech · 1 alerta crítica activa");
+  assert.match(view.copied[1], /1 dispositivo crítico sin conexión/);
+  assert.doesNotMatch(view.copied.join(" "), /741|Garantía|equipo-privado/);
+});
