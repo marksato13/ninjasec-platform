@@ -2,7 +2,7 @@ from datetime import UTC
 from secrets import token_urlsafe
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -16,6 +16,7 @@ from app.common.modulos_persona import apagados
 from app.core.security import email_fingerprint, hash_password
 from app.core.time_utils import utcnow
 from app.db.base import Base
+from app.db.models.audit_log import AuditLog
 from app.db.models.business_line import UserLine
 from app.db.models.collaborator_profile import CollaboratorProfile
 from app.db.models.enums import RoleCode, UserStatus
@@ -59,7 +60,7 @@ def _protege_ultimo_super_admin(db: Session, user: User) -> None:
         )
 
 
-def _tiene_datos(db: Session, user_id: int, *, sin_perfil_vacio: bool = False) -> bool:
+def _tiene_datos(db: Session, user_id: int, *, sin_perfil_vacio: bool = False, sin_auditoria: bool = False) -> bool:
     """¿Alguna tabla apunta a este usuario?
 
     No basta con esperar el error de la base: el ORM vacía solo las referencias
@@ -69,6 +70,8 @@ def _tiene_datos(db: Session, user_id: int, *, sin_perfil_vacio: bool = False) -
     for tabla in Base.metadata.tables.values():
         if tabla.name in ("user_lines", "user_module_blocks", "user_capabilities", "password_links", "account_recovery"):
             continue  # es un permiso, no un dato: se va con el usuario
+        if sin_auditoria and tabla.name == "audit_logs":
+            continue
         if sin_perfil_vacio and tabla.name == "collaborator_profiles":
             continue
         for columna in tabla.columns:
@@ -354,9 +357,24 @@ def delete_user(
         for column in CollaboratorProfile.__table__.columns
         if column.key not in {"id", "user_id", "position_title"}
     )
-    if user.last_login_at is not None or _tiene_datos(db, user_id, sin_perfil_vacio=perfil_vacio):
+    inactive = not user.is_active
+    if (not inactive and user.last_login_at is not None) or _tiene_datos(
+        db, user_id, sin_perfil_vacio=perfil_vacio, sin_auditoria=inactive,
+    ):
+        raise _CON_DATOS
+    if db.scalar(select(AuditLog.id).where(
+        AuditLog.user_id == user_id, AuditLog.organization_id != current_user.organization_id,
+    ).limit(1)) is not None:
         raise _CON_DATOS
     try:
+        audit = AuditLog.__table__
+        actor = audit.c.user_id == user_id
+        subject = (audit.c.entity_type == "users") & (audit.c.entity_id == str(user_id))
+        email_in_metadata = func.lower(audit.c.metadata_json).contains(user.email.lower(), autoescape=True)
+        updates = update(audit).where(audit.c.organization_id == current_user.organization_id)
+        db.execute(updates.where(or_(actor, subject, email_in_metadata)).values(metadata_json=None))
+        db.execute(updates.where(actor).values(user_id=None))
+        db.execute(updates.where(subject).values(entity_id=None))
         if perfil_vacio:
             db.delete(perfil)
             db.flush()
@@ -365,16 +383,12 @@ def delete_user(
         db.execute(delete(PasswordLink).where(PasswordLink.user_id == user_id))
         recovery.revoke_recovery(db, user)
         db.delete(user)
-        db.commit()
+        db.flush()
+        AuditService(db).record(
+            current_user.organization_id, "user.deleted", "users", user_id=current_user.id,
+        )
     except IntegrityError:
         # Alguien lo referenció entre la comprobación y el borrado.
         db.rollback()
         raise _CON_DATOS from None
-    AuditService(db).record(
-        current_user.organization_id,
-        "user.deleted",
-        "users",
-        str(user_id),
-        current_user.id,
-    )
     return {"message": "User deleted"}

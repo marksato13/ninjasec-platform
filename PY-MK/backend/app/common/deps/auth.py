@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.common import accesos, filtro_lineas, modulos_persona
 from app.common.deps.database import get_db
+from app.core.config import settings
 from app.core.security import decode_access_token, email_fingerprint
 from app.db.models.user import User
 from app.db.models.enums import RoleCode, UserStatus
@@ -50,6 +51,9 @@ def get_current_user(
     if "uid" in payload:
         if payload["uid"] != user.id:
             raise credentials_error
+    elif settings.is_production:
+        # La cuenta nueva puede reutilizar un correo que tuvo otro titular.
+        raise credentials_error
     elif db.scalar(select(User.id).where(
         User.archived_email_digest == email_fingerprint(email)
     ).limit(1)) is not None:

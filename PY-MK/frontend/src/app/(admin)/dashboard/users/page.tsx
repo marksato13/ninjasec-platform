@@ -224,7 +224,7 @@ export default function UsersPage() {
     if (!target) return;
     const confirmed = await confirmDeleteStrict({
       title: "¿Eliminar este usuario?",
-      text: "Esta acción eliminará la cuenta de forma permanente y no se puede deshacer.",
+      text: "La cuenta se eliminará de forma permanente y su correo quedará libre. Se conservarán los eventos de auditoría sin identificar a la persona. Si hay vínculos de negocio, el borrado se bloqueará.",
       expected: target.email,
       inputLabel: "Escribe el email del usuario para confirmar:",
     });
