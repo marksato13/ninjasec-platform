@@ -28,6 +28,7 @@ const topbarTitles: Record<string, { title: string }> = {
   "/dashboard/integrations":       { title: "Integraciones" },
   "/dashboard/devices":            { title: "Dispositivos" },
   "/dashboard/security-reviews":   { title: "Revisiones" },
+  "/dashboard/audits":            { title: "Encargos de auditoría" },
   "/dashboard/support-tickets":    { title: "Tickets" },
   "/dashboard/reports":            { title: "Reportes" },
   "/dashboard/leads":              { title: "Posibles clientes" },
