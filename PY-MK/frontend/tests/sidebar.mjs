@@ -32,7 +32,7 @@ const staff = [
   "", "/mis-tareas", "/mis-ordenes", "/leads", "/clients", "/soluciones", "/services", "/work-requests",
   "/ideas", "/projects", "/work-orders", "/work-windows", "/support-tickets",
   "/panel-dev", "/sistemas", "/despliegues", "/ninja-dev",
-  "/security-reviews", "/audits", "/risks", "/vulnerabilities", "/devices", "/catalog-devices", "/netdoctor",
+  "/security-reviews", "/audits", "/risks", "/vulnerabilities", "/devices", "/catalog-devices", "/netdoctor", "/architecture",
   "/sgsi", "/compliance", "/integrations", "/hardening", "/soc-report",
   "/collaborators", "/formacion", "/users", "/applications", "/reports", "/audit", "/settings",
 ].map((suffix) => "/dashboard" + suffix);
@@ -503,6 +503,18 @@ test("Controles SGSI respeta el acceso de Ninja Sec y tiene una cabecera propia"
     const page = panel({ role, path });
     assert.equal(page.hrefs.filter((href) => href === path).length, 1);
     assert.match(page.topbar(), /Controles SGSI/);
+  }
+  assert.equal(panel({ paths: staff.filter((item) => item !== path) }).hrefs.includes(path), false);
+  assert.equal(panel({ blocked: [path] }).hrefs.includes(path), false);
+  assert.equal(panel({ mode: "dev" }).hrefs.includes(path), false);
+});
+
+test("Arquitectura empresarial respeta el acceso de Ninja Sec y tiene una cabecera propia", () => {
+  const path = "/dashboard/architecture";
+  for (const role of ["super_admin", "admin", "collaborator"]) {
+    const page = panel({ role, path });
+    assert.equal(page.hrefs.filter((href) => href === path).length, 1);
+    assert.match(page.topbar(), /Arquitectura empresarial/);
   }
   assert.equal(panel({ paths: staff.filter((item) => item !== path) }).hrefs.includes(path), false);
   assert.equal(panel({ blocked: [path] }).hrefs.includes(path), false);

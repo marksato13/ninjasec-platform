@@ -2,11 +2,11 @@
 
 > [Plan y alcance](../PLANIFICACION/27-MODULO-ARQUITECTURA-EMPRESARIAL.md) · Creado el 2026-08-05 · Revisado el 2026-12-14 en `5ec0a0f` (33-P-12).
 
-**P1 parcial.** Se conserva la [API de modelos, elementos y relaciones](../../PY-MK/backend/app/modules/architecture/router.py). El PR #56 (`a318aae`) retiró la vista mínima. [La ruta anterior](../../PY-MK/frontend/next.config.ts#L60) redirige a `/dashboard`.
+**P1 completa.** La [API de modelos, elementos y relaciones](../../PY-MK/backend/app/modules/architecture/router.py) vuelve a tener una vista de consulta. El PR #56 (`a318aae`) había retirado la página mínima. Se quitó la redirección de esa ruta para abrir la nueva pantalla.
 
 ---
 
-## 🟡 P1 — Repositorio de arquitectura
+## ✅ P1 — Repositorio de arquitectura
 
 | # | Requisito | Estado | Notas |
 |---|-----------|--------|-------|
@@ -17,8 +17,8 @@
 | 5 | Campos `source_module` / `source_id` para trazabilidad | ✅ | Persistidos en elementos |
 | 6 | `GET/POST/PUT /architecture/models` | ✅ | Router `/architecture` |
 | 7 | CRUD de elementos y relaciones | ✅ | Router `/architecture` |
-| 8 | Página `/dashboard/architecture` con listado de modelos | ⏳ | La vista mínima se retiró en #56. El cliente de API permanece en `frontend/src/lib/api/architecture.ts`. |
-| 9 | Vista de listado por capa (tabla, sin lienzo aún) | ⏳ | El selector de cinco capas se retiró con la página. |
+| 8 | ~~Página `/dashboard/architecture` con listado de modelos~~ | ✅ | `/dashboard/architecture` lista modelos por cliente, con identificadores cuando no hay acceso al nombre del cliente. |
+| 9 | ~~Vista de listado por capa (tabla, sin lienzo aún)~~ | ✅ | Selector de cinco capas con conteos y tabla por tipo ArchiMate y origen. El cambio de modelo descarta los elementos del anterior. |
 | 10 | Versionado: `approved` es inmutable, se crea versión nueva | ✅ | Mutaciones devuelven 409; nueva versión vía POST |
 
 ### Evidencia histórica del 2026-08-09, anterior al retiro de la página
@@ -30,6 +30,45 @@
 - `tsc --noEmit` limpio. Suite completa: 154 passed.
 
 Al recuperar la interfaz, quedan pendientes el formulario de alta de modelos y la adaptación a los temas claro y oscuro. `relationship_type` se persiste y valida como tipo enumerado. La validación de los pares permitidos por ArchiMate 3.2 corresponde a P3.
+
+### Verificación local de 27-P1 · 16 de diciembre de 2026
+
+Solo lectura. La sincronización del inventario y el editor visual siguen pendientes en P2 y P3.
+
+La página usa la habilitación SGSI y el menú de Ninja Sec. Ocultar el módulo también deshabilita su acceso en el servidor.
+
+**✅ Pasó** la selección de pruebas con datos ficticios y SQLite temporal. Desde `PY-MK/backend` se ejecutó `PYTHONPATH=. pytest -q tests/test_architecture_persistence.py tests/test_modulos_por_persona.py tests/test_menus_por_rol.py tests/test_accesos_niveles.py tests/test_navegacion_registro.py tests/test_alcance_por_cliente.py tests/test_menu_por_linea.py`.
+
+```text
+============================= test session starts =============================
+================ 181 passed, 14 warnings in 348.16s (0:05:48) =================
+TEST_EXIT=0 SQLITE_TEMP_REMOVED=True
+```
+
+**✅ Pasaron** las pruebas de componentes con `node --test --test-concurrency=2 tests/sidebar.mjs tests/architecture.mjs`, ESLint sobre los archivos modificados y TypeScript sin emitir archivos.
+
+```text
+ℹ tests 24
+ℹ suites 0
+ℹ pass 24
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 18717.1467
+NODE_EXIT=0
+ESLINT_EXIT=0
+TSC_EXIT=0
+```
+
+**✅ Pasó** la comprobación en Chromium con respuestas simuladas en memoria.
+
+```text
+Chromium OK: 1320px oscuro, 375px claro, selección de capa, capa vacía, cambio de modelo y cliente, actualización sin modelo y recuperación.
+exit=0
+```
+
+**⏭️ No se ejecutó** el recorrido completo contra un servidor real durante esta prueba local. El CI del PR se consulta por separado.
 
 ## ⏳ P2 — Sincronización de la capa tecnológica
 
