@@ -6,13 +6,13 @@ from fastapi import HTTPException
 from sqlalchemy import extract, func, select
 from sqlalchemy.orm import Session
 
-from app.common.alcance import clientes_visibles, ve_cliente
+from app.common.alcance import clientes_visibles
 from app.db.models.audit import Audit
 from app.db.models.client import Client
+from app.db.models.enums import RoleCode, UserStatus
 from app.db.models.project import Project
 from app.db.models.project_member import ProjectMember
 from app.db.models.user import User
-from app.db.repositories.base import Repository
 from app.modules.audit.services.audit_service import AuditService as AuditLogService
 from app.modules.audits.schemas import AuditCreate, AuditRead, AuditUpdate
 
@@ -28,6 +28,23 @@ class AuditManagementService:
         if not client or client.organization_id != self.current_user.organization_id:
             raise HTTPException(status_code=404, detail="Client not found")
         return client
+
+    def _validate_lead(self, user_id: int, client_id: int) -> None:
+        auditor = self.db.get(User, user_id)
+        if not auditor or auditor.organization_id != self.current_user.organization_id:
+            raise HTTPException(status_code=404, detail="Lead auditor not found")
+        if not auditor.is_active or auditor.status != UserStatus.ACTIVE or auditor.role_code not in (
+            RoleCode.SUPER_ADMIN, RoleCode.ADMIN, RoleCode.COLLABORATOR,
+        ):
+            raise HTTPException(status_code=422, detail="Elige un auditor activo del equipo.")
+        if self._is_operationally_responsible(user_id, client_id):
+            raise HTTPException(
+                status_code=422,
+                detail=(
+                    "El auditor líder no puede ser responsable operativo del cliente "
+                    "auditado (regla de independencia, ISO 19011)"
+                ),
+            )
 
     def _is_operationally_responsible(self, user_id: int, client_id: int) -> bool:
         """26-P1: regla de independencia (ISO 19011) -- un auditor no puede
@@ -78,38 +95,33 @@ class AuditManagementService:
             updated_at=audit.updated_at,
         )
 
-    def list(self, client_id: int | None = None) -> list[AuditRead]:
+    def _visible_audits(self):
         stmt = select(Audit).where(
             Audit.organization_id == self.current_user.organization_id,
             Audit.client_id.in_(clientes_visibles(self.current_user)),
         )
-        if client_id:
+        # Compartir cliente no equivale a formar parte del encargo.
+        if self.current_user.role == RoleCode.COLLABORATOR.value:
+            stmt = stmt.where(Audit.lead_auditor_id == self.current_user.id)
+        return stmt
+
+    def list(self, client_id: int | None = None) -> list[AuditRead]:
+        stmt = self._visible_audits()
+        if client_id is not None:
             stmt = stmt.where(Audit.client_id == client_id)
         stmt = stmt.order_by(Audit.code.desc())
         return [self._to_read(a) for a in self.db.scalars(stmt).all()]
 
     def get(self, audit_id: int) -> Audit:
-        audit = Repository(self.db).get_by_id(Audit, audit_id)
-        if (not audit or audit.organization_id != self.current_user.organization_id
-                or not ve_cliente(self.db, self.current_user, audit.client_id)):
+        audit = self.db.scalar(self._visible_audits().where(Audit.id == audit_id))
+        if audit is None:
             raise HTTPException(status_code=404, detail="Audit not found")
         return audit
 
     def create(self, payload: AuditCreate) -> AuditRead:
         self._client_or_404(payload.client_id)
 
-        auditor = self.db.get(User, payload.lead_auditor_id)
-        if not auditor or auditor.organization_id != self.current_user.organization_id:
-            raise HTTPException(status_code=404, detail="Lead auditor not found")
-
-        if self._is_operationally_responsible(payload.lead_auditor_id, payload.client_id):
-            raise HTTPException(
-                status_code=422,
-                detail=(
-                    "El auditor líder no puede ser responsable operativo del cliente "
-                    "auditado (regla de independencia, ISO 19011)"
-                ),
-            )
+        self._validate_lead(payload.lead_auditor_id, payload.client_id)
 
         audit = Audit(
             organization_id=self.current_user.organization_id,
@@ -141,19 +153,10 @@ class AuditManagementService:
         audit = self.get(audit_id)
 
         data = payload.model_dump(exclude_unset=True)
-        if "lead_auditor_id" in data and data["lead_auditor_id"] is not None:
-            new_auditor_id = data["lead_auditor_id"]
-            auditor = self.db.get(User, new_auditor_id)
-            if not auditor or auditor.organization_id != self.current_user.organization_id:
-                raise HTTPException(status_code=404, detail="Lead auditor not found")
-            if self._is_operationally_responsible(new_auditor_id, audit.client_id):
-                raise HTTPException(
-                    status_code=422,
-                    detail=(
-                        "El auditor líder no puede ser responsable operativo del cliente "
-                        "auditado (regla de independencia, ISO 19011)"
-                    ),
-                )
+        if "lead_auditor_id" in data:
+            if data["lead_auditor_id"] is None:
+                raise HTTPException(status_code=422, detail="El encargo requiere un auditor líder.")
+            self._validate_lead(data["lead_auditor_id"], audit.client_id)
 
         for field, value in data.items():
             setattr(audit, field, value)
