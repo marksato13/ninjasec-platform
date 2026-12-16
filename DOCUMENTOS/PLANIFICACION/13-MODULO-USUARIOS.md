@@ -114,3 +114,8 @@ El interruptor en el modal de edición permite activar o desactivar una cuenta s
 - Permitir a superadministración borrar cuentas inactivas cuando solo tengan vínculos de auditoría y permisos temporales, sin perder eventos.
 - Limpiar el actor, la referencia a la cuenta y los metadatos que la identifiquen en la misma transacción. Conservar proyectos y otras referencias de negocio.
 - En producción, exigir sesiones vinculadas al ID de cuenta para impedir que un token antiguo se acepte al reutilizar el correo.
+
+## 13-P-09 · Recuperación visible mientras se habilita el correo
+
+- Mostrar el restablecimiento manual en el menú de acciones de las cuentas elegibles para superadministración.
+- Abrir la recuperación con el formulario de código cuando el correo no esté habilitado. Mantener la generación personal desde el menú de cuenta.

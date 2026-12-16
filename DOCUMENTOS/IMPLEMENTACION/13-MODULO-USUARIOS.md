@@ -90,6 +90,7 @@
 | ~~13-P-06~~ | Recuperación por correo, códigos de respaldo y ayuda desde Usuarios | [Pruebas de los cinco roles y del borrado](#verificación-de-13-p-06). En revisión. |
 | ~~13-P-07~~ | Archivo, borrado del perfil automático y ojo en Ingresar | [Verificación de baja de cuentas](#verificación-de-13-p-07). |
 | ~~13-P-08~~ | Baja definitiva con auditoría anonimizada | [Pruebas de baja y reutilización del correo](#verificación-de-13-p-08). |
+| ~~13-P-09~~ | Enlace manual y códigos visibles mientras se habilita el correo | [Prueba en Chrome](#verificación-de-13-p-09). |
 
 ## Verificación de 13-P-05
 
@@ -267,3 +268,13 @@ Las sesiones antiguas que solo identificaban la cuenta por correo se rechazan en
 
 - ✅ Pasó la suite de baja de cuentas con datos sintéticos. Probó conservación de eventos, rechazo de baja con proyecto asociado, permisos, reversión y nuevo acceso con el correo liberado.
 - ⏭️ No se ejecutó una baja de cuentas reales como parte de las pruebas.
+
+## Verificación de 13-P-09
+
+En **Usuarios → Acciones**, el superadministrador elige **Restablecer contraseña** para otra cuenta elegible o **Mis códigos de respaldo** en su propia fila. Sigue disponible el acceso a códigos desde el menú personal. **¿Olvidaste tu contraseña?** abre el formulario de código mientras el correo está deshabilitado.
+
+Para mostrar la opción de correo luego de probar SMTP y RECOVERY_ORIGIN, establecer NEXT_PUBLIC_RECOVERY_EMAIL_ENABLED=true y reconstruir la imagen del frontend.
+
+- ✅ Chrome local con cuentas y respuestas sintéticas. `CHROME: CODIGO_DIRECTO=OK ENLACE_SUPERADMIN=OK CODIGOS_PERSONALES=OK`.
+- ✅ Compilación inicial del frontend. Se generaron las 66 rutas y TypeScript pasó.
+- ⏭️ No se ejecutaron restablecimientos con cuentas reales.
