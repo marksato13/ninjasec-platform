@@ -86,3 +86,21 @@ El lector y el diálogo se probaron por separado y en el flujo completo. Con fro
 | ⏭️ No se ejecutó · importación en producción | Producción en pausa. La prueba de lectura del libro anterior detectó 11 filas con datos y 3 con incidencias. Se requiere conciliar el archivo definitivo antes de autorizar una carga. |
 
 Pruebas reproducibles en [test_order_sheet.py](../../PY-MK/backend/tests/test_order_sheet.py), [test_order_import.py](../../PY-MK/backend/tests/test_order_import.py) y [work-order-import.mjs](../../PY-MK/frontend/tests/work-order-import.mjs). El diseño separa revisión y confirmación, muestra el motivo por fila y conserva el resultado cuando se filtra.
+
+
+### 36-P-07 · Repetición de un libro mixto · 2026-12-16
+
+✅ Pasó `test_reconcile_mixed_workbook_preserves_orders_on_replay` con once filas sintéticas. La vista previa dejó ocho listas y tres observadas. Se simularon un importe vacío, un céntimo de diferencia y una cotización desconocida. Son casos de prueba, no un diagnóstico de las filas del archivo anterior.
+
+| Paso | Resultado |
+|---|---|
+| Confirmación | Ocho referencias asociadas, cuatro con responsable y cuatro pendientes de asignación. |
+| Segunda revisión | Ocho ya registradas, tres observadas y cero listas para importar. |
+| Integridad | Se conservaron números internos, estados y personas asignadas. Sin una segunda orden por cotización. |
+
+```text
+pytest -q tests/test_order_import.py tests/test_order_sheet.py
+32 passed, 2 warnings in 26.29s
+```
+
+⏭️ No se ejecutó la carga real. Sigue pendiente conciliar el libro definitivo, obtener conformidad y verificar el respaldo antes de cargarlo.
