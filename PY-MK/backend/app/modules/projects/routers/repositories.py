@@ -36,6 +36,7 @@ from app.db.models.repository_access_request import RepositoryAccessRequest
 from app.db.models.user import User
 from app.core.time_utils import utcnow
 from app.modules.audit.services.audit_service import AuditService
+from app.modules.projects.github_sync import canonical_url, repo_de
 from app.plantillas.catalogo import stack
 
 router = APIRouter(prefix="/projects", tags=["projects"])
@@ -69,7 +70,7 @@ def _direccion(v: str) -> str:
     # Un enlace con `?token=` guardaría la clave en la base y en la auditoría.
     if partes.username or partes.password or partes.query or partes.fragment:
         raise ValueError("La dirección no puede llevar usuario, contraseña ni parámetros")
-    return v.removesuffix(".git")
+    return canonical_url(v.removesuffix(".git"))
 
 
 class RepositorioIn(RepositorioDatos):
@@ -99,6 +100,26 @@ class RepositorioOut(BaseModel):
     url: str
     template_code: str | None
 
+    @field_validator("url")
+    @classmethod
+    def _actual_url(cls, value: str) -> str:
+        return canonical_url(value)
+
+
+def _check_duplicate(db: Session, project: Project, url: str, exclude_id: int | None = None) -> None:
+    """El índice único cubre URLs idénticas, pero puede quedar un vínculo anterior al renombre."""
+    if repo_de(url) is None:
+        return
+    query = select(ProjectRepository.url).where(
+        ProjectRepository.project_id == project.id,
+        ProjectRepository.organization_id == project.organization_id,
+    )
+    if exclude_id is not None:
+        query = query.where(ProjectRepository.id != exclude_id)
+    key = canonical_url(url).lower()
+    if any(canonical_url(old).lower() == key for old in db.scalars(query)):
+        raise HTTPException(status.HTTP_409_CONFLICT, "Ese repositorio ya está en el proyecto")
+
 
 def _repo(db: Session, p: Project, repo_id: int) -> ProjectRepository:
     repo = db.scalar(select(ProjectRepository).where(ProjectRepository.id == repo_id, ProjectRepository.project_id == p.id)
@@ -127,6 +148,7 @@ def listar(project_id: int, user: CurrentUser = Depends(_EQUIPO), db: Session = 
 @router.post("/{project_id}/repositories", response_model=RepositorioOut, status_code=status.HTTP_201_CREATED)
 def crear(project_id: int, payload: RepositorioIn, user: CurrentUser = Depends(_ADMIN), db: Session = Depends(get_db)):
     p = _proyecto(db, user, project_id)
+    _check_duplicate(db, p, payload.url)
     repo = ProjectRepository(organization_id=user.organization_id, project_id=p.id, **payload.model_dump())
     db.add(repo)
     try:
@@ -145,6 +167,8 @@ def editar(project_id: int, repo_id: int, payload: RepositorioEditar, user: Curr
     p = _proyecto(db, user, project_id)
     repo = _repo(db, p, repo_id)
     antes = repo.url
+    if payload.url is not None and payload.url != antes:
+        _check_duplicate(db, p, payload.url, repo_id)
     repo.name, repo.template_code = payload.name, payload.template_code
     if payload.url is not None:
         repo.url = payload.url

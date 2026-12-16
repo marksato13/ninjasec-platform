@@ -43,7 +43,7 @@ un modelo más barato. Eso es clase T4 y se queda en el agente principal.
 
 | Repo | Qué hay |
 | --- | --- |
-| **este**, `ninjasec-platform` | Código, CI y la especificación de desarrollo |
+| **este**, [`py-00`](https://github.com/marksato13/py-00) | Código, CI y la especificación de desarrollo |
 | [`ninjasec-empresa`](https://github.com/marksato13/ninjasec-empresa) | Comercial, clientes, finanzas, legal, marketing. **Privado siempre** |
 | [`ninjasec-dev-workspace`](https://github.com/marksato13/ninjasec-dev-workspace) | El plano de control |
 | `ninjasec-claude` | Los conectores de Claude Code (Perplexity, Firecrawl, PostHog, Playwright, Composio, Higgsfield) y **cuándo se usan**. Privado |

@@ -64,12 +64,17 @@ def list_github_assignments(
 ) -> GitHubAssignments:
     access = RepositoryAccessRequest
     repo = ProjectRepository
+    # Una solicitud posterior sustituye a la anterior, incluso tras un renombre.
+    latest = select(access.id).where(
+        access.organization_id == user.organization_id, access.project_id == repo.project_id,
+        access.repository_id == repo.id, access.requested_by == user.id,
+    ).order_by(access.id.desc()).limit(1).correlate(repo).scalar_subquery()
     stmt = (
         select(access, repo, Project.name)
         .join(repo, access.repository_id == repo.id)
         .join(Project, repo.project_id == Project.id)
         .where(
-            access.requested_by == user.id, access.status == "concedido",
+            access.id == latest, access.requested_by == user.id, access.status == "concedido",
             access.organization_id == user.organization_id, access.project_id == Project.id,
             repo.organization_id == user.organization_id, Project.organization_id == user.organization_id,
         )
@@ -82,18 +87,19 @@ def list_github_assignments(
 
     issues: list[GitHubAssignment] = []
     unavailable = 0
-    seen: set[int] = set()
+    seen: set[tuple[int, str, str]] = set()
     # Cierra la transacción de lectura antes de consultar GitHub.
     rows = [(r.id, r.project_id, name, r.url, a.github_user) for a, r, name in db.execute(stmt)]
     db.rollback()
     for repo_id, project_id, name, url, github_user in rows:
-        if repo_id in seen:
-            continue
-        seen.add(repo_id)
         target = github_sync.repo_de(url)
         if target is None:
             continue
         owner, name_on_github = target
+        key = (project_id, owner.lower(), name_on_github.lower())
+        if key in seen:
+            continue
+        seen.add(key)
         try:
             remote_issues = github_sync.leer_issues(owner, name_on_github, github_user=github_user)
         except (github_sync.SinConfigurar, github_sync.NoInstalada, httpx.HTTPError, KeyError, TypeError, ValueError):
@@ -148,6 +154,7 @@ def github_team(
     name = project.name
     db.rollback()
     result = TeamAssignments(issues=[], unavailable_repositories=0)
+    seen: set[tuple[str, str]] = set()
     for repo_id, url, username, state in rows:
         target = github_sync.repo_de(url)
         if not target or state != "concedido" or not username:
@@ -155,7 +162,11 @@ def github_team(
             continue
         try:
             owner, remote = target
+            key = (owner.lower(), remote.lower())
+            if key in seen:
+                continue
             items = github_sync.leer_issues(owner, remote, github_user=username, team=True)
+            seen.add(key)
             batch = [
                 TeamAssignment(
                     repository_id=repo_id, project_id=project_id, project_name=name,

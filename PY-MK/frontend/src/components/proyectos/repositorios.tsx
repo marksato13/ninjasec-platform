@@ -4,7 +4,7 @@ import { ConMarca, MarcaIcono } from "@/components/ui/marca-icono";
 import { marcaPorNombre, normalizarMarca } from "@/lib/marcas";
 
 import { type FormEvent, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, ExternalLink, FolderGit2, KeyRound, Pencil, Plus, Trash2, X } from "lucide-react";
 
 import {
@@ -30,6 +30,23 @@ const accessLabels: Record<PedidoAcceso["status"], string> = {
   pendiente: "Acceso pedido", concedido: "Acceso concedido", rechazado: "Acceso rechazado",
 };
 type StructureCatalog = { data?: RepositoryStructure[]; isLoading: boolean; isError: boolean };
+
+async function refreshRepositoryQueries(client: QueryClient, projectId: number, userId?: number) {
+  const keys: (readonly unknown[])[] = [
+    QK.projectRepositories(projectId), QK.repositoryAccess(projectId),
+    QK.tracking(projectId), QK.trackingPhases(projectId),
+  ];
+  // El avance en vivo y los issues dependen de quién inició el cambio.
+  if (userId != null && userId === getStoredUser()?.id) {
+    keys.push(
+      [...QK.trackingPhases(projectId), "github", userId],
+      QK.myGitHubTasks(userId), QK.teamGitHubTasks(projectId, userId),
+    );
+  }
+  await Promise.all(keys.map((queryKey) =>
+    client.invalidateQueries({ queryKey, exact: true, refetchType: "active" })
+  ));
+}
 
 /** Dónde se trabaja el proyecto. El sistema, con sus entornos, se registra al entregarlo. */
 export function RepositoriosProyecto({ projectId }: { projectId: number }) {
@@ -65,7 +82,8 @@ export function RepositoriosProyecto({ projectId }: { projectId: number }) {
 
   const unlink = useMutation({
     mutationFn: (id: number) => deleteProjectRepository(projectId, id),
-    onSuccess: () => client.invalidateQueries({ queryKey: QK.projectRepositories(projectId) }),
+    onMutate: () => getStoredUser()?.id,
+    onSuccess: (_data, _id, userId) => refreshRepositoryQueries(client, projectId, userId),
     onError: (error) => notifyError("No se pudo quitar", error.message),
   });
 
@@ -185,16 +203,17 @@ function RepositoryEditor({ projectId, repository, catalog, onClose }: {
   const [structureCode, setStructureCode] = useState(repository?.template_code ?? "");
   const currentCode = repository?.template_code;
   const save = useMutation({
+    onMutate: () => getStoredUser()?.id,
     mutationFn: () => {
       const data = { name: name.trim(), template_code: structureCode || null };
       return repository
         ? updateProjectRepository(projectId, repository.id, { ...data, url: url.trim() })
         : createProjectRepository(projectId, { ...data, url: url.trim() });
     },
-    onSuccess: () => {
+    onSuccess: (_data, _variables, userId) => {
       notifySuccess(repository ? "Repositorio actualizado" : "Repositorio añadido");
       onClose();
-      return client.invalidateQueries({ queryKey: QK.projectRepositories(projectId) });
+      return refreshRepositoryQueries(client, projectId, userId);
     },
   });
   const close = () => { if (!save.isPending) onClose(); };

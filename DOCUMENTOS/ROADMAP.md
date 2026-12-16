@@ -2,19 +2,19 @@
 
 [Avance y pendientes por módulo](IMPLEMENTACION/00-BACKLOG-GLOBAL.md) · [Requisitos](PLANIFICACION/README.md) · [Entrega segura](FLUJOS/FLUJO-ENTREGA-SEGURA.md)
 
-Entrega del 14 de diciembre de 2026. Punto de partida en [la entrega anterior](https://github.com/marksato13/ninjasec-platform/pull/416). Prioridad sugerida por impacto en el trabajo diario. El estado actual de cada cambio se consulta en su PR. Un borrador no acredita publicación.
+Entrega del 14 de diciembre de 2026. Punto de partida en [la entrega anterior](https://github.com/marksato13/py-00/pull/416). Prioridad sugerida por impacto en el trabajo diario. El estado actual de cada cambio se consulta en su PR. Un borrador no acredita publicación.
 
 ## Inicio por perfil y líneas de negocio
 
-Inicio por perfil [02-P-08](IMPLEMENTACION/02-MODULO-DASHBOARD.md) quedó integrado en `develop` mediante [#422](https://github.com/marksato13/ninjasec-platform/pull/422) con [CI posterior correcto](https://github.com/marksato13/ninjasec-platform/actions/runs/49313427996). Los [permisos y recorridos de Comercial](IMPLEMENTACION/COMERCIAL.md) se integraron mediante [#423](https://github.com/marksato13/ninjasec-platform/pull/423), con [CI posterior correcto](https://github.com/marksato13/ninjasec-platform/actions/runs/49324626174). Sigue la revisión de [topes y avisos](IMPLEMENTACION/36-MODULO-ORDENES-DE-TRABAJO.md) antes de integrar. La siguiente ampliación propuesta es [Cloud e Infra](PLANIFICACION/LINEAS-CLOUD-INFRA.md). Usar las líneas ya existentes y exigir permisos por línea antes de publicar sus vistas. Revisar después Auditoría y Automate, según la demanda real.
+Inicio por perfil [02-P-08](IMPLEMENTACION/02-MODULO-DASHBOARD.md) quedó integrado en `develop` mediante [#422](https://github.com/marksato13/py-00/pull/422) con [CI posterior correcto](https://github.com/marksato13/py-00/actions/runs/49313427996). Los [permisos y recorridos de Comercial](IMPLEMENTACION/COMERCIAL.md) se integraron mediante [#423](https://github.com/marksato13/py-00/pull/423), con [CI posterior correcto](https://github.com/marksato13/py-00/actions/runs/49324626174). Sigue la revisión de [topes y avisos](IMPLEMENTACION/36-MODULO-ORDENES-DE-TRABAJO.md) antes de integrar. La siguiente ampliación propuesta es [Cloud e Infra](PLANIFICACION/LINEAS-CLOUD-INFRA.md). Usar las líneas ya existentes y exigir permisos por línea antes de publicar sus vistas. Revisar después Auditoría y Automate, según la demanda real.
 
 ## 1. Verificar el recorrido de proyecto a entrega
 
 | Trabajo | Prueba para aceptarlo |
 | --- | --- |
-| [Proyectos privados y avance](https://github.com/marksato13/ninjasec-platform/pull/410) | Convertir una idea una sola vez, validar el resumen para otro administrador, aislar entregas y comprobar el 24 % de Desarrollo con datos sintéticos. |
-| [12-P-17 · Estado de GitHub](https://github.com/marksato13/ninjasec-platform/pull/411) | Etiquetar un issue abierto, comprobar «En curso» y cerrarlo. Solo el cierre suma al hito. |
-| [20-P-05 · Umbrales de alertas](https://github.com/marksato13/ninjasec-platform/pull/412) | Mostrar los valores de la organización, validar el intervalo, guardar, recargar y permitir reintentar si falla la lectura. |
+| [Proyectos privados y avance](https://github.com/marksato13/py-00/pull/410) | Convertir una idea una sola vez, validar el resumen para otro administrador, aislar entregas y comprobar el 24 % de Desarrollo con datos sintéticos. |
+| [12-P-17 · Estado de GitHub](https://github.com/marksato13/py-00/pull/411) | Etiquetar un issue abierto, comprobar «En curso» y cerrarlo. Solo el cierre suma al hito. |
+| [20-P-05 · Umbrales de alertas](https://github.com/marksato13/py-00/pull/412) | Mostrar los valores de la organización, validar el intervalo, guardar, recargar y permitir reintentar si falla la lectura. |
 | [12-P-22 · Alianzas e Inbox](IMPLEMENTACION/12-MODULO-PROYECTOS.md) | Entrar desde la ficha, comprobar el destinatario y el modo de lectura. Verificar que solo el equipo autorizado tenga acceso al detalle. |
 
 ### Verificación conjunta del equipo y sus entregas
@@ -44,4 +44,4 @@ Inicio por perfil [02-P-08](IMPLEMENTACION/02-MODULO-DASHBOARD.md) quedó integr
 
 [Entrega y recuperación](IMPLEMENTACION/33-PLATAFORMA-ENTREGA-Y-AUTOMATIZACION.md) conserva pruebas y faltantes. Verificar el CI del cambio exacto, revisar acceso y datos por organización, comprobar la recuperación y solicitar autorización de fusión o publicación cuando corresponda. Una prueba local no sustituye la comprobación en el entorno de destino.
 
-Las propuestas históricas por tandas, fechas académicas y estimaciones de agosto se retiraron de la planificación activa. [Consultar el corte anterior](https://github.com/marksato13/ninjasec-platform/blob/5ec0a0f998774c65513c969b4104c3bcd751c1af/DOCUMENTOS/ROADMAP.md).
+Las propuestas históricas por tandas, fechas académicas y estimaciones de agosto se retiraron de la planificación activa. [Consultar el corte anterior](https://github.com/marksato13/py-00/blob/5ec0a0f998774c65513c969b4104c3bcd751c1af/DOCUMENTOS/ROADMAP.md).

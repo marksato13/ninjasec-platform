@@ -1199,3 +1199,38 @@ SSR_EXIT=0
 ```
 
 ⏭️ No se ejecutó la prueba de navegador. El entorno restringido devolvió `PermissionError: [WinError 5] Acceso denegado` y la revisión automática no pudo autorizar Edge por falta de créditos. Quedaron sin comprobar la navegación por teclado, la presentación en móvil y escritorio y las solicitudes de red en vivo. No se registraron pagos ni se verificó producción.
+
+
+### 12-P-18, 12-P-19 y 22-P-08 · Renombre de GitHub · 2026-12-16
+
+- [x] El nombre anterior de la plataforma y `marksato13/py-00` resuelven al mismo repositorio (ID 1470764279). Consultar conserva el ID interno y los permisos sin escribir en la base. Guardar usa la dirección vigente. No se siguen redirecciones con credenciales.
+- [x] No duplicar hitos ni issues al convivir ambos vínculos. Comprobar el último permiso de cada cuenta, la rama, la tarea padre y el hito. Invalidar el avance y las tareas afectados al añadir, cambiar o retirar el enlace.
+- [x] Actualizar los destinos predeterminados de instalación sin ejecutar los scripts. Las instalaciones existentes y sus remotos no se modifican automáticamente.
+
+❌ Falló antes de corregir el renombre en la batería seleccionada.
+
+```text
+At index 1 diff: 'ninjasec-platform' != 'py-00'
+5 failed, 9 passed, 31 deselected, 2 warnings in 14.74s
+```
+
+✅ Pasó con SQLite desechable y GitHub simulado. Se verificó Desarrollo al 24 % con 6 de 25 issues. Primera ejecución sobre sincronización, subtareas, repositorios, accesos, ideas privadas, seguimiento e ideas. Segunda ejecución tras reforzar la concesión vigente, sobre sincronización, accesos y tareas. Los conjuntos se solapan.
+
+```text
+113 passed, 5 warnings in 140.73s (0:02:20)
+63 passed, 3 warnings in 25.84s
+```
+
+✅ Pasó en frontend con las dependencias locales disponibles. Pruebas de repositorios, avance, issues y familias. Validación de sintaxis de los dos scripts con Bash sin ejecutarlos.
+
+```text
+ℹ tests 47
+ℹ pass 47
+ℹ fail 0
+ℹ skipped 0
+Lint: 0
+activar syntax 0
+instalar syntax 0
+```
+
+⏭️ No se ejecutó la sincronización autenticada con la GitHub App de producción. El repositorio público respondió HTTP 200 y el nombre anterior HTTP 301. En la consulta no había hitos. El 24 % comprueba la fórmula, no representa el avance real de py-00. El build y las puertas integrales quedan en CI.

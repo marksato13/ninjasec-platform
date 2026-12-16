@@ -39,7 +39,13 @@ def sync(http_client, headers, pid):
 
 
 @pytest.mark.parametrize("url,esperado", [
-    ("https://github.com/marksato13/ninjasec-platform", ("marksato13", "ninjasec-platform")),
+    ("https://github.com/marksato13/ninjasec-platform", ("marksato13", "py-00")),
+    ("https://GitHub.com/Marksato13/NinjaSec-Platform.git/", ("marksato13", "py-00")),
+    ("https://github.com/marksato13/py-00", ("marksato13", "py-00")),
+    ("https://github.com/marksato13/leyenda-7", ("marksato13", "leyenda-7")),
+    ("https://github.com/otra/ninjasec-platform", ("otra", "ninjasec-platform")),
+    ("https://github.com/marksato13/ninjasec-platform-privado", ("marksato13", "ninjasec-platform-privado")),
+    ("https://github.com/marksato13/..", None),
     ("https://github.com/acme/app.git", ("acme", "app")),
     ("https://github.com/acme/app/", ("acme", "app")),
     ("https://gitlab.com/acme/app", None),
@@ -380,3 +386,83 @@ def test_team_tasks_per_project_and_own_grant(db, http_client, mundo, org, monke
     assert [i["assignees"] for i in result["issues"]] == [["otro", "dev-a"], []]
     assert result["unavailable_repositories"] == 1
     assert http_client.get(url+"99999", headers=mundo["h"]).status_code == 404
+
+
+OLD_URL = "https://github.com/marksato13/ninjasec-platform"
+CURRENT_URL = "https://github.com/marksato13/py-00"
+
+
+def test_renamed_project_reads_milestones_once(db, http_client, mundo, org, monkeypatch):
+    pid = mundo["p_dev"]
+    _repo(db, org, pid, OLD_URL)
+    _repo(db, org, pid, CURRENT_URL)
+    calls = []
+
+    def read(owner, repo):
+        calls.append((owner, repo))
+        return None, [Hito("Desarrollo", 19, 6)]
+
+    monkeypatch.setattr(github_sync, "leer_repo", read)
+    result = sync(http_client, mundo["h"], pid)
+    assert result.status_code == 200, result.text
+    assert calls == [("marksato13", "py-00")]
+    assert result.json()["github_phases"]["implementacion"] == {"closed": 6, "total": 25, "percent": 24}
+
+
+def test_renamed_repository_keeps_grant_and_links(db, http_client, mundo, org, monkeypatch):
+    pid, headers = mundo["p_infra"], mundo["h"]
+    _repo(db, org, pid, OLD_URL)
+    repo_id = db.query(ProjectRepository).filter_by(project_id=pid, url=OLD_URL).one().id
+    db.add(RepositoryAccessRequest(organization_id=org.id, project_id=pid, repository_id=repo_id,
+                                   requested_by=mundo["admin"].id, github_user="dev-a", status="concedido"))
+    db.commit()
+    path = f"{API}/projects/{pid}/repositories"
+    listed = http_client.get(path, headers=headers).json()
+    assert [(r["id"], r["url"]) for r in listed] == [(repo_id, CURRENT_URL)]
+    assert db.get(ProjectRepository, repo_id).url == OLD_URL
+    payload = {"name": "Plataforma", "url": CURRENT_URL}
+    assert http_client.post(path, headers=headers, json=payload).status_code == 409
+
+    def read(owner, repo, *, github_user, team=False):
+        assert (owner, repo, github_user) == ("marksato13", "py-00", "dev-a")
+        return [github_sync.Issue(44, "Entrega", False, ("dev-a",), "M1", "feature/44", padre_numero=9)]
+
+    monkeypatch.setattr(github_sync, "leer_issues", read)
+    for suffix in ("", f"/team?project_id={pid}"):
+        response = http_client.get(f"{API}/project-tasks/github{suffix}", headers=headers)
+        assert response.status_code == 200
+        [issue] = response.json()["issues"]
+        assert (issue["repository_id"], issue["url"]) == (repo_id, f"{CURRENT_URL}/issues/44")
+        assert (issue["milestone"], issue["branch"], issue["parent_number"]) == ("M1", "feature/44", 9)
+    saved = http_client.put(f"{path}/{repo_id}", headers=headers, json={**payload, "url": OLD_URL + ".git"})
+    assert saved.status_code == 200
+    db.expire_all()
+    assert db.get(ProjectRepository, repo_id).url == CURRENT_URL
+
+
+def test_duplicate_urls_never_reuse_a_revoked_grant(db, http_client, mundo, org, monkeypatch):
+    pid, headers = mundo["p_infra"], mundo["h"]
+    for url in (OLD_URL, CURRENT_URL):
+        _repo(db, org, pid, url)
+    ids = [r.id for r in db.query(ProjectRepository).filter_by(project_id=pid).all()]
+
+    def requests(state):
+        for repo_id in ids:
+            db.add(RepositoryAccessRequest(organization_id=org.id, project_id=pid, repository_id=repo_id,
+                                           requested_by=mundo["admin"].id, github_user="dev-a", status=state))
+        db.commit()
+
+    calls = []
+
+    def read(owner, repo, *, github_user, team=False):
+        calls.append((owner, repo, team))
+        return [github_sync.Issue(44, "Entrega", False, ("dev-a",), "M1")]
+
+    monkeypatch.setattr(github_sync, "leer_issues", read)
+    for state, expected in (("concedido", 1), ("rechazado", 0)):
+        requests(state)
+        for suffix in ("", f"/team?project_id={pid}"):
+            result = http_client.get(f"{API}/project-tasks/github{suffix}", headers=headers)
+            assert result.status_code == 200
+            assert len(result.json()["issues"]) == expected
+    assert calls == [("marksato13", "py-00", False), ("marksato13", "py-00", True)]
