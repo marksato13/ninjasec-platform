@@ -1,6 +1,17 @@
 {
   "version": 1,
   "template": "nextjs-fastapi",
+  "root": "PY-MK/",
+  "omitted": [
+    {
+      "path": "docs/adr/",
+      "reason": "Las decisiones se registran en PY-MK/ARQUITECTURA/05-DECISIONES-ARQUITECTURA.md."
+    },
+    {
+      "path": "docs/prototipos/",
+      "reason": "Los recorridos de la interfaz se documentan por módulo en DOCUMENTOS/PLANIFICACION/."
+    }
+  ],
   "tareas": {
     "habilitadas": true,
     "etiqueta_en_curso": "En curso"

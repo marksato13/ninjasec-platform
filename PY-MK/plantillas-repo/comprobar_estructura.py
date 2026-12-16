@@ -78,13 +78,17 @@ STAGES = ("diagnostico", "planificacion", "implementacion", "transferencia", "ac
 
 
 def check_tasks(tasks):
-    """`tareas` habilita Mis tareas y, opcionalmente, dice qué rama trabaja cada issue."""
+    """Valida la activación de Mis tareas, su etiqueta y las ramas de los issues."""
     if not isinstance(tasks, dict):
         raise ValueError("tareas debe ser un objeto")
-    if not set(tasks) <= {"habilitadas", "ramas"} or "habilitadas" not in tasks:
-        raise ValueError("tareas debe contener habilitadas y, opcionalmente, ramas")
+    if not set(tasks) <= {"habilitadas", "etiqueta_en_curso", "ramas"} or "habilitadas" not in tasks:
+        raise ValueError("tareas debe contener habilitadas y, opcionalmente, etiqueta_en_curso y ramas")
     if type(tasks["habilitadas"]) is not bool:
         raise ValueError("tareas.habilitadas debe ser true o false")
+    if "etiqueta_en_curso" in tasks:
+        label = tasks["etiqueta_en_curso"]
+        if not isinstance(label, str) or not label.strip():
+            raise ValueError("tareas.etiqueta_en_curso debe ser un texto no vacío")
     branches = tasks.get("ramas", {})
     if not isinstance(branches, dict):
         raise ValueError("tareas.ramas debe ser un objeto")
@@ -114,9 +118,10 @@ def check_stages(stages):
 
 def required_folders(root):
     manifest = load_versioned(root, "ninjatech.json")
-    if not {"version", "template", "omitted"} <= set(manifest) <= {"version", "template", "omitted", "tareas", "etapas"}:
+    keys = {"version", "template", "omitted"}
+    if not keys <= set(manifest) <= keys | {"root", "tareas", "etapas"}:
         raise ValueError(
-            "ninjatech.json debe contener version, template y omitted, y opcionalmente tareas y etapas"
+            "ninjatech.json debe contener version, template y omitted, y opcionalmente root, tareas y etapas"
         )
     if "tareas" in manifest:
         check_tasks(manifest["tareas"])
@@ -158,6 +163,13 @@ def required_folders(root):
         if path not in required:
             raise ValueError(f"carpeta omitida duplicada o no obligatoria: {path!r}")
         del required[path]
+    if "root" in manifest:
+        # Mantener todos los componentes para que entry_stat compruebe también los del prefijo.
+        prefix = manifest["root"]
+        prefix_parts = folder_parts(prefix)
+        required = {prefix + path: prefix_parts + parts for path, parts in required.items()}
+        if not required:
+            required[prefix] = prefix_parts
     return required
 
 
