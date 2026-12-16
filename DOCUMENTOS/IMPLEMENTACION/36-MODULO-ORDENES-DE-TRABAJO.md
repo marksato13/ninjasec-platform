@@ -8,7 +8,7 @@ El [#424](https://github.com/marksato13/ninjasec-platform/pull/424) integró la 
 
 | Pendiente | Estado | Alcance |
 |---|---|---|
-| 36-P-07 | Parcial · Importación del Excel | ~~Añadir `clients.tax_id`~~ quedó cubierto por [03-P-07](03-MODULO-CLIENTES.md) en #229. Las [pruebas de alta y edición](../../PY-MK/backend/tests/test_editar_y_relacionar_proyectos.py#L141) verifican el RUC. Importador en rama con vista previa y conciliación por fila. Pendiente validar el libro definitivo y su carga real. [Evidencia](#verificación-de-36-p-07). |
+| 36-P-07 | Parcial · Importación del Excel | ~~Añadir `clients.tax_id`~~ quedó cubierto por [03-P-07](03-MODULO-CLIENTES.md) en #229. Las [pruebas de alta y edición](../../PY-MK/backend/tests/test_editar_y_relacionar_proyectos.py#L141) verifican el RUC. Importador con vista previa, conciliación por fila y descarga local de incidencias. Pendiente validar el libro definitivo y su carga real. [Evidencia](#verificación-de-36-p-07). |
 | ~~36-P-08~~ | Revisión y avisos · integrado en #424 | [Evidencia](#verificación-de-36-p-08). Topes por moneda, revisión independiente, aviso de vencimiento y orden sin asignar. |
 
 ## Primera entrega · De la solicitud a la orden cerrada
@@ -104,3 +104,22 @@ pytest -q tests/test_order_import.py tests/test_order_sheet.py
 ```
 
 ⏭️ No se ejecutó la carga real. Sigue pendiente conciliar el libro definitivo, obtener conformidad y verificar el respaldo antes de cargarlo.
+
+### 36-P-07 · Descarga local de incidencias · 2026-12-16
+
+En el [diálogo de importación](../../PY-MK/frontend/src/app/(admin)/dashboard/work-orders/import-dialog.tsx), **Descargar incidencias** guarda `incidencias-ordenes.txt` desde la vista previa o el resultado de la importación. Incluye todas las filas «Con diferencias» y «Por corregir», incluso si el filtro las oculta. Cada línea indica el número de fila, el estado y un motivo de una lista fija. Cuando el motivo es desconocido, el TXT sugiere una revisión general. El [generador local](../../PY-MK/frontend/src/app/(admin)/dashboard/work-orders/import-corrections.ts) omite valores de celdas, identificadores y textos libres. Al cambiar de libro se descarta el resultado anterior.
+
+Pruebas sobre `develop` en `b9cf2ea`, solo con datos sintéticos.
+
+| Control | Estado | Salida o motivo |
+| --- | --- | --- |
+| Dependencias locales con `npm ci --offline --no-audit --ignore-scripts --no-fund` | ✅ Pasó | `added 476 packages in 6m` |
+| Primer intento de Node en el entorno restringido | ❌ Falló | `Error: spawn EPERM` |
+| [Pruebas del importador](../../PY-MK/frontend/tests/work-order-import.mjs) con `node --test tests/work-order-import.mjs` en la copia aislada | ✅ Pasó | `ℹ tests 10` · `ℹ pass 10` · `ℹ fail 0` · `ℹ skipped 0` · `NODE_EXIT=0` |
+| ESLint del diálogo, el generador y las pruebas con `--max-warnings 0` | ✅ Pasó | `ESLINT_EXIT=0` |
+| TypeScript con `--noEmit --incremental false` y `git diff --check` | ✅ Pasó | `TSC_EXIT=0` · `DIFF_EXIT=0` |
+| Primer inicio de Playwright | ❌ Falló | `BrowserType.launch: Executable doesn't exist` para `chromium_headless_shell-1243` |
+| Playwright con Chromium local (revisión 1248), diálogo aislado y respuestas simuladas | ✅ Pasó | `Vista previa filtrada: 1 fila visible, TXT con 2 incidencias exactas, sin solicitudes adicionales` · `Error de descarga y reintento correctos` · `Cambio de libro homónimo, revisión fallida y reintento sin datos anteriores` · `Resultado confirmado: descarga por teclado, 2 incidencias exactas, 0 solicitudes de red` |
+| Anchos de 1150, 390 y 320 px en Chromium | ✅ Pasó | `[958, 958, 918, 918]` · `[365, 365, 341, 341]` · `[299, 299, 275, 275]` (ancho visible y de desplazamiento del diálogo y de su contenido) |
+| Compilación de Next, suites completas de frontend y backend, controles de seguridad y CI | ⏭️ No se ejecutó | Verificación local acotada al diálogo y al contrato existente. Sin acceso externo ni cambios de API. |
+| Validación y carga del libro definitivo | ⏭️ No se ejecutó | El pendiente sigue abierto. Se requiere conciliar el archivo, obtener conformidad y verificar el respaldo antes de cargarlo. |

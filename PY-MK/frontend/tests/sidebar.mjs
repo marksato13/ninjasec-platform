@@ -349,6 +349,7 @@ function modeSession({ blocked = false } = {}) {
   }, browser);
   const selector = load("components/dashboard/selector-modo.tsx", {
     "@/lib/modo": store,
+    "@/components/theme/themes": load("components/theme/themes.ts", {}, browser),
     "./selector-modo.module.css": {},
     react: { ...React, useEffect: (mount) => { unmount = mount(); } },
   });
@@ -361,6 +362,68 @@ function modeSession({ blocked = false } = {}) {
   const filters = load("lib/dashboard-filters.ts", { "@/lib/modo": store, "@/lib/lineas": lines });
   return { store, lines, filters, enter, saved };
 }
+
+// Simula los cambios de modo y la limpieza del efecto al retirar el selector.
+function themeSession({ blocked = false } = {}) {
+  const saved = new Map();
+  const root = { dataset: {}, style: {} };
+  const themes = load("components/theme/themes.ts", {}, {
+    document: { documentElement: root },
+    window: { localStorage: {
+      setItem(key, value) {
+        if (blocked) throw new Error("Almacenamiento restringido");
+        saved.set(key, value);
+      },
+    } },
+  });
+  let mode, restore;
+  const { SelectorModo } = load("components/dashboard/selector-modo.tsx", {
+    "@/components/theme/themes": themes,
+    "@/lib/modo": { ...modes, useModo: () => mode },
+    "./selector-modo.module.css": {},
+    react: { ...React, useLayoutEffect: (mount) => { restore = mount(); } },
+  });
+  function show(next) {
+    restore?.();
+    restore = undefined;
+    mode = next;
+    if (mode) renderToStaticMarkup(h(SelectorModo));
+    return root.dataset.theme;
+  }
+  return { show, root, saved, ...themes };
+}
+
+test("Sec y Dev activan su tema sin reemplazar la elección personal al volver a Todo o retirar el selector", () => {
+  const { show, root, saved, applyTheme, THEME_KEY } = themeSession();
+  applyTheme("light", true);
+  assert.equal(show("sec"), "ninja-sec");
+  assert.equal(root.style.colorScheme, "dark");
+  assert.equal(show("dev"), "ninja-dev");
+  assert.equal(saved.get(THEME_KEY), "light");
+  assert.equal(show("todo"), "light");
+  assert.equal(root.style.colorScheme, "light");
+  assert.equal(show("sec"), "ninja-sec");
+  assert.equal(show(null), "light");
+  applyTheme("medianoche", true);
+  assert.equal(show("dev"), "medianoche");
+  assert.equal(show("sec"), "medianoche");
+  assert.equal(saved.get(THEME_KEY), "medianoche");
+});
+
+test("Sin almacenamiento se conserva el tema del sistema o el último elegido a mano en el panel", () => {
+  const { show, applyTheme, saved } = themeSession({ blocked: true });
+  assert.equal(show("dev"), "ninja-dev");
+  assert.equal(show("todo"), "dark");
+  applyTheme("light", false);
+  assert.equal(show("sec"), "ninja-sec");
+  assert.equal(show(null), "light");
+  show("dev");
+  applyTheme("medianoche", true);
+  assert.equal(show("sec"), "medianoche");
+  assert.equal(show("dev"), "medianoche");
+  assert.equal(show("todo"), "medianoche");
+  assert.equal(saved.size, 0);
+});
 
 test("La preferencia Sec se suspende para el carnalito, sin ocultar su proyecto Dev ni perder el filtro explícito", () => {
   const { store, lines, filters, enter, saved } = modeSession();
