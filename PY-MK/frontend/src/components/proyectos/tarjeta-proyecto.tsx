@@ -32,7 +32,7 @@ type Props = {
   cliente: string;
   familia: Linea | null;
   etiquetas: string[];
-  equipo: ProjectMemberItem[];
+  equipo?: ProjectMemberItem[];
   /** Admin: edita y cambia el estado. */
   edita: boolean;
   /** Lleva su línea: además gestiona el equipo. */
@@ -83,12 +83,12 @@ export function TarjetaProyecto({
         </span>
         {p.budget_label && <span className={styles.dato}><Wallet size={14} aria-hidden="true" />{p.budget_label}</span>}
       </div>
-      {equipo.length ? (
+      {equipo?.length ? (
         <div className={styles.equipo}>
           {equipo.slice(0, 4).map((m) => <Iniciales key={m.id} persona={m} />)}
           <span className={styles.cuantos}>{equipo.length === 1 ? "1 persona" : `${equipo.length} personas`}</span>
         </div>
-      ) : edita ? <p className={styles.dato}><Users size={14} aria-hidden="true" />Sin equipo asignado</p> : null}
+      ) : edita && equipo ? <p className={styles.dato}><Users size={14} aria-hidden="true" />Sin equipo asignado</p> : null}
       <div className={styles.pie}>
         {edita ? (
           <select className={styles.estado} aria-label={`Estado de ${p.name}`} value={estado} onChange={(e) => onEstado(e.target.value)}>

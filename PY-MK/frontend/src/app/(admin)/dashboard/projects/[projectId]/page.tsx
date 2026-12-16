@@ -43,6 +43,7 @@ import { Modal } from "@/components/ui/modal";
 import { ProyectosRelacionados } from "@/components/proyectos/proyectos-relacionados";
 import { EditarProyecto } from "@/components/proyectos/editar-proyecto";
 import { EquipoProyecto } from "@/components/proyectos/equipo-proyecto";
+import { availableUsers, memberLabel, refreshProjectTeam, TeamReadNotice } from "@/components/proyectos/project-team";
 import { RelacionesProyecto } from "@/components/proyectos/relaciones";
 import { RepositoriosProyecto } from "@/components/proyectos/repositorios";
 import { PlanProyecto } from "@/components/proyectos/plan";
@@ -105,7 +106,7 @@ function ProjectDetail() {
 
   // Local override state for inline mutations
   const [localProject, setLocalProject] = useState<ProjectItem | null>(null);
-  const [localMembers, setLocalMembers] = useState<ProjectMemberItem[] | null>(null);
+  const [memberOpen, setMemberOpen] = useState(false);
   const [localRequirements, setLocalRequirements] = useState<ProjectRequirementItem[] | null>(null);
   const [localRecommendations, setLocalRecommendations] = useState<ProjectRecommendationItem[] | null>(null);
 
@@ -115,10 +116,17 @@ function ProjectDetail() {
     enabled: !!projectId,
   });
 
-  const { data: membersData = [], isError: membersError } = useQuery<ProjectMemberItem[]>({
+  const user = getStoredUser();
+  const isAdmin = isAdminRole(user?.role ?? "");
+  const canSeeTeamTabs = isAdmin || user?.role === "collaborator";
+  const projectAccess = nivelDeRuta(`/dashboard/projects/${projectId}`);
+  const canOpenInbox = canSeeTeamTabs && (projectAccess === "read" || projectAccess === "write");
+  const canReadTeam = isAdmin && canOpenInbox && !!projectData && !projectError;
+  const canManageTeam = canReadTeam && projectAccess === "write" && projectData.can_manage_team === true;
+  const teamQuery = useQuery<ProjectMemberItem[]>({
     queryKey: QK.projectMembers(projectId),
     queryFn: () => getProjectMembers(projectId),
-    enabled: !!projectId,
+    enabled: !!projectId && canOpenInbox && !!projectData && !projectError,
   });
 
   const { data: requirementsData = [], isError: requirementsError } = useQuery<ProjectRequirementItem[]>({
@@ -175,14 +183,14 @@ function ProjectDetail() {
     enabled: !!projectId,
   });
 
-  const { data: users = [], isError: usersError } = useQuery<DashboardUser[]>({
+  const peopleQuery = useQuery<DashboardUser[]>({
     queryKey: QK.users(),
     queryFn: () => getUsers(),
-    enabled: !!projectId,
+    enabled: canManageTeam && memberOpen && teamQuery.isSuccess,
   });
 
   const project = localProject ?? projectData ?? null;
-  const members = localMembers ?? membersData;
+  const members = teamQuery.isSuccess ? teamQuery.data : [];
   const requirements = localRequirements ?? requirementsData;
   const recommendations = localRecommendations ?? recommendationsData;
   const highestRecommendationScore = recommendations.reduce(
@@ -191,9 +199,6 @@ function ProjectDetail() {
   );
 
   const setProject = setLocalProject;
-  const setMembers = (updater: ProjectMemberItem[] | ((prev: ProjectMemberItem[]) => ProjectMemberItem[])) => {
-    setLocalMembers((prev) => typeof updater === "function" ? updater(prev ?? membersData) : updater);
-  };
   const setRequirements = (updater: ProjectRequirementItem[] | ((prev: ProjectRequirementItem[]) => ProjectRequirementItem[])) => {
     setLocalRequirements((prev) => typeof updater === "function" ? updater(prev ?? requirementsData) : updater);
   };
@@ -204,7 +209,6 @@ function ProjectDetail() {
   const loading = projectLoading;
   const error = projectError ? (projectError instanceof Error ? projectError.message : "No se pudo cargar el proyecto") : "";
 
-  const [memberOpen, setMemberOpen] = useState(false);
   const [requirementOpen, setRequirementOpen] = useState(false);
   const [memberUserId, setMemberUserId] = useState("");
   const [memberRole, setMemberRole] = useState("");
@@ -225,15 +229,14 @@ function ProjectDetail() {
   const productMap = useMemo(() => new Map(products.map((item) => [item.id, item.name])), [products]);
   const skillMap = useMemo(() => new Map(skills.map((item) => [item.id, item.name])), [skills]);
 
-  const collaboratorOptions = users.filter((user) => user.role_code !== "client");
+  const collaboratorOptions = canManageTeam && memberOpen && teamQuery.isSuccess && peopleQuery.isSuccess
+    ? availableUsers(peopleQuery.data, members) : [];
+  const canAssign = !savingMember && collaboratorOptions.some((person) => String(person.id) === memberUserId);
 
   async function handleAddMember(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!canAssign) return;
     const parsedUserId = Number(memberUserId);
-    if (!parsedUserId) {
-      notifyError("Selecciona un carnalito");
-      return;
-    }
     setSavingMember(true);
     try {
       await createProjectMember({
@@ -245,8 +248,7 @@ function ProjectDetail() {
         assignment_type: "manual",
         is_required: memberRequired,
       });
-      const refreshed = await getProjectMembers(projectId);
-      setMembers(refreshed);
+      await refreshProjectTeam(queryClient, projectId);
       setMemberOpen(false);
       setMemberUserId("");
       setMemberRole("");
@@ -319,12 +321,7 @@ function ProjectDetail() {
     return <div className="state-panel state-error" role="alert">{error || "Proyecto no encontrado"}</div>;
   }
 
-  const user = getStoredUser();
-  const isAdmin = isAdminRole(user?.role ?? "");
-  const canSeeTeamTabs = isAdmin || user?.role === "collaborator";
-  const projectAccess = nivelDeRuta(`/dashboard/projects/${projectId}`);
-  const canOpenInbox = canSeeTeamTabs && (projectAccess === "read" || projectAccess === "write");
-  const canManageAlliances = isAdmin && projectAccess === "write" && projectData?.can_manage_team === true;
+  const canManageAlliances = canManageTeam;
   const centerPath = `/dashboard/projects/${project.id}/centro`;
   const canUploadDocs = projectAccess === "write" && (isAdmin ||
     (user?.role === "collaborator" && members.some((member) => member.user_id === user.id && member.can_publish_docs)));
@@ -374,11 +371,12 @@ function ProjectDetail() {
           onCancelar={() => setEditMode(false)}
         />
       </Modal>
-      <Modal isOpen={equipoAbierto} title={`Equipo de ${project.name}`} onClose={() => setEquipoAbierto(false)}>
-        <EquipoProyecto proyectoId={project.id} canManageTeam={project.can_manage_team} onCambio={() => setLocalMembers(null)} />
+      <Modal isOpen={canManageTeam && equipoAbierto} title={`Equipo de ${project.name}`} onClose={() => setEquipoAbierto(false)}>
+        <EquipoProyecto proyectoId={project.id} canManageTeam={canManageTeam} />
       </Modal>
       <div className="tab-list">
-        {tabs.filter((tab) => (tab.key !== "plan" && tab.key !== "evidence") || canSeeTeamTabs).map((tab) => (
+        {tabs.filter((tab) => tab.key === "members" ? canReadTeam
+          : (tab.key !== "plan" && tab.key !== "evidence") || canSeeTeamTabs).map((tab) => (
           <button
             key={tab.key}
             className={`tab min-h-11 ${activeTab === tab.key ? "tab-active" : ""}`}
@@ -473,24 +471,24 @@ function ProjectDetail() {
         <PlanProyecto key={projectId} projectId={projectId} serviceId={project.service_id ?? null} userId={user.id} admin={isAdmin} />
       )}
       {activeTab === "evidence" && canSeeTeamTabs && <Evidencias key={projectId} projectId={projectId} modo="equipo" />}
-      {activeTab === "members" ? (
+      {activeTab === "members" && canReadTeam ? (
         <article className="panel">
           <div className="panel-head">
             <div>
               <p className="eyebrow">Equipo</p>
               <h3>Miembros asignados</h3>
             </div>
-            <div className="panel-actions">
+            {canManageTeam && teamQuery.isSuccess && <div className="panel-actions">
               <button className="button button-ghost" type="button" onClick={() => setEquipoAbierto(true)}>
                 <Users size={16} aria-hidden="true" /> Gestionar equipo
               </button>
               <button className="button button-primary" type="button" onClick={() => setMemberOpen(true)}>
                 Asignar miembro
               </button>
-            </div>
+            </div>}
           </div>
-          {membersError && !localMembers ? (
-            <p className="form-error" role="alert">No se pudieron cargar los miembros.</p>
+          {!teamQuery.isSuccess ? (
+            <TeamReadNotice query={teamQuery} />
           ) : members.length === 0 ? (
             <div className="empty-state">No hay miembros asignados.</div>
           ) : (
@@ -503,7 +501,7 @@ function ProjectDetail() {
               </div>
               {members.map((member) => (
                 <div className="table-row table-row-wide" key={member.id}>
-                  <span>{member.user_name || member.user_email || `#${member.user_id}`}</span>
+                  <span>{memberLabel(member)}</span>
                   <span>{member.role_in_project || "Carnalito"}</span>
                   <span>{member.allocation_percentage ? `${member.allocation_percentage}%` : "-"}</span>
                   <span>{ASSIGNMENT_LABEL[member.assignment_type] ?? member.assignment_type}</span>
@@ -649,9 +647,11 @@ function ProjectDetail() {
         </article>
       ) : null}
 
-      <Modal isOpen={memberOpen} title="Asignar miembro" onClose={() => setMemberOpen(false)}>
-        <form className="entity-form" onSubmit={handleAddMember}>
-          {usersError ? <p className="form-error" role="alert">No se pudo cargar la lista de carnalitos.</p> : null}
+      <Modal isOpen={canManageTeam && memberOpen} title="Asignar miembro" onClose={() => setMemberOpen(false)}>
+        {!teamQuery.isSuccess ? <TeamReadNotice query={teamQuery} />
+          : !peopleQuery.isSuccess ? <TeamReadNotice query={peopleQuery} resource="las personas" />
+          : !collaboratorOptions.length ? <p className="muted-small">No hay más personas disponibles para asignar.</p>
+          : <form className="entity-form" onSubmit={handleAddMember}>
           <select aria-label="Carnalito" value={memberUserId} onChange={(event) => setMemberUserId(event.target.value)} required>
             <option value="">Selecciona un carnalito</option>
             {collaboratorOptions.map((user) => (
@@ -676,14 +676,14 @@ function ProjectDetail() {
             Puede publicar documentos
           </label>
           <div className="panel-actions">
-            <button className="button button-primary" type="submit" disabled={savingMember}>
+            <button className="button button-primary" type="submit" disabled={!canAssign}>
               {savingMember ? "Guardando..." : "Asignar"}
             </button>
             <button className="button button-ghost" type="button" onClick={() => setMemberOpen(false)}>
               Cancelar
             </button>
           </div>
-        </form>
+        </form>}
       </Modal>
 
       <Modal isOpen={requirementOpen} title="Agregar requerimiento" onClose={() => setRequirementOpen(false)}>

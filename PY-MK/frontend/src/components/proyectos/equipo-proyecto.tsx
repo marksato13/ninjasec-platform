@@ -14,15 +14,15 @@ import { QK } from "@/lib/query-keys";
 import { EquiposReutilizables } from "./equipos-reutilizables";
 
 import { Iniciales } from "./tarjeta-proyecto";
+import { availableUsers, memberLabel, refreshProjectTeam, TeamReadNotice } from "./project-team";
 import styles from "./tarjeta-proyecto.module.css";
 
 const mensaje = (e: unknown) => (e instanceof Error ? e.message : undefined);
 
 /** Quién trabaja en el proyecto. Asignar da acceso al proyecto, sea de la línea que sea. */
-export function EquipoProyecto({ proyectoId, canManageTeam, onCambio }: {
+export function EquipoProyecto({ proyectoId, canManageTeam }: {
   proyectoId: number;
   canManageTeam?: boolean;
-  onCambio?: () => void;
 }) {
   const qc = useQueryClient();
   const campo = useId();
@@ -34,18 +34,15 @@ export function EquipoProyecto({ proyectoId, canManageTeam, onCambio }: {
     queryFn: () => getProject(proyectoId),
     enabled: isAdmin && access === "write" && canManageTeam === undefined,
   });
-  const manageTeams = isAdmin && access === "write" && (canManageTeam ?? project.data?.can_manage_team) === true;
+  const canWrite = isAdmin && access === "write";
+  const manageTeams = canWrite && (canManageTeam ?? (project.isSuccess && project.data.can_manage_team)) === true;
   const [persona, setPersona] = useState("");
   const [rol, setRol] = useState("");
-  const equipo = useQuery({ queryKey: QK.projectMembers(proyectoId), queryFn: () => getProjectMembers(proyectoId) });
-  const usuarios = useQuery({ queryKey: QK.users(), queryFn: () => getUsers() });
-  const refrescar = async () => {
-    await Promise.all([
-      qc.invalidateQueries({ queryKey: QK.projectMembers(proyectoId) }),
-      qc.invalidateQueries({ queryKey: ["project-members"] }),
-    ]);
-    onCambio?.();
-  };
+  const equipo = useQuery({
+    queryKey: QK.projectMembers(proyectoId), queryFn: () => getProjectMembers(proyectoId), enabled: manageTeams,
+  });
+  const usuarios = useQuery({ queryKey: QK.users(), queryFn: () => getUsers(), enabled: manageTeams });
+  const refrescar = () => refreshProjectTeam(qc, proyectoId);
   const agregar = useMutation({
     mutationFn: () => createProjectMember({ project_id: proyectoId, user_id: Number(persona), role_in_project: rol.trim() || null }),
     onSuccess: async () => {
@@ -74,22 +71,25 @@ export function EquipoProyecto({ proyectoId, canManageTeam, onCambio }: {
     if (si) quitar.mutate(m);
   }
 
-  const dentro = new Set((equipo.data ?? []).map((m) => m.user_id));
-  const libres = (usuarios.data ?? []).filter((u) => u.role_code !== "client" && !dentro.has(u.id));
+  if (canWrite && canManageTeam === undefined && !project.isSuccess) {
+    return <TeamReadNotice query={project} resource="el proyecto" />;
+  }
+  if (!manageTeams) return null;
+  if (!equipo.isSuccess) return <TeamReadNotice query={equipo} />;
+  const libres = usuarios.isSuccess ? availableUsers(usuarios.data, equipo.data) : [];
+  const canAssign = !agregar.isPending && !quitar.isPending && libres.some((u) => String(u.id) === persona);
   return (
     <>
-      {equipo.error ? <p className="form-error" role="alert">No se pudo cargar el equipo: {mensaje(equipo.error)}</p> : null}
-      {equipo.isLoading ? <p className="muted-small" role="status">Cargando…</p> : null}
-      {equipo.data?.length === 0 ? <p className="muted-small">Todavía no hay nadie asignado.</p> : null}
-      {equipo.data?.length ? (
+      {equipo.data.length === 0 ? <p className="muted-small">Todavía no hay nadie asignado.</p> : null}
+      {equipo.data.length ? (
         <ul className={styles.lista}>
           {equipo.data.map((m) => (
             <li className={styles.persona} key={m.id}>
               <Iniciales persona={m} />
-              <span className={styles.nombre}>{m.user_name || m.user_email}<small>{m.role_in_project || "Sin rol indicado"}</small></span>
+              <span className={styles.nombre}>{memberLabel(m)}<small>{m.role_in_project || "Sin rol indicado"}</small></span>
               <button
-                type="button" className={`${styles.accion} ${styles.peligro}`} disabled={quitar.isPending}
-                onClick={() => pedirQuitar(m)} title="Quitar" aria-label={`Quitar a ${m.user_name || m.user_email}`}
+                type="button" className={`${styles.accion} ${styles.peligro}`} disabled={quitar.isPending || agregar.isPending}
+                onClick={() => pedirQuitar(m)} title="Quitar" aria-label={`Quitar a ${memberLabel(m)}`}
               >
                 <UserMinus size={18} aria-hidden="true" />
               </button>
@@ -97,7 +97,9 @@ export function EquipoProyecto({ proyectoId, canManageTeam, onCambio }: {
           ))}
         </ul>
       ) : null}
-      <form className="entity-form" onSubmit={(ev) => { ev.preventDefault(); if (persona) agregar.mutate(); }}>
+      {!usuarios.isSuccess ? <TeamReadNotice query={usuarios} resource="las personas" />
+        : !libres.length ? <p className="muted-small">No hay más personas disponibles para asignar.</p>
+        : <form className="entity-form" onSubmit={(ev) => { ev.preventDefault(); if (canAssign) agregar.mutate(); }}>
         <label htmlFor={`${campo}-p`}>Persona</label>
         <select id={`${campo}-p`} required value={persona} onChange={(ev) => setPersona(ev.target.value)}>
           <option value="">Elige a quién asignar</option>
@@ -105,13 +107,12 @@ export function EquipoProyecto({ proyectoId, canManageTeam, onCambio }: {
         </select>
         <label htmlFor={`${campo}-r`}>Rol en el proyecto (opcional)</label>
         <input id={`${campo}-r`} value={rol} maxLength={80} onChange={(ev) => setRol(ev.target.value)} />
-        {usuarios.error ? <p className="form-error" role="alert">No se pudieron cargar las personas: {mensaje(usuarios.error)}</p> : null}
         <p className="muted-small">Quien asignes verá y podrá trabajar en este proyecto, aunque sea de otra línea.</p>
-        <button className="button button-primary" type="submit" disabled={agregar.isPending || !persona}>
+        <button className="button button-primary" type="submit" disabled={!canAssign}>
           {agregar.isPending ? "Asignando…" : "Asignar"}
         </button>
-      </form>
-      {manageTeams ? <EquiposReutilizables projectId={proyectoId} users={usuarios.data} onAssigned={refrescar} /> : null}
+      </form>}
+      {usuarios.isSuccess ? <EquiposReutilizables projectId={proyectoId} users={usuarios.data} onAssigned={refrescar} /> : null}
     </>
   );
 }
