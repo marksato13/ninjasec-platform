@@ -72,6 +72,7 @@ P1 debe permitir que cada cliente defina su umbral de aceptación. El ajuste sig
 - Un puntaje residual igual al umbral queda dentro del límite. Si lo supera, el panel indica que requiere tratamiento. Si falta el puntaje residual o el umbral, el panel informa qué dato falta para comparar.
 - Consultan el umbral los perfiles habilitados para ver Riesgos y el cliente correspondiente. Solo administrador o superadministrador puede modificarlo y requiere permiso de escritura en Riesgos. El servidor valida el alcance del cliente y registra los cambios en auditoría.
 - Guardar el umbral deja intactos los puntajes y estados de los riesgos. La aceptación formal conserva la justificación, el responsable y la evidencia previstos en P3.
+- En la vista «Todos los clientes», no aplicar el umbral de un cliente al resto. Al cambiar de cliente, mostrar solo el valor de la nueva selección.
 - Probar igualdad, valores fuera de rango, ausencia de configuración, revocación del permiso de edición y clientes fuera del alcance. El mapa de calor conserva su escala inherente.
 
 ---
