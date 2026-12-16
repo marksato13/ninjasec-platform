@@ -508,7 +508,7 @@ export default function UsersPage() {
             <div className="card-meta">
               <div className="col-span-full card-header">
                 <Avatar name={viewUser.full_name || viewUser.email} size="xl" />
-                {isSuperAdmin && <EnlaceClave user={viewUser} />}
+                <EnlaceClave key={viewUser.id} user={viewUser} manual={isSuperAdmin} />
               </div>
               <div>
                 <span className="card-label">Nombre</span>

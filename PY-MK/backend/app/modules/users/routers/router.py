@@ -8,6 +8,8 @@ from sqlalchemy.orm import Session
 from app.common.deps.auth import CurrentUser, require_roles
 from app.common.deps.database import get_db
 from app.common.filtro_lineas import limite
+from app.common.rate_limit import rate_limit
+from app.modules.auth.services import recovery
 from app.common.modulos_persona import apagados
 from app.core.security import hash_password
 from app.db.base import Base
@@ -62,7 +64,7 @@ def _tiene_datos(db: Session, user_id: int) -> bool:
     borrarían en cascada.
     """
     for tabla in Base.metadata.tables.values():
-        if tabla.name in ("user_lines", "user_module_blocks", "user_capabilities", "password_links"):
+        if tabla.name in ("user_lines", "user_module_blocks", "user_capabilities", "password_links", "account_recovery"):
             continue  # es un permiso, no un dato: se va con el usuario
         for columna in tabla.columns:
             if any(fk.column.table.name == "users" for fk in columna.foreign_keys):
@@ -194,6 +196,7 @@ def update_user(
     ):
         _protege_ultimo_super_admin(db, user)
 
+    changing_role = data.get("role_code", user.role_code.value) != user.role_code.value
     # Cambio de rol: solo super_admin puede hacerlo
     ensure_profile = data.get("role_code") == RoleCode.COLLABORATOR.value
     if "role_code" in data and data["role_code"] is not None:
@@ -204,6 +207,14 @@ def update_user(
             raise HTTPException(status_code=400, detail="Invalid role")
         user.role_id = new_role.id
         user.role_code = RoleCode(data.pop("role_code"))
+
+    if data.get("is_active") is False or changing_role:
+        # Primero bloquear la cuenta, igual que al consumir el enlace.
+        db.flush()
+        db.scalar(select(User.id).where(User.id == user.id).with_for_update())
+        recovery.revoke_recovery(db, user)
+        db.execute(delete(PasswordLink).where(PasswordLink.user_id == user.id))
+        user.token_version = User.token_version + 1
 
     for field, value in data.items():
         setattr(user, field, value)
@@ -226,6 +237,32 @@ def update_user(
         current_user.id,
     )
     return UserRead.model_validate(user)
+
+
+@router.post("/{user_id}/recovery-email", dependencies=[Depends(
+    rate_limit(max_requests=15, window_seconds=900, name="admin_recovery")
+)])
+def send_recovery_email(
+    user_id: int,
+    current_user: CurrentUser = Depends(require_roles(RoleCode.SUPER_ADMIN.value, RoleCode.ADMIN.value)),
+    db: Session = Depends(get_db),
+) -> dict[str, str]:
+    """El administrador solicita el envío. Nunca recibe el enlace por este medio."""
+    lim = limite(db)
+    if lim is not None and db.scalar(select(User.id).where(
+        User.organization_id == current_user.organization_id, User.id == user_id, User.id.in_(lim.personas()),
+    )) is None:
+        raise HTTPException(404, "Cuenta no disponible.")
+    user = recovery.active_user(db, id=user_id, organization_id=current_user.organization_id)
+    if user is None:
+        raise HTTPException(404, "Cuenta no disponible.")
+    if user.role_code == RoleCode.SUPER_ADMIN or (
+        current_user.role == RoleCode.ADMIN.value and user.role_code not in (RoleCode.COLLABORATOR, RoleCode.CLIENT)
+    ):
+        raise HTTPException(403, "Esta cuenta debe recuperar su acceso desde el inicio de sesión.")
+    if not recovery.issue_email(db, user, current_user.id):
+        raise HTTPException(503, "No se pudo enviar. Verifica el correo y la configuración o espera 15 minutos.")
+    return {"message": "El servidor de correo aceptó el envío."}
 
 
 @router.post("/{user_id}/password-link", response_model=PasswordLinkRead, status_code=status.HTTP_201_CREATED)
@@ -268,6 +305,7 @@ def delete_user(
         db.execute(delete(UserLine).where(UserLine.user_id == user_id))
         db.execute(delete(UserModuleBlock).where(UserModuleBlock.user_id == user_id))
         db.execute(delete(PasswordLink).where(PasswordLink.user_id == user_id))
+        recovery.revoke_recovery(db, user)
         db.delete(user)
         db.commit()
     except IntegrityError:

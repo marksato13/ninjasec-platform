@@ -99,6 +99,8 @@ class Settings(BaseSettings):
     # Buzon que recibe los avisos. Sin esto tampoco se envia nada: no hay
     # destinatario por defecto a proposito.
     notify_email: str = ""
+    # Origen público fijo. Sin configurarlo no se generan correos de recuperación.
+    recovery_origin: str = ""
 
     # 30-P2: reputación externa de IPs -- vacío por defecto, degrada a modo
     # simulado (nunca rompe) cuando no hay key configurada. Nunca loguear

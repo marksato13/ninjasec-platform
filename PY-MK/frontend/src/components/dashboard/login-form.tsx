@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -89,6 +90,8 @@ export function LoginForm() {
         </div>
         {errors.password && <p className="form-error">{errors.password.message}</p>}
       </label>
+
+      <Link href="/recuperar" style={{ color: "var(--primary)", justifySelf: "end" }}>¿Olvidaste tu contraseña?</Link>
 
       {apiError && <p className="form-error">{apiError}</p>}
 

@@ -35,6 +35,15 @@ services:
       JWT_ALGORITHM:               ${JWT_ALGORITHM:-HS256}
       ACCESS_TOKEN_EXPIRE_MINUTES: ${ACCESS_TOKEN_EXPIRE_MINUTES:-60}
       CORS_ORIGINS:                ${CORS_ORIGINS:-http://localhost:3018}
+      # Recuperación opcional. Origen fijo y transporte del propio entorno.
+      RECOVERY_ORIGIN: "${RECOVERY_ORIGIN:-}"
+      SMTP_HOST: "${SMTP_HOST:-}"
+      SMTP_PORT: "${SMTP_PORT:-587}"
+      SMTP_FROM: "${SMTP_FROM:-}"
+      SMTP_USER: "${SMTP_USER:-}"
+      SMTP_PASSWORD: "${SMTP_PASSWORD:-}"
+      SMTP_USE_TLS: "${SMTP_USE_TLS:-true}"
+      SMTP_USE_SSL: "${SMTP_USE_SSL:-false}"
       SEED_ON_STARTUP:             ${SEED_ON_STARTUP:-true}
       LOGIN_RATE_LIMIT_MAX:        ${LOGIN_RATE_LIMIT_MAX:-10}
       IS_PRODUCTION:               ${IS_PRODUCTION:-false}

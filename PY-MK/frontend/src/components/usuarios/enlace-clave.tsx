@@ -1,32 +1,45 @@
 "use client";
 
 import { useState } from "react";
-
-import { crearEnlaceClave, type DashboardUser } from "@/lib/api";
+import { Mail, Link2 } from "lucide-react";
+import { crearEnlaceClave, sendRecoveryEmail, type DashboardUser } from "@/lib/api";
 import { notifyError, notifySuccess } from "@/lib/alerts";
 import { Modal } from "@/components/ui/modal";
 
-/** Da un enlace de un solo uso; la persona elige su contraseña y nadie más la conoce. */
-export function EnlaceClave({ user }: { user: DashboardUser }) {
-  const [enlace, setEnlace] = useState("");
-  const [creando, setCreando] = useState(false);
-  if (!user.is_active || user.role_code === "super_admin") return null;
+export function EnlaceClave({ user, manual = false }: { user: DashboardUser; manual?: boolean }) {
+  const [open, setOpen] = useState(false);
+  const [link, setLink] = useState("");
+  const [busy, setBusy] = useState(false);
+  if (!user.is_active || user.role_code === "super_admin" || !user.email) return null;
+  if (!manual && user.role_code !== "client" && user.role_code !== "collaborator") return null;
 
-  async function crear() {
-    setCreando(true);
+  function close() {
+    if (busy) return;
+    setOpen(false);
+    setLink("");
+  }
+
+  async function issue(viaMail: boolean) {
+    setBusy(true);
     try {
-      const { token } = await crearEnlaceClave(user.id);
-      setEnlace(`${window.location.origin}/clave#${token}`);
+      if (viaMail) {
+        const { message } = await sendRecoveryEmail(user.id);
+        setOpen(false);
+        notifySuccess(message);
+      } else {
+        const { token } = await crearEnlaceClave(user.id);
+        setLink(`${window.location.origin}/clave#${token}`);
+      }
     } catch (e) {
-      notifyError("No se pudo crear el enlace", e instanceof Error ? e.message : undefined);
+      notifyError("No se pudo generar el enlace", e instanceof Error ? e.message : undefined);
     } finally {
-      setCreando(false);
+      setBusy(false);
     }
   }
 
-  async function copiar() {
+  async function copy() {
     try {
-      await navigator.clipboard.writeText(enlace);
+      await navigator.clipboard.writeText(link);
       notifySuccess("Enlace copiado");
     } catch {
       notifyError("No se pudo copiar", "Selecciona el enlace y cópialo a mano.");
@@ -35,20 +48,34 @@ export function EnlaceClave({ user }: { user: DashboardUser }) {
 
   return (
     <>
-      <button className="button button-ghost button-sm" type="button" disabled={creando} onClick={crear} aria-label={`Enlace de contraseña para ${user.full_name}`}>
-        {creando ? "Creando…" : "Enlace de contraseña"}
+      <button className="button button-ghost button-sm" type="button" onClick={() => setOpen(true)}>
+        Restablecer contraseña
       </button>
-      <Modal isOpen={enlace !== ""} title={`Enlace de contraseña de ${user.full_name}`} onClose={() => setEnlace("")}>
+      <Modal isOpen={open} title={`Recuperar acceso de ${user.full_name}`} onClose={close}>
         <div className="entity-form">
-          <p className="muted-small" style={{ margin: 0 }}>
-            Pásaselo en privado: quien lo tenga elige la contraseña de esta cuenta. Sirve una vez y caduca en 24 horas. Si
-            creas otro, este deja de valer. Al usarlo se cierran sus sesiones abiertas.
-          </p>
-          <input aria-label="Enlace de contraseña" readOnly value={enlace} onFocus={(e) => e.currentTarget.select()} />
-          <div className="panel-actions">
-            <button className="button button-primary" type="button" onClick={copiar}>Copiar enlace</button>
-            <button className="button button-ghost" type="button" onClick={() => setEnlace("")}>Cerrar</button>
-          </div>
+          {link ? (
+            <>
+              <p>Verifica su identidad y comparte el enlace en privado. Es de un solo uso y caduca en 24 horas. Reemplaza el enlace manual anterior.</p>
+              <input aria-label="Enlace de contraseña" readOnly value={link} onFocus={(e) => e.currentTarget.select()} />
+              <div className="panel-actions">
+                <button className="button button-primary" type="button" onClick={copy}>Copiar enlace</button>
+                <button className="button button-ghost" type="button" onClick={close}>Cerrar</button>
+              </div>
+            </>
+          ) : (
+            <>
+              <p>Se enviará un enlace de 15 minutos al correo registrado <strong style={{ overflowWrap: "anywhere" }}>{user.email}</strong>. La persona elige su contraseña y se cierran sus sesiones al guardarla.</p>
+              <button className="button button-primary" type="button" disabled={busy} onClick={() => issue(true)}>
+                <Mail size={16} aria-hidden /> Enviar enlace por correo
+              </button>
+              {manual && (
+                <button className="button button-ghost" type="button" disabled={busy} onClick={() => issue(false)}>
+                  <Link2 size={16} aria-hidden /> Generar enlace para compartir
+                </button>
+              )}
+              <button className="button button-ghost" type="button" disabled={busy} onClick={close}>Cancelar</button>
+            </>
+          )}
         </div>
       </Modal>
     </>

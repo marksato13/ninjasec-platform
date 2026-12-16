@@ -78,3 +78,25 @@ export async function usarEnlaceClave(token: string, newPassword: string): Promi
     body: JSON.stringify({ token, new_password: newPassword }),
   });
 }
+
+export function recoverAccess(email: string) {
+  return requestPublic<{ message: string }>("/auth/recovery/request", {
+    method: "POST", body: JSON.stringify({ email }),
+  });
+}
+
+export function redeemBackupCode(email: string, code: string, newPassword: string) {
+  return requestPublic<{ message: string }>("/auth/recovery/code", {
+    method: "POST", body: JSON.stringify({ email, code, new_password: newPassword }),
+  });
+}
+
+export function generateBackupCodes(currentPassword: string) {
+  return request<{ codes: string[] }>("/auth/recovery/codes", {
+    method: "POST", body: JSON.stringify({ current_password: currentPassword }),
+  });
+}
+
+export function sendRecoveryEmail(userId: number) {
+  return request<{ message: string }>(`/users/${userId}/recovery-email`, { method: "POST" });
+}

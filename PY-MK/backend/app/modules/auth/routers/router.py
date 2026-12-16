@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Response, UploadFile
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -16,6 +16,7 @@ from app.modules.auth.schemas import (
     LoginRequest,
     LoginResponse,
 )
+from app.modules.auth.services import recovery
 from app.modules.auth.services.auth_service import AuthService
 from app.modules.auth.services.clave_service import poner_clave, usar_enlace
 from app.modules.audit.services.audit_service import AuditService
@@ -39,6 +40,68 @@ class AvatarDibujado(BaseModel):
 class PasswordChange(BaseModel):
     current_password: str
     new_password: str = Field(min_length=8, max_length=128)
+
+
+class RecoveryRequest(BaseModel):
+    email: str = Field(min_length=3, max_length=180)
+
+
+class BackupCodeUse(RecoveryRequest):
+    code: str = Field(min_length=20, max_length=80)
+    new_password: str = Field(min_length=8, max_length=128)
+
+
+class CodeGeneration(BaseModel):
+    current_password: str = Field(min_length=1, max_length=128)
+
+
+request_limit = rate_limit(max_requests=10, window_seconds=900, name="recover_access")
+code_limit = rate_limit(max_requests=8, window_seconds=900, name="recover_code")
+generate_limit = rate_limit(max_requests=5, window_seconds=900, name="generate_codes")
+
+
+@router.post("/recovery/request", status_code=202, dependencies=[Depends(request_limit)])
+def request_recovery(payload: RecoveryRequest, background: BackgroundTasks) -> dict[str, str]:
+    background.add_task(recovery.request_by_email, payload.email.strip())
+    return {"message": "Si la cuenta está activa, recibirás un enlace en el correo registrado."}
+
+
+@router.post("/recovery/codes", dependencies=[Depends(generate_limit)])
+def recovery_codes(
+    payload: CodeGeneration,
+    response: Response,
+    current_user: CurrentUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, list[str]]:
+    user = recovery.active_user(db, id=current_user.id, organization_id=current_user.organization_id)
+    if user is None or user.must_change_password or not verify_password(payload.current_password, user.password_hash):
+        raise HTTPException(400, "Verifica tu contraseña actual.")
+    response.headers["Cache-Control"] = "no-store"
+    return {"codes": recovery.generate_codes(db, user)}
+
+
+@router.post("/recovery/code", dependencies=[Depends(code_limit)])
+def reset_with_code(
+    payload: BackupCodeUse, background: BackgroundTasks, db: Session = Depends(get_db),
+) -> dict[str, str]:
+    user = recovery.consume(db, payload.code, email=payload.email)
+    if not user:
+        db.rollback()
+        raise HTTPException(400, "El correo o el código no son válidos. Revisa los datos o pide un enlace.")
+    return _finish_reset(db, user, payload.new_password, "user.recovery_code_used", background)
+
+
+def _finish_reset(
+    db: Session, user: User, password: str, action: str, background: BackgroundTasks,
+) -> dict[str, str]:
+    if verify_password(password, user.password_hash):
+        db.rollback()
+        raise HTTPException(400, "La contraseña nueva debe ser distinta de la actual.")
+    address = user.email
+    poner_clave(db, user, password)
+    AuditService(db).record(user.organization_id, action, "users", str(user.id), user.id)
+    background.add_task(recovery.notify_changed, address)
+    return {"message": "Contraseña guardada"}
 
 
 class PasswordLinkUse(BaseModel):
@@ -185,7 +248,7 @@ def change_password(
     current_user: CurrentUser = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict[str, str]:
-    user = db.get(User, current_user.id)
+    user = recovery.active_user(db, id=current_user.id, organization_id=current_user.organization_id)
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
     if not verify_password(payload.current_password, user.password_hash):
@@ -206,15 +269,17 @@ def change_password(
 
 
 @router.post("/password-link", dependencies=[Depends(link_limit)])
-def use_password_link(payload: PasswordLinkUse, db: Session = Depends(get_db)) -> dict[str, str]:
+def use_password_link(
+    payload: PasswordLinkUse, background: BackgroundTasks, db: Session = Depends(get_db),
+) -> dict[str, str]:
     """Pública: quien tiene el enlace elige su contraseña, una sola vez."""
-    user = usar_enlace(db, payload.token)
+    mailed = payload.token.startswith(recovery.EMAIL_PREFIX)
+    user = recovery.consume(db, payload.token) if mailed else usar_enlace(db, payload.token)
     if user is None:
         db.rollback()
         raise HTTPException(status_code=400, detail="El enlace ya se usó, caducó o no es válido. Pide uno nuevo.")
-    poner_clave(db, user, payload.new_password)
-    AuditService(db).record(user.organization_id, "user.password_link_used", "users", str(user.id), user.id)
-    return {"message": "Contraseña guardada"}
+    action = "user.recovery_email_used" if mailed else "user.password_link_used"
+    return _finish_reset(db, user, payload.new_password, action, background)
 
 
 @router.post("/logout")
