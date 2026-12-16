@@ -154,6 +154,41 @@ La configuración está en Requisitos del equipo y solo la administran los perfi
 | Alembic | ✅ Pasó sin conexión | `20261221_01 (head)`. El SQL genera tres `ADD COLUMN` y la clave foránea `ON DELETE SET NULL`. |
 | PostgreSQL local | ⏭️ No se ejecutó | Motor Docker local inaccesible. El CI ejecuta la migración sobre un PostgreSQL desechable. |
 
+#### Regresión de la interfaz de requisitos · 2026-12-16
+
+✅ Pasó `node --test tests/project-requirements.mjs` desde `PY-MK/frontend`. Las [seis pruebas](../../PY-MK/frontend/tests/project-requirements.mjs) renderizan los componentes del Centro, el seguimiento, Requisitos y el Plan con datos ficticios en la caché de TanStack Query. Con la v2 enviada, la aprobación de v1 se muestra como histórica. Los casos distinguen la carga, una respuesta vacía y un error de lectura. También cubren las acciones de cada perfil, la configuración por etapa y las opciones del Plan con y sin el bloqueo comunicado por la API.
+
+```text
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4722.5193
+TEST_EXIT=0
+```
+
+✅ ESLint revisó el archivo nuevo con la versión instalada de React. Las dependencias locales se reutilizaron en modo lectura tras comprobar que `package-lock.json` y `eslint.config.mjs` coincidían con los de la rama.
+
+```text
+REACT=19.3.1 ESLINT_ERRORS=0 ESLINT_WARNINGS=0
+ESLINT_EXIT=0
+```
+
+✅ Playwright en Chromium aislado comprobó que la vista previa oculta el resumen y que este reaparece al volver al Centro. Con el cliente de API del frontend y un transporte simulado, el lector no vio acciones de decisión. Al cancelar una aprobación no se emitió ninguna petición. Aprobar y pedir cambios enviaron la decisión sobre el identificador de v2. También se comprobó la solicitud de actualización del Plan y del seguimiento.
+
+```text
+CHROMIUM=159.0.8154.6
+MOBILE=390x844 CENTER=OK PREVIEW=OK RETURN=OK
+UPDATED=['acceptance-coverage', 'project-plan', 'tracking'] ERRORS=[]
+READER=OK CANCEL=OK APPROVE_V2=OK REQUEST_CHANGES_V2=OK INVALIDATIONS=OK
+EXTERNAL_REQUESTS=0 ERRORS=0
+```
+
+⏭️ No se ejecutaron el build ni la integración con el servidor. Esta ampliación solo añade pruebas de interfaz. No verifica la auditoría ni el bloqueo efectivo en el servidor tras cambiar de representante. La designación para el piloto sigue pendiente de confirmación con el cliente.
+
 ### Evidencia de 12-P-11
 
 La confirmación agrupa el alta de todas las personas seleccionadas, su recibo y la auditoría en una sola transacción. Los equipos y proyectos ajenos se ocultan con HTTP 404. El alta requiere la misma autorización por línea y persona que la asignación individual.
