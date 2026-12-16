@@ -1,4 +1,5 @@
 from datetime import UTC
+from secrets import token_urlsafe
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import delete, select
@@ -8,8 +9,12 @@ from sqlalchemy.orm import Session
 from app.common.deps.auth import CurrentUser, require_roles
 from app.common.deps.database import get_db
 from app.common.filtro_lineas import limite
+from app.common.rate_limit import rate_limit
+from app.modules.auth.services import recovery
 from app.common.modulos_persona import apagados
-from app.core.security import hash_password
+
+from app.core.security import email_fingerprint, hash_password
+from app.core.time_utils import utcnow
 from app.db.base import Base
 from app.db.models.business_line import UserLine
 from app.db.models.collaborator_profile import CollaboratorProfile
@@ -29,7 +34,7 @@ router = APIRouter(prefix="/users", tags=["users"])
 
 _CON_DATOS = HTTPException(
     status.HTTP_409_CONFLICT,
-    "Este usuario tiene datos asociados. Desactívalo en lugar de borrarlo.",
+    "Este usuario tiene actividad o datos asociados. Desactívalo o usa Archivar cuenta para conservar su historial.",
 )
 
 
@@ -54,7 +59,7 @@ def _protege_ultimo_super_admin(db: Session, user: User) -> None:
         )
 
 
-def _tiene_datos(db: Session, user_id: int) -> bool:
+def _tiene_datos(db: Session, user_id: int, *, sin_perfil_vacio: bool = False) -> bool:
     """¿Alguna tabla apunta a este usuario?
 
     No basta con esperar el error de la base: el ORM vacía solo las referencias
@@ -62,8 +67,10 @@ def _tiene_datos(db: Session, user_id: int) -> bool:
     borrarían en cascada.
     """
     for tabla in Base.metadata.tables.values():
-        if tabla.name in ("user_lines", "user_module_blocks", "user_capabilities", "password_links"):
+        if tabla.name in ("user_lines", "user_module_blocks", "user_capabilities", "password_links", "account_recovery"):
             continue  # es un permiso, no un dato: se va con el usuario
+        if sin_perfil_vacio and tabla.name == "collaborator_profiles":
+            continue
         for columna in tabla.columns:
             if any(fk.column.table.name == "users" for fk in columna.foreign_keys):
                 if db.execute(select(columna).where(columna == user_id).limit(1)).first() is not None:
@@ -78,7 +85,7 @@ def list_users(
     ),
     db: Session = Depends(get_db),
 ) -> list[UserRead]:
-    usuarios = UserRepository(db).list_users(current_user.organization_id)
+    usuarios = [u for u in UserRepository(db).list_users(current_user.organization_id) if u.archived_at is None]
     if (lim := limite(db)) is not None:
         visibles = set(db.scalars(lim.personas()))
         usuarios = [u for u in usuarios if u.id in visibles]
@@ -194,6 +201,9 @@ def update_user(
     ):
         _protege_ultimo_super_admin(db, user)
 
+    changing_role = data.get("role_code", user.role_code.value) != user.role_code.value
+    if user.archived_at is not None:
+        raise HTTPException(409, "La cuenta fue archivada y ya no puede reactivarse.")
     # Cambio de rol: solo super_admin puede hacerlo
     ensure_profile = data.get("role_code") == RoleCode.COLLABORATOR.value
     if "role_code" in data and data["role_code"] is not None:
@@ -204,6 +214,14 @@ def update_user(
             raise HTTPException(status_code=400, detail="Invalid role")
         user.role_id = new_role.id
         user.role_code = RoleCode(data.pop("role_code"))
+
+    if data.get("is_active") is False or changing_role:
+        # Primero bloquear la cuenta, igual que al consumir el enlace.
+        db.flush()
+        db.scalar(select(User.id).where(User.id == user.id).with_for_update())
+        recovery.revoke_recovery(db, user)
+        db.execute(delete(PasswordLink).where(PasswordLink.user_id == user.id))
+        user.token_version = User.token_version + 1
 
     for field, value in data.items():
         setattr(user, field, value)
@@ -226,6 +244,32 @@ def update_user(
         current_user.id,
     )
     return UserRead.model_validate(user)
+
+
+@router.post("/{user_id}/recovery-email", dependencies=[Depends(
+    rate_limit(max_requests=15, window_seconds=900, name="admin_recovery")
+)])
+def send_recovery_email(
+    user_id: int,
+    current_user: CurrentUser = Depends(require_roles(RoleCode.SUPER_ADMIN.value, RoleCode.ADMIN.value)),
+    db: Session = Depends(get_db),
+) -> dict[str, str]:
+    """El administrador solicita el envío. Nunca recibe el enlace por este medio."""
+    lim = limite(db)
+    if lim is not None and db.scalar(select(User.id).where(
+        User.organization_id == current_user.organization_id, User.id == user_id, User.id.in_(lim.personas()),
+    )) is None:
+        raise HTTPException(404, "Cuenta no disponible.")
+    user = recovery.active_user(db, id=user_id, organization_id=current_user.organization_id)
+    if user is None:
+        raise HTTPException(404, "Cuenta no disponible.")
+    if user.role_code == RoleCode.SUPER_ADMIN or (
+        current_user.role == RoleCode.ADMIN.value and user.role_code not in (RoleCode.COLLABORATOR, RoleCode.CLIENT)
+    ):
+        raise HTTPException(403, "Esta cuenta debe recuperar su acceso desde el inicio de sesión.")
+    if not recovery.issue_email(db, user, current_user.id):
+        raise HTTPException(503, "No se pudo enviar. Verifica el correo y la configuración o espera 15 minutos.")
+    return {"message": "El servidor de correo aceptó el envío."}
 
 
 @router.post("/{user_id}/password-link", response_model=PasswordLinkRead, status_code=status.HTTP_201_CREATED)
@@ -251,6 +295,43 @@ def create_password_link(
     return PasswordLinkRead(token=token, expires_at=caduca.replace(tzinfo=UTC))
 
 
+@router.post("/{user_id}/archive")
+def archive_user(
+    user_id: int,
+    current_user: CurrentUser = Depends(require_roles(RoleCode.SUPER_ADMIN.value)),
+    db: Session = Depends(get_db),
+) -> dict[str, str]:
+    user = db.scalar(select(User).where(
+        User.id == user_id, User.organization_id == current_user.organization_id,
+    ))
+    if user is None:
+        raise HTTPException(404, "Usuario no encontrado.")
+    if user.id == current_user.id:
+        raise HTTPException(409, "No puedes archivar tu propia cuenta.")
+    if user.role_code == RoleCode.SUPER_ADMIN:
+        _protege_ultimo_super_admin(db, user)
+    db.refresh(user, with_for_update=True)
+    if user.archived_at is not None:
+        return {"message": "Cuenta archivada."}
+
+    user.archived_email_digest = email_fingerprint(user.email)
+    user.email = f"archived-{user.id}-{token_urlsafe(18).lower()}@example.invalid"
+    user.password_hash = hash_password(token_urlsafe(32))
+    user.archived_at = utcnow()
+    user.is_active = False
+    user.status = UserStatus.INACTIVE
+    user.token_version += 1
+
+    for model in (UserLine, UserModuleBlock, PasswordLink):
+        db.execute(delete(model).where(model.user_id == user.id))
+    db.execute(Base.metadata.tables["user_capabilities"].delete().where(
+        Base.metadata.tables["user_capabilities"].c.user_id == user.id
+    ))
+    recovery.revoke_recovery(db, user)
+    AuditService(db).record(current_user.organization_id, "user.archived", "users", str(user.id), current_user.id)
+    return {"message": "Cuenta archivada."}
+
+
 @router.delete("/{user_id}")
 def delete_user(
     user_id: int,
@@ -262,12 +343,27 @@ def delete_user(
         raise HTTPException(status_code=404, detail="User not found")
     if user.role_code == RoleCode.SUPER_ADMIN:
         _protege_ultimo_super_admin(db, user)
-    if _tiene_datos(db, user_id):
+    if user.id == current_user.id:
+        raise HTTPException(409, "No puedes eliminar tu propia cuenta.")
+    db.refresh(user, with_for_update=True)
+    if user.archived_at is not None:
+        raise HTTPException(409, "La cuenta está archivada para conservar su historial.")
+    perfil = db.scalar(select(CollaboratorProfile).where(CollaboratorProfile.user_id == user_id).with_for_update())
+    perfil_vacio = perfil is not None and all(
+        getattr(perfil, column.key) in (None, "")
+        for column in CollaboratorProfile.__table__.columns
+        if column.key not in {"id", "user_id", "position_title"}
+    )
+    if user.last_login_at is not None or _tiene_datos(db, user_id, sin_perfil_vacio=perfil_vacio):
         raise _CON_DATOS
     try:
+        if perfil_vacio:
+            db.delete(perfil)
+            db.flush()
         db.execute(delete(UserLine).where(UserLine.user_id == user_id))
         db.execute(delete(UserModuleBlock).where(UserModuleBlock.user_id == user_id))
         db.execute(delete(PasswordLink).where(PasswordLink.user_id == user_id))
+        recovery.revoke_recovery(db, user)
         db.delete(user)
         db.commit()
     except IntegrityError:

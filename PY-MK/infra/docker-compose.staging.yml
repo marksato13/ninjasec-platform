@@ -32,6 +32,15 @@ services:
       APP_ENV: production
       SEED_ON_STARTUP: "false"
       CORS_ORIGINS: ${STAGING_CORS_ORIGINS:?STAGING_CORS_ORIGINS requerido}
+      # Recuperación opcional. Origen fijo y transporte del propio entorno.
+      RECOVERY_ORIGIN: "${STAGING_RECOVERY_ORIGIN:-}"
+      SMTP_HOST: "${STAGING_SMTP_HOST:-}"
+      SMTP_PORT: "${STAGING_SMTP_PORT:-587}"
+      SMTP_FROM: "${STAGING_SMTP_FROM:-}"
+      SMTP_USER: "${STAGING_SMTP_USER:-}"
+      SMTP_PASSWORD: "${STAGING_SMTP_PASSWORD:-}"
+      SMTP_USE_TLS: "${STAGING_SMTP_USE_TLS:-true}"
+      SMTP_USE_SSL: "${STAGING_SMTP_USE_SSL:-false}"
       REDIS_URL: ""
       GOOGLE_CLIENT_ID: ""
       ABUSEIPDB_API_KEY: ""

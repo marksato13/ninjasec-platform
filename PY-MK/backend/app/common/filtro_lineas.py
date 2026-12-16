@@ -112,6 +112,7 @@ _SEC = frozenset({
 
 # De una persona: se ven si se ve a la persona.
 POR_PERSONA = frozenset({
+    "account_recovery",
     "collaborator_profiles", "level_changes", "study_enrollments", "study_repo_access_requests", "task_reviews", "user_certifications", "user_skills",
 })
 

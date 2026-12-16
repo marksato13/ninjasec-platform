@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+import { Eye, EyeOff } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -56,14 +58,15 @@ export function LoginForm() {
         {errors.email && <p className="form-error">{errors.email.message}</p>}
       </label>
 
-      <label>
-        <span>Contraseña</span>
+      <div>
+        <label htmlFor="login-password">Contraseña</label>
         <div style={{ position: "relative" }}>
           <input
+            id="login-password"
             type={showPassword ? "text" : "password"}
             autoComplete="current-password"
             placeholder="••••••••"
-            style={{ paddingRight: "44px" }}
+            style={{ paddingRight: "54px" }}
             {...register("password")}
           />
           <button
@@ -71,24 +74,29 @@ export function LoginForm() {
             onClick={() => setShowPassword((prev) => !prev)}
             style={{
               position: "absolute",
-              right: "12px",
+              right: "4px",
+              width: "44px",
+              height: "44px",
+              display: "grid",
+              placeItems: "center",
               top: "50%",
               transform: "translateY(-50%)",
               background: "none",
               border: "none",
               cursor: "pointer",
               color: "var(--muted)",
-              fontSize: "0.8rem",
               padding: "0",
             }}
-            tabIndex={-1}
+            aria-controls="login-password"
             aria-label={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
           >
-            {showPassword ? "ocultar" : "ver"}
+            {showPassword ? <EyeOff size={20} aria-hidden="true" /> : <Eye size={20} aria-hidden="true" />}
           </button>
         </div>
         {errors.password && <p className="form-error">{errors.password.message}</p>}
-      </label>
+      </div>
+
+      <Link href="/recuperar" style={{ color: "var(--primary)", justifySelf: "end" }}>¿Olvidaste tu contraseña?</Link>
 
       {apiError && <p className="form-error">{apiError}</p>}
 

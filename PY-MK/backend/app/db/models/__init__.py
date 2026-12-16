@@ -65,7 +65,7 @@ from app.db.models.business_line import BusinessLine, ClientLine, UserLine
 from app.db.models.project_link import ProjectLink
 from app.db.models.user_module_block import UserModuleBlock
 from app.db.models.acceso import LineModulePolicy, UserCapability
-from app.db.models.password_link import PasswordLink
+from app.db.models.password_link import AccountRecovery, PasswordLink
 from app.db.models.growth import LevelChange, TaskReview
 from app.db.models.project_idea import ProjectIdea
 from app.db.models.project_plan import ProjectPlan, ProjectPlanStep
@@ -163,6 +163,7 @@ __all__ = [
     "UserModuleBlock",
     "LineModulePolicy",
     "UserCapability",
+    "AccountRecovery",
     "PasswordLink",
     "NavVisibility",
     "ProjectDevice",
