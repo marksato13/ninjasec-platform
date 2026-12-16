@@ -101,7 +101,7 @@ Cada organización activa tiene su propia transacción. PostgreSQL bloquea su fi
 
 ## Pendientes
 
-Quedan los avisos de garantías vencidas y el correo de alertas críticas. Ver [18-P-05 y 18-P-06](../IMPLEMENTACION/18-MODULO-ALERTAS.md).
+El inventario permite registrar el último día de garantía. Los equipos vigentes con garantía vencida generan un aviso desde el día siguiente en Lima. Queda pendiente el [correo de alertas críticas, 18-P-06](../IMPLEMENTACION/18-MODULO-ALERTAS.md).
 
 ## Aviso de certificación por vencer · 18-P-03
 

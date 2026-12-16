@@ -38,7 +38,7 @@ from app.modules.alerts.schemas import (
     AlertThresholdsUpdate,
 )
 from app.modules.alerts.services import get_alert_thresholds
-from app.modules.alerts.services.refresh import refresh_organization
+from app.modules.alerts.services.refresh import INACTIVE, refresh_organization
 from app.modules.audit.services.audit_service import AuditService
 
 logger = logging.getLogger(__name__)
@@ -116,7 +116,7 @@ def compute_active_alerts(
 
     alerts.extend(_license_expired_alerts(db, user, client_id, now))
     alerts.extend(_critical_finding_alerts(db, user, client_id, now))
-    alerts.extend(_critical_device_offline_alerts(db, user, client_id, now))
+    alerts.extend(_device_alerts(db, user, client_id, now))
     alerts.extend(
         _ticket_overdue_alerts(
             db, user, client_id, now, thresholds.overdue_days
@@ -459,26 +459,28 @@ def _critical_finding_alerts(
     return alerts
 
 
-def _critical_device_offline_alerts(
+def _device_alerts(
     db: Session,
     user: CurrentUser,
     client_id: int | None,
     now: datetime,
 ) -> list[AlertItem]:
-    # 18-P-04: un dispositivo crítico caído es una alerta inmediata, no una
-    # que espere el ciclo de /alerts/refresh — se deriva en cada lectura,
-    # igual que el resto de alertas de este endpoint.
+    # 18-P-04 y 18-P-05 comparten el alcance de inventario. La garantía cubre
+    # todo el último día del contrato en Lima (UTC-5).
+    today = (now - timedelta(hours=5)).date()
     stmt = (
         select(Device)
         .outerjoin(Integration, Device.integration_id == Integration.id)
         .outerjoin(ClientSite, Device.site_id == ClientSite.id)
         .where(
-            Device.status == "offline",
-            Device.criticality == "critical",
+            or_(
+                (Device.status == "offline") & (Device.criticality == "critical"),
+                Device.status.notin_(INACTIVE) & (Device.warranty_expires_at < today),
+            ),
             condicion_equipos(user),
         )
     )
-    if client_id:
+    if client_id is not None:
         stmt = stmt.where(
             or_(
                 Integration.client_id == client_id,
@@ -488,14 +490,24 @@ def _critical_device_offline_alerts(
 
     alerts = []
     for d in db.scalars(stmt).all():
-        alerts.append(AlertItem(
-            type="critical_device_offline",
-            severity="critical",
-            entity_type="device",
-            entity_id=d.id,
-            message=f"Dispositivo crítico '{d.hostname}' está offline",
-            created_at=now,
-        ))
+        if d.status == "offline" and d.criticality == "critical":
+            alerts.append(AlertItem(
+                type="critical_device_offline",
+                severity="critical",
+                entity_type="device",
+                entity_id=d.id,
+                message=f"Dispositivo crítico '{d.hostname}' está offline",
+                created_at=now,
+            ))
+        if d.status not in INACTIVE and d.warranty_expires_at is not None and d.warranty_expires_at < today:
+            alerts.append(AlertItem(
+                type="warranty_expired",
+                severity="warning",
+                entity_type="device",
+                entity_id=d.id,
+                message=f"La garantía de '{d.hostname}' venció el {d.warranty_expires_at:%d/%m/%Y}.",
+                created_at=now,
+            ))
     return alerts
 
 
