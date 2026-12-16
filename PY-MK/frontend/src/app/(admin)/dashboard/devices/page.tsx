@@ -30,6 +30,7 @@ import { getStoredUser } from "@/lib/auth";
 import { getStatusBadgeClass } from "@/lib/role-utils";
 import { getDeviceStatusLabel } from "@/lib/labels";
 import { Modal } from "@/components/ui/modal";
+import { RenewalReport } from "@/components/devices/renewal-report";
 import { NetworkTopology } from "@/components/devices/network-topology";
 import { ConfigVisualizer } from "@/components/devices/config-visualizer";
 import { QK } from "@/lib/query-keys";
@@ -130,7 +131,7 @@ export default function DashboardDevicesPage() {
     criticality: "", data_classification: "", responsible_user_id: "",
   });
 
-  const { data: clients = [] } = useQuery<DashboardClient[]>({
+  const { data: clients = [], status: clientsStatus, refetch: reloadClients } = useQuery<DashboardClient[]>({
     queryKey: QK.clients(),
     queryFn: () => getClients(),
   });
@@ -278,6 +279,10 @@ export default function DashboardDevicesPage() {
       <div className="section-heading">
         <div><p className="eyebrow">Inventario</p><h2>Dispositivos</h2></div>
         <div className="panel-actions">
+          {activeView === "inventory" && isStaff && currentUser?.id && (
+            <RenewalReport key={currentUser.id} viewerId={currentUser.id} clients={clients}
+              clientsStatus={clientsStatus} retryClients={() => void reloadClients()} initialClientId={clientFilter} />
+          )}
           {isAdmin && (
             <button className="button button-primary" type="button" onClick={() => setCreateOpen(true)}>
               Agregar activo
