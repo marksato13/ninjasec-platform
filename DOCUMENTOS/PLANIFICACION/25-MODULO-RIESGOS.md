@@ -66,6 +66,14 @@ Relación N:N entre riesgos y controles de [[24-MODULO-CUMPLIMIENTO-SGSI]] — q
 
 P1 debe permitir que cada cliente defina su umbral de aceptación. El ajuste sigue pendiente.
 
+### Criterios de aceptación del umbral por cliente
+
+- El umbral representa el máximo puntaje residual admitido y usa números enteros del 1 al 25. Los clientes existentes empiezan con el umbral sin definir.
+- Un puntaje residual igual al umbral queda dentro del límite. Si lo supera, el panel indica que requiere tratamiento. Si falta el puntaje residual o el umbral, el panel informa qué dato falta para comparar.
+- Consultan el umbral los perfiles habilitados para ver Riesgos y el cliente correspondiente. Solo administrador o superadministrador puede modificarlo y requiere permiso de escritura en Riesgos. El servidor valida el alcance del cliente y registra los cambios en auditoría.
+- Guardar el umbral deja intactos los puntajes y estados de los riesgos. La aceptación formal conserva la justificación, el responsable y la evidencia previstos en P3.
+- Probar igualdad, valores fuera de rango, ausencia de configuración, revocación del permiso de edición y clientes fuera del alcance. El mapa de calor conserva su escala inherente.
+
 ---
 
 ## Alimentación automática desde otros módulos
