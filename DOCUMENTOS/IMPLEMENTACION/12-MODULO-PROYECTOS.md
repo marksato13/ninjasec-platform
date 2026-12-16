@@ -1223,6 +1223,31 @@ SSR_EXIT=0
 ⏭️ No se ejecutó la prueba de navegador. El entorno restringido devolvió `PermissionError: [WinError 5] Acceso denegado` y la revisión automática no pudo autorizar Edge por falta de créditos. Quedaron sin comprobar la navegación por teclado, la presentación en móvil y escritorio y las solicitudes de red en vivo. No se registraron pagos ni se verificó producción.
 
 
+### 12-P-19 y 12-P-21 · Leyenda 7 y el hito Desarrollo · 2026-12-16
+
+La carga privada puede asignar una línea Dev sin categoría comercial. En ese caso el seguimiento presentaba Implementación y omitía el hito Desarrollo. El cálculo ahora toma la familia de la línea del proyecto. Si falta el vínculo a una línea, consulta el área. Cuando no obtiene una familia reconocida, conserva la categoría comercial. Los nombres ya personalizados y los porcentajes manuales mantienen su precedencia. Ver [criterio de líneas](../PLANIFICACION/34-MODOS-NINJA-SEC-Y-NINJA-DEV.md).
+
+**Regresión antes de corregir**
+
+```text
+FAILED tests/test_idea_private_projects.py::test_leyenda_uses_project_line_for_github_progress
+FAILED tests/test_idea_private_projects.py::test_phase_line_precedence
+================= 2 failed, 3 deselected, 2 warnings in 8.77s =================
+```
+
+**Pruebas locales después de corregir**
+
+```text
+python -B -m pytest -q -p no:cacheprovider --disable-warnings --tb=short tests/test_idea_private_projects.py tests/test_seed_cartera_real.py tests/test_tracking_github_progress.py tests/test_sincronizar_github.py tests/test_seguimiento.py tests/test_fases.py tests/test_levantamiento_de_requisitos.py tests/test_requisitos_de_un_caso.py
+================= 133 passed, 5 warnings in 83.83s (0:01:23) ==================
+```
+
+Se probó además la ruta completa en SQLite desechable con respuestas HTTP de GitHub simuladas y el manifiesto del [borrador del juego](https://github.com/marksato13/leyenda-7/pull/1) (`56b7540`). Dos cargas dejaron una idea, un proyecto privado y un responsable. La primera lectura sin hitos devolvió el avance vacío. Tras simular una asignación y 5 cierres de 21, el responsable vio la tarea en curso y el seguimiento mostró 24 % antes y después de guardar. Otro administrador quedó fuera del detalle. El porcentaje corresponde al ejemplo de prueba. La existencia de tareas reales en GitHub y la activación en una base persistente requieren comprobación independiente.
+
+```text
+======================== 1 passed, 2 warnings in 6.11s ========================
+```
+
 ### 12-P-18, 12-P-19 y 22-P-08 · Renombre de GitHub · 2026-12-16
 
 - [x] El nombre anterior de la plataforma y `marksato13/py-00` resuelven al mismo repositorio (ID 1470764279). Consultar conserva el ID interno y los permisos sin escribir en la base. Guardar usa la dirección vigente. No se siguen redirecciones con credenciales.

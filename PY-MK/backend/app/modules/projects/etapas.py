@@ -20,6 +20,13 @@ Origen = Literal["linea", "manual", "repo"]
 
 
 def linea(db: Session, p: Project) -> fases.Linea:
+    # La misma prioridad que el listado de proyectos. Los proyectos heredados
+    # sin familia reconocida conservan los rótulos de la categoría comercial.
+    family = p.line_family if p.line_id is not None else (p.area.business_line if p.area else None)
+    if family == "dev":
+        return "dev"
+    if family == "sec":
+        return "infra"
     cat = db.scalar(select(Service.category).where(Service.id == p.service_id)) if p.service_id else None
     return fases.linea_de(cat)
 
