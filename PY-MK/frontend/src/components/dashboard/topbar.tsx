@@ -49,6 +49,7 @@ const topbarTitles: Record<string, { title: string }> = {
   "/dashboard/risks":              { title: "Riesgos" },
   "/dashboard/vulnerabilities":    { title: "Vulnerabilidades" },
   "/dashboard/sgsi":               { title: "Guía SGSI" },
+  "/dashboard/compliance":        { title: "Controles SGSI" },
   "/dashboard/netdoctor":          { title: "NetDoctor" },
   "/dashboard/catalog-devices":    { title: "Catálogo de equipos" },
   "/dashboard/hardening":          { title: "Hardening" },

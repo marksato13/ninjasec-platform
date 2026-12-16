@@ -125,6 +125,7 @@ const navGroups: NavGroup[] = [
       { label: "Catálogo de equipos", href: "/dashboard/catalog-devices", icon: IC(Boxes) },
       { label: "NetDoctor", href: "/dashboard/netdoctor", icon: IC(Stethoscope) },
       { label: "Guía SGSI", href: "/dashboard/sgsi", icon: IC(BookOpen) },
+      { label: "Controles SGSI", href: "/dashboard/compliance", icon: IC(ListChecks) },
       { label: "Integraciones", href: "/dashboard/integrations", icon: IC(Plug) },
       { label: "Hardening", href: "/dashboard/hardening", icon: IC(Lock) },
       { label: "Informe SOC", href: "/dashboard/soc-report", icon: IC(Gauge) },

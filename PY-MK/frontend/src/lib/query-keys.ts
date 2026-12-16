@@ -149,6 +149,7 @@ export const QK = {
 
   // Risks
   riskAssets:      (clientId?: number)         => ["risk-assets", clientId]       as const,
+  complianceSoa:    (clientId: number)          => ["compliance-soa", clientId]     as const,
   risks:           (clientId?: number)         => ["risks", clientId]             as const,
   riskThreats:     ()                          => ["risk-threats"]                as const,
   riskVulnerabilities: ()                      => ["risk-vulnerabilities"]        as const,
