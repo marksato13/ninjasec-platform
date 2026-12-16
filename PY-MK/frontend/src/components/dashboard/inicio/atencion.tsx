@@ -76,7 +76,9 @@ export function priorities(board: Management, mode: Modo, today: number) {
     }
     items.push({
       id: `alert-${alert.type}-${alert.entity_type}-${alert.entity_id}`, icon: AlertTriangle,
-      title: alert.message, detail: "Alerta de telemetría", when: alert.created_at,
+      title: alert.message, detail: alert.type?.startsWith("device_eol_") ? "Fin de vida del modelo" :
+        alert.type === "warranty_expired" ? "Garantía de dispositivo" : "Alerta de telemetría",
+      when: alert.created_at,
       rank: alert.severity === "critical" ? 0 : alert.severity === "high" ? 1 : 2,
     });
   }

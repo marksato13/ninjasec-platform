@@ -141,6 +141,48 @@ tests\test_menus_por_rol.py .......................                      [100%]
 ======================= 23 passed, 6 warnings in 6.18s ========================
 ```
 
+### 11-P-07 · Prueba de humo con y sin telemetría · 2026-12-16
+
+- [x] En `qa/e2e/publico/humo.spec.ts`, exigir HTTP 404 en `/solucion` y excluir la ruta de `/sitemap.xml` con la telemetría encendida y apagada. Se conservan las condiciones de `/colabora` y del texto de portada.
+
+Playwright 1.65.1 con Chromium y un servidor HTTP temporal en `127.0.0.1`. Se ejecutaron los casos de ruta y sitemap del proyecto `publico` con `NEXT_PUBLIC_CAPSULAS_ACTIVAS` vacío o con `telemetria,colabora`. Las respuestas válidas también se probaron con los dos casos condicionales. La única omisión corresponde al texto de portada que se comprueba con telemetría apagada.
+
+❌ Antes del ajuste, la prueba dejó pasar una regresión simulada en `4dbef97`.
+
+```text
+telemetría=activa /solucion=200 sitemap=con ruta EXIT=0
+2 passed (11.3s)
+```
+
+✅ Pasaron los casos con 404 y sitemap sin la ruta, la comprobación de tipos del archivo y `git diff --check`.
+
+```text
+telemetría=apagada /solucion=404 sitemap=sin ruta EXIT=0
+4 passed (4.6s)
+telemetría=activa /solucion=404 sitemap=sin ruta EXIT=0
+1 skipped
+3 passed (3.9s)
+humo.spec.ts TS=5.9.2 DIAGNOSTICS=0
+DIFF_EXIT=0
+```
+
+✅ Los controles negativos detectaron las dos regresiones simuladas en ambos modos. Los fallos de Playwright son los esperados al devolver HTTP 200 y volver a incluir la ruta en el sitemap.
+
+```text
+telemetría=apagada /solucion=200 sitemap=con ruta EXIT=1
+Expected: 404
+Received: 200
+Expected substring: not "/solucion"
+2 failed
+telemetría=activa /solucion=200 sitemap=con ruta EXIT=1
+Expected: 404
+Received: 200
+Expected substring: not "/solucion"
+2 failed
+```
+
+⏭️ No se ejecutó el build ni se consultó un despliegue. El cambio se limita a comprobar que las pruebas detecten el incumplimiento de 11-P-07.
+
 ## ~~11-P-08~~ · Portada pública de Ninja Tech
 
 - [x] Integrar en la ruta raíz el HTML aprobado de Hibiki, con navegación pública configurable, acceso al portal y una sola marca. Se conservan la selección de servicios de 11-P-06 y la autorización editorial de 12-P-12. Las tarjetas del prototipo no suplen una selección editorial vacía.
@@ -171,6 +213,8 @@ tests\test_menus_por_rol.py .......................                      [100%]
 | Semgrep y Trivy | No se ejecutó localmente | Los ejecutables no están disponibles en PATH. Las puertas remotas quedan a cargo del CI del PR. |
 
 ## ~~11-P-09~~ · Páginas públicas interiores sobre la portada
+
+- [x] 16/12/2026. Servicios conserva sus tres áreas y enlaza solo a secciones de Proyectos con casos visibles. Antes faltaba el destino de /proyectos#ciberseguridad. Kage comparó los enlaces y las secciones en los árboles JSX con componentes secundarios simulados. Coincidieron en los cuatro casos (5, 0, 1 y 6 proyectos). Regresión en qa/e2e/publico/paginas.spec.ts, «cada enlace de trabajos». TypeScript de QA devolvió qa_tsc=0 y Playwright listó Total: 1 test in 1 file.
 
 - [x] Armazón común `PublicSite` con la cabecera y el pie de la portada. El enlace de la página actual lleva `aria-current`. En `/contacto` la cabecera omite «Agenda una reunión».
 - [x] Servicios y proyectos agrupados en Ciberseguridad, Infraestructura y Desarrollo desde `lib/areas-publicas.ts`. Las anclas de cada proyecto se conservan. «Lo que hay que saber» pasa a «Alcance». El formulario de solicitud agrupa por área y sigue enviando el mismo id de servicio.

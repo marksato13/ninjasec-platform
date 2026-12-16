@@ -33,6 +33,7 @@ from app.db.models.ip_reputation import IpReputationCache
 from app.db.models.job_application import JobApplication
 from app.db.models.netdoctor import NetdoctorIssue
 from app.db.models.lead import Lead
+from app.db.models.office_presence import OfficePresence
 from app.db.models.organization import Organization
 from app.db.models.organization_alert_threshold import OrganizationAlertThreshold
 from app.db.models.product import Product
@@ -133,6 +134,7 @@ __all__ = [
     "JobApplication",
     "NetdoctorIssue",
     "Lead",
+    "OfficePresence",
     "Organization",
     "OrganizationAlertThreshold",
     "Product",

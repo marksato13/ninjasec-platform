@@ -89,6 +89,18 @@ test("Mis tareas identifica el repositorio en cada enlace aunque los issues coin
   assert.doesNotMatch(render(client, GitHubTasksPage), /aria-label="Repositorio de GitHub"/);
 });
 
+test("Mis tareas no atribuye una lista vacía a filtros o permisos sin evidencia", () => {
+  const client = new QueryClient();
+  client.setQueryData(QK.me(), { id: 22, role: "collaborator" });
+  client.setQueryData(QK.myTasks(), []);
+  client.setQueryData(QK.myGitHubTasks(22), { issues: [], unavailable_repositories: 0 });
+  for (const page of [GitHubTasksPage, tasksWithStatus("in_progress")]) {
+    const panel = render(client, page).split("<h3>Mis issues asignados</h3>")[1];
+    assert.match(panel, /No hay issues visibles.*ninjatech\.json/);
+    assert.doesNotMatch(panel, /filtro|Ver todos los estados|0 issues|No tienes acceso|deshabilitadas/);
+  }
+});
+
 test("GitHub distingue resultados parciales de un fallo al actualizar y oculta el total anterior", async () => {
   const client = new QueryClient();
   const me = { id: 22, role: "collaborator" };
@@ -100,7 +112,7 @@ test("GitHub distingue resultados parciales de un fallo al actualizar y oculta e
 
   client.setQueryData(key, { issues: [], unavailable_repositories: 1 });
   assert.match(panel(), /Sin coincidencias en los datos disponibles/);
-  assert.doesNotMatch(panel(), /No hay issues asignados/);
+  assert.doesNotMatch(panel(), /No hay issues|ninjatech\.json|0 issues/);
 
   client.setQueryData(key, { issues: [item], unavailable_repositories: 1 });
   const partial = panel();
@@ -116,7 +128,7 @@ test("GitHub distingue resultados parciales de un fallo al actualizar y oculta e
   // ya resuelto sin que el montaje inicie otra consulta automáticamente.
   client.setQueryDefaults(key, { refetchOnMount: false });
   const error = panel();
-  assert.doesNotMatch(error, /acme\/web#44|\d+ issues?\b/);
+  assert.doesNotMatch(error, /acme\/web#44|\d+ issues?\b|No hay issues|ninjatech\.json/);
   assert.match(error, /No se pudieron actualizar los issues/);
 
   client.setQueryData(key, { issues: [item], unavailable_repositories: 0 });
@@ -218,7 +230,8 @@ test("En curso filtra tareas e issues, conserva vínculos y no suma cierres al h
 
     client.setQueryData(QK.myGitHubTasks(me.id), { issues: [parent], unavailable_repositories: unavailable });
     const empty = render(client, FilteredTasks).split("<h3>Mis issues asignados</h3>")[1];
-    assert.match(empty, unavailable ? /Sin coincidencias en los datos disponibles/ : /No hay issues asignados/);
+    assert.match(empty, unavailable ? /Sin coincidencias en los datos disponibles/ : /No hay issues.*filtro/);
+    assert.doesNotMatch(empty, /ninjatech\.json/);
     assert.match(empty, /<button\b[^>]*>Ver todos los estados<\/button>/);
   }
 });
@@ -446,7 +459,7 @@ test("la sincronización completa informa los hitos de cada repositorio, incluso
   const notice = await syncRepositories([web, { ...docs, status: "ok" }]);
   assert.equal(notice.level, "success");
   assert.match(notice.text, /web.*1 hito leído\b/);
-  assert.match(notice.text, /docs.*0 hitos leídos/);
+  assert.match(notice.text, /docs.*0 hitos leídos.*sin ninjatech\.json.*nombre/);
 });
 
 test("la sincronización parcial identifica el repositorio que necesita la aplicación", async () => {
@@ -464,6 +477,7 @@ test("una respuesta sin repositorios leídos no anuncia éxito", async () => {
   assert.equal(notice.level, "error");
   assert.match(notice.text, /api.*instálala/i);
   assert.match(notice.text, /docs.*intenta/i);
+  assert.doesNotMatch(notice.text, /sin ninjatech\.json/);
   assert.equal((await syncRepositories([])).level, "error");
 });
 

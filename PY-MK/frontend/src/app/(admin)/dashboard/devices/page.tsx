@@ -30,6 +30,7 @@ import { getStoredUser } from "@/lib/auth";
 import { getStatusBadgeClass } from "@/lib/role-utils";
 import { getDeviceStatusLabel } from "@/lib/labels";
 import { Modal } from "@/components/ui/modal";
+import { RenewalReport } from "@/components/devices/renewal-report";
 import { NetworkTopology } from "@/components/devices/network-topology";
 import { ConfigVisualizer } from "@/components/devices/config-visualizer";
 import { QK } from "@/lib/query-keys";
@@ -91,6 +92,23 @@ function formatLastSeen(iso?: string | null): string {
   return `hace ${Math.floor(diff / 1440)}d`;
 }
 
+function WarrantyField({ value, onChange }: { value?: string | null; onChange: (date: string) => void }) {
+  return (
+    <div className="flex flex-wrap items-end gap-2">
+      <label className="form-field grid flex-1 gap-1">
+        Último día de garantía (opcional)
+        <input type="date" name="warranty_expires_at" max="9999-12-31"
+          value={value ?? ""} onChange={(event) => onChange(event.target.value)} />
+      </label>
+      {value && (
+        <button type="button" className="button button-ghost" onClick={() => onChange("")}>
+          Quitar fecha
+        </button>
+      )}
+    </div>
+  );
+}
+
 export default function DashboardDevicesPage() {
   const currentUser    = getStoredUser();
   const isSuperAdmin   = currentUser?.role === "super_admin";
@@ -109,10 +127,11 @@ export default function DashboardDevicesPage() {
   const [form, setForm]                          = useState({
     integration_id: "", hostname: "", vendor: "", model: "",
     ip_address: "", device_type: "", status: "active", asset_tag: "",
+    warranty_expires_at: "",
     criticality: "", data_classification: "", responsible_user_id: "",
   });
 
-  const { data: clients = [] } = useQuery<DashboardClient[]>({
+  const { data: clients = [], status: clientsStatus, refetch: reloadClients } = useQuery<DashboardClient[]>({
     queryKey: QK.clients(),
     queryFn: () => getClients(),
   });
@@ -186,6 +205,7 @@ export default function DashboardDevicesPage() {
 
   function loadDevices() {
     queryClient.invalidateQueries({ queryKey: QK.devices(deviceFilters) });
+    queryClient.invalidateQueries({ queryKey: QK.allAlerts() });
   }
 
   async function saveCreate() {
@@ -200,6 +220,7 @@ export default function DashboardDevicesPage() {
         device_type: form.device_type || null,
         status:      form.status,
         asset_tag:   form.asset_tag || null,
+        warranty_expires_at: form.warranty_expires_at || null,
         site_id:     null,
         serial_number: null,
         device_owner:  null,
@@ -212,6 +233,7 @@ export default function DashboardDevicesPage() {
       setForm({
         integration_id: "", hostname: "", vendor: "", model: "",
         ip_address: "", device_type: "", status: "active", asset_tag: "",
+        warranty_expires_at: "",
         criticality: "", data_classification: "", responsible_user_id: "",
       });
       loadDevices();
@@ -257,6 +279,10 @@ export default function DashboardDevicesPage() {
       <div className="section-heading">
         <div><p className="eyebrow">Inventario</p><h2>Dispositivos</h2></div>
         <div className="panel-actions">
+          {activeView === "inventory" && isStaff && currentUser?.id && (
+            <RenewalReport key={currentUser.id} viewerId={currentUser.id} clients={clients}
+              clientsStatus={clientsStatus} retryClients={() => void reloadClients()} initialClientId={clientFilter} />
+          )}
           {isAdmin && (
             <button className="button button-primary" type="button" onClick={() => setCreateOpen(true)}>
               Agregar activo
@@ -486,6 +512,12 @@ export default function DashboardDevicesPage() {
                     {userName(device.responsible_user_id) && (
                       <div><span className="card-label">Responsable</span><span>{userName(device.responsible_user_id)}</span></div>
                     )}
+                    {device.warranty_expires_at && (
+                      <div>
+                        <span className="card-label">Garantía hasta</span>
+                        <time dateTime={device.warranty_expires_at}>{device.warranty_expires_at.split("-").reverse().join("/")}</time>
+                      </div>
+                    )}
                     {device.last_seen_at && <div><span className="card-label">Última vista</span><span>{formatLastSeen(device.last_seen_at)}</span></div>}
                   </div>
                   <div className="card-actions">
@@ -511,7 +543,7 @@ export default function DashboardDevicesPage() {
 
       {/* Modal: crear */}
       <Modal isOpen={createOpen} title="Agregar activo" onClose={() => setCreateOpen(false)}>
-        <div className="entity-form">
+        <form className="entity-form" onSubmit={(event) => { event.preventDefault(); return saveCreate(); }}>
           {TELEMETRIA && (
           <select aria-label="Sin integración (inventario base)" value={form.integration_id} onChange={(e) => setForm((f) => ({ ...f, integration_id: e.target.value }))}>
             <option value="">Sin integración (inventario base)</option>
@@ -545,14 +577,16 @@ export default function DashboardDevicesPage() {
             <option value="">Responsable del activo</option>
             {ownerCandidates.map((u) => <option key={u.id} value={u.id}>{u.full_name}</option>)}
           </select>
-          <button className="button button-primary" type="button" onClick={saveCreate}>Guardar</button>
-        </div>
+          <WarrantyField value={form.warranty_expires_at}
+            onChange={(date) => setForm((f) => ({ ...f, warranty_expires_at: date }))} />
+          <button className="button button-primary" type="submit">Guardar</button>
+        </form>
       </Modal>
 
       {/* Modal: editar */}
       <Modal isOpen={!!editItem} title={editItem ? `Editar: ${editItem.hostname}` : ""} onClose={() => setEditItem(null)}>
         {editItem ? (
-          <div className="entity-form">
+          <form className="entity-form" onSubmit={(event) => { event.preventDefault(); return saveEdit(); }}>
             <input aria-label="Hostname" value={editItem.hostname} onChange={(e) => setEditItem({ ...editItem, hostname: e.target.value })} placeholder="Hostname" />
             <select aria-label="Tipo" value={editItem.device_type || ""} onChange={(e) => setEditItem({ ...editItem, device_type: e.target.value })}>
               <option value="">Tipo</option>
@@ -589,8 +623,10 @@ export default function DashboardDevicesPage() {
               <option value="">Responsable del activo</option>
               {ownerCandidates.map((u) => <option key={u.id} value={u.id}>{u.full_name}</option>)}
             </select>
-            <button className="button button-primary" type="button" onClick={saveEdit}>Guardar cambios</button>
-          </div>
+            <WarrantyField value={editItem.warranty_expires_at}
+              onChange={(date) => setEditItem({ ...editItem, warranty_expires_at: date || null })} />
+            <button className="button button-primary" type="submit">Guardar cambios</button>
+          </form>
         ) : null}
       </Modal>
     </section>

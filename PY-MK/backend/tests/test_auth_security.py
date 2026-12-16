@@ -85,3 +85,30 @@ def test_login_updates_last_login_at(http_client, seed_data, db):
     assert user_after.last_login_at is not None
     if last_login_before is not None:
         assert user_after.last_login_at >= last_login_before
+
+
+def test_la_pantalla_de_usuarios_ve_el_ultimo_acceso(http_client, seed_data):
+    """Guardarlo no basta si no sale por la API.
+
+    La pantalla de usuarios lo pedía y el esquema no lo mandaba, así que
+    enseñaba «Sin accesos registrados» a todo el mundo, incluido quien acababa
+    de entrar. Desde esa pantalla se borra gente, y «nunca entró» es
+    justamente lo que lleva a borrarla: la pantalla mentía en lo único que
+    importa para esa decisión.
+    """
+    login = http_client.post(f"{API}/auth/login", json={
+        "email": "test-admin@ninjasec.local",
+        "password": "testpassword123",
+    })
+    assert login.status_code == 200
+    cabeceras = {"Authorization": f"Bearer {login.json()['access_token']}"}
+
+    listado = http_client.get(f"{API}/users", headers=cabeceras)
+    assert listado.status_code == 200, listado.text
+
+    datos = listado.json()
+    personas = datos["items"] if isinstance(datos, dict) else datos
+    yo = next(p for p in personas if p["email"] == "test-admin@ninjasec.local")
+
+    assert "last_login_at" in yo, "el esquema volvió a dejarse el campo fuera"
+    assert yo["last_login_at"] is not None, "acaba de entrar y sale como que nunca entró"

@@ -37,6 +37,7 @@ import {
   X,
   LayoutGrid,
   Lightbulb,
+  Armchair,
 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
@@ -118,12 +119,15 @@ const navGroups: NavGroup[] = [
     line: "sec",
     items: [
       { label: "Revisiones", href: "/dashboard/security-reviews", icon: IC(ShieldCheck) },
+      { label: "Encargos de auditoría", href: "/dashboard/audits", icon: IC(ClipboardList) },
       { label: "Riesgos", href: "/dashboard/risks", icon: IC(AlertTriangle) },
       { label: "Vulnerabilidades", href: "/dashboard/vulnerabilities", icon: IC(ShieldAlert) },
       { label: "Dispositivos", href: "/dashboard/devices", icon: IC(Server) },
       { label: "Catálogo de equipos", href: "/dashboard/catalog-devices", icon: IC(Boxes) },
       { label: "NetDoctor", href: "/dashboard/netdoctor", icon: IC(Stethoscope) },
+      { label: "Arquitectura empresarial", href: "/dashboard/architecture", icon: IC(Layers) },
       { label: "Guía SGSI", href: "/dashboard/sgsi", icon: IC(BookOpen) },
+      { label: "Controles SGSI", href: "/dashboard/compliance", icon: IC(ListChecks) },
       { label: "Integraciones", href: "/dashboard/integrations", icon: IC(Plug) },
       { label: "Hardening", href: "/dashboard/hardening", icon: IC(Lock) },
       { label: "Informe SOC", href: "/dashboard/soc-report", icon: IC(Gauge) },
@@ -133,6 +137,7 @@ const navGroups: NavGroup[] = [
     id: "team",
     label: "Equipo",
     items: [
+      { label: "Oficina", href: "/dashboard/oficina", icon: IC(Armchair) },
       { label: "Carnalitos", href: "/dashboard/collaborators", icon: IC(UserCheck) },
       { label: "Formación", href: TRAINING_PATH, icon: IC(GraduationCap) },
       { label: "Usuarios", href: "/dashboard/users", icon: IC(Users), audience: "admin" },

@@ -123,3 +123,19 @@ def test_no_se_consultan_mas_padres_que_el_tope(monkeypatch):
     # Sin tope, un repositorio con cientos de padres convertiria una lectura
     # en una tormenta de peticiones.
     assert len(consultados) == github_sync._MAX_PADRES
+
+
+def test_invalid_optional_parent_data_keeps_tasks_and_ignores_foreign_links(monkeypatch):
+    """Una respuesta parcial de la jerarquía no bloquea el listado de tareas."""
+    responder = _repo_con_subtareas([])
+
+    def respond(request):
+        if request.url.path.endswith("/sub_issues"):
+            return httpx.Response(200, json=[None, {"id": [121]}, {"id": 121.0}, {"id": 122}])
+        return responder(request)
+
+    _preparar(monkeypatch, respond)
+    issues = {issue.numero: issue for issue in github_sync.leer_issues("marksato13", "leyenda-7")}
+    assert set(issues) == {20, 21, 22}
+    assert issues[21].padre_numero is None
+    assert issues[22].padre_numero == 20

@@ -173,6 +173,23 @@ def test_listados(http_client, e, ruta, que):
         assert _ids(http_client, ruta, e.h[quien]) == esperado, quien
 
 
+def test_la_oficina_virtual_respeta_la_linea(http_client, e):
+    """Un admin de Dev no averigua por la oficina quién trabaja en Sec.
+
+    Tentaba enseñar la planta entera —se ve mejor llena—, pero sería la única
+    pantalla por la que se filtra el personal de otra línea. Se comprueban las
+    dos mitades: que al de Dev no se lo enseñan y que al que lo ve todo sí,
+    porque si no la primera mitad no demostraría nada.
+    """
+    def nombres(quien: str) -> set[str]:
+        r = http_client.get(API + "/office", headers=e.h[quien])
+        assert r.status_code == 200, r.text
+        return {p["full_name"] for p in r.json()["people"]}
+
+    assert not any("OCULTO" in n for n in nombres("dev")), "la oficina enseña otra línea"
+    assert any("OCULTO" in n for n in nombres("sup")), "al super_admin sí se lo enseñan"
+
+
 def test_varias_lineas_se_suman(db, http_client, e):
     tercera = BusinessLine(organization_id=e.org, code=f"t{uuid4().hex[:6]}", name="t", family="dev")
     db.add(tercera)

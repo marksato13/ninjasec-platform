@@ -72,7 +72,7 @@ export function ProjectIssueList({ projectId }: { projectId: number }) {
       )}
       {!groups.length && !github.isFetching && (
         <p className="muted-small">{partial ? "Sin coincidencias en los datos disponibles."
-          : "No hay issues asignados a ti en este proyecto."}</p>
+          : "No hay issues visibles para ti en este proyecto. Si esperabas verlos, revisa tu acceso al repositorio y la configuración de tareas en ninjatech.json."}</p>
       )}
       <IssueGroups groups={groups} partial={partial} />
     </div>

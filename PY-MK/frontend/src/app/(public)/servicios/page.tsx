@@ -5,8 +5,9 @@ import { HomeScene } from "@/components/public/home-scenes";
 import { HomepageHighlights } from "@/components/public/homepage-highlights";
 import { PageIntro, PublicSite } from "@/components/public/public-site";
 import { ServiceRequestForm } from "@/components/public/service-request-form";
-import { AREAS, SERVICIOS_PLATAFORMA } from "@/lib/areas-publicas";
+import { AREAS, SERVICIOS_PLATAFORMA, areaDeProyecto } from "@/lib/areas-publicas";
 import { capsulaActiva } from "@/lib/capsulas";
+import { proyectosVisibles } from "@/lib/portafolio";
 import { metadatosDePagina } from "@/lib/sitio";
 
 /**
@@ -25,6 +26,7 @@ export const metadata = {
 
 export default function ServiciosPage() {
   const conApi = capsulaActiva("telemetria");
+  const projectAreas = new Set(proyectosVisibles().map(areaDeProyecto));
   const areas = conApi
     ? AREAS.map((a) => (a.id === "desarrollo" ? { ...a, servicios: [...a.servicios, ...SERVICIOS_PLATAFORMA] } : a))
     : AREAS;
@@ -65,10 +67,12 @@ export default function ServiciosPage() {
                   </li>
                 ))}
               </ul>
-              <Link className="enlace" href={`/proyectos#${area.id}`}>
-                Trabajos de {area.nombre.toLowerCase()}
-                <ArrowRight aria-hidden="true" />
-              </Link>
+              {projectAreas.has(area.id) && (
+                <Link className="enlace" href={`/proyectos#${area.id}`}>
+                  Trabajos de {area.nombre.toLowerCase()}
+                  <ArrowRight aria-hidden="true" />
+                </Link>
+              )}
             </div>
           </div>
         </section>
@@ -87,7 +91,7 @@ export default function ServiciosPage() {
               Diseño y despliegue en AWS, y conexión de tu oficina con la nube
               por VPN. Todavía no tenemos trabajo propio que enseñar, así que{" "}
               <strong>no se contrata desde aquí</strong>. Aparecerá en{" "}
-              <Link href="/proyectos#en-preparacion">Proyectos</Link> con su
+              {projectAreas.has(null) ? <Link href="/proyectos#en-preparacion">Proyectos</Link> : "Proyectos"} con su
               diagrama y sus mediciones, y no antes.
             </p>
           </article>

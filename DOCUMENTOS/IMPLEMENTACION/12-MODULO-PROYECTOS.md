@@ -90,6 +90,44 @@
 | ~~12-P-15~~ | ~~Alianzas por proyecto~~ | ✅ #379 (`e1244d0`), #380 (`45f080b`) y #407 (`1a4444c`). Incluye contratos, entregas, liquidaciones y reparto. Se conservan las ampliaciones previstas en la planificación. |
 | ~~12-P-16~~ | ~~Subtareas de GitHub en Mis tareas~~ | ✅ #384 (`c631b21`) y #406 (`145e850`). Jerarquía por repositorio. Los pendientes derivados se detallan en la segunda tabla de este módulo. |
 
+### 12-P-05 y 12-P-21 · Equipo asignado en proyectos privados · 2026-12-16
+
+- [x] Mantener disponible la tarjeta y distinguir una carga pendiente, una consulta fallida y un equipo vacío. La lista, la vista rápida y la ficha ocultan los datos de una consulta fallida y permiten reintentar. Quien solo recibe el resumen ve el nombre y la descripción compartida.
+- [x] Usar la autorización de gestión del proyecto para las acciones de equipo. Ambos formularios comprueban que la persona siga disponible antes de enviar. Tras una asignación, se actualizan los miembros del proyecto y la lista de equipos.
+- [x] Probar Leyenda 7 con un responsable, fechas pendientes, parciales y completas y un miembro sin nombre. Se usaron cuentas y datos ficticios.
+
+✅ Pruebas de presentación desde `PY-MK/frontend` con Node 24.22.1. ESLint se ejecutó con `--max-warnings 0` en los seis archivos del frontend y TypeScript en el proyecto completo. Extracto de la salida.
+
+```text
+node --test tests/project-team-state.mjs tests/project-center-links.mjs
+✔ Leyenda 7 conserva la tarjeta durante la carga y el error, sin inventar un equipo vacío (375.3073ms)
+✔ las fechas no cambian de día, el usuario sin nombre sigue asignado y el resumen no abre el detalle (128.5143ms)
+✔ la asignación espera ambas consultas y descarta miembros, usuarios inactivos y clientes (67.6944ms)
+✔ sin gestión no se usa la caché y al asignar solo se invalidan el listado y el equipo afectado (6.9282ms)
+ℹ tests 7
+ℹ suites 0
+ℹ pass 7
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4904.2854
+TEST_EXIT=0
+LINT_EXIT=0
+TS=0
+DIFF_EXIT=0
+```
+
+✅ Chromium con Playwright en `127.0.0.1`. Se montaron los componentes reales de lista, tarjeta, diálogos y ficha con respuestas simuladas. Se comprobó el reintento desde la vista rápida, un fallo al cargar personas tras elegir una, la asignación y la recuperación de la ficha tras perder la lectura del equipo.
+
+```text
+390px | lista y ficha recuperadas | miembros=1->2 | altas=1 | solicitudes externas=0 | errores JS=0 | desborde lista=0px
+1440px | lista y ficha recuperadas | miembros=1->2 | altas=1 | solicitudes externas=0 | errores JS=0 | desborde lista=0px
+BROWSER_EXIT=0
+```
+
+⏭️ No se ejecutaron el build completo ni las pruebas de integración con el backend. La validación local se limitó al frontend aislado y no usó el sitio desplegado.
+
 ### Evidencia de 12-P-10
 
 El resumen usa el GET de requisitos del proyecto y su clave de caché existente. Distingue la versión más reciente de una aprobación histórica y abre la pestaña Requisitos. La previsualización y el portal del cliente excluyen el resumen. Las etapas conservan sus reglas de avance.
@@ -115,6 +153,41 @@ La configuración está en Requisitos del equipo y solo la administran los perfi
 | Playwright con API y perfiles ficticios | ✅ Pasó | `PASÓ representante`, `PASÓ lector`, `PASÓ admin`, `PASÓ plan`. |
 | Alembic | ✅ Pasó sin conexión | `20261221_01 (head)`. El SQL genera tres `ADD COLUMN` y la clave foránea `ON DELETE SET NULL`. |
 | PostgreSQL local | ⏭️ No se ejecutó | Motor Docker local inaccesible. El CI ejecuta la migración sobre un PostgreSQL desechable. |
+
+#### Regresión de la interfaz de requisitos · 2026-12-16
+
+✅ Pasó `node --test tests/project-requirements.mjs` desde `PY-MK/frontend`. Las [seis pruebas](../../PY-MK/frontend/tests/project-requirements.mjs) renderizan los componentes del Centro, el seguimiento, Requisitos y el Plan con datos ficticios en la caché de TanStack Query. Con la v2 enviada, la aprobación de v1 se muestra como histórica. Los casos distinguen la carga, una respuesta vacía y un error de lectura. También cubren las acciones de cada perfil, la configuración por etapa y las opciones del Plan con y sin el bloqueo comunicado por la API.
+
+```text
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4722.5193
+TEST_EXIT=0
+```
+
+✅ ESLint revisó el archivo nuevo con la versión instalada de React. Las dependencias locales se reutilizaron en modo lectura tras comprobar que `package-lock.json` y `eslint.config.mjs` coincidían con los de la rama.
+
+```text
+REACT=19.3.1 ESLINT_ERRORS=0 ESLINT_WARNINGS=0
+ESLINT_EXIT=0
+```
+
+✅ Playwright en Chromium aislado comprobó que la vista previa oculta el resumen y que este reaparece al volver al Centro. Con el cliente de API del frontend y un transporte simulado, el lector no vio acciones de decisión. Al cancelar una aprobación no se emitió ninguna petición. Aprobar y pedir cambios enviaron la decisión sobre el identificador de v2. También se comprobó la solicitud de actualización del Plan y del seguimiento.
+
+```text
+CHROMIUM=159.0.8154.6
+MOBILE=390x844 CENTER=OK PREVIEW=OK RETURN=OK
+UPDATED=['acceptance-coverage', 'project-plan', 'tracking'] ERRORS=[]
+READER=OK CANCEL=OK APPROVE_V2=OK REQUEST_CHANGES_V2=OK INVALIDATIONS=OK
+EXTERNAL_REQUESTS=0 ERRORS=0
+```
+
+⏭️ No se ejecutaron el build ni la integración con el servidor. Esta ampliación solo añade pruebas de interfaz. No verifica la auditoría ni el bloqueo efectivo en el servidor tras cambiar de representante. La designación para el piloto sigue pendiente de confirmación con el cliente.
 
 ### Evidencia de 12-P-11
 
@@ -944,6 +1017,22 @@ TSC_EXIT=0
 
 ⏭️ No se ejecutó sincronización sobre repositorios o clientes reales. Se probaron las notificaciones en Node con TanStack Query y respuestas simuladas. El límite de tres páginas se mantiene para acotar las peticiones.
 
+### 12-P-19 · Rechazar recuentos inválidos de GitHub · 2026-12-16
+
+Un hito sin título útil o con un contador negativo, booleano, decimal o de texto deja la lectura incompleta. La respuesta identifica el repositorio con error. No se guarda un porcentaje parcial ni se cambia la hora de la última sincronización correcta. El entero cero sigue siendo un valor válido.
+
+**Prueba de regresión.** El caso de Desarrollo usa 5 de 21 cierres (24 %), después simula un dato booleano y verifica que se conserva tanto el porcentaje como la fecha. Cuando GitHub vuelve a entregar un recuento válido con cero cierres, el avance baja correctamente al 0 %.
+
+```text
+E   AssertionError: assert 'ok' == 'error'
+=========== 6 failed, 2 passed, 46 deselected, 2 warnings in 13.77s ===========
+
+python -B -m pytest -q -p no:cacheprovider --disable-warnings --tb=short tests/test_sincronizar_github.py tests/test_tracking_github_progress.py tests/test_subtareas_de_github.py tests/test_seguimiento.py tests/test_idea_private_projects.py tests/test_seed_cartera_real.py tests/test_order_import.py
+================= 119 passed, 5 warnings in 177.50s (0:02:57) =================
+```
+
+La primera salida es anterior al arreglo. Las 119 pruebas posteriores usaron SQLite desechable y respuestas HTTP simuladas sin acceso a datos reales.
+
 ### 12-P-19 · Recuentos por hito en Mis tareas · 2026-12-12
 
 - [x] Distinguir una tarea sin hito de un hito real llamado «Sin hito asignado». La ausencia de hito conserva el valor nulo hasta el renderizado y el grupo va al final. La fase con nombre aparece como Hito «Sin hito asignado».
@@ -998,6 +1087,28 @@ Module not found: Can't resolve '@/lib/auth'
 1440 px | Restablecido | 2 issues | Hito «Sin hito asignado» = 1 de 1 / Sin hito asignado = 0 de 1
 1440 px | desborde de grupos = 0 px | 3 rutas simuladas | 0 llamadas externas o mutaciones
 ```
+
+### 12-P-21 · Comprobar Leyenda 7 · 2026-12-16
+
+- [x] Al convertir la idea de cartera, enlazar [Leyenda 7](https://github.com/marksato13/leyenda-7) una sola vez. La repetición conserva las ediciones y los proyectos existentes.
+- [x] El modo específico `--leyenda-privada RESPONSABLE_ID SERVICIO_ID` de `app.db.seed_cartera_real` procesa solo este proyecto. Requiere un superadministrador activo y un servicio de Desarrollo con área y tipo válidos de la organización. Comprobar que el resto de administradores de la línea solo ve el resumen. No asigna permisos en GitHub.
+- [x] En un proyecto ya creado, revisar el vínculo desde el panel. El modo privado no completa ni reemplaza un equipo existente. La carga general sin opciones sigue siendo distinta de la carga privada.
+
+❌ El primer ensayo en SQLite desechable detectó una fila ajena al proyecto. Se limitó la carga privada a Leyenda 7.
+
+```text
+FAILED tests/test_idea_private_projects.py::test_leyenda_private_seed_only_creates_the_chosen_project
+{'prospectos': 1} != {'prospectos': 0}
+```
+
+✅ Pasó tras corregir el alcance, con dos organizaciones de prueba y una segunda ejecución sin duplicados.
+
+```text
+pytest -q tests/test_seed_cartera_real.py tests/test_idea_private_projects.py tests/test_ideas_de_proyecto.py
+25 passed, 2 warnings in 19.76s
+```
+
+⏭️ No se ejecutó una carga real, migración, cambio de acceso ni despliegue. La consulta pública del repositorio no encontró hitos ni `ninjatech.json` en la rama predeterminada. Enlazar la URL no habilita por sí solo la lectura de tareas de GitHub.
 
 ## 12-P-21 · Desde la idea hasta el seguimiento privado · 2026-12-14
 
@@ -1125,6 +1236,41 @@ El acceso a Alianzas requiere gestión del equipo y permiso de escritura. Con le
 
 ⏭️ No se enviaron mensajes ni se registraron pagos en producción. Las operaciones de escritura se validan con datos desechables. Los controles de CI de la integración se verifican en GitHub.
 
+### 12-P-18 · Tareas repetidas entre páginas de GitHub · 2026-12-16
+
+- [x] Comprobar con respuestas simuladas de Leyenda 7 y py-00 que el mismo número de tarea en dos repositorios da dos tareas distintas. Si GitHub devuelve la misma fila en dos páginas de un repositorio, se conserva una copia en el orden de lectura. Los pull requests no entran en la lista.
+- [x] Señalar como no disponible el repositorio que devuelve versiones contradictorias del mismo issue o filas incompletas. «Mis tareas» y el equipo conservan los demás repositorios. Solo el equipo ve la tarea sin asignar.
+- [x] Validar la estructura de la página, el número, título, estado, responsables, hito y contadores de subtareas antes de consultar la jerarquía. Sin cambios en los permisos ni escrituras remotas.
+
+- [x] Mantener el listado si llegan vínculos opcionales dañados. Solo los identificadores enteros positivos que ya pertenecen al repositorio vinculan una subtarea con su padre.
+
+❌ La prueba de subtareas reprodujo un fallo ante un elemento nulo antes del ajuste.
+
+```text
+E   AttributeError: 'NoneType' object has no attribute 'get'
+================= 1 failed, 5 deselected, 2 warnings in 4.09s =================
+```
+
+❌ Antes de la corrección, el caso de páginas solapadas duplicaba «Partidas». También fallaron las ocho entradas incompletas.
+
+```text
+E     At index 1 diff: 'Partidas' != 'Seguimiento'
+================ 9 failed, 54 deselected, 2 warnings in 20.34s ================
+```
+
+✅ Después, desde `PY-MK/backend` con SQLite desechable y GitHub simulado
+
+```text
+pytest -q tests/test_sincronizar_github.py -k 'leyenda_issue or incomplete_issue_page'
+================ 9 passed, 54 deselected, 2 warnings in 12.34s ================
+python -B -m pytest -q -p no:cacheprovider --disable-warnings --tb=short tests/test_sincronizar_github.py tests/test_tracking_github_progress.py tests/test_subtareas_de_github.py tests/test_seguimiento.py tests/test_idea_private_projects.py tests/test_seed_cartera_real.py tests/test_order_import.py tests/test_manifiesto_de_repositorio.py tests/test_catalogo_plantillas.py
+================= 166 passed, 5 warnings in 133.74s (0:02:13) =================
+TEST_EXIT=0
+SQLITE_TEMP_REMOVED=True
+```
+
+⏭️ No se consultaron tareas ni bases reales en esta prueba. Los ejemplos de tareas y usuarios son ficticios.
+
 ## 12-P-18 · GitHub del equipo · 2026-12-14
 
 En **Proyectos → Centro de mando → GitHub del equipo**, los administradores que gestionan el proyecto pueden consultar responsables, estado, hito, repositorio, rama y dependencias. El acceso de solo resumen no habilita esta consulta. Se comprueba la concesión de la cuenta del administrador, la colaboración en GitHub y la habilitación del repositorio. Los repositorios que no se pueden leer se cuentan por separado. «Mis tareas» mantiene su alcance personal. La gestión de tareas internas se realiza en la vista del equipo de Mis tareas.
@@ -1199,3 +1345,80 @@ SSR_EXIT=0
 ```
 
 ⏭️ No se ejecutó la prueba de navegador. El entorno restringido devolvió `PermissionError: [WinError 5] Acceso denegado` y la revisión automática no pudo autorizar Edge por falta de créditos. Quedaron sin comprobar la navegación por teclado, la presentación en móvil y escritorio y las solicitudes de red en vivo. No se registraron pagos ni se verificó producción.
+
+
+### 12-P-19 y 12-P-21 · Leyenda 7 y el hito Desarrollo · 2026-12-16
+
+La carga privada puede asignar una línea Dev sin categoría comercial. En ese caso el seguimiento presentaba Implementación y omitía el hito Desarrollo. El cálculo ahora toma la familia de la línea del proyecto. Si falta el vínculo a una línea, consulta el área. Cuando no obtiene una familia reconocida, conserva la categoría comercial. Los nombres ya personalizados y los porcentajes manuales mantienen su precedencia. Ver [criterio de líneas](../PLANIFICACION/34-MODOS-NINJA-SEC-Y-NINJA-DEV.md).
+
+**Regresión antes de corregir**
+
+```text
+FAILED tests/test_idea_private_projects.py::test_leyenda_uses_project_line_for_github_progress
+FAILED tests/test_idea_private_projects.py::test_phase_line_precedence
+================= 2 failed, 3 deselected, 2 warnings in 8.77s =================
+```
+
+**Pruebas locales después de corregir**
+
+```text
+python -B -m pytest -q -p no:cacheprovider --disable-warnings --tb=short tests/test_idea_private_projects.py tests/test_seed_cartera_real.py tests/test_tracking_github_progress.py tests/test_sincronizar_github.py tests/test_seguimiento.py tests/test_fases.py tests/test_levantamiento_de_requisitos.py tests/test_requisitos_de_un_caso.py
+================= 133 passed, 5 warnings in 83.83s (0:01:23) ==================
+```
+
+Se probó además la ruta completa en SQLite desechable con respuestas HTTP de GitHub simuladas y el manifiesto del [borrador del juego](https://github.com/marksato13/leyenda-7/pull/1) (`56b7540`). Dos cargas dejaron una idea, un proyecto privado y un responsable. La primera lectura sin hitos devolvió el avance vacío. Tras simular una asignación y 5 cierres de 21, el responsable vio la tarea en curso y el seguimiento mostró 24 % antes y después de guardar. Otro administrador quedó fuera del detalle. El porcentaje corresponde al ejemplo de prueba. La existencia de tareas reales en GitHub y la activación en una base persistente requieren comprobación independiente.
+
+```text
+======================== 1 passed, 2 warnings in 6.11s ========================
+```
+
+### 12-P-18, 12-P-19 y 22-P-08 · Renombre de GitHub · 2026-12-16
+
+- [x] El nombre anterior de la plataforma y `marksato13/py-00` resuelven al mismo repositorio (ID 1470764279). Consultar conserva el ID interno y los permisos sin escribir en la base. Guardar usa la dirección vigente. No se siguen redirecciones con credenciales.
+- [x] No duplicar hitos ni issues al convivir ambos vínculos. Comprobar el último permiso de cada cuenta, la rama, la tarea padre y el hito. Invalidar el avance y las tareas afectados al añadir, cambiar o retirar el enlace.
+- [x] Actualizar los destinos predeterminados de instalación sin ejecutar los scripts. Las instalaciones existentes y sus remotos no se modifican automáticamente.
+
+❌ Falló antes de corregir el renombre en la batería seleccionada.
+
+```text
+At index 1 diff: 'ninjasec-platform' != 'py-00'
+5 failed, 9 passed, 31 deselected, 2 warnings in 14.74s
+```
+
+✅ Pasó con SQLite desechable y GitHub simulado. Se verificó Desarrollo al 24 % con 6 de 25 issues. Primera ejecución sobre sincronización, subtareas, repositorios, accesos, ideas privadas, seguimiento e ideas. Segunda ejecución tras reforzar la concesión vigente, sobre sincronización, accesos y tareas. Los conjuntos se solapan.
+
+```text
+113 passed, 5 warnings in 140.73s (0:02:20)
+63 passed, 3 warnings in 25.84s
+```
+
+✅ Pasó en frontend con las dependencias locales disponibles. Pruebas de repositorios, avance, issues y familias. Validación de sintaxis de los dos scripts con Bash sin ejecutarlos.
+
+```text
+ℹ tests 47
+ℹ pass 47
+ℹ fail 0
+ℹ skipped 0
+Lint: 0
+activar syntax 0
+instalar syntax 0
+```
+
+⏭️ No se ejecutó la sincronización autenticada con la GitHub App de producción. El repositorio público respondió HTTP 200 y el nombre anterior HTTP 301. En la consulta no había hitos. El 24 % comprueba la fórmula, no representa el avance real de py-00. El build y las puertas integrales quedan en CI.
+
+### 12-P-17 · Comprobación del manifiesto de py-00 · 2026-12-16
+
+El validador admite la etiqueta de progreso que usa Mis tareas y un directorio raíz opcional para monorrepos. En py-00, las carpetas de la plantilla se comprueban desde `PY-MK/`. Las dos excepciones documentales figuran en `ninjatech.json`. Las rutas que salen del árbol y los enlaces simbólicos siguen rechazándose.
+
+Evidencia local en Windows con Python 3.14.3 y SQLite desechable.
+
+```text
+python -B PY-MK/plantillas-repo/comprobar_estructura.py .
+Estructura correcta: todas las carpetas obligatorias presentes o justificadas.
+
+cd PY-MK/backend
+python -B -m pytest -q -p no:cacheprovider tests/test_manifiesto_de_repositorio.py tests/test_catalogo_plantillas.py tests/test_sincronizar_github.py::test_personal_issue_progress_labels tests/test_sincronizar_github.py::test_el_manifiesto_dice_que_hito_es_de_que_etapa tests/test_sincronizar_github.py::test_sin_manifiesto_se_busca_por_nombre_o_clave
+================= 42 passed, 2 warnings in 117.34s (0:01:57) ==================
+```
+
+El validador revisa el contrato del repositorio. El acceso efectivo a GitHub y el contenido de la base de datos se verifican por separado.

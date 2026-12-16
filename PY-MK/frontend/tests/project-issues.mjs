@@ -168,11 +168,11 @@ test("una lectura parcial no presenta como total ni como vacío el resultado de 
   assert.match(html, /1 de 2 subtareas/);
   const missing = render(cached([hidden], 1));
   assert.match(missing, /Sin coincidencias en los datos disponibles/);
-  assert.doesNotMatch(missing, /No hay issues|0 issues/);
+  assert.doesNotMatch(missing, /No hay issues|0 issues|ninjatech\.json/);
   assert.deepEqual(links(missing), []);
   const empty = render(cached([hidden]));
-  assert.match(empty, /No hay issues asignados a ti en este proyecto/);
-  assert.doesNotMatch(empty, /Lectura parcial/);
+  assert.match(empty, /No hay issues visibles para ti en este proyecto.*ninjatech\.json/);
+  assert.doesNotMatch(empty, /Lectura parcial|No tienes acceso|deshabilitadas/);
 });
 
 test("si falla la actualización se ocultan los enlaces en caché hasta recuperar los datos", async () => {
