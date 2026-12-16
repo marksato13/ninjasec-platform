@@ -74,6 +74,50 @@ def test_preview_confirm_and_replay(c, db):
     assert db.query(WorkEvent).filter_by(work_order_id=order.id, internal=True).count() == 1
 
 
+def test_reconcile_mixed_workbook_preserves_orders_on_replay(c, db):
+    """36-P-07. Once filas sintéticas, ocho conciliables y tres observadas."""
+    rows = []
+    expected = {}
+    for index in range(10):
+        order, row = reference(c, db)
+        row[0] = f"EXT-{index + 1}"
+        if index % 2:
+            assigned = c.post(f"/work-orders/{order.id}/assign", c.admin, {"assigned_to": c.tec_u.id})
+            assert assigned.status_code == 200, assigned.text
+        expected[order.id] = (
+            order.number,
+            row[0] if index < 8 else None,
+            "assigned" if index % 2 else "pending_assignment",
+            c.tec_u.id if index % 2 else None,
+        )
+        rows.append(row)
+
+    rows[8][-1] = None
+    rows[9][-1] = "242.15"  # Un céntimo más que la cotización.
+    rows.append(["EXT-11", "COT-DESCONOCIDA", RUC, "PEN", "242.14"])
+    data = xlsx(*rows)
+    issues = ["invalid", "conflict", "conflict"]
+
+    preview = send(c, data).json()
+    assert [row["status"] for row in preview["rows"]] == ["ready"] * 8 + issues
+    assert preview["ready"] == 8 and preview["imported"] == 0
+
+    result = send(c, data, preview["digest"]).json()
+    assert [row["status"] for row in result["rows"]] == ["imported"] * 8 + issues
+    assert result["imported"] == 8
+    replay = send(c, data).json()
+    assert [row["status"] for row in replay["rows"]] == ["duplicate"] * 8 + issues
+    assert replay["ready"] == replay["imported"] == 0
+
+    db.expire_all()
+    orders = db.scalars(select(WorkOrder).where(WorkOrder.id.in_(expected.keys()))).all()
+    assert {
+        order.id: (order.number, order.external_number, order.status, order.assigned_to)
+        for order in orders
+    } == expected
+    assert db.query(WorkOrder).filter(WorkOrder.quote_id.in_([order.quote_id for order in orders])).count() == 10
+
+
 def test_approved_quote_without_historical_order(c, db):
     rid, qid = c.enviada()
     q = db.get(Quote, qid)
