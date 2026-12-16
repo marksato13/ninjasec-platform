@@ -172,6 +172,8 @@ tests\test_menus_por_rol.py .......................                      [100%]
 
 ## ~~11-P-09~~ · Páginas públicas interiores sobre la portada
 
+- [x] 16/12/2026. Servicios conserva sus tres áreas y enlaza solo a secciones de Proyectos con casos visibles. Antes faltaba el destino de /proyectos#ciberseguridad. Kage comparó los enlaces y las secciones en los árboles JSX con componentes secundarios simulados. Coincidieron en los cuatro casos (5, 0, 1 y 6 proyectos). Regresión en qa/e2e/publico/paginas.spec.ts, «cada enlace de trabajos». TypeScript de QA devolvió qa_tsc=0 y Playwright listó Total: 1 test in 1 file.
+
 - [x] Armazón común `PublicSite` con la cabecera y el pie de la portada. El enlace de la página actual lleva `aria-current`. En `/contacto` la cabecera omite «Agenda una reunión».
 - [x] Servicios y proyectos agrupados en Ciberseguridad, Infraestructura y Desarrollo desde `lib/areas-publicas.ts`. Las anclas de cada proyecto se conservan. «Lo que hay que saber» pasa a «Alcance». El formulario de solicitud agrupa por área y sigue enviando el mismo id de servicio.
 - [x] Logo móvil: la caja toma la proporción del logo oscuro (409 × 80). Ambos temas quedan a la misma altura y la caja no cambia al alternar. Por debajo de 361 px, «Ingresar» se muestra como icono con nombre accesible.

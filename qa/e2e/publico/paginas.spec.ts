@@ -62,6 +62,18 @@ test("/servicios: tres áreas con escena, destacados del panel y formulario por 
   await expect(page.locator("option", { hasText: "AWS" })).toHaveCount(0);
 });
 
+test("/servicios: cada enlace de trabajos apunta a una sección publicada", async ({ page }) => {
+  await page.goto("/servicios");
+  const targets = await page.locator('main a[href^="/proyectos#"]').evaluateAll(
+    links => links.map(link => (link as HTMLAnchorElement).hash),
+  );
+  expect(targets).toEqual(expect.arrayContaining(["#infraestructura", "#desarrollo", "#en-preparacion"]));
+  await page.goto("/proyectos");
+  for (const target of targets) {
+    await expect(page.locator(`section${target}`)).toHaveCount(1);
+  }
+});
+
 test("/proyectos: casos por área, anclas conservadas y nube en preparación", async ({ page }) => {
   await page.goto("/proyectos");
   await expect(page.locator("section#desarrollo #plataforma-ninjasec")).toHaveCount(1);
