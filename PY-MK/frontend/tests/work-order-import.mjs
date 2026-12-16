@@ -114,7 +114,8 @@ test("Importar exige edición de órdenes y lectura de clientes y cotizaciones e
 });
 
 class ApiError extends Error { constructor(message, status = 409) { super(message); this.status = status; } }
-function render(upload = {}) {
+const corrections = load(base + "import-corrections.ts");
+function render(upload = {}, selectedFile = file) {
   let handlers;
   const invalidations = [];
   const Dialog = load(base + "import-dialog.tsx", {
@@ -122,12 +123,14 @@ function render(upload = {}) {
     "@/components/ui/modal": load("components/ui/modal.tsx"),
     "@/lib/api/work-order-import": apiWith({}), "@/lib/query-keys": { QK }, "@/lib/session-expired": { ApiError },
     "./import-dialog.module.css": {},
+    "./import-corrections": corrections,
+    react: { ...React, useState: initial => React.useState(initial === null ? selectedFile : initial) },
     "@tanstack/react-query": {
       useQueryClient: () => ({ invalidateQueries: ({ queryKey }) => invalidations.push(queryKey[0]) }),
       useMutation: options => {
         if (!options.onSettled) return {};
         handlers = options;
-        return upload;
+        return { variables: { file }, isSuccess: !!upload.data && !upload.isError && !upload.isPending, ...upload };
       },
     },
   }).default;
@@ -171,4 +174,50 @@ test("El 409 exige revisar otra vez. Solo la confirmación actualiza órdenes, s
   assert.deepEqual(invalidations, []);
   await handlers.onSettled(null, new ApiError(), { file, preview });
   assert.deepEqual(invalidations, ["workOrders", "workRequests", "quotes", "allAlerts"]);
+});
+
+test("El TXT solo contiene la fila, el estado y motivos conocidos de cada incidencia", () => {
+  const sensitive = {
+    ...row, number: "=ORDEN()", quote: "@COT", tax_id: "20999999999", currency: "+PEN", amount: "-876.54",
+  };
+  const rows = [
+    ...result.rows.slice(0, 2), row,
+    { ...sensitive, row: 12, status: "conflict", reason: "La moneda o el total difieren de la cotización aprobada." },
+    { ...sensitive, row: 20, status: "invalid", reason: "Falta el campo Importe. · Orden duplicada en el archivo." },
+    { ...sensitive, row: 21, status: "invalid", reason: "RUC contiene una fórmula. Pega solo valores. · Cliente ficticio\n=SUM(1)" },
+    { ...sensitive, row: 22, status: "conflict", reason: "@COT\t-876.54\n+PEN" },
+    { ...sensitive, row: "23\n=SUM(2)", status: "invalid" },
+  ];
+  assert.deepEqual(corrections.correctionLines(rows), [
+    "Fila 12 | Con diferencias | La moneda o el total difieren de la cotización aprobada.",
+    "Fila 20 | Por corregir | Falta el campo Importe. Orden duplicada en el archivo.",
+    "Fila 21 | Por corregir | RUC contiene una fórmula. Pega solo valores. Revisa los campos y el formato de la fila.",
+    "Fila 22 | Con diferencias | Contrasta la orden con la cotización aprobada.",
+  ]);
+});
+
+test("El botón de descarga indica el total de incidencias antes y después de confirmar", () => {
+  for (const upload of [{ data: preview }, { data: result, variables: { file, preview } }]) {
+    const { html } = render(upload);
+    assert.match(html, /Descargar incidencias \(2\)/);
+    assert.match(html, /aria-describedby="[^"]+"/);
+    assert.match(html, /sin aplicar filtros/);
+    const clean = { ...upload.data, rows: upload.data.rows.slice(0, 2) };
+    assert.doesNotMatch(render({ ...upload, data: clean }).html, /Descargar incidencias/);
+  }
+  const rejected = { ...preview, ready: 0, rows: preview.rows.slice(-1) };
+  assert.match(render({ data: rejected }).html, /Descargar incidencias \(1\)/);
+});
+
+test("Cambiar de libro, esperar una respuesta o recibir un error oculta el resultado anterior", () => {
+  const another = new File(["otro contenido"], file.name);
+  const stale = { data: preview, variables: { file } };
+  for (const { html } of [
+    render(stale, another),
+    render({ ...stale, isPending: true }),
+    render({ ...stale, isError: true, error: new ApiError() }),
+    render({ ...stale, isPending: true, variables: { file, preview } }),
+  ]) {
+    assert.doesNotMatch(html, /Descargar incidencias|Confirmar importación|Conciliación de órdenes|EXT-1/);
+  }
 });
