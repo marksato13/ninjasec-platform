@@ -23,7 +23,6 @@ const fixtures = {
   "@/components/ui/modal": { Modal: () => null },
   "@/lib/hooks/use-alerts-socket": { useAlertsSocket: () => "fallback" },
   "@/lib/query-keys": { QK: new Proxy({}, { get: (_, key) => (...args) => [key, ...args] }) },
-  "./dashboard-widgets": { ListRow: ({ title }) => title },
   "./inicio.module.css": {},
   "./ordenes.module.css": {},
   "./embudo": {},
@@ -61,6 +60,7 @@ fixtures["@tanstack/react-query"] = {
   },
 };
 const dashboard = "components/dashboard/";
+fixtures["./dashboard-widgets"] = load(dashboard + "dashboard-widgets.tsx");
 const admin = "app/(admin)/dashboard/";
 fixtures["@/lib/modo"] = { ...load("lib/modo.ts"), useModo: () => mode };
 fixtures["@/lib/lineas"] = load("lib/lineas.ts");
@@ -169,6 +169,26 @@ function trainingSetup({ level = "read", hidden = false, alerts = [certification
 }
 
 const tray = () => renderToStaticMarkup(element(AlertsWidget, { alerts: data.alerts }));
+
+test("La campana, la bandeja e Inicio identifican la garantía vencida sin consultar de nuevo el inventario", () => {
+  const warranty = {
+    type: "warranty_expired", entity_type: "device", entity_id: 17, severity: "warning",
+    message: "La garantía de Equipo 17 venció el 31/12/2025.", created_at: "2026-01-01T05:00:00Z",
+  };
+  setup({ extra: { alerts: [warranty] } });
+  for (const html of [markup(NotificationCenter), tray()]) {
+    assert.match(html, /Garantía de dispositivo/);
+    assert.ok(html.includes(warranty.message));
+    assert.match(html, /Atención/);
+    assert.doesNotMatch(html, /warranty_expired|>device</);
+  }
+  const html = renderToStaticMarkup(element(Atencion, { board: { alerts: { data: [warranty] } }, mode, today: 0 }));
+  assert.ok(html.includes(warranty.message));
+  assert.match(html, /Garantía de dispositivo/);
+  assert.ok(!calls.includes("devices"));
+  setup({ error: "alerts", extra: { alerts: [warranty] } });
+  assert.doesNotMatch(markup(NotificationCenter), /Equipo 17/);
+});
 
 test("Campana, bandeja e Inicio enlazan certificados del equipo sin telemetría ni otra consulta", () => {
   for (const role of ["admin", "super_admin"]) {

@@ -52,7 +52,7 @@
 | ~~18-P-02~~ | ~~**Umbrales configurables por organización**~~ | — | ✅ **Resuelto 2026-08-09**: el motor lee `organization_alert_thresholds` mediante `get_alert_thresholds()`. Si no hay fila para la organización, usa defaults `overdue_days = 7` y `no_review_days = 30`. Validado con `tests/test_alert_thresholds.py`: defaults, update por admin, 403 para colaborador, validación positiva, aplicación sin reinicio y aislamiento multi-tenant |
 | ~~18-P-03~~ | ~~Aviso de certificación por vencer~~ | — | ✅ 2026-12-14 · La campana y el panel de Inicio avisan de certificaciones aprobadas vigentes con 0 a 60 días completos restantes. El colaborador ve las suyas y los administradores las de su equipo visible. El aviso lleva a la pestaña correspondiente de Formación. Ver evidencia al final. |
 | ~~18-P-04~~ | ~~**Alerta de dispositivo crítico caído**~~ | — | ✅ **Resuelto 2026-08-09**: nuevo helper derivado `_critical_device_offline_alerts()` (mismo patrón sin tabla `alerts` que el resto del motor) — dispositivos con `criticality == "critical"` y `status == "offline"` aparecen en `GET /alerts/active` con `severity: "critical"` en la siguiente lectura, sin esperar `/alerts/refresh`. No se toca `_INACTIVE_DEVICE` ni el mecanismo de refresh en batch. Validado con `tests/test_critical_device_alerts.py`: dispositivo crítico offline dispara la alerta, no crítico offline no la dispara, crítico pero online tampoco |
-| 18-P-05 | Alerta de garantía vencida | 🟢 Baja | Requiere el campo `warranty_expires_at`, aún no implementado |
+| ~~18-P-05~~ | ~~Alerta de garantía vencida~~ | — | ✅ Equipo con garantía vencida al día siguiente en Lima. Ver pruebas al final. |
 | 18-P-06 | Notificación por correo de alertas críticas | 🟡 Media | Hoy solo se ven entrando al dashboard. Conecta con la idea "SOC as a report" |
 | ~~18-P-07~~ | ~~Barrido programado~~ | — | ✅ [Reloj de Lima](../../PY-MK/backend/app/modules/alerts/services/schedule.py) y [barrido por organización](../../PY-MK/backend/app/modules/alerts/services/refresh.py). Activación explícita. |
 
@@ -148,3 +148,59 @@ FORMACION_NAV_EXIT=0
 ```
 
 ⏭️ No se probó contención concurrente en PostgreSQL. SQLite no reproduce el bloqueo de fila. El proceso real permanece apagado y las pruebas no modifican datos reales.
+
+### 18-P-05 · Garantías en el inventario y el panel · 2026-12-16
+
+El campo opcional `warranty_expires_at` es una fecha de calendario. Omitirlo en una edición conserva el valor y enviar `null` lo borra. El último día de garantía se cuenta completo en Lima. A medianoche del día siguiente, la próxima lectura de `GET /alerts/active` incluye `warranty_expired` con gravedad `warning`. Una renovación elimina el aviso en la siguiente lectura. Equipos inactivos, retirados o sin fecha quedan fuera. La caída de un equipo crítico sigue generando su propio aviso.
+
+El filtro de dispositivos conserva el alcance del usuario y del cliente solicitado. Se comprobaron alta, edición, borrado de fecha, formatos incorrectos, límites por sede e integración, organización ajena, colaborador sin acceso y cambio de día en Lima. La interfaz invalida la caché de alertas tras guardar y muestra la fecha sin convertirla a la zona del navegador.
+
+El cambio de esquema es aditivo y admite filas anteriores. La revisión `20261222_04` se probó exclusivamente en memoria. Para integrar, comprobar que sigue habiendo una sola cabeza Alembic. La aplicación de la migración a una base persistente queda fuera de la prueba.
+
+**Evidencia del backend**
+
+```text
+python -B -m alembic heads
+20261222_04 (head)
+
+python -B -m pytest -q -p no:cacheprovider --disable-warnings --tb=short tests/test_device_warranty.py tests/test_critical_device_alerts.py tests/test_alert_refresh.py tests/test_alerts_websocket.py tests/test_alert_thresholds.py tests/test_catalog_device_detail.py tests/test_catalog_devices.py tests/test_device_configs.py
+======================= 45 passed, 2 warnings in 32.55s =======================
+```
+
+**Evidencia del frontend**
+
+La instalación sin red encontró `npm error code ENOTCACHED` para `zustand-4.5.7.tgz`. Se usaron dependencias locales de otra copia con el mismo lockfile, en lectura. Se retiró el enlace temporal.
+
+```text
+TZ=America/Lima node --test --test-concurrency=2 tests/device-warranty.mjs tests/avisos-ordenes.mjs
+ℹ tests 13
+ℹ suites 0
+ℹ pass 13
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 7316.8309
+
+TZ=Pacific/Kiritimati node --test tests/device-warranty.mjs
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 8217.0627
+
+TSC_EXIT=0
+ESLINT_EXIT=0
+```
+
+**Prueba de interacción.** Se probó la pantalla con sus componentes de React y respuestas simuladas, bloqueando la red. Alta, edición y borrado mediante teclado.
+
+```text
+Edge 159.0.4402.55
+390 light America/Lima ['2028-02-29', '2029-01-01', None] desborde 0 red 0 errores 0
+1440 dark Pacific/Kiritimati ['2028-02-29', '2029-01-01', None] desborde 0 red 0 errores 0
+BROWSER_EXIT=0
+```

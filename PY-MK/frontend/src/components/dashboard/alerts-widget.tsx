@@ -55,7 +55,8 @@ function AlertRow({ alert, training, onNavigate }: { alert: AlertItem; training:
   }
   return (
     <ListRow icon={<AlertTriangle size={16} />} iconColor={severityColor(alert.severity)}
-      title={alert.message} subtitle={alert.entity_type} meta={formatRelativeDate(alert.created_at)}
+      title={alert.message} subtitle={alert.type === "warranty_expired" ? "Garantía de dispositivo" : alert.entity_type}
+      meta={formatRelativeDate(alert.created_at)}
       badge={{ label: SEVERITY_LABEL[alert.severity] ?? alert.severity, color: severityColor(alert.severity) }}
     />
   );

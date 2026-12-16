@@ -16,6 +16,7 @@ export type DeviceItem = {
   asset_tag?: string | null;
   serial_number?: string | null;
   device_owner?: string | null;
+  warranty_expires_at?: string | null;
   last_seen_at?: string | null;
   criticality?: DeviceCriticality | null;
   data_classification?: DeviceDataClassification | null;

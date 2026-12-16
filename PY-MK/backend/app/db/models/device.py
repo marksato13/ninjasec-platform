@@ -1,6 +1,6 @@
-from datetime import datetime
+from datetime import date, datetime
 
-from sqlalchemy import DateTime, ForeignKey, Index, String, event, inspect, select
+from sqlalchemy import Date, DateTime, ForeignKey, Index, String, event, inspect, select
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -34,6 +34,7 @@ class Device(Base):
     asset_tag: Mapped[str | None] = mapped_column(String(100), nullable=True)
     serial_number: Mapped[str | None] = mapped_column(String(100), nullable=True)
     device_owner: Mapped[str | None] = mapped_column(String(160), nullable=True)
+    warranty_expires_at: Mapped[date | None] = mapped_column(Date, nullable=True)
     # ISO 27001 A.8 / NIST CSF ID.AM — campos P1
     criticality: Mapped[str | None] = mapped_column(String(20), nullable=True)
     data_classification: Mapped[str | None] = mapped_column(String(20), nullable=True)
