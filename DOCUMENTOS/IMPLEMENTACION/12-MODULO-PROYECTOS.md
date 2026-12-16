@@ -1201,6 +1201,41 @@ El acceso a Alianzas requiere gestión del equipo y permiso de escritura. Con le
 
 ⏭️ No se enviaron mensajes ni se registraron pagos en producción. Las operaciones de escritura se validan con datos desechables. Los controles de CI de la integración se verifican en GitHub.
 
+### 12-P-18 · Tareas repetidas entre páginas de GitHub · 2026-12-16
+
+- [x] Comprobar con respuestas simuladas de Leyenda 7 y py-00 que el mismo número de tarea en dos repositorios da dos tareas distintas. Si GitHub devuelve la misma fila en dos páginas de un repositorio, se conserva una copia en el orden de lectura. Los pull requests no entran en la lista.
+- [x] Señalar como no disponible el repositorio que devuelve versiones contradictorias del mismo issue o filas incompletas. «Mis tareas» y el equipo conservan los demás repositorios. Solo el equipo ve la tarea sin asignar.
+- [x] Validar la estructura de la página, el número, título, estado, responsables, hito y contadores de subtareas antes de consultar la jerarquía. Sin cambios en los permisos ni escrituras remotas.
+
+- [x] Mantener el listado si llegan vínculos opcionales dañados. Solo los identificadores enteros positivos que ya pertenecen al repositorio vinculan una subtarea con su padre.
+
+❌ La prueba de subtareas reprodujo un fallo ante un elemento nulo antes del ajuste.
+
+```text
+E   AttributeError: 'NoneType' object has no attribute 'get'
+================= 1 failed, 5 deselected, 2 warnings in 4.09s =================
+```
+
+❌ Antes de la corrección, el caso de páginas solapadas duplicaba «Partidas». También fallaron las ocho entradas incompletas.
+
+```text
+E     At index 1 diff: 'Partidas' != 'Seguimiento'
+================ 9 failed, 54 deselected, 2 warnings in 20.34s ================
+```
+
+✅ Después, desde `PY-MK/backend` con SQLite desechable y GitHub simulado
+
+```text
+pytest -q tests/test_sincronizar_github.py -k 'leyenda_issue or incomplete_issue_page'
+================ 9 passed, 54 deselected, 2 warnings in 12.34s ================
+python -B -m pytest -q -p no:cacheprovider --disable-warnings --tb=short tests/test_sincronizar_github.py tests/test_tracking_github_progress.py tests/test_subtareas_de_github.py tests/test_seguimiento.py tests/test_idea_private_projects.py tests/test_seed_cartera_real.py tests/test_order_import.py tests/test_manifiesto_de_repositorio.py tests/test_catalogo_plantillas.py
+================= 166 passed, 5 warnings in 133.74s (0:02:13) =================
+TEST_EXIT=0
+SQLITE_TEMP_REMOVED=True
+```
+
+⏭️ No se consultaron tareas ni bases reales en esta prueba. Los ejemplos de tareas y usuarios son ficticios.
+
 ## 12-P-18 · GitHub del equipo · 2026-12-14
 
 En **Proyectos → Centro de mando → GitHub del equipo**, los administradores que gestionan el proyecto pueden consultar responsables, estado, hito, repositorio, rama y dependencias. El acceso de solo resumen no habilita esta consulta. Se comprueba la concesión de la cuenta del administrador, la colaboración en GitHub y la habilitación del repositorio. Los repositorios que no se pueden leer se cuentan por separado. «Mis tareas» mantiene su alcance personal. La gestión de tareas internas se realiza en la vista del equipo de Mis tareas.
