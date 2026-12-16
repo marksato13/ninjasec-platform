@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.common.deps.auth import CurrentUser, require_roles
 from app.common.deps.database import get_db
-from app.common.email import avisar_postulacion_nueva
+from app.common.email import avisar_postulacion_nueva, send_candidate_status
 from app.common.filtro_lineas import limite
 from app.common.rate_limit import rate_limit
 from app.common.storage import DOCUMENT_TYPES, storage
@@ -41,6 +41,7 @@ from app.modules.recruitment.schemas import (
     JobApplicationCreate,
     JobApplicationListItem,
     JobApplicationRead,
+    JobApplicationStatusResult,
     JobApplicationUpdate,
 )
 from app.modules.recruitment.services import HiringService
@@ -49,23 +50,25 @@ router = APIRouter(prefix="/job-applications", tags=["job-applications"])
 
 
 def _get_application(
-    db: Session, application_id: int, current_user: CurrentUser
+    db: Session, application_id: int, current_user: CurrentUser, *, lock: bool = False
 ) -> JobApplication:
-    application = db.scalar(
-        select(JobApplication).where(
-            JobApplication.id == application_id,
-            JobApplication.organization_id == current_user.organization_id,
-        )
+    stmt = select(JobApplication).where(
+        JobApplication.id == application_id,
+        JobApplication.organization_id == current_user.organization_id,
     )
+    # Serializar las transiciones para que dos confirmaciones no disparen dos avisos.
+    if lock:
+        stmt = stmt.with_for_update().execution_options(populate_existing=True)
+    application = db.scalar(stmt)
     if not application:
         raise HTTPException(status_code=404, detail="Application not found")
     return application
 
 
 def _ensure_application_access(
-    db: Session, application_id: int, current_user: CurrentUser
+    db: Session, application_id: int, current_user: CurrentUser, *, lock: bool = False
 ) -> JobApplication:
-    application = _get_application(db, application_id, current_user)
+    application = _get_application(db, application_id, current_user, lock=lock)
     if current_user.role in (RoleCode.SUPER_ADMIN.value, RoleCode.ADMIN.value):
         return application
 
@@ -248,7 +251,7 @@ def get_job_application(
     return JobApplicationRead.model_validate(application)
 
 
-@router.patch("/{application_id}", response_model=JobApplicationRead)
+@router.patch("/{application_id}", response_model=JobApplicationStatusResult)
 def update_job_application_status(
     application_id: int,
     payload: JobApplicationUpdate,
@@ -260,8 +263,10 @@ def update_job_application_status(
         )
     ),
     db: Session = Depends(get_db),
-) -> JobApplicationRead:
-    application = _ensure_application_access(db, application_id, current_user)
+) -> JobApplicationStatusResult:
+    application = _ensure_application_access(db, application_id, current_user, lock=True)
+    if payload.notify_candidate and current_user.role not in (RoleCode.SUPER_ADMIN.value, RoleCode.ADMIN.value):
+        raise HTTPException(status_code=403, detail="Solo administración puede avisar al postulante")
     try:
         new_status = JobApplicationStatus(payload.status)
     except ValueError as exc:
@@ -279,7 +284,11 @@ def update_job_application_status(
 
     old_status = application.status
     if new_status == old_status:
-        return JobApplicationRead.model_validate(application)
+        result = JobApplicationStatusResult.model_validate(application)
+        result.notification_status = "unchanged"
+        return result
+    if (payload.notify_candidate or payload.expected_status is not None) and payload.expected_status != old_status.value:
+        raise HTTPException(status_code=409, detail="El estado cambió. Vuelve a revisar la postulación.")
 
     if new_status == JobApplicationStatus.HIRED:
         HiringService(db).convert_to_collaborator(
@@ -299,16 +308,26 @@ def update_job_application_status(
         },
     )
     db.add(application)
-    db.commit()
-    db.refresh(application)
+    db.flush()
+    result = JobApplicationStatusResult.model_validate(application)
+    # AuditService confirma la transición y su historial antes de intentar el correo.
     _record_audit_log(
         db,
         current_user,
         "application_status_changed",
-        application.id,
-        {"from": old_status.value, "to": new_status.value},
+        result.id,
+        {"from": old_status.value, "to": new_status.value, "notice_requested": payload.notify_candidate},
     )
-    return JobApplicationRead.model_validate(application)
+    if payload.notify_candidate:
+        sent = send_candidate_status(result.email, new_status.value)
+        result.notification_status = "sent" if sent else "failed"
+        details = {"status": new_status.value, "result": result.notification_status}
+        _record_application_event(
+            db, result.id, "candidate_notification", {**details, "actor_id": current_user.id}
+        )
+        action = "application_candidate_notified" if sent else "application_candidate_notice_failed"
+        _record_audit_log(db, current_user, action, result.id, details)
+    return result
 
 
 @router.post(

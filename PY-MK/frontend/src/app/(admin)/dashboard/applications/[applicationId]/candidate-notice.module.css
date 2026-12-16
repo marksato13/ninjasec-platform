@@ -1,0 +1,35 @@
+.notice {
+  display: flex;
+  align-items: flex-start;
+  gap: .75rem;
+  padding: .85rem 1rem;
+  border: 1px solid currentColor;
+  border-radius: .75rem;
+  cursor: pointer;
+  grid-column: 1 / -1;
+}
+
+.notice:has(input:checked) {
+  background: color-mix(in srgb, currentColor 6%, transparent);
+}
+
+.notice input[type="checkbox"] {
+  flex: none;
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+  min-height: 0;
+  margin: .125rem 0 0;
+  cursor: pointer;
+}
+
+.notice span {
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+
+.notice small {
+  display: block;
+  margin-top: .25rem;
+  font-weight: 400;
+  line-height: 1.5;
+}

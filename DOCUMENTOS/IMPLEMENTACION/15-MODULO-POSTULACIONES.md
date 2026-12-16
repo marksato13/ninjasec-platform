@@ -62,10 +62,53 @@
 | ~~15-P-01~~ | ~~**Conversión `hired` → Colaborador**~~ | — | ✅ **Resuelto 2026-08-09**: al cambiar una postulación a `hired`, `update_job_application_status()` crea automáticamente el `User` con rol `collaborator` y su `CollaboratorProfile`; el perfil guarda `source_application_id` para trazabilidad con la postulación de origen. Si el email ya existe en `users`, responde 409 y no cambia el estado ni crea perfil. Evidencia: `modules/recruitment/routers/router.py`, `db/models/collaborator_profile.py`, migración de `source_application_id` y `tests/test_hired_application_conversion.py` |
 | ~~15-P-02~~ | ~~Upload real de CV~~ | — | ✅ **Resuelto 2026-08-08**: endpoint multipart en `/{id}/attachments/upload`, listado y descarga autenticada. Un PDF actualiza `cv_url`; las URLs externas existentes y la creación de adjuntos por URL continúan válidas. Evidencia: `tests/test_file_storage.py` |
 | ~~15-P-03~~ | ~~Puntaje agregado por postulación~~ | — | ✅ El listado devuelve `review_count` y `average_score` en una sola consulta. El agregado excluye revisores de otra organización y la tarjeta muestra el resumen o «Sin evaluar». Evidencia en `modules/recruitment/routers/router.py`, `applications/page.tsx` y `tests/test_application_review_summary.py` (0, 1 y 3 evaluaciones y aislamiento). |
-| 15-P-04 | Notificación por correo al candidato | 🟢 Baja | Los cambios de estado no notifican a nadie |
+| ~~15-P-04~~ | ~~Notificación por correo al candidato~~ | — | ✅ Aviso opcional al confirmar una transición. Ver pruebas de envío simulado, alcance e historial en 15-P-04. |
 | ~~15-P-05~~ | ~~**Rate limiting en el endpoint público**~~ | — | ✅ **Resuelto 2026-08-06**: `app/common/rate_limit.py` — ventana deslizante en memoria, 5 postulaciones/hora por IP, respeta `X-Forwarded-For`. ⚠️ Es por proceso: con varios workers o réplicas hay que migrarlo a Redis o a Caddy. Tests en `tests/test_public_application_rate_limit.py` (4) |
 | ~~15-P-06~~ | ~~Vista de detalle con timeline~~ | ✅ **Implementado** | El listado enlaza a la ficha (`PY-MK/frontend/src/app/(admin)/dashboard/applications/page.tsx:255`). La ficha consulta `/timeline` y muestra los eventos en «Historial» (`PY-MK/frontend/src/app/(admin)/dashboard/applications/[applicationId]/page.tsx:37-44,117-126,706-723`; `PY-MK/frontend/src/lib/api/recruitment.ts:22`). Commits `75aaf60` y `0ce1618`; build en `.github/workflows/ci.yml:57-88`. |
-| ~~15-P-07~~ | ~~**Nadie se entera de una postulación nueva**~~ | — | ✅ **Resuelto 2026-11-20**: mismo criterio que `08-P-06`. `POST /job-applications/` avisa con nombre, email, puesto y resumen. No confundir con `15-P-04`, que es notificar **al candidato** y sigue abierto |
+| ~~15-P-07~~ | ~~**Nadie se entera de una postulación nueva**~~ | — | ✅ **Resuelto 2026-11-20**: mismo criterio que `08-P-06`. `POST /job-applications/` avisa con nombre, email, puesto y resumen. No confundir con `15-P-04`, que es notificar **al candidato** tras elegir otro estado |
+
+### 15-P-04 · Aviso de estado al postulante · 2026-12-16
+
+- La ficha permite actualizar el estado sin aviso o confirmarlo junto con un mensaje de texto fijo al correo registrado. La casilla se inicia desactivada. La respuesta de la API distingue cambio sin aviso, sin cambio, aceptación del servidor y fallo de entrega al servidor.
+- La petición comprueba la línea, la organización, el rol y el estado que vio el responsable. Se serializan los cambios de la fila en PostgreSQL. Un fallo de conversión al contratar no envía correo. Un fallo de correo conserva la transición y deja constancia separada en historial y auditoría, sin incluir la dirección ni el texto privado.
+- El envío se intenta una sola vez por transición confirmada, sin reintentos automáticos. El servidor de correo debe estar configurado. Una interrupción entre el cambio de estado y su aviso requiere comprobar el historial antes de contactar al candidato.
+
+❌ La primera prueba dirigida expuso la ausencia del contrato de aviso. La primera regresión aislada de altas también dependía de que otra suite hubiera creado el rol de cliente. La preparación de estos casos ahora incluye al cliente de su línea y comprueba que el servidor le deniegue la notificación.
+
+```text
+E   KeyError: 'notification_status'
+=========== 8 failed, 3 passed, 14 deselected, 2 warnings in 15.85s ===========
+E   KeyError: 'id'
+E   assert 400 == 201
+================== 1 failed, 71 passed, 4 warnings in 42.48s ==================
+```
+
+✅ Se ejecutaron las pruebas en una copia de trabajo con datos sintéticos, SQLite temporal y envío simulado. La prueba de interfaz empleó la ficha y su cuadro de confirmación en un navegador aislado.
+
+```text
+pytest -q -p no:cacheprovider --disable-warnings --tb=short tests/test_postulaciones_por_linea.py tests/test_postulaciones_con_organizacion.py tests/test_public_application_rate_limit.py tests/test_notificaciones_correo.py tests/test_hired_application_conversion.py tests/test_application_review_summary.py tests/test_audit_exports.py tests/test_audit_filtros_fecha_autor.py tests/test_audit_paginacion.py
+======================= 73 passed, 4 warnings in 41.19s =======================
+TEST_EXIT=0
+SQLITE_TEMP_REMOVED=True
+node --test tests/candidate-notice.mjs
+ℹ tests 5
+ℹ pass 5
+ℹ fail 0
+ℹ duration_ms 2340.8781
+TEST_EXIT=0
+ESLINT_EXIT=0
+NODE_CHECK_EXIT=0
+TSC_EXIT=0
+CHROMIUM=159.0.8154.6
+ADMIN=OK DEFAULT_OFF=OK RESET_ON_STATUS_CHANGE=OK CANCEL_PATCH=0
+FAILED_NOTICE=WARNING STATUS_SAVED=OK HISTORY=OK
+NO_NOTICE=OK SENT=OK TIMELINE=OK PATCHES=3
+UNCHANGED=OK CONFLICT=OK RETRIES=0 CONSENT_RESET=OK
+MOBILE=390x844 COLLABORATOR=OK OVERFLOW=0 EXTERNAL_REQUESTS=0 ERRORS=0
+MOBILE=320x844 COLLABORATOR=OK OVERFLOW=0 EXTERNAL_REQUESTS=0 ERRORS=0
+```
+
+⏭️ Sin mensajes a destinatarios reales, despliegue ni escrituras en bases persistentes. La prueba local con SQLite comprueba la repetición secuencial. No simula los bloqueos de fila concurrentes de PostgreSQL.
 
 ### Verificación local de 15-P-03
 

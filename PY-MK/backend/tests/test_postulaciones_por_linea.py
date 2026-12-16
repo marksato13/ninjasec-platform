@@ -35,7 +35,8 @@ def e(db):
     u, h = {}, {}
     for quien, rol, suyas in (("sup", RoleCode.SUPER_ADMIN, ()), ("sec", RoleCode.ADMIN, (sec,)), ("dev", RoleCode.ADMIN, (dev,)),
                               ("todo", RoleCode.ADMIN, (sec, dev)), ("nada", RoleCode.ADMIN, ()),
-                              ("colab_sec", RoleCode.COLLABORATOR, (sec,)), ("colab_dev", RoleCode.COLLABORATOR, (dev,))):
+                              ("colab_sec", RoleCode.COLLABORATOR, (sec,)), ("colab_dev", RoleCode.COLLABORATOR, (dev,)),
+                              ("client_dev", RoleCode.CLIENT, (dev,))):
         fila = db.query(Role).filter_by(code=rol.value).first()
         if fila is None:
             fila = Role(code=rol.value, name=rol.value)
@@ -145,7 +146,9 @@ def test_el_admin_de_linea_crea_a_su_gente(http_client, db, e):
     assert r.status_code == 201, r.text
     cliente = r.json()["id"]
     assert list(db.scalars(select(ClientLine.line_id).where(ClientLine.client_id == cliente))) == [e.dev]
-    uid = _alta(http_client, e, "dev", "client").json()["id"]
+    account = _alta(http_client, e, "dev", "client")
+    assert account.status_code == 201, account.text
+    uid = account.json()["id"]
     r = http_client.post(f"{API}/clients/{cliente}/access", headers=e.h["dev"], json={"user_id": uid})
     assert r.status_code == 201, r.text
     assert uid in {x["id"] for x in http_client.get(f"{API}/users/", headers=e.h["dev"]).json()}
@@ -155,3 +158,103 @@ def test_el_admin_de_linea_crea_a_su_gente(http_client, db, e):
 def test_sin_lineas_no_crea_cuentas(http_client, e):
     for rol in ("collaborator", "client"):
         assert _alta(http_client, e, "nada", rol).status_code == 403
+
+
+@pytest.fixture
+def notices(monkeypatch):
+    calls = []
+
+    def send(subject, body, destino=None):
+        calls.append((subject, body, destino))
+        return True
+
+    monkeypatch.setattr("app.common.email.enviar_correo", send)
+    return calls
+
+
+def test_candidate_notice_is_explicit_and_only_uses_saved_address(http_client, db, e, notices):
+    app_id = e.a["dev"]
+    url = f"{RUTA}/{app_id}"
+    address = db.get(JobApplication, app_id).email
+    data = {"status": "interview", "expected_status": "offer", "notify_candidate": True,
+            "email": "otra@example.com", "body": "texto privado"}
+    result = http_client.patch(url, json=data, headers=e.h["dev"])
+    assert result.status_code == 200
+    assert result.json()["notification_status"] == "sent"
+    assert len(notices) == 1
+    subject, body, recipient = notices[0]
+    assert recipient == address and "entrevista" in body.lower()
+    assert "texto privado" not in body and "postula dev" not in subject
+    duplicate = http_client.patch(url, json=data, headers=e.h["dev"])
+    assert duplicate.json()["notification_status"] == "unchanged"
+    assert len(notices) == 1
+    timeline = http_client.get(url + "/timeline", headers=e.h["dev"]).json()
+    events = [ev for ev in timeline if ev["event_type"] == "candidate_notification"]
+    assert len(events) == 1
+    assert "sent" in events[0]["payload_json"] and address not in str(events)
+    assert http_client.patch(url, json={"status": "new"}, headers=e.h["dev"]).status_code == 200
+    assert len(notices) == 1
+
+
+@pytest.mark.parametrize("who,which,expected", [
+    ("dev", "sec", 404), ("dev", "ajena", 404), ("sup", "ajena", 404), ("colab_dev", "dev", 403),
+    ("client_dev", "dev", 403),
+])
+def test_candidate_notice_obeys_scope_and_role(http_client, e, notices, who, which, expected):
+    url = f"{RUTA}/{e.a[which]}"
+    if who == "colab_dev":
+        assign = http_client.post(url + "/assign", headers=e.h["dev"], json={"reviewer_user_id": e.u[who]})
+        assert assign.status_code == 201
+    result = http_client.patch(url, headers=e.h[who], json={
+        "status": "screening", "notify_candidate": True, "expected_status": "offer",
+    })
+    assert result.status_code == expected and not notices
+    assert http_client.get(f"{RUTA}/{e.a['dev']}", headers=e.h["sup"]).json()["status"] == "offer"
+
+
+@pytest.mark.parametrize("consent,previous,error", [
+    ("true", "offer", 422), (True, "screening", 409), (True, None, 409),
+])
+def test_candidate_notice_rejects_implicit_or_stale_approval(http_client, e, notices, consent, previous, error):
+    url = f"{RUTA}/{e.a['dev']}"
+    data = {"status": "rejected", "notify_candidate": consent, "expected_status": previous}
+    assert http_client.patch(url, json=data, headers=e.h["sup"]).status_code == error
+    assert not notices
+    assert http_client.get(url, headers=e.h["sup"]).json()["status"] == "offer"
+
+
+@pytest.mark.parametrize("cause", ["unconfigured", "exception", "invalid_address"])
+def test_candidate_notice_failure_preserves_status(http_client, db, e, monkeypatch, cause):
+    sent = []
+
+    def fail(*args, **kwargs):
+        sent.append(1)
+        if cause == "exception":
+            raise OSError("detalle privado")
+        return False
+
+    monkeypatch.setattr("app.common.email.enviar_correo", fail)
+    app_id = e.a["sec"]
+    if cause == "invalid_address":
+        db.get(JobApplication, app_id).email = "a@example.com, b@example.com"
+        db.commit()
+    url = f"{RUTA}/{app_id}"
+    data = {"status": "on_hold", "notify_candidate": True, "expected_status": "offer"}
+    response = http_client.patch(url, json=data, headers=e.h["sup"])
+    assert response.status_code == 200
+    assert response.json()["notification_status"] == "failed"
+    assert http_client.get(url, headers=e.h["sup"]).json()["status"] == "on_hold"
+    timeline = http_client.get(url + "/timeline", headers=e.h["sup"]).text
+    assert "failed" in timeline and "detalle privado" not in timeline
+    assert len(sent) == (0 if cause == "invalid_address" else 1)
+
+
+def test_candidate_notice_never_runs_when_hiring_fails(http_client, db, e, notices):
+    app_id = e.a["dev"]
+    db.get(JobApplication, app_id).email = db.get(User, e.u["dev"]).email
+    db.commit()
+    result = http_client.patch(f"{RUTA}/{app_id}", json={
+        "status": "hired", "expected_status": "offer", "notify_candidate": True,
+    }, headers=e.h["sup"])
+    assert result.status_code == 409 and not notices
+    assert db.get(JobApplication, app_id).status == JobApplicationStatus.OFFER
