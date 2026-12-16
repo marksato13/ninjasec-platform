@@ -271,9 +271,13 @@ def test_listados_de_trabajo(db, http_client, esc):
     mio, otro = _trabajo(db, esc, esc.mio, u.id), _trabajo(db, esc, esc.otro)
     h, ha, hc = _h(u), _h(esc.u[RoleCode.ADMIN]), _h(esc.u[RoleCode.CLIENT])
     for ruta, a, b in (("/support-tickets/", mio.t, otro.t), ("/security-reviews/", mio.r, otro.r),
-                       ("/audits/", mio.a, otro.a), ("/integrations/", esc.mio.integ, esc.otro.integ)):
+                       ("/integrations/", esc.mio.integ, esc.otro.integ)):
         assert _ids(http_client.get(API + ruta, headers=h)) == {a}, ruta
         assert _ids(http_client.get(API + ruta, headers=ha)) == {a, b}, ruta
+    # Ambos encargos corresponden a otro auditor, incluso el del cliente visible.
+    assert _ids(http_client.get(f"{API}/audits/", headers=h)) == set()
+    assert _ids(http_client.get(f"{API}/audits/", headers=ha)) == {mio.a, otro.a}
+    assert http_client.get(f"{API}/audits/{mio.a}/plan-pdf", headers=h).status_code == 404
     assert _ids(http_client.get(f"{API}/support-tickets/", headers=hc)) == {otro.t}
     assert http_client.get(f"{API}/support-tickets/stats", headers=h).json()["total"] == 1
     assert http_client.get(f"{API}/support-tickets/stats", headers=ha).json()["total"] == 2

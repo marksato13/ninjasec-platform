@@ -269,3 +269,36 @@ def test_ticket_de_referencia_se_lee(db, http_client, e):
     assert len(http_client.get(f"{API}/support-tickets/", headers=e.h[AD]).json()) == 1
     _apagar(http_client, e, AD, "clients")
     assert len(http_client.get(f"{API}/support-tickets/", headers=e.h[AD]).json()) == 1
+
+
+@pytest.mark.parametrize("role", [AD, CO])
+def test_audits_uses_existing_sgsi_permissions(http_client, e, role):
+    path = "/dashboard/audits"
+
+    def menu():
+        response = http_client.get(f"{API}/navigation/me", headers=e.h[role])
+        assert response.status_code == 200
+        return response.json()
+
+    assert path in menu()["staff"]
+    _apagar(http_client, e, role, "sgsi")
+    blocked = menu()
+    assert {"/dashboard/sgsi", path} <= set(blocked["blocked"])
+    assert path not in blocked["staff"]
+    assert "/dashboard/risks" in blocked["staff"]
+
+@pytest.mark.parametrize("role", [AD, CO])
+def test_compliance_uses_existing_sgsi_permissions(http_client, e, role):
+    path = "/dashboard/compliance"
+
+    def menu():
+        response = http_client.get(f"{API}/navigation/me", headers=e.h[role])
+        assert response.status_code == 200
+        return response.json()
+
+    assert path in menu()["staff"]
+    _apagar(http_client, e, role, "sgsi")
+    blocked = menu()
+    assert {"/dashboard/sgsi", path} <= set(blocked["blocked"])
+    assert path not in blocked["staff"]
+    assert "/dashboard/risks" in blocked["staff"]

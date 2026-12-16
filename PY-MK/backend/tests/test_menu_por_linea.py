@@ -18,7 +18,7 @@ from app.main import app
 from tests.conftest import API
 
 pytestmark = pytest.mark.usefixtures("seed_data")
-SEC = {f"/dashboard/{x}" for x in ("risks", "vulnerabilities", "devices", "catalog-devices", "netdoctor", "sgsi", "security-reviews",
+SEC = {f"/dashboard/{x}" for x in ("risks", "vulnerabilities", "devices", "catalog-devices", "netdoctor", "sgsi", "compliance", "audits", "security-reviews",
                                    "integrations", "hardening", "soc-report")}
 DEV = {f"/dashboard/{x}" for x in ("panel-dev", "sistemas", "despliegues", "ninja-dev")}
 

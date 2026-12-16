@@ -4,12 +4,12 @@
 
 <!-- avance:inicio -->
 
-**Falta el 18,5 %** · 51 de 275 compromisos abiertos. Hay 224 cerrados (81,5 %).
+**Falta el 17,8 %** · 49 de 275 compromisos abiertos. Hay 226 cerrados (82,2 %).
 
 | Bloque | Total | Cerrados | Abiertos | Falta |
 | --- | ---: | ---: | ---: | ---: |
 | 01–22 · Operación y portal | 185 | 180 | 5 | 2,7 % |
-| 23–32 · Módulos por fases | 46 | 11 | 35 | 76,1 % |
+| 23–32 · Módulos por fases | 46 | 13 | 33 | 71,7 % |
 | 33 · Entrega y automatización | 11 | 5 | 6 | 54,5 % |
 | 34–37 · Líneas de negocio, órdenes y permisos | 33 | 28 | 5 | 15,2 % |
 
@@ -42,9 +42,9 @@ El nombre abre el checklist y la última columna abre los requisitos. La columna
 | [21 · Habilidades y Certificaciones](21-MODULO-SKILLS-CERTIFICACIONES.md) | 10/10 | 0,0 % | — | [Plan 21](../PLANIFICACION/21-MODULO-SKILLS-CERTIFICACIONES.md) |
 | [22 · Tareas del equipo y del cliente](22-MODULO-TAREAS-PORTAL.md) | 7/7 | 0,0 % | — | [Plan 22](../PLANIFICACION/22-MODULO-TAREAS-PORTAL.md) |
 | [23 · Topología de Red y Config Visualizer](23-MODULO-TOPOLOGIA.md) | 4/4 | 0,0 % | — | [Plan 23](../PLANIFICACION/23-MODULO-TOPOLOGIA.md) |
-| [24 · Cumplimiento y SGSI (ISO 27001)](24-MODULO-CUMPLIMIENTO-SGSI.md) | 0/4 | 100,0 % | P1, P2, P3, P4 | [Plan 24](../PLANIFICACION/24-MODULO-CUMPLIMIENTO-SGSI.md) |
+| [24 · Cumplimiento y SGSI (ISO 27001)](24-MODULO-CUMPLIMIENTO-SGSI.md) | 1/4 | 75,0 % | P2, P3, P4 | [Plan 24](../PLANIFICACION/24-MODULO-CUMPLIMIENTO-SGSI.md) |
 | [25 · Gestión de Riesgos (ISO 27005)](25-MODULO-RIESGOS.md) | 1/5 | 80,0 % | P1, P3, P4, P5 | [Plan 25](../PLANIFICACION/25-MODULO-RIESGOS.md) |
-| [26 · Auditorías de Sistemas (COBIT 2019 / ISO 19011)](26-MODULO-AUDITORIAS-COBIT.md) | 0/6 | 100,0 % | P1, P2, P3, P4, P5, P6 | [Plan 26](../PLANIFICACION/26-MODULO-AUDITORIAS-COBIT.md) |
+| [26 · Auditorías de Sistemas (COBIT 2019 / ISO 19011)](26-MODULO-AUDITORIAS-COBIT.md) | 1/6 | 83,3 % | P2, P3, P4, P5, P6 | [Plan 26](../PLANIFICACION/26-MODULO-AUDITORIAS-COBIT.md) |
 | [27 · Arquitectura Empresarial (TOGAF / ArchiMate)](27-MODULO-ARQUITECTURA-EMPRESARIAL.md) | 0/5 | 100,0 % | P1, P2, P3, P4, P5 | [Plan 27](../PLANIFICACION/27-MODULO-ARQUITECTURA-EMPRESARIAL.md) |
 | [28 · NetDoctor — Diagnóstico Multi-Vendor](28-MODULO-NETDOCTOR.md) | 0/6 | 100,0 % | P1, P2, P3, P4, P5, P6 | [Plan 28](../PLANIFICACION/28-MODULO-NETDOCTOR.md) |
 | [29 · Catálogo de Equipos de Red](29-MODULO-CATALOGO-EQUIPOS.md) | 3/6 | 50,0 % | P3, P5, P6 | [Plan 29](../PLANIFICACION/29-MODULO-CATALOGO-EQUIPOS.md) |
