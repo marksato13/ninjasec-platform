@@ -999,6 +999,28 @@ Module not found: Can't resolve '@/lib/auth'
 1440 px | desborde de grupos = 0 px | 3 rutas simuladas | 0 llamadas externas o mutaciones
 ```
 
+### 12-P-21 · Comprobar Leyenda 7 · 2026-12-16
+
+- [x] Al convertir la idea de cartera, enlazar [Leyenda 7](https://github.com/marksato13/leyenda-7) una sola vez. La repetición conserva las ediciones y los proyectos existentes.
+- [x] El modo específico `--leyenda-privada RESPONSABLE_ID SERVICIO_ID` de `app.db.seed_cartera_real` procesa solo este proyecto. Requiere un superadministrador activo y un servicio de Desarrollo con área y tipo válidos de la organización. Comprobar que el resto de administradores de la línea solo ve el resumen. No asigna permisos en GitHub.
+- [x] En un proyecto ya creado, revisar el vínculo desde el panel. El modo privado no completa ni reemplaza un equipo existente. La carga general sin opciones sigue siendo distinta de la carga privada.
+
+❌ El primer ensayo en SQLite desechable detectó una fila ajena al proyecto. Se limitó la carga privada a Leyenda 7.
+
+```text
+FAILED tests/test_idea_private_projects.py::test_leyenda_private_seed_only_creates_the_chosen_project
+{'prospectos': 1} != {'prospectos': 0}
+```
+
+✅ Pasó tras corregir el alcance, con dos organizaciones de prueba y una segunda ejecución sin duplicados.
+
+```text
+pytest -q tests/test_seed_cartera_real.py tests/test_idea_private_projects.py tests/test_ideas_de_proyecto.py
+25 passed, 2 warnings in 19.76s
+```
+
+⏭️ No se ejecutó una carga real, migración, cambio de acceso ni despliegue. La consulta pública del repositorio no encontró hitos ni `ninjatech.json` en la rama predeterminada. Enlazar la URL no habilita por sí solo la lectura de tareas de GitHub.
+
 ## 12-P-21 · Desde la idea hasta el seguimiento privado · 2026-12-14
 
 **Estado** Implementado y comprobado en local. Pendiente de revisión y despliegue.
@@ -1199,3 +1221,38 @@ SSR_EXIT=0
 ```
 
 ⏭️ No se ejecutó la prueba de navegador. El entorno restringido devolvió `PermissionError: [WinError 5] Acceso denegado` y la revisión automática no pudo autorizar Edge por falta de créditos. Quedaron sin comprobar la navegación por teclado, la presentación en móvil y escritorio y las solicitudes de red en vivo. No se registraron pagos ni se verificó producción.
+
+
+### 12-P-18, 12-P-19 y 22-P-08 · Renombre de GitHub · 2026-12-16
+
+- [x] El nombre anterior de la plataforma y `marksato13/py-00` resuelven al mismo repositorio (ID 1470764279). Consultar conserva el ID interno y los permisos sin escribir en la base. Guardar usa la dirección vigente. No se siguen redirecciones con credenciales.
+- [x] No duplicar hitos ni issues al convivir ambos vínculos. Comprobar el último permiso de cada cuenta, la rama, la tarea padre y el hito. Invalidar el avance y las tareas afectados al añadir, cambiar o retirar el enlace.
+- [x] Actualizar los destinos predeterminados de instalación sin ejecutar los scripts. Las instalaciones existentes y sus remotos no se modifican automáticamente.
+
+❌ Falló antes de corregir el renombre en la batería seleccionada.
+
+```text
+At index 1 diff: 'ninjasec-platform' != 'py-00'
+5 failed, 9 passed, 31 deselected, 2 warnings in 14.74s
+```
+
+✅ Pasó con SQLite desechable y GitHub simulado. Se verificó Desarrollo al 24 % con 6 de 25 issues. Primera ejecución sobre sincronización, subtareas, repositorios, accesos, ideas privadas, seguimiento e ideas. Segunda ejecución tras reforzar la concesión vigente, sobre sincronización, accesos y tareas. Los conjuntos se solapan.
+
+```text
+113 passed, 5 warnings in 140.73s (0:02:20)
+63 passed, 3 warnings in 25.84s
+```
+
+✅ Pasó en frontend con las dependencias locales disponibles. Pruebas de repositorios, avance, issues y familias. Validación de sintaxis de los dos scripts con Bash sin ejecutarlos.
+
+```text
+ℹ tests 47
+ℹ pass 47
+ℹ fail 0
+ℹ skipped 0
+Lint: 0
+activar syntax 0
+instalar syntax 0
+```
+
+⏭️ No se ejecutó la sincronización autenticada con la GitHub App de producción. El repositorio público respondió HTTP 200 y el nombre anterior HTTP 301. En la consulta no había hitos. El 24 % comprueba la fórmula, no representa el avance real de py-00. El build y las puertas integrales quedan en CI.

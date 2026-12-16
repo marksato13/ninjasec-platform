@@ -4,7 +4,11 @@ A diferencia de `seed_demo_proyecto`, esto **no** es un ejemplo: son ideas y
 prospectos reales, y por eso no llevan marca `[EJEMPLO]` ni usuarios falsos.
 
     python -m app.db.seed_cartera_real            # crea lo que falte
+    python -m app.db.seed_cartera_real --leyenda-privada RESPONSABLE_ID SERVICIO_ID
     python -m app.db.seed_cartera_real --borrar   # retira solo lo que creó
+
+El modo privado procesa exclusivamente Leyenda 7. Requiere un superadministrador
+activo y un servicio de desarrollo con área y tipo. No modifica proyectos existentes.
 
 ## Qué garantiza
 
@@ -19,19 +23,23 @@ prospectos reales, y por eso no llevan marca `[EJEMPLO]` ni usuarios falsos.
 
 from __future__ import annotations
 
+import argparse
 import json
-import sys
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db.models.area import Area
-from app.db.models.enums import LeadStatus, ProjectStatus
+from app.db.models.business_line import BusinessLine
+from app.db.models.enums import LeadStatus, ProjectStatus, RoleCode, UserStatus
 from app.db.models.lead import Lead
 from app.db.models.organization import Organization
 from app.db.models.project import Project
 from app.db.models.project_idea import ProjectIdea
+from app.db.models.project_member import ProjectMember
+from app.db.models.project_repository import ProjectRepository
 from app.db.models.project_type import ProjectType
+from app.db.models.user import User
 from app.db.models.service import Service
 from app.modules.audit.services.audit_service import AuditService
 
@@ -42,6 +50,7 @@ ORG_SLUG = "ninjasec-internal"
 DOJO = "Dojo Ninja Tech"
 STEAM = "Videojuego para Steam (por completar)"
 LEYENDA = "Leyenda 7"
+LEYENDA_REPO = "https://github.com/marksato13/leyenda-7"
 
 IDEAS: list[dict[str, object]] = [
     {
@@ -186,14 +195,14 @@ def _organizacion(db: Session, organization_id: int | None) -> int:
     return org_id
 
 
-def _proyecto_para(db: Session, org_id: int, idea: ProjectIdea) -> Project | None:
+def _proyecto_para(db: Session, org_id: int, idea: ProjectIdea, *, service: Service | None = None) -> Project | None:
     """Crea el proyecto de una idea ya emprendida, como hace `/ideas/{id}/convert`.
 
     Devuelve None si a la organización aún le falta catálogo. Se prefiere dejar
     la idea sin convertir a inventarle un área o un tipo: el panel la convierte
     después en dos clics, y un tipo inventado habría que ir a buscarlo.
     """
-    servicio = db.scalar(
+    servicio = service or db.scalar(
         select(Service).where(Service.organization_id == org_id).order_by(Service.id)
     )
     area_id = servicio.area_id if servicio else None
@@ -224,22 +233,55 @@ def _proyecto_para(db: Session, org_id: int, idea: ProjectIdea) -> Project | Non
     return proyecto
 
 
-def sembrar_cartera(db: Session, organization_id: int | None = None, admin_id: int | None = None) -> dict[str, int]:
+def sembrar_cartera(db: Session, organization_id: int | None = None, admin_id: int | None = None,
+                    *, private_leyenda: tuple[int, int] | None = None) -> dict[str, int]:
     """Crea lo que falte y devuelve cuántas entradas se añadieron de cada tipo."""
     org_id = _organizacion(db, organization_id)
+    # Validar antes del primer registro de auditoría, que confirma la transacción.
+    service = None
+    leyenda_owner_id = None
+    if private_leyenda is not None:
+        leyenda_owner_id, service_id = private_leyenda
+        if db.scalar(select(User.id).where(
+            User.id == leyenda_owner_id, User.organization_id == org_id,
+            User.is_active.is_(True), User.status == UserStatus.ACTIVE, User.role_code == RoleCode.SUPER_ADMIN,
+        )) is None:
+            raise ValueError("El responsable debe ser un superadministrador activo de la organización.")
+        service = db.scalar(select(Service)
+            .join(BusinessLine, BusinessLine.id == Service.line_id)
+            .join(Area, Area.id == Service.area_id)
+            .join(ProjectType, ProjectType.id == Service.project_type_id)
+            .where(Service.id == service_id, Service.organization_id == org_id, Service.active.is_(True),
+                   BusinessLine.organization_id == org_id, BusinessLine.is_active.is_(True), BusinessLine.family == "dev",
+                   Area.organization_id == org_id, ProjectType.is_active.is_(True),
+                   (ProjectType.organization_id == org_id) | ProjectType.organization_id.is_(None)))
+        if service is None:
+            raise ValueError("Elige un servicio activo de Desarrollo con área y tipo de la organización.")
     auditoria = AuditService(db)
     hechas = {"ideas": 0, "proyectos": 0, "prospectos": 0}
 
     for datos in IDEAS:
         titulo = str(datos["title"])
+        if private_leyenda is not None and titulo != LEYENDA:
+            continue
         convertir = bool(datos.get("proyecto"))
         idea = db.scalar(
             select(ProjectIdea).where(
                 ProjectIdea.organization_id == org_id, ProjectIdea.title == titulo
             )
         )
+        if service is not None:
+            if idea is not None and idea.project_id is not None:
+                return hechas
+            if idea is not None and (idea.line_id not in (None, service.line_id)
+                                     or idea.service_id not in (None, service.id)):
+                raise ValueError("La idea ya tiene otra línea o servicio. Revísala antes de continuar.")
+            if db.scalar(select(Project.id).where(Project.organization_id == org_id, Project.name == titulo)):
+                raise ValueError("Ya existe un proyecto con ese nombre sin vincular a la idea.")
+        created = idea is None
         if idea is None:
             idea = ProjectIdea(
+                line_id=service.line_id if service else None,
                 organization_id=org_id,
                 title=titulo,
                 problem=datos.get("problem"),
@@ -250,23 +292,46 @@ def sembrar_cartera(db: Session, organization_id: int | None = None, admin_id: i
             db.add(idea)
             db.flush()
             hechas["ideas"] += 1
-            auditoria.record(
-                org_id, "project_idea.created", "project_ideas", str(idea.id), admin_id,
-                metadata_json=json.dumps({"origen": "seed_cartera_real"}),
-            )
         # Puede estar creada de antes y aún sin convertir: se comprueba aparte.
+        proyecto = None
         if convertir and idea.project_id is None:
-            proyecto = _proyecto_para(db, org_id, idea)
+            if service is not None:
+                idea.line_id = service.line_id
+            proyecto = _proyecto_para(db, org_id, idea, service=service)
             if proyecto is not None:
                 idea.project_id = proyecto.id
                 if proyecto.service_id is not None:
                     idea.service_id = proyecto.service_id
+                # Solo al convertir. No restaurar enlaces quitados a mano ni cambiar
+                # la privacidad o el equipo de proyectos que ya existían.
+                if titulo == LEYENDA:
+                    db.add(ProjectRepository(organization_id=org_id, project_id=proyecto.id,
+                                             name="leyenda-7", url=LEYENDA_REPO))
+                    if leyenda_owner_id is not None:
+                        proyecto.admin_summary = "Juego de fútbol peruano para el navegador."
+                        db.add(ProjectMember(project_id=proyecto.id, user_id=leyenda_owner_id,
+                                             role_in_project="Responsable"))
                 db.flush()
                 hechas["proyectos"] += 1
-                auditoria.record(
-                    org_id, "project_idea.converted", "project_ideas", str(idea.id), admin_id,
-                    metadata_json=json.dumps({"project_id": proyecto.id, "origen": "seed_cartera_real"}),
-                )
+
+        # AuditService confirma la transacción. No exponer primero una idea
+        # sin las restricciones, el responsable y el repositorio de su proyecto.
+        if created:
+            auditoria.record(
+                org_id, "project_idea.created", "project_ideas", str(idea.id), admin_id,
+                metadata_json=json.dumps({"origen": "seed_cartera_real"}),
+            )
+        if proyecto is not None:
+            metadata = {"project_id": proyecto.id, "origen": "seed_cartera_real"}
+            if titulo == LEYENDA:
+                metadata.update(repository=LEYENDA_REPO, owner_id=leyenda_owner_id)
+            auditoria.record(
+                org_id, "project_idea.converted", "project_ideas", str(idea.id), admin_id,
+                metadata_json=json.dumps(metadata),
+            )
+
+    if private_leyenda is not None:
+        return hechas
 
     for datos in PROSPECTOS:
         correo = str(datos["email"])
@@ -334,11 +399,18 @@ def borrar_cartera(db: Session, organization_id: int | None = None) -> dict[str,
 def main() -> int:
     from app.db.session import SessionLocal
 
-    borrar = "--borrar" in sys.argv
+    parser = argparse.ArgumentParser(description="Cartera de Ninja Tech", allow_abbrev=False)
+    actions = parser.add_mutually_exclusive_group()
+    actions.add_argument("--borrar", action="store_true")
+    actions.add_argument("--leyenda-privada", type=int, nargs=2, metavar=("RESPONSABLE_ID", "SERVICIO_ID"),
+                         help="Crear únicamente Leyenda 7 y restringirla al responsable indicado")
+    args = parser.parse_args()
+    borrar = args.borrar
     with SessionLocal() as db:
         try:
-            resultado = borrar_cartera(db) if borrar else sembrar_cartera(db)
-        except SinOrganizacion as e:
+            private = tuple(args.leyenda_privada) if args.leyenda_privada else None
+            resultado = borrar_cartera(db) if borrar else sembrar_cartera(db, private_leyenda=private)
+        except (SinOrganizacion, ValueError) as e:
             print(f"error: {e}")
             return 1
         db.commit()
