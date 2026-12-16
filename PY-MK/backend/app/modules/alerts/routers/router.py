@@ -31,6 +31,7 @@ from app.db.models.user import User
 from app.db.models.user_certification import UserCertification
 from app.db.models.work_order import Quote, WorkOrder, WorkRequest
 from app.db.session import SessionLocal
+from app.modules.device_catalog.renewal import renewal_items
 from app.modules.alerts.schemas import (
     AlertItem,
     AlertRefreshResult,
@@ -128,6 +129,20 @@ def compute_active_alerts(
         alerts.extend(_certificate_alerts(db, user, now))
         alerts.extend(_review_alerts(db, user, now))
     sin_acceso = apagados(db, user)
+    if not {"devices", "catalog-devices"} & sin_acceso and user.role in (
+        RoleCode.SUPER_ADMIN.value, RoleCode.ADMIN.value, RoleCode.COLLABORATOR.value,
+    ):
+        today = (now - timedelta(hours=5)).date()
+        for item in renewal_items(db, user, client_id, today, alerts_only=True):
+            action = "alcanzó" if item.status == "expired" else "alcanzará"
+            alerts.append(AlertItem(
+                type=f"device_eol_{item.status}",
+                severity="warning",
+                entity_type="device",
+                entity_id=item.device_id,
+                message=f"El modelo de '{item.hostname}' {action} el fin de vida el {item.eol_date:%d/%m/%Y}.",
+                created_at=now,
+            ))
     alerts = [a for a in alerts if POR_ALERTA.get(a.entity_type) not in sin_acceso]
 
     # Ordenar: critical primero, luego warning, luego info
