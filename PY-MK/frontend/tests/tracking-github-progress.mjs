@@ -27,7 +27,7 @@ const auth = { getStoredUser: () => viewer, isAdminRole: (role) => role === "adm
 const { QK } = load("lib/query-keys.ts", { "@/lib/auth": auth });
 const complete = {
   github_phases: { implementacion: { closed: 5, total: 21, percent: 24 } },
-  repositories: [{ name: "web", status: "ok" }],
+  repositories: [{ name: "web", status: "ok", milestones: 1, manifest: true }],
 };
 const requests = [];
 let response;
@@ -105,9 +105,21 @@ test("la lectura conserva los porcentajes manuales y distingue un hito con cero 
   zero.render();
   await zero.read({ ...complete, github_phases: { implementacion: { closed: 0, total: 21, percent: 0 } } });
   assert.match(zero.render(), /0 de 21 issues cerrados.*<span>0%<\/span>/s);
-  await zero.read({ ...complete, github_phases: {} }, true);
-  assert.match(zero.render(), /No hay hitos con issues/);
-  assert.doesNotMatch(zero.render(), /Avance total: 0%|<span>0%<\/span>/);
+  assert.doesNotMatch(zero.render(), /GitHub no devolvió hitos|No hay hitos con issues/);
+});
+
+test("el avance diferencia una lectura sin hitos de hitos sin issues vinculados a las etapas", async () => {
+  const view = tracking();
+  view.render();
+  const empty = { name: "web", status: "ok", milestones: 0, manifest: false };
+  await view.read({ ...complete, repositories: [{ ...empty, milestones: 1 }] });
+  assert.match(view.render(), /5 de 21 issues cerrados.*24%/s);
+  await view.read({ repositories: [empty], github_phases: {} }, true);
+  assert.match(view.render(), /GitHub no devolvió hitos/);
+  assert.doesNotMatch(view.render(), /No hay hitos con issues|5 de 21|24%|Avance total: 0%|<span>0%<\/span>/);
+  await view.read({ repositories: [empty, { ...empty, name: "api", milestones: 2 }], github_phases: {} }, true);
+  assert.match(view.render(), /No hay hitos con issues vinculados a estas etapas/);
+  assert.doesNotMatch(view.render(), /GitHub no devolvió hitos|Avance total: 0%|<span>0%<\/span>/);
 });
 
 test("si falla GitHub se conserva la lectura completa o el avance guardado y se ofrece reintentar", async () => {
@@ -115,6 +127,7 @@ test("si falla GitHub se conserva la lectura completa o el avance guardado y se 
   view.render();
   await assert.rejects(view.read(new Error("Red")), /Red/);
   assert.match(view.render(), /16%.*seguimiento guardado.*Reintentar/s);
+  assert.doesNotMatch(view.render(), /GitHub no devolvió hitos|No hay hitos con issues/);
   await view.read(complete);
   const partial = { github_phases: {}, repositories: [...complete.repositories, { name: "api", status: "error" }] };
   await assert.rejects(view.read(partial, true), /parcial/);
