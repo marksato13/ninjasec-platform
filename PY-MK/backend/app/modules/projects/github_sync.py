@@ -30,7 +30,7 @@ from app.core import fases
 from app.core.config import settings
 
 API = "https://api.github.com"
-_URL = re.compile(r"^https://github\.com/([A-Za-z0-9](?:[A-Za-z0-9-]{0,38}))/([A-Za-z0-9._-]{1,100}?)(?:\.git)?/?$")
+_URL = re.compile(r"^https://github\.com/([A-Za-z0-9](?:[A-Za-z0-9-]{0,38}))/([A-Za-z0-9._-]{1,100}?)(?:\.git)?/?$", re.ASCII | re.IGNORECASE)
 _MANIFIESTO_MAX = 256 * 1024
 
 
@@ -87,7 +87,19 @@ def _has_label(labels: object, expected: str) -> bool:
 
 def repo_de(url: str) -> tuple[str, str] | None:
     m = _URL.match((url or "").strip())
-    return (m[1], m[2]) if m else None
+    if not m or m[2] in (".", ".."):
+        return None
+    # Renombre verificado de GitHub 1470764279. Resolver antes de pedir la
+    # instalación, sin seguir redirecciones ni cambiar repositorios homónimos.
+    if m[1].lower() == "marksato13" and m[2].lower() in {"ninjasec-platform", "py-00"}:
+        return "marksato13", "py-00"
+    return m[1], m[2]
+
+
+def canonical_url(url: str) -> str:
+    """Dirección pública actual. Los enlaces de otros proveedores no cambian."""
+    repo = repo_de(url)
+    return f"https://github.com/{repo[0]}/{repo[1]}" if repo else url
 
 
 def _cabeceras(token: str) -> dict[str, str]:
