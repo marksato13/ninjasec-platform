@@ -14,7 +14,21 @@ export type JobApplicationFilters = { status?: string; desired_role?: string; re
 
 export async function getJobApplications(filters?: JobApplicationFilters): Promise<JobApplicationListItem[]> { return request<JobApplicationListItem[]>(`/job-applications/${buildQuery({ ...filters })}`); }
 export async function getJobApplication(id: number): Promise<JobApplicationItem> { return request<JobApplicationItem>(`/job-applications/${id}`); }
-export async function updateJobApplicationStatus(id: number, status: string): Promise<JobApplicationItem> { return request<JobApplicationItem>(`/job-applications/${id}`, { method: "PATCH", body: JSON.stringify({ status }) }); }
+type StatusUpdateResult = JobApplicationItem & {
+  notification_status?: "not_requested" | "unchanged" | "sent" | "failed";
+};
+
+export async function updateJobApplicationStatus(
+  id: number,
+  status: string,
+  expectedStatus: string,
+  notifyCandidate = false,
+): Promise<StatusUpdateResult> {
+  return request<StatusUpdateResult>(`/job-applications/${id}`, {
+    method: "PATCH",
+    body: JSON.stringify({ status, expected_status: expectedStatus, notify_candidate: notifyCandidate }),
+  });
+}
 export async function assignJobApplicationReviewer(id: number, payload: { reviewer_user_id: number; role?: string | null }): Promise<ApplicationAssignmentItem> { return request<ApplicationAssignmentItem>(`/job-applications/${id}/assign`, { method: "POST", body: JSON.stringify(payload) }); }
 export async function createJobApplicationReview(id: number, payload: { score: number; recommendation: string; notes?: string | null }): Promise<ApplicationReviewItem> { return request<ApplicationReviewItem>(`/job-applications/${id}/reviews`, { method: "POST", body: JSON.stringify(payload) }); }
 export async function createJobApplicationNote(id: number, payload: { note: string; visibility?: string }): Promise<ApplicationNoteItem> { return request<ApplicationNoteItem>(`/job-applications/${id}/notes`, { method: "POST", body: JSON.stringify(payload) }); }

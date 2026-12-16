@@ -67,6 +67,14 @@ Admin o super_admin asignan uno o más revisores. A partir de ahí el `collabora
 ### Timeline
 Cada acción (cambio de estado, asignación, review, nota, adjunto) inserta una fila en `application_events`. Es el registro de auditoría propio del módulo, complementario al audit log global.
 
+### Aviso al postulante · 15-P-04
+
+En la ficha, al elegir un estado diferente, administración puede marcar **Avisar al postulante por correo**. La confirmación muestra la dirección ya registrada y el nuevo estado. Al cambiar la opción se vuelve a pedir consentimiento. La notificación al candidato y el aviso interno de una postulación nueva son operaciones independientes.
+
+El PATCH mantiene compatible el cuerpo anterior. Solo un administrador o superadministrador con acceso a esa postulación puede pedir el aviso con `notify_candidate: true` y `expected_status` igual al estado revisado. El colaborador asignado conserva la capacidad previa de actualizar estados ordinarios por API. La ficha ofrece el cambio de estado solo a administración. Se mantienen las restricciones existentes para oferta y contratación.
+
+El servidor utiliza su propia plantilla de texto y el correo guardado. Nunca incluye notas, evaluaciones, CV o adjuntos. Una petición repetida con el mismo estado no envía otro mensaje. Si cambió el estado de origen, se pide revisar la postulación. La aplicación garantiza que primero se confirma el cambio. Si el correo falla, se conserva el estado y se informa el resultado en el historial y la auditoría. La aceptación por el servidor de correo no acredita entrega al buzón.
+
 ### Conversión automática a colaborador
 Cuando un admin o super_admin cambia una postulación a `hired`, el backend convierte al candidato en colaborador dentro de la misma transacción del cambio de estado:
 
@@ -89,7 +97,8 @@ El email de `users` es único. Si al contratar ya existe un usuario con el mismo
 | Crear postulación | ✅ | ✅ | ✅ | ✅ |
 | Ver todas las postulaciones | ✅ | ✅ | ❌ | ❌ |
 | Ver las asignadas a mí | ✅ | ✅ | ✅ | ❌ |
-| Cambiar estado | ✅ | ✅ | ✅¹ | ❌ |
+| Cambiar estado | ✅ | ✅ | ✅¹ Solo API, excepto oferta y contratación | ❌ |
+| Avisar al postulante al cambiar el estado | ✅ | ✅ | ❌ | ❌ |
 | Asignar revisor | ✅ | ✅ | ❌ | ❌ |
 | Registrar evaluación (score + recomendación) | ✅ | ✅ | ✅¹ | ❌ |
 | Agregar nota | ✅ | ✅ | ✅¹ | ❌ |

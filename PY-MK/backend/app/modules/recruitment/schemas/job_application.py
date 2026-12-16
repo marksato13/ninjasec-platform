@@ -1,6 +1,7 @@
 from datetime import datetime
+from typing import Literal
 
-from pydantic import EmailStr, Field
+from pydantic import EmailStr, Field, StrictBool
 
 from app.common.schemas.base import ORMModel
 
@@ -38,3 +39,9 @@ class JobApplicationCreate(ORMModel):
 
 class JobApplicationUpdate(ORMModel):
     status: str
+    notify_candidate: StrictBool = False
+    expected_status: str | None = None
+
+
+class JobApplicationStatusResult(JobApplicationRead):
+    notification_status: Literal["not_requested", "unchanged", "sent", "failed"] = "not_requested"

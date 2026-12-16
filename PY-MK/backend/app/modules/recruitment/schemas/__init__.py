@@ -19,6 +19,7 @@ from app.modules.recruitment.schemas.job_application import (
     JobApplicationCreate,
     JobApplicationListItem,
     JobApplicationRead,
+    JobApplicationStatusResult,
     JobApplicationUpdate,
 )
 
@@ -35,5 +36,6 @@ __all__ = [
     "JobApplicationCreate",
     "JobApplicationListItem",
     "JobApplicationRead",
+    "JobApplicationStatusResult",
     "JobApplicationUpdate",
 ]

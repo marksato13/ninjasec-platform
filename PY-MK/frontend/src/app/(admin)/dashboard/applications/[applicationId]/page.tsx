@@ -28,7 +28,8 @@ import {
   JobApplicationItem,
   updateJobApplicationStatus,
 } from "@/lib/api";
-import { confirmAction, notifyError, notifySuccess } from "@/lib/alerts";
+import styles from "./candidate-notice.module.css";
+import { confirmAction, notifyError, notifyInfo, notifySuccess, notifyWarning } from "@/lib/alerts";
 import { getStoredUser, isAdminRole } from "@/lib/auth";
 import { QK } from "@/lib/query-keys";
 import { getDocVisibilityLabel, getStatusBadgeClass } from "@/lib/role-utils";
@@ -57,7 +58,7 @@ const statusOptions = [
 
 const ROL_LABEL: Record<string, string> = { reviewer: "Revisor", interviewer: "Entrevistador" };
 const EVENTO_LABEL: Record<string, string> = {
-  status_change: "Cambio de estado", assignment: "Asignación", review: "Revisión", note: "Nota", attachment: "Adjunto",
+  candidate_notification: "Aviso al postulante", status_change: "Cambio de estado", assignment: "Asignación", review: "Revisión", note: "Nota", attachment: "Adjunto",
 };
 
 const statusLabelMap = new Map(statusOptions.map((option) => [option.value, option.label]));
@@ -140,6 +141,7 @@ export default function ApplicationDetailPage() {
 
   const [estadoElegido, setStatusValue] = useState<string | null>(null);
   const [statusSaving, setStatusSaving] = useState(false);
+  const [noticeFor, setNoticeFor] = useState<string | null>(null);
 
   const [reviewScore, setReviewScore] = useState("3");
   const [reviewRecommendation, setReviewRecommendation] = useState("approve");
@@ -175,6 +177,9 @@ export default function ApplicationDetailPage() {
       ? detalle.error instanceof Error ? detalle.error.message : "No se pudo cargar la postulación"
       : "";
   const statusValue = estadoElegido ?? (application?.status || "new");
+  const changeKey = `${applicationId}/${application?.status}/${statusValue}`;
+  const changed = !!application && application.status !== statusValue;
+  const notifyCandidate = changed && isAdmin && noticeFor === changeKey;
 
   const reviewerOptions = useMemo(
     () => users.filter((user) => user.role_code !== "client"),
@@ -201,6 +206,12 @@ export default function ApplicationDetailPage() {
   function buildEventDetail(event: ApplicationEventItem) {
     const payload = parsePayload(event.payload_json);
     const actorName = resolveUserName(payload?.actor_id);
+    if (event.event_type === "candidate_notification") {
+      const sent = payload?.result === "sent";
+      const status = typeof payload?.status === "string" ? formatStatus(payload.status) : "";
+      return [status, sent ? "Aceptado por el servidor de correo" : "Envío no confirmado", actorName]
+        .filter(Boolean).join(" · ");
+    }
     if (event.event_type === "status_change") {
       const from = typeof payload?.from === "string" ? payload?.from : null;
       const to = typeof payload?.to === "string" ? payload?.to : null;
@@ -265,22 +276,36 @@ export default function ApplicationDetailPage() {
       notifyError("Selecciona un estado");
       return;
     }
+    if (!changed || statusSaving || !isAdmin) return;
     const confirmed = await confirmAction({
       title: "Cambiar estado",
-      text: `¿Mover la postulación a "${formatStatus(statusValue)}"?`,
-      confirmText: "Actualizar",
+      text: notifyCandidate
+        ? `¿Mover la postulación a «${formatStatus(statusValue)}» y avisar a ${application.email}? El mensaje solo informa el nuevo estado.`
+        : `¿Mover la postulación a «${formatStatus(statusValue)}» sin enviar correo?`,
+      confirmText: notifyCandidate ? "Actualizar y avisar" : "Actualizar",
     });
     if (!confirmed) return;
     setStatusSaving(true);
     try {
-      const updated = await updateJobApplicationStatus(application.id, statusValue);
+      const updated = await updateJobApplicationStatus(
+        application.id, statusValue, application.status, notifyCandidate,
+      );
       queryClient.setQueryData<Detalle>(clave, (d) => (d ? { ...d, application: updated } : d));
       setStatusValue(null);
       await refrescar();
-      notifySuccess("Estado actualizado", "El cambio quedó registrado.");
+      if (updated.notification_status === "unchanged") {
+        notifyInfo("Sin cambios", "La postulación ya tenía ese estado. No se envió ningún aviso.");
+      } else if (notifyCandidate && updated.notification_status !== "sent") {
+        notifyWarning("Estado actualizado", "No se confirmó el envío. Revisa el historial antes de contactar al postulante.");
+      } else {
+        notifySuccess("Estado actualizado", notifyCandidate
+          ? "El servidor de correo aceptó el aviso." : "El cambio quedó registrado.");
+      }
     } catch (err) {
-      notifyError("No se pudo actualizar", err instanceof Error ? err.message : undefined);
+      await refrescar();
+      notifyError("No se pudo confirmar el cambio", err instanceof Error ? err.message : undefined);
     } finally {
+      setNoticeFor(null);
       setStatusSaving(false);
     }
   }
@@ -495,15 +520,28 @@ export default function ApplicationDetailPage() {
 
           {isAdmin ? (
             <form className="entity-form" onSubmit={(event) => event.preventDefault()}>
-              <select aria-label="Estado" value={statusValue} onChange={(event) => setStatusValue(event.target.value)}>
+              <select aria-label="Estado" value={statusValue} disabled={statusSaving} onChange={(event) => {
+                setNoticeFor(null);
+                setStatusValue(event.target.value);
+              }}>
                 {statusOptions.map((option) => (
                   <option key={option.value} value={option.value}>
                     {option.label}
                   </option>
                 ))}
               </select>
-              <button className="button button-primary" type="button" onClick={handleStatusUpdate} disabled={statusSaving}>
-                {statusSaving ? "Actualizando..." : "Actualizar estado"}
+              {changed && (
+                <label className={styles.notice}>
+                  <input type="checkbox" checked={notifyCandidate} disabled={statusSaving}
+                    onChange={(event) => setNoticeFor(event.target.checked ? changeKey : null)} />
+                  <span>Avisar al postulante por correo
+                    <small>Solo se enviará el nuevo estado a {application.email}.</small>
+                  </span>
+                </label>
+              )}
+              <button className="button button-primary" type="button" onClick={handleStatusUpdate}
+                disabled={statusSaving || !changed}>
+                {statusSaving ? "Actualizando..." : notifyCandidate ? "Actualizar y avisar" : "Actualizar estado"}
               </button>
             </form>
           ) : (

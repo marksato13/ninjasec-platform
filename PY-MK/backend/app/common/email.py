@@ -33,6 +33,8 @@ import logging
 import smtplib
 from email.message import EmailMessage
 
+from pydantic import EmailStr, TypeAdapter
+
 from app.core.config import settings
 
 logger = logging.getLogger(__name__)
@@ -137,3 +139,31 @@ def avisar_postulacion_nueva(
         "Verla en el dashboard: /dashboard/applications\n"
     )
     return enviar_correo(f"[NinjaSec] Postulacion nueva: {nombre}", cuerpo)
+
+
+_CANDIDATE_STATUS = {
+    "new": "Tu postulación está registrada.",
+    "screening": "Estamos revisando tu perfil en la etapa de preselección.",
+    "interview": "Tu postulación está en la etapa de entrevista. La fecha se coordina por separado.",
+    "offer": "Tu postulación está en la etapa de oferta. Las condiciones se comunican por separado.",
+    "hired": "Tu postulación pasó a contratación. El equipo coordinará contigo los próximos pasos.",
+    "rejected": "En esta oportunidad, tu postulación no pasó a la siguiente etapa.",
+    "withdrawn": "Hemos registrado el retiro de tu postulación.",
+    "on_hold": "Tu postulación se encuentra en espera.",
+}
+
+
+def send_candidate_status(address: str, status: str) -> bool:
+    """Solo el estado público. Nunca usar el buzón interno como destino alternativo."""
+    try:
+        recipient = TypeAdapter(EmailStr).validate_python(address)
+        text = _CANDIDATE_STATUS[status]
+        return enviar_correo(
+            "Actualización de tu postulación",
+            f"Hola,\n\n{text}\n\nGracias por tu tiempo.\nEquipo de selección",
+            destino=recipient,
+        )
+    except Exception as exc:
+        # El cambio ya se guardó. No incluir la dirección ni el mensaje en el registro.
+        logger.warning("Fallo del aviso al postulante (%s)", type(exc).__name__)
+        return False
