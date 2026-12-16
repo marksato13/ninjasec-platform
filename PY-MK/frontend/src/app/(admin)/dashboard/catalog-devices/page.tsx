@@ -1,22 +1,22 @@
 "use client";
 
-import { ConMarca } from "@/components/ui/marca-icono";
-
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 
+import { Columns2, X } from "lucide-react";
+
+import { Button } from "@/components/ui/button";
+import { ConMarca } from "@/components/ui/marca-icono";
 import { CatalogDeviceFilters, CatalogDeviceItem, getCatalogDevices } from "@/lib/api";
 import { QK } from "@/lib/query-keys";
 
+import { CATEGORY_LABEL, LIFECYCLE_LABEL, MAX_MODELS, toggleModel } from "./comparison";
+import { ComparisonDialog } from "./comparison-dialog";
+import styles from "./comparison.module.css";
+
 const CATEGORIES = ["router", "switch", "firewall", "access_point", "modem", "server", "nas", "ups"];
 const LIFECYCLE_OPTIONS = ["active", "eos", "eol"];
-
-const LIFECYCLE_LABEL: Record<string, string> = {
-  active: "Activo",
-  eos: "Fin de venta",
-  eol: "Fin de vida",
-};
 
 const LIFECYCLE_COLOR: Record<string, string> = {
   active: "var(--success)",
@@ -24,21 +24,12 @@ const LIFECYCLE_COLOR: Record<string, string> = {
   eol: "var(--danger)",
 };
 
-const CATEGORY_LABEL: Record<string, string> = {
-  router: "Router",
-  switch: "Switch",
-  firewall: "Firewall",
-  access_point: "Access point",
-  modem: "Módem",
-  server: "Servidor",
-  nas: "NAS",
-  ups: "UPS",
-};
-
 export default function CatalogDevicesPage() {
   const [filters, setFilters] = useState<CatalogDeviceFilters>({});
   const [search, setSearch] = useState("");
 
+  const [selectedIds, setSelectedIds] = useState<number[]>([]);
+  const [comparing, setComparing] = useState(false);
   const activeFilters: CatalogDeviceFilters = { ...filters, q: search || undefined };
 
   const { data: devices = [], isLoading, isError } = useQuery<CatalogDeviceItem[]>({
@@ -46,9 +37,17 @@ export default function CatalogDevicesPage() {
     queryFn: () => getCatalogDevices(activeFilters),
   });
 
-  // Las marcas salen del catálogo completo: si salieran del resultado, elegir una borraría las demás.
-  const { data: todos = [] } = useQuery<CatalogDeviceItem[]>({ queryKey: QK.catalogDevices({}), queryFn: () => getCatalogDevices({}) });
-  const brands = Array.from(new Set(todos.map((d) => d.brand))).sort();
+  // La selección sigue el orden del usuario y usa el catálogo sin filtros para conservar y actualizar cada modelo.
+  const catalog = useQuery<CatalogDeviceItem[]>({ queryKey: QK.catalogDevices({}), queryFn: () => getCatalogDevices({}) });
+  const allModels = catalog.data ?? [];
+  const brands = Array.from(new Set(allModels.map(d => d.brand))).sort();
+  const selected = selectedIds.flatMap(id => allModels.filter(model => model.id === id));
+  const full = selected.length === MAX_MODELS;
+  const available = catalog.isSuccess && !isError;
+
+  function toggle(id: number) {
+    setSelectedIds(ids => toggleModel(ids.filter(key => allModels.some(model => model.id === key)), id));
+  }
 
   function updateFilter<K extends keyof CatalogDeviceFilters>(key: K, value: CatalogDeviceFilters[K]) {
     setFilters((current) => ({ ...current, [key]: value || undefined }));
@@ -98,33 +97,75 @@ export default function CatalogDevicesPage() {
         </div>
       </article>
 
+      {catalog.isError && !isError ? (
+        <div role="alert" className="state-panel state-error">
+          No se pudo cargar la lista de modelos para comparar.{" "}
+          <Button variant="secondary" onClick={() => catalog.refetch()}>Reintentar</Button>
+        </div>
+      ) : available && (
+        <section className={styles.selection} aria-label="Selección para comparar">
+          <div className={styles.selected}>
+            <strong role="status">
+              {!selected.length ? "Elige de 2 a 4 modelos para comparar."
+                : full ? "4 de 4. Quita uno para elegir otro."
+                : selected.length === 1 ? "1 de 4. Elige otro modelo." : `${selected.length} de 4 modelos`}
+            </strong>
+            {selected.map(model => (
+              <Button key={model.id} variant="secondary" onClick={() => toggle(model.id)}
+                aria-label={`Quitar ${model.brand} ${model.model} de la comparación`}>
+                {model.brand} {model.model} <X size={14} aria-hidden="true" />
+              </Button>
+            ))}
+          </div>
+          <div className="panel-actions">
+            {selected.length > 0 && <Button variant="ghost" onClick={() => setSelectedIds([])}>Vaciar</Button>}
+            <Button disabled={selected.length < 2} aria-haspopup="dialog" onClick={() => setComparing(true)}>
+              <Columns2 size={16} aria-hidden="true" /> Comparar
+            </Button>
+          </div>
+        </section>
+      )}
+      {comparing && available && selected.length >= 2 && (
+        <ComparisonDialog models={selected} onClose={() => setComparing(false)} />
+      )}
+
       {isLoading ? (
-        <div className="empty-state">Cargando catálogo...</div>
+        <div className="empty-state" role="status">Cargando catálogo…</div>
       ) : isError ? (
         <p className="state-panel state-error" role="alert">No se pudo cargar el catálogo. Recarga la página.</p>
       ) : devices.length === 0 ? (
-        <div className="empty-state">Sin modelos que coincidan con los filtros.</div>
+        <div className="empty-state" role="status">Sin modelos que coincidan con los filtros.</div>
       ) : (
         <div className="card-grid">
           {devices.map((device) => (
-            <Link key={device.id} href={`/dashboard/catalog-devices/${device.id}`} className="card" style={{ textDecoration: "none", borderLeft: `3px solid ${LIFECYCLE_COLOR[device.lifecycle_status] ?? "var(--line)"}` }}>
-              <div className="card-header">
-                <div className="card-title">
-                  <strong><ConMarca nombre={`${device.brand} ${device.model}`} marca={device.brand} size={14} /></strong>
-                  <span className="card-subtitle">{CATEGORY_LABEL[device.category] ?? device.category}</span>
+            <article key={device.id} className="card" style={{ borderLeft: `3px solid ${LIFECYCLE_COLOR[device.lifecycle_status] ?? "var(--line)"}` }}>
+              <Link href={`/dashboard/catalog-devices/${device.id}`} className={styles.cardLink}>
+                <div className="card-header">
+                  <div className="card-title">
+                    <strong><ConMarca nombre={`${device.brand} ${device.model}`} marca={device.brand} size={14} /></strong>
+                    <span className="card-subtitle">{CATEGORY_LABEL[device.category] ?? device.category}</span>
+                  </div>
+                  <div className="card-badges">
+                    <span className="badge" style={{ color: LIFECYCLE_COLOR[device.lifecycle_status], background: `color-mix(in srgb, ${LIFECYCLE_COLOR[device.lifecycle_status] ?? "var(--muted)"} 12%, transparent)` }}>
+                      {LIFECYCLE_LABEL[device.lifecycle_status] ?? device.lifecycle_status}
+                    </span>
+                  </div>
                 </div>
-                <div className="card-badges">
-                  <span className="badge" style={{ color: LIFECYCLE_COLOR[device.lifecycle_status], background: `color-mix(in srgb, ${LIFECYCLE_COLOR[device.lifecycle_status] ?? "var(--muted)"} 12%, transparent)` }}>
-                    {LIFECYCLE_LABEL[device.lifecycle_status] ?? device.lifecycle_status}
-                  </span>
+                <div className="card-meta">
+                  {device.port_count ? <div><span className="card-label">Puertos</span><span>{device.port_count} · {device.port_speed}</span></div> : null}
+                  {device.poe ? <div><span className="card-label">PoE</span><span>{device.poe_budget_w ? `${device.poe_budget_w}W` : "Sí"}</span></div> : null}
+                  {device.price_range_usd ? <div><span className="card-label">Precio ref.</span><span>USD {device.price_range_usd}</span></div> : null}
                 </div>
-              </div>
-              <div className="card-meta">
-                {device.port_count ? <div><span className="card-label">Puertos</span><span>{device.port_count} · {device.port_speed}</span></div> : null}
-                {device.poe ? <div><span className="card-label">PoE</span><span>{device.poe_budget_w ? `${device.poe_budget_w}W` : "Sí"}</span></div> : null}
-                {device.price_range_usd ? <div><span className="card-label">Precio ref.</span><span>USD {device.price_range_usd}</span></div> : null}
-              </div>
-            </Link>
+              </Link>
+              <label className={styles.pick}>
+                <input type="checkbox"
+                  aria-label={`Comparar ${device.brand} ${device.model}`}
+                  checked={selectedIds.includes(device.id)}
+                  disabled={!available || (full && !selectedIds.includes(device.id))}
+                  onChange={() => toggle(device.id)} />
+                Comparar
+              </label>
+            </article>
           ))}
         </div>
       )}

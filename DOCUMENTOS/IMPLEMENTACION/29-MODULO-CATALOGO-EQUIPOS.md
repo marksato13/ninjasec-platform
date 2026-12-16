@@ -45,13 +45,28 @@ Validado con `tests/test_catalog_devices.py`: filtros combinados, filtro por `li
 | 21 | Alerta anticipada 6 meses antes del EOL | ⏳ | |
 | 22 | Informe de renovación por cliente | ⏳ | |
 
-## ⏳ P4 — Comparador
+## ✅ P4 — Comparador
 
-| # | Requisito | Estado |
-|---|-----------|--------|
-| 23 | Selección de hasta 4 modelos | ⏳ |
-| 24 | Tabla comparativa con diferencias resaltadas | ⏳ |
-| 25 | Export del comparativo a PDF | ⏳ |
+| # | Requisito | Estado | Evidencia |
+|---|-----------|--------|-----------|
+| 23 | Selección de hasta 4 modelos | ✅ | El [catálogo](../../PY-MK/frontend/src/app/%28admin%29/dashboard/catalog-devices/page.tsx) conserva la selección al buscar o filtrar. Desde dos modelos permite comparar. Al llegar a cuatro se puede quitar uno, elegir otro o vaciar la selección. |
+| 24 | Tabla comparativa con diferencias resaltadas | ✅ | El [comparador](../../PY-MK/frontend/src/app/%28admin%29/dashboard/catalog-devices/comparison-dialog.tsx) identifica cada diferencia con texto y color. «Solo diferencias» acorta la tabla. El desplazamiento interno mantiene visibles los encabezados. |
+| 25 | Export del comparativo a PDF | ✅ | «Imprimir o guardar PDF» abre la impresión del navegador. Elegir «Guardar como PDF» para obtener la tabla visible en A4, con todos los modelos seleccionados. |
+
+### Verificación local de 29-P4 · 2026-12-16
+
+Base `982cc83`. La comparación usa las [especificaciones del listado](../../PY-MK/frontend/src/app/%28admin%29/dashboard/catalog-devices/comparison.ts) con los permisos existentes. Se omiten las características vacías en todos los modelos y se distinguen los valores cero, «No» y «Sin dato». La [impresión local](../../PY-MK/frontend/src/app/%28admin%29/dashboard/catalog-devices/print-comparison.ts) incluye solo la tabla de especificaciones y sus encabezados. No consulta el inventario, las fichas ni documentos de fabricantes.
+
+| Control | Estado | Salida o motivo |
+|---|---|---|
+| [Pruebas de comparación](../../PY-MK/frontend/tests/catalog-comparison.mjs) · `node --test tests/catalog-comparison.mjs` | ✅ Pasó | `ℹ tests 6` · `ℹ pass 6` · `ℹ fail 0` · `ℹ skipped 0` · `NODE_EXIT=0` |
+| ESLint dirigido con `--max-warnings 0`, TypeScript con `--noEmit --incremental false` y `git diff --check` | ✅ Pasó | `ESLINT_EXIT=0` · `TSC_EXIT=0` · `DIFF_EXIT=0` |
+| Playwright con Chromium, cinco modelos ficticios y el listado simulado | ✅ Pasó | `Dos modelos tras filtrar, apertura por teclado y retorno del foco correctos` · `Límite de cuatro, quitar y volver a elegir correctos` · `18 características, 5 diferencias y desplazamiento interno con encabezado fijo` |
+| Anchos de 1150, 390 y 320 px, ancho visible y desplazable del diálogo y su contenido | ✅ Pasó | `[958, 958, 918, 918]` · `[365, 365, 341, 341]` · `[299, 299, 275, 275]` |
+| Primera simulación de fallo de impresión | ❌ Falló | `Page.evaluate: Error: Fallo de prueba`. La prueba ejecutó la función simulada al instalarla. Se corrigió el montaje antes de reintentar. |
+| Primera extracción del texto del PDF completo | ❌ Falló | `AssertionError` al buscar «Precio referencial» en una sola línea. La celda ocupa dos líneas. Se normalizaron los espacios y se revisó la página renderizada. |
+| PDF A4 de la tabla completa y filtrada con Chromium, a partir del documento de impresión aislado | ✅ Pasó | `PDF A4 generado en memoria 1 página, 5 filas` · `PDF A4 generado en memoria 1 página, 18 filas` · `Impresión aislada, reintento correcto, sin instancias ni consultas adicionales` · `Selección vacía, 0 solicitudes de red` |
+| Cuadro de impresión del sistema, compilación completa, suites generales, seguridad y CI | ⏭️ No se ejecutó | Verificación local del componente y el documento imprimible, con la función de impresión del navegador simulada. Sin cambios de API ni servicios reales. |
 
 ## ⏳ P5 — Mantenimiento de enlaces
 
