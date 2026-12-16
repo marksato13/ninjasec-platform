@@ -87,6 +87,8 @@
 | ~~13-P-03~~ | ~~Error genérico para email duplicado~~ | ✅ **Implementado** en sesión anterior |
 | ~~13-P-04~~ | ~~`PUT /users/{id}` y `DELETE /users/{id}` no filtran por `organization_id`~~ | ✅ **Resuelto 2026-08-09**: ambos endpoints re-chequean `user.organization_id != current_user.organization_id` después del `get_by_id`, devolviendo 404 (no 403 — no se confirma que el recurso exista fuera del tenant, mismo patrón que `client_service.get_or_404`). No se tocó la lógica de roles existente (admin↔super_admin/admin), este fix es ortogonal y va antes. Verificado en `tests/test_users_security_isolation.py`: edición/borrado cross-tenant → 404 en ambos verbos; edición dentro de la misma organización sigue funcionando igual. |
 | ~~13-P-05~~ | Aliados en filtros y tarjetas de Usuarios | [Pruebas de directorio](#verificación-de-13-p-05). En revisión. |
+| ~~13-P-06~~ | Recuperación por correo, códigos de respaldo y ayuda desde Usuarios | [Pruebas de los cinco roles y del borrado](#verificación-de-13-p-06). En revisión. |
+| ~~13-P-07~~ | Archivo, borrado del perfil automático y ojo en Ingresar | [Verificación de baja de cuentas](#verificación-de-13-p-07). |
 
 ## Verificación de 13-P-05
 
@@ -99,3 +101,159 @@ En **Equipo → Usuarios**, elegir **Aliado** o buscar «aliados». Al pasar de 
 | ✅ Pasó · suite de interfaz antes de ampliar con los dos casos de edición | `ℹ tests 242` · `ℹ pass 242` · `ℹ fail 0` · `ℹ skipped 0` |
 | ⏭️ No se ejecutó · compilación local limpia | Espacio limitado en la laptop. Verificar el build de GitHub Actions en la revisión. |
 | ⏭️ No se ejecutó · cambios con cuentas reales | Producción en pausa. Se probó el formulario con datos y respuestas simulados. |
+
+## Verificación de 13-P-06
+
+### Cómo recuperar el acceso
+
+1. **Con correo**. En Ingresar → ¿Olvidaste tu contraseña? → Correo se pide el correo registrado. El mensaje de confirmación es igual incluso si la cuenta está inactiva o no existe. El enlace personal dura 15 minutos. Hasta tres enlaces personales vigentes por cuenta para que repetir una solicitud no invalide el anterior.
+2. **Sin acceso al buzón**. Antes de perder la sesión, abrir el menú de usuario → Códigos de respaldo y confirmar la contraseña. Guardar los cinco códigos en un lugar seguro. Duran hasta un año y se muestran una vez. Para volver a entrar, elegir Código e indicar el correo, un código y la nueva contraseña. Tras usar uno, generar un juego nuevo. Se revoca el lote entero.
+3. **Con asistencia**. En Equipo → Usuarios → Ver perfil → Restablecer contraseña, un administrador puede solicitar el envío al correo registrado de colaboradores y clientes de su alcance. El superadministrador también puede hacerlo para administradores y aliados. Solo el superadministrador puede generar un enlace manual de 24 horas. Comprobar primero la identidad por un canal conocido y entregarlo en privado. Los superadministradores recuperan su propia cuenta por correo o código. Nadie elige la contraseña de otra persona.
+
+Los enlaces viajan en el fragmento de la URL. La interfaz lo retira al guardar la nueva contraseña. El servidor almacena únicamente resúmenes criptográficos. Un restablecimiento invalida los demás enlaces, códigos y sesiones, y solicita un aviso al titular. Desactivar la cuenta o cambiarle el rol invalida las pruebas anteriores. Se mantiene el control de organización y de línea de negocio.
+
+### Preparación de un entorno autorizado
+
+- Aplicar la revisión de Alembic `20261222_05` tras `20261222_01` en la rama de publicación en el ciclo normal de despliegue, con respaldo verificado antes de intervenir una base con datos. El retroceso de esta migración elimina los medios de recuperación nuevos.
+- Configurar `RECOVERY_ORIGIN` con el origen HTTPS fijo del portal, sin rutas. Definir el remitente, servidor, puerto y autenticación SMTP en la configuración privada del entorno. En producción se exige TLS o SSL. Usar el prefijo `STAGING_` para las variables del archivo de pruebas previo al despliegue. Si falta la configuración no sale correo. La respuesta pública no demuestra entrega.
+- Validar con un buzón controlado la recepción del enlace y del aviso. Probar caducidad, segundo uso, cierre de sesiones y cuenta inactiva. No pegar enlaces, códigos ni contenido de correo en tickets, capturas o registros.
+
+[Pruebas de recuperación](../../PY-MK/backend/tests/test_account_recovery.py) · [Servicio](../../PY-MK/backend/app/modules/auth/services/recovery.py) · [Formulario](../../PY-MK/frontend/src/components/usuarios/recovery-form.tsx) · [Guía de OWASP](https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html)
+
+### Controles en el entorno aislado
+
+**✅ Pasó · Backend con SQLite desechable**. Recuperación, enlaces, permisos entre organizaciones, filtro por líneas, borrado, autenticación y avisos. La primera revisión del caso de líneas devolvió `AssertionError: assert 500 == 404`. Faltaba clasificar la tabla de recuperación por persona. La repetición cubre el rechazo de otra línea y el envío permitido dentro de la propia.
+
+```text
+============================= test session starts =============================
+================= 145 passed, 5 warnings in 230.31s (0:03:50) =================
+TEST_EXIT=0 SQLITE_TEMP_REMOVED=True
+```
+
+**✅ Pasó · Segunda ejecución focalizada**. Certificado SMTP con transporte simulado, dirección individual sin buzón general, colaborador recién creado, avisos y alcance. Hay casos repetidos entre ambas ejecuciones.
+
+```text
+============================= test session starts =============================
+=============== 14 passed, 31 deselected, 2 warnings in 11.59s ================
+TEST_EXIT=0 SQLITE_TEMP_REMOVED=True
+```
+
+**✅ Pasó · Interfaz, tipos y lint**
+
+```text
+TSC_EXIT=0
+LINT_EXIT=0
+ℹ tests 344
+ℹ suites 0
+ℹ pass 344
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 78641.974
+NODE_EXIT=0
+```
+
+**✅ Pasó · Compilación del portal**
+
+```text
+✓ Compiled successfully in 74s
+  Running TypeScript ...
+  Finished TypeScript in 2.0min ...
+  Generating static pages using 13 workers (0/67) ...
+  Generating static pages using 13 workers (16/67)
+  Generating static pages using 13 workers (33/67)
+  Generating static pages using 13 workers (50/67)
+✓ Generating static pages using 13 workers (67/67) in 9.3s
+├ ○ /clave
+├ ○ /login
+├ ○ /recuperar
+BUILD_EXIT=0
+```
+
+**✅ Pasó · Chrome local con API temporal y correo interceptado**
+
+```text
+CHROMIUM=158.0.8127.108
+LOGIN_LINK=OK EMAIL_MOCK=OK SAVE=OK FRAGMENT_REMOVED=OK
+LOGIN_NEW=OK MENU=OK BACKUP_CODES=5 CLEARED_ON_CLOSE=OK
+MOBILE_390_320=OK MISMATCH=OK BACKUP_RESET=OK
+USERS=OK ADMIN_OPTIONS=2 MANUAL_LINK=OK
+QA_SERVERS_STOPPED=OK
+QA_FOLDER_REMOVED=True
+```
+
+**✅ Pasó · PostgreSQL 16 temporal, migración y consumo simultáneo de un código**
+
+```text
+ALEMBIC upgrade head EXIT=0
+ALEMBIC upgrade head EXIT=0
+ALEMBIC check EXIT=0
+ALEMBIC downgrade 20261222_04 EXIT=0
+ALEMBIC upgrade head EXIT=0
+PG16_PARALLEL_REQUESTS=2 SUCCESS=1
+PG_TEMP_REMOVED=True
+```
+
+**✅ Pasó · Validación de Compose con valores ficticios y staging sobre su base**
+
+```text
+docker-compose.yml SYNTHETIC_CONFIG_EXIT=0
+docker-compose.staging.yml SYNTHETIC_CONFIG_EXIT=0
+docker-compose.prod.yml SYNTHETIC_CONFIG_EXIT=0
+```
+
+**✅ Pasó · Generación de códigos en los cinco perfiles**. Chrome local, un contexto limpio por perfil y datos de prueba.
+
+```text
+CHROMIUM=158.0.8127.108
+partner LOGIN=OK BACKUP_CODES=5 CLEARED_ON_CLOSE=OK
+client LOGIN=OK BACKUP_CODES=5 CLEARED_ON_CLOSE=OK
+collaborator LOGIN=OK BACKUP_CODES=5 CLEARED_ON_CLOSE=OK
+admin LOGIN=OK BACKUP_CODES=5 CLEARED_ON_CLOSE=OK
+super_admin LOGIN=OK BACKUP_CODES=5 CLEARED_ON_CLOSE=OK
+QA_SERVERS_STOPPED=OK
+QA_FOLDER_REMOVED=True
+```
+
+**❌ Falló · [Primer CI](https://github.com/marksato13/py-00/actions/runs/49849643157/job/153605076784) en 9132266**. Faltaba clasificar la tabla en el inventario. La prueba de extremo a extremo quedó omitida por la dependencia del servidor.
+
+```text
+FAILED tests/test_empezar_de_cero.py::test_toda_tabla_esta_clasificada - AssertionError: assert frozenset({'a...ements', ...}) == {'acceptance_...artners', ...}
+=========== 1 failed, 1732 passed, 64 warnings in 317.78s (0:05:17) ============
+```
+
+**✅ Pasó · Repetición local tras clasificar la recuperación como dato temporal**. Pruebas de inventario y recuperación sobre SQLite de prueba. El resultado de la ejecución completa se consulta en el [PR #473](https://github.com/marksato13/py-00/pull/473/checks).
+
+```text
+============================= test session starts =============================
+================== 47 passed, 2 warnings in 62.37s (0:01:02) ==================
+TEST_EXIT=0 SQLITE_TEMP_REMOVED=True
+```
+
+**⏭️ No se ejecutó · Entrega a buzón real, migración en una base persistente ni acciones en producción.** Esta validación usa correo interceptado y datos sintéticos. El CI del PR comprueba la suite completa del servidor, el contrato, el navegador y los análisis de seguridad.
+
+## Borrado de cuentas y conservación del historial
+
+Revisión de `main` en [ecdddad](https://github.com/marksato13/py-00/commit/ecdddad45a37035320d6a06fcf27923d4dbc9a9a), sin consultar datos de usuarios de producción. [Pantalla de Usuarios](https://github.com/marksato13/py-00/blob/ecdddad45a37035320d6a06fcf27923d4dbc9a9a/PY-MK/frontend/src/app/%28admin%29/dashboard/users/page.tsx) y [reglas del servidor](https://github.com/marksato13/py-00/blob/ecdddad45a37035320d6a06fcf27923d4dbc9a9a/PY-MK/backend/app/modules/users/routers/router.py).
+
+| Situación | Cómo interpretarla |
+| --- | --- |
+| No aparece Eliminar o responde 403 | Solo superadministración puede borrar usuarios de su organización. |
+| No se habilita la confirmación individual | La confirmación pide el correo exacto de la cuenta. La palabra ELIMINAR corresponde a la operación en lote. |
+| Responde 404 | No existe un usuario accesible con ese identificador en la organización actual. |
+| Responde 409 por último superadministrador | Debe quedar otro superadministrador activo con acceso verificado. |
+| Responde 409 por datos asociados | El servidor protege referencias de otras tablas y rechazos de integridad de la base. Desactivar conserva esos vínculos. |
+| Cuenta sin referencias protegidas | Un superadministrador puede eliminarla desde Usuarios mediante la confirmación individual. Es una acción irreversible. |
+
+**Por qué una cuenta nueva también puede estar protegida.** Al crear un colaborador, la plataforma crea su perfil. Ya existe una referencia obligatoria a la cuenta aunque la persona nunca haya iniciado sesión. Otros ejemplos son las participaciones en proyectos y la autoría de un evento de auditoría. El servidor excluye de ese control los permisos y enlaces de acceso. Los registros temporales de recuperación se eliminan con la cuenta cuando procede su borrado.
+
+**Recomendación de archivo.** Para retirar una identidad que tiene historial, desactivar el acceso y conservar el registro. Si hace falta liberar el correo, diseñar aparte una acción auditada de archivo que conserve el ID, quite la cuenta del listado activo y revoque sesiones y medios de recuperación. Antes de permitir la reutilización de la dirección, vincular todas las sesiones al ID inmutable y verificar que un token anterior nunca pueda autenticar a la nueva persona. Revisar también los registros que usan correo para enlazar identidades. Este documento no autoriza borrar datos, editar referencias históricas ni liberar direcciones.
+
+## Verificación de 13-P-07
+
+En **Usuarios → Acciones**, **Eliminar** puede retirar el perfil automático sin contenido de una cuenta sin actividad ni referencias protegidas. **Archivar cuenta** revoca accesos, invalida la recuperación, retira la cuenta del directorio y permite registrar de nuevo su correo. El identificador original sigue enlazado al historial. El titular nuevo recibe credenciales independientes. El ojo de Ingresar funciona con teclado y conserva el valor del campo.
+
+- ✅ Pasó en la rama de desarrollo con una base sintética `96 passed, 3 warnings in 83.92s (0:01:23)`. Se comprobó el borrado del perfil vacío, archivo con un proyecto asociado y rechazo de sesiones anteriores tras reutilizar el correo.
+- ✅ Pasó la revisión local del frontend en la rama de desarrollo `RESULTADO_ESLINT=0`, después de la verificación de TypeScript.
+- ⏭️ No se ejecutó ninguna baja sobre usuarios reales. La migración de la rama de publicación se valida con el CI de su propio PR.

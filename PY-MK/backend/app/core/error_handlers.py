@@ -15,12 +15,14 @@ def register_exception_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(RequestValidationError)
     async def validation_error_handler(
-        _: Request, exc: RequestValidationError
+        request: Request, exc: RequestValidationError
     ) -> JSONResponse:
         # exc.errors() puede incluir un "ctx" con la excepción original sin
         # serializar (por ejemplo, el ValueError crudo de un @model_validator
         # que rechaza el payload) -- json.dumps() no sabe convertirla y
         # rompía con un 500 en vez de devolver el 422 esperado.
+        if "/auth/" in request.url.path:
+            return JSONResponse(status_code=422, content={"detail": "Revisa los datos de acceso."})
         details = [
             {k: v for k, v in error.items() if k != "ctx"} for error in exc.errors()
         ]

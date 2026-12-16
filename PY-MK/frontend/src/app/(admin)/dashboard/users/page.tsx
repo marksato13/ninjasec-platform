@@ -13,7 +13,7 @@ import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { DashboardUser, deleteUser, getUsers, updateUser } from "@/lib/api";
+import { DashboardUser, archiveUser, deleteUser, getUsers, updateUser } from "@/lib/api";
 import { confirmDeleteStrict, notifyError, notifySuccess } from "@/lib/alerts";
 import { getStoredUser } from "@/lib/auth";
 import { QK } from "@/lib/query-keys";
@@ -243,6 +243,23 @@ export default function UsersPage() {
     }
   }
 
+  async function handleArchive(target: DashboardUser) {
+    const confirmed = await confirmDeleteStrict({
+      title: "¿Archivar esta cuenta?",
+      text: "Se perderá el acceso, se cerrarán sus sesiones y se liberará el correo. Se conservará el historial.",
+      expected: target.email,
+      inputLabel: "Escribe el correo de la cuenta para confirmar",
+    });
+    if (!confirmed) return;
+    try {
+      await archiveUser(target.id);
+      void queryClient.invalidateQueries({ queryKey: QK.users() });
+      notifySuccess("Cuenta archivada");
+    } catch (err) {
+      notifyError("No se pudo archivar la cuenta", err instanceof Error ? err.message : "Vuelve a intentarlo.");
+    }
+  }
+
   async function handleBulkDelete() {
     const ids = [...bulk.selected];
     const confirmed = await confirmDeleteStrict({
@@ -259,7 +276,7 @@ export default function UsersPage() {
       current ? current.filter((item) => !borrados.includes(item.id)) : []
     );
     bulk.clear();
-    if (failed > 0) notifyError("Algunos usuarios no se pudieron eliminar", `${failed} de ${ids.length} siguen en la lista. Si tienen datos asociados, desactívalos.`);
+    if (failed > 0) notifyError("Algunos usuarios no se pudieron eliminar", `${failed} de ${ids.length} siguen en la lista. Si tienen datos asociados, archívalos desde su menú.`);
     else notifySuccess("Usuarios eliminados");
   }
 
@@ -282,7 +299,10 @@ export default function UsersPage() {
         {(isSuperAdmin || compact) && (
           <DropdownMenu label={"Acciones de " + user.full_name}>
             {compact && <button type="button" onClick={() => startEdit(user)}><Pencil size={16} aria-hidden="true" />Editar</button>}
-            {isSuperAdmin && (
+            {isSuperAdmin && currentUser?.id !== user.id && (
+                <button type="button" onClick={() => handleArchive(user)}>Archivar cuenta</button>
+              )}
+              {isSuperAdmin && (
               <button className="danger-action" type="button" onClick={() => handleDelete(user.id)}>
                 <Trash2 size={16} aria-hidden="true" />Eliminar
               </button>
@@ -508,7 +528,7 @@ export default function UsersPage() {
             <div className="card-meta">
               <div className="col-span-full card-header">
                 <Avatar name={viewUser.full_name || viewUser.email} size="xl" />
-                {isSuperAdmin && <EnlaceClave user={viewUser} />}
+                <EnlaceClave key={viewUser.id} user={viewUser} manual={isSuperAdmin} />
               </div>
               <div>
                 <span className="card-label">Nombre</span>
