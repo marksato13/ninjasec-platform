@@ -27,7 +27,8 @@ export default function CompliancePage() {
   const { nivelDeRuta, cargado } = useMiAcceso();
   const fetchingAccess = useIsFetching({ queryKey: QK.myAccess() });
   const queryClient = useQueryClient();
-  const role = getStoredUser()?.role ?? "";
+  const user = getStoredUser();
+  const role = user?.role ?? "";
   const level = nivelDeRuta("/dashboard/compliance");
   if (!cargado) {
     return fetchingAccess
@@ -37,10 +38,14 @@ export default function CompliancePage() {
   if ((!isAdminRole(role) && role !== "collaborator") || (level !== "write" && level !== "read")) {
     return <p role="alert">No tienes acceso a los controles del SGSI.</p>;
   }
-  return <ClientControls canEdit={isAdminRole(role) && level === "write"} />;
+  const devices = nivelDeRuta("/dashboard/devices");
+  const inventoryViewerId = devices === "read" || devices === "write" ? user?.id : undefined;
+  return <ClientControls key={user?.id} canEdit={isAdminRole(role) && level === "write"} inventoryViewerId={inventoryViewerId} />;
 }
 
-function ClientControls({ canEdit }: { canEdit: boolean }) {
+type AccessProps = { canEdit: boolean; inventoryViewerId?: number };
+
+function ClientControls({ canEdit, inventoryViewerId }: AccessProps) {
   const [selected, setSelected] = useState<number | null>(null);
   const [editing, setEditing] = useState<ControlStatus | null>(null);
   const clients = useQuery({ queryKey: QK.clients(), queryFn: getClients });
@@ -71,14 +76,14 @@ function ClientControls({ canEdit }: { canEdit: boolean }) {
         : clients.isError ? <Retry message="No se pudieron cargar los clientes." retry={clients.refetch} />
         : !clients.data.length ? <EmptyState icon={Building2} title="Sin clientes disponibles" description="Pide al administrador que revise tu asignación de clientes." />
         : !client ? <EmptyState icon={ClipboardList} title="Elige un cliente para consultar sus controles" description="Verás el estado de cada control del Anexo A y el porcentaje de cumplimiento del cliente." />
-        : <ClientSoa key={client.id} clientId={client.id} canEdit={canEdit} editing={locked ? editing : null} setEditing={setEditing} />}
+        : <ClientSoa key={client.id} clientId={client.id} canEdit={canEdit} inventoryViewerId={inventoryViewerId}
+            editing={locked ? editing : null} setEditing={setEditing} />}
     </section>
   );
 }
 
-function ClientSoa({ clientId, canEdit, editing, setEditing }: {
+function ClientSoa({ clientId, canEdit, inventoryViewerId, editing, setEditing }: AccessProps & {
   clientId: number;
-  canEdit: boolean;
   editing: ControlStatus | null;
   setEditing: (control: ControlStatus | null) => void;
 }) {
@@ -100,6 +105,7 @@ function ClientSoa({ clientId, canEdit, editing, setEditing }: {
     <Declaration
       summary={query.data}
       canEdit={canEdit}
+      inventoryViewerId={inventoryViewerId}
       refreshing={query.isFetching}
       editing={editing}
       setEditing={setEditing}

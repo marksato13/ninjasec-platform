@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { request } from "./client";
 
 export type Applicability = "applicable" | "not_applicable";
@@ -46,4 +47,32 @@ export function updateControlStatus(clientId: number, controlId: number, changes
     method: "PUT",
     body: JSON.stringify(changes),
   });
+}
+
+const count = z.number().int().nonnegative();
+const inventoryEvidence = z.object({
+  client_id: z.number().int().positive(),
+  total: count,
+  with_owner: count,
+  classified: count,
+  distribution: z.object({ public: count, internal: count, confidential: count, restricted: count }),
+  items: z.array(z.object({
+    device_id: z.number().int().positive(),
+    hostname: z.string(),
+    has_owner: z.boolean(),
+    data_classification: z.enum(["public", "internal", "confidential", "restricted"]).nullable(),
+  })).max(100),
+});
+
+export type InventoryEvidence = z.infer<typeof inventoryEvidence>;
+
+export async function getInventoryEvidence(clientId: number): Promise<InventoryEvidence> {
+  const result = inventoryEvidence.parse(await request(`/compliance/evidence/devices?client_id=${clientId}`));
+  const { total, classified, with_owner, distribution, items } = result;
+  if (result.client_id !== clientId || classified > total || with_owner > total ||
+      Object.values(distribution).reduce((sum, value) => sum + value, 0) !== classified ||
+      items.length !== Math.min(total, 100) || new Set(items.map(item => item.device_id)).size !== items.length) {
+    throw new Error("No se pudo confirmar la evidencia de inventario del cliente.");
+  }
+  return result;
 }
