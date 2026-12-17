@@ -7,6 +7,7 @@ from app.db.models.enums import RoleCode
 from app.modules.compliance.schemas import ControlStatusRead, ControlStatusUpdate, SoaSummary
 from app.modules.compliance.services.device_evidence import DeviceEvidence, get_device_evidence
 from app.modules.compliance.services.incident_evidence import IncidentEvidence, get_incident_evidence
+from app.modules.compliance.services.review_evidence import ReviewEvidence, get_review_evidence
 from app.modules.compliance.services.soa_service import ComplianceService
 
 router = APIRouter(prefix="/compliance", tags=["compliance"])
@@ -49,6 +50,15 @@ def read_incident_evidence(
     db: Session = Depends(get_db),
 ) -> IncidentEvidence:
     return get_incident_evidence(db, current_user, client_id)
+
+
+@router.get("/evidence/findings", response_model=ReviewEvidence)
+def read_review_evidence(
+    client_id: int,
+    current_user: CurrentUser = Depends(require_roles(*_READ_ROLES)),
+    db: Session = Depends(get_db),
+) -> ReviewEvidence:
+    return get_review_evidence(db, current_user, client_id)
 
 
 @router.put("/controls/{control_id}", response_model=ControlStatusRead)

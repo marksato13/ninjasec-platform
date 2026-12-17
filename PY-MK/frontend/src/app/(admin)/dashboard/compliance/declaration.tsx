@@ -6,6 +6,7 @@ import type { ControlStatus, SoaSummary } from "@/lib/api/compliance";
 import { applicability, categories, emptyFilters, filterControls, statuses } from "./controls";
 import { ControlEditor } from "./control-editor";
 import { DeviceEvidence, isInventoryControl } from "./device-evidence";
+import { FindingEvidence } from "./finding-evidence";
 import { IncidentEvidence } from "./incident-evidence";
 import styles from "./compliance.module.css";
 
@@ -14,12 +15,15 @@ type DeclarationProps = {
   canEdit: boolean;
   inventoryViewerId?: number;
   ticketViewerId?: number;
+  reviewViewerId?: number;
   refreshing: boolean;
   editing: ControlStatus | null;
   setEditing: (control: ControlStatus | null) => void;
 };
 
-export function Declaration({ summary, canEdit, inventoryViewerId, ticketViewerId, refreshing, editing, setEditing }: DeclarationProps) {
+export function Declaration({
+  summary, canEdit, inventoryViewerId, ticketViewerId, reviewViewerId, refreshing, editing, setEditing,
+}: DeclarationProps) {
   const [filters, setFilters] = useState(emptyFilters);
   const [expanded, setExpanded] = useState<number | null>(null);
   const rows = filterControls(summary.controls, filters);
@@ -92,7 +96,8 @@ export function Declaration({ summary, canEdit, inventoryViewerId, ticketViewerI
             const excluded = control.applicability === "not_applicable";
             const inventory = !excluded && inventoryViewerId && isInventoryControl(control.code) ? control.code : null;
             const incidents = !excluded && !!ticketViewerId && control.code === "A.5.24";
-            const source = incidents ? "tickets de seguridad" : "inventario";
+            const findings = !excluded && !!reviewViewerId && control.code === "A.8.8";
+            const source = inventory ? "inventario" : incidents ? "tickets de seguridad" : findings ? "revisiones" : null;
             const open = expanded === control.control_id;
             return (
               <li key={control.control_id} className={styles.row} data-editing={current}>
@@ -102,7 +107,7 @@ export function Declaration({ summary, canEdit, inventoryViewerId, ticketViewerI
                     <h4 lang="en">{control.title}</h4>
                     <span>{categories[control.category] ?? control.category}</span>
                     {control.justification && !current && <p className={styles.reason}>{control.justification}</p>}
-                    {(inventory || incidents) && (
+                    {source && (
                       <div>
                         <Button variant="link" aria-expanded={open} aria-label={`Evidencia de ${source} de ${control.code}`}
                           onClick={() => setExpanded(open ? null : control.control_id)}>
@@ -129,6 +134,9 @@ export function Declaration({ summary, canEdit, inventoryViewerId, ticketViewerI
                 )}
                 {open && incidents && ticketViewerId && (
                   <IncidentEvidence viewerId={ticketViewerId} clientId={summary.client_id} />
+                )}
+                {open && findings && reviewViewerId && (
+                  <FindingEvidence viewerId={reviewViewerId} clientId={summary.client_id} />
                 )}
                 {current && canEdit && (
                   <ControlEditor clientId={summary.client_id} control={editing} onClose={() => setEditing(null)} />
