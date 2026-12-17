@@ -90,7 +90,11 @@ function Report({ viewerId, clientId }: { viewerId: number; clientId: number }) 
               <tbody>
                 {rows.map(row => (
                   <tr key={row.id}>
-                    <th scope="row">{row.hostname}<div>{row.model}</div></th>
+                    <th scope="row">
+                      {row.hostname}
+                      <div>{row.model}</div>
+                      <div>{row.identification}</div>
+                    </th>
                     <td data-label="Estado" data-status={row.status}>{statusLabels[row.status]}</td>
                     <td data-label="Fin de vida">{row.date ? <CalendarDay date={row.date} /> : "Por verificar"}</td>
                     <td data-label="Aviso del fabricante">

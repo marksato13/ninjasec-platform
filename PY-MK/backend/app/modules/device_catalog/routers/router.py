@@ -1,12 +1,13 @@
 from datetime import timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.common.deps.auth import CurrentUser, require_roles
 from app.common.deps.database import get_db
 from app.common.alcance import condicion_equipos
+from app.db.catalog_matching import grouped_catalog, matching_identity
 from app.db.models.catalog_device import CatalogDevice
 from app.db.models.catalog_device_link import CatalogDeviceLink
 from app.db.models.catalog_device_summary import CatalogDeviceSummary
@@ -45,19 +46,23 @@ _SUMMARY_WRITE_ROLES = (
 )
 
 
-def _instance_count(db: Session, current_user: CurrentUser, brand: str, model: str) -> int:
-    """Cuántos `Device` del parque instalado de la organización actual
-    corresponden a este modelo. Cruce best-effort por texto (vendor/model
-    son campos libres, no hay FK a CatalogDevice) -- mismo alcance de
-    aislamiento por organización que DeviceService._base_stmt()."""
+def _instance_count(db: Session, current_user: CurrentUser, catalog_id: int) -> int:
+    """Cuenta por vínculo o por coincidencia única cuando el equipo todavía no lo tiene."""
+    catalog = grouped_catalog()
     stmt = (
         select(func.count(Device.id))
         .outerjoin(Integration, Device.integration_id == Integration.id)
         .outerjoin(ClientSite, Device.site_id == ClientSite.id)
+        .outerjoin(catalog, and_(
+            Device.catalog_device_id.is_(None),
+            matching_identity(Device.vendor, Device.model, catalog.c.brand, catalog.c.model),
+        ))
         .where(
             condicion_equipos(current_user),
-            func.lower(Device.vendor) == brand.lower(),
-            func.lower(Device.model) == model.lower(),
+            or_(
+                Device.catalog_device_id == catalog_id,
+                and_(catalog.c.matches == 1, catalog.c.ref == catalog_id),
+            ),
         )
     )
     return db.scalar(stmt) or 0
@@ -141,7 +146,7 @@ def get_catalog_device(
             CatalogDeviceSummary.catalog_device_id == device_id
         )
     )
-    count = _instance_count(db, current_user, device.brand, device.model)
+    count = _instance_count(db, current_user, device.id)
 
     return CatalogDeviceDetail(
         **CatalogDeviceRead.model_validate(device).model_dump(),

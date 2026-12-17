@@ -9,6 +9,7 @@ import pytest
 import sqlalchemy as sa
 
 from app.db.models.business_line import BusinessLine, ClientLine, UserLine
+from app.db.models.catalog_device import CatalogDevice
 from app.db.models.device import Device
 from app.db.models.enums import RoleCode, UserStatus
 from app.db.models.integration import Integration
@@ -140,12 +141,15 @@ def test_un_admin_de_una_linea_no_guarda_lo_que_no_veria(http_client, db, seed_d
 
 
 def test_el_catalogo_cuenta_solo_lo_que_ve_el_colaborador(db, seed_data, propia):  # noqa: F811
+    model = CatalogDevice(slug="modelo-alcance-108", brand="Marca108", model="M1", category="switch")
+    db.add(model)
+    db.flush()
     db.add(Device(hostname="cat-108", vendor="Marca108", model="M1", organization_id=propia["org"].id))
     db.commit()
     quien = {r: SimpleNamespace(id=seed_data[k].id, organization_id=propia["org"].id, role=r)
              for r, k in (("admin", "admin"), ("collaborator", "collab"))}
-    assert _instance_count(db, quien["admin"], "Marca108", "M1") == 1
-    assert _instance_count(db, quien["collaborator"], "Marca108", "M1") == 0
+    assert _instance_count(db, quien["admin"], model.id) == 1
+    assert _instance_count(db, quien["collaborator"], model.id) == 0
 
 
 def test_un_equipo_no_enlaza_dos_clientes(http_client, admin_token, db, propia):  # noqa: F811

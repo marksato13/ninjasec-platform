@@ -36,6 +36,10 @@ function row(device: RenewalDevice) {
     hostname: !hostname || /^\d+\.\d+\.\d+\.\d+$/.test(hostname) || /[:@]/.test(hostname)
       ? `Equipo #${device.device_id}` : hostname,
     model: [device.brand, device.model].filter(Boolean).join(" ") || "Sin marca ni modelo",
+    identification: !matched ? "Modelo sin identificar"
+      : device.link_source === "linked" ? "Vinculado al catálogo"
+      : device.link_source === "match" ? "Coincidencia por marca y modelo"
+      : "Método de identificación no informado",
     status,
     date: matched && status !== "unverified" ? device.eol_date : null,
     notice,
@@ -71,6 +75,7 @@ export function saveReport(content: HTMLElement, clientId: number, asOf: string)
     dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}
     dt{font-size:13px} dd{margin:0;font-size:19px;font-weight:600}
     table{width:100%;border-collapse:collapse} th,td{text-align:left;padding:8px;border-bottom:1px solid #cbd5e1}
+    tbody th div{color:#475569;font-weight:400;font-size:0.93em}
     thead{background:#f1f5f9} tr,dl{break-inside:avoid}
     @media print{body{font-size:10pt;padding:0} a:after{display:block;content:attr(href);font-size:8pt}}
     @media screen and (max-width:620px){thead{display:none} tr,th,td{display:block} tr{margin-top:18px} td:before{content:attr(data-label) " · ";color:#475569}}
