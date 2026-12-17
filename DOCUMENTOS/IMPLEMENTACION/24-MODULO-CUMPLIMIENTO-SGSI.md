@@ -29,7 +29,7 @@ Validado con `tests/test_compliance_soa.py`: seed carga exactamente 93 controles
 
 ### Verificación local de 24-P1 · 16 de diciembre de 2026
 
-Las evidencias automáticas de otros módulos y el análisis de brechas siguen en P2 y P3.
+La evidencia de Dispositivos ya está disponible en la rama de revisión. Las demás fuentes y el análisis de brechas siguen pendientes.
 
 La página usa la habilitación SGSI y el menú de Ninja Sec. Ocultar el módulo también deshabilita su acceso en el servidor.
 
@@ -67,14 +67,14 @@ playwright exit=0
 
 **⏭️ No se ejecutó** el recorrido completo contra un servidor real durante esta prueba local. El CI del PR se consulta por separado.
 
-## ⏳ P2 — Evidencia derivada
+## 🟡 P2 — Evidencia derivada
 
 | # | Requisito | Estado | Control ISO |
 |---|-----------|--------|-------------|
 | 13 | Modelo `ControlEvidence` (manual + derivada) | ⏳ | — |
-| 14 | Motor de evidencia derivada por `source_query` | ⏳ | — |
-| 15 | Evidencia A.5.9 desde Dispositivos | ⏳ | Inventario de activos |
-| 16 | Evidencia A.5.10 / A.5.12 desde `data_classification` | ⏳ | Clasificación |
+| 14 | Motor de evidencia derivada por `source_query` | 🟡 | Consulta derivada y actualizable para Dispositivos. El motor compartido con las demás fuentes sigue pendiente. |
+| 15 | Evidencia A.5.9 desde Dispositivos | ✅ | Inventario activo del cliente, con presencia de propietario y clasificación por equipo. |
+| 16 | Evidencia A.5.10 / A.5.12 desde `data_classification` | ✅ | Clasificación por equipo y distribución para todo el inventario del cliente. |
 | 17 | Evidencia A.5.15 desde matriz de roles | ⏳ | Control de acceso |
 | 18 | Evidencia A.5.16 desde Usuarios | ⏳ | Gestión de identidades |
 | 19 | Evidencia A.5.24 desde Tickets | ⏳ | Gestión de incidentes |
@@ -83,6 +83,18 @@ playwright exit=0
 | 22 | Evidencia A.8.15 desde Audit Log | ⏳ | Registro de eventos |
 | 23 | Evidencia A.8.16 desde Alertas | ⏳ | Monitoreo |
 | 24 | Marca "no verificado" si `implemented` sin evidencia | ⏳ | 🔴 regla clave |
+
+### Evidencia de Dispositivos
+
+La consulta por cliente sirve a A.5.9, A.5.10 y A.5.12. Calcula totales sobre el inventario activo y presenta hasta 100 equipos por ID. Solo indica si hay propietario. El responsable técnico se registra en otro campo. Las clasificaciones desconocidas quedan como «Sin clasificar». Se excluyen equipos con sede e integración atribuidas a clientes distintos.
+
+El servidor exige lectura tanto de SGSI como de Dispositivos y comprueba el alcance del cliente. Consultar o actualizar esta vista no escribe en la Declaración de Aplicabilidad. La evidencia de clasificación tampoco acredita por sí sola el uso aceptable del activo.
+
+- ✅ Pruebas de API y Declaración de Aplicabilidad con datos ficticios. `17 passed, 2 warnings in 9.42s`.
+- ✅ Regresión de SGSI y sincronización de Arquitectura tras compartir el filtro. `30 passed, 2 warnings in 12.71s`.
+
+- ✅ Verificación conjunta final del backend. 40 pruebas pasaron con SQLite temporal. La verificación local no usó PostgreSQL.
+- ✅ Frontend. 12 pruebas pasaron, junto con ESLint y TypeScript. Chromium verificó 125 equipos con datos ficticios a 1280 y 390 píxeles, incluidos recálculo, cambio de cliente y reintento.
 
 ## ⏳ P3 — Gap analysis y export
 

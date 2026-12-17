@@ -115,6 +115,7 @@ const fixtures = {
 };
 const { Declaration } = load(folder + "declaration.tsx", {
   ...fixtures, "./control-editor": load(folder + "control-editor.tsx", fixtures),
+  "./device-evidence": load(folder + "device-evidence.tsx", fixtures),
 });
 
 function render(props = {}) {
@@ -171,4 +172,101 @@ test("Sin acceso de equipo no se consulta ni se reutiliza la cartera. Solo admin
     assert.equal(html.includes("Empresa de prueba"), expected !== null);
     assert.equal(html.includes("Solo lectura"), expected === false);
   }
+});
+
+const evidence = {
+  client_id: 7, total: 2, with_owner: 1, classified: 1,
+  distribution: { public: 0, internal: 1, confidential: 0, restricted: 0 },
+  items: [
+    { device_id: 1, hostname: "Servidor de prueba", has_owner: true, data_classification: "internal" },
+    { device_id: 2, hostname: "Sin datos", has_owner: false, data_classification: null },
+  ],
+};
+const large = {
+  ...evidence, total: 125, with_owner: 110, classified: 119,
+  distribution: { public: 2, internal: 100, confidential: 10, restricted: 7 },
+  items: Array.from({ length: 100 }, (_, i) => ({ ...evidence.items[0], device_id: i + 1, hostname: "Equipo " + (i + 1) })),
+};
+const { QK } = load("lib/query-keys.ts", { "@/lib/auth": {} });
+class ApiError extends Error {
+  constructor(status) { super(); this.status = status; }
+}
+
+function renderEvidence(code, result = { data: evidence }) {
+  const { DeviceEvidence } = load(folder + "device-evidence.tsx", {
+    ...fixtures, "@/lib/query-keys": { QK }, "@/lib/session-expired": { ApiError },
+    "@tanstack/react-query": {
+      useQuery: options => {
+        assert.deepEqual(options.queryKey, QK.inventoryEvidence(19, 7));
+        assert.equal(options.gcTime, 0);
+        return result;
+      },
+    },
+  });
+  return renderToStaticMarkup(React.createElement(DeviceEvidence, { code, viewerId: 19, clientId: 7 }));
+}
+
+test("La consulta de inventario verifica el cliente, el límite del detalle y los totales recibidos", async () => {
+  const requests = [];
+  let response = large;
+  const api = load("lib/api/compliance.ts", {
+    "./client": { request: async (...args) => { requests.push(args); return response; } },
+  });
+  assert.deepEqual(await api.getInventoryEvidence(7), large);
+  assert.deepEqual(requests, [["/compliance/evidence/devices?client_id=7"]]);
+  await assert.rejects(api.getInventoryEvidence(8));
+  for (const invalid of [{ with_owner: 3 }, { classified: 0 }, { total: -1 }, { items: [] },
+    { items: [evidence.items[0], evidence.items[0]] }, { distribution: { ...evidence.distribution, public: 3 } }]) {
+    response = { ...evidence, ...invalid };
+    await assert.rejects(api.getInventoryEvidence(7));
+  }
+  assert.notDeepEqual(QK.inventoryEvidence(19, 7), QK.inventoryEvidence(18, 7));
+  assert.notDeepEqual(QK.inventoryEvidence(19, 7), QK.inventoryEvidence(19, 8));
+});
+
+test("Solo se ofrece evidencia en los controles aplicables de inventario y con acceso a Dispositivos", () => {
+  const data = { ...summary, controls: [control, excluded, summary.controls[2], { ...control, control_id: 45, code: "A.5.12" }] };
+  assert.doesNotMatch(render({ summary: data }), /Ver evidencia de inventario/);
+  const html = render({ summary: data, inventoryViewerId: 19 });
+  assert.match(html, /Evidencia de inventario de A\.5\.10/);
+  assert.match(html, /Evidencia de inventario de A\.5\.12/);
+  assert.doesNotMatch(html, /Evidencia de inventario de A\.5\.9|Evidencia de inventario de A\.6\.2|Servidor de prueba/);
+  assert.match(html, /50 %/);
+});
+
+test("A.5.9 distingue propietario y clasificación sin nombres y A.5.10 solo muestra clasificación por equipo", () => {
+  const data = { ...evidence, items: evidence.items.map(item => ({ ...item, device_owner: "Dato privado" })) };
+  const inventory = renderEvidence("A.5.9", { data });
+  assert.match(inventory, /Sin propietario<\/dt><dd>1/);
+  assert.match(inventory, /Asignado/);
+  assert.match(inventory, /Sin asignar/);
+  assert.doesNotMatch(inventory, /Dato privado/);
+  const byDevice = renderEvidence("A.5.10", { data });
+  assert.match(byDevice, /Servidor de prueba/);
+  assert.match(byDevice, /Interna/);
+  assert.match(byDevice, /Sin clasificar/);
+  assert.doesNotMatch(byDevice, /[Pp]ropietario|Dato privado|[Vv]erificado/);
+});
+
+test("A.5.12 incluye el inventario completo en la distribución aunque el detalle se limite a 100", () => {
+  const details = renderEvidence("A.5.9", { data: large });
+  assert.match(details, /primeros 100 equipos/);
+  assert.match(details, /Sin propietario<\/dt><dd>15/);
+  assert.match(details, /Sin clasificar<\/dt><dd>6/);
+  const distribution = renderEvidence("A.5.12", { data: large });
+  assert.match(distribution, /Confidencial<\/dt><dd>.*?<\/span>10<\/dd>/);
+  assert.match(distribution, /Restringida<\/dt><dd>.*?<\/span>7<\/dd>/);
+  assert.doesNotMatch(distribution, /Equipo 1|<table/);
+});
+
+test("La evidencia diferencia consulta, error, permiso denegado y vacío, y descarta datos desactualizados", () => {
+  assert.match(renderEvidence("A.5.9", { isPending: true }), /Consultando/);
+  assert.doesNotMatch(renderEvidence("A.5.9", { isFetching: true, data: evidence }), /Servidor de prueba/);
+  for (const result of [{ isError: true, data: evidence }, { data: { ...evidence, client_id: 15 } }]) {
+    const html = renderEvidence("A.5.9", result);
+    assert.match(html, /Reintentar/);
+    assert.doesNotMatch(html, /Servidor de prueba|No hay equipos/);
+  }
+  assert.match(renderEvidence("A.5.9", { isError: true, error: new ApiError(403) }), /No tienes acceso/);
+  assert.match(renderEvidence("A.5.12", { data: { ...evidence, total: 0, items: [] } }), /No hay equipos/);
 });

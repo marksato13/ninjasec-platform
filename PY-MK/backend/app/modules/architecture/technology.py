@@ -2,7 +2,7 @@
 
 import json
 
-from sqlalchemy import and_, or_, select
+from sqlalchemy import select
 
 from app.db.models.architecture import ArchitectureElement, ArchitectureRelationship
 from app.db.models.client_service import ClientService
@@ -11,9 +11,9 @@ from app.db.models.device import Device
 from app.db.models.device_connection import DeviceConnection
 from app.db.models.integration import Integration
 from app.db.models.service import Service
-from app.modules.alerts.services.refresh import INACTIVE
 from app.modules.architecture.schemas import TechnologySyncResult
 from app.modules.audit.services.audit_service import AuditService
+from app.modules.devices.services.inventory_scope import inventory_devices
 
 NETWORK_TYPES = {"firewall", "router", "switch"}
 FLOW_TYPES = {"vpn", "tunnel", "logical", "flow"}
@@ -21,29 +21,6 @@ FLOW_TYPES = {"vpn", "tunnel", "logical", "flow"}
 
 def is_inventory_element(element: ArchitectureElement) -> bool:
     return (element.properties_json or {}).get("inventory_sync") is True
-
-
-def inventory_devices(client_id: int, organization_id: int):
-    # Las tablas de procedencia permiten detectar una sede o integración
-    # contradictoria incluso si la vista del usuario oculta esa otra fila.
-    site = ClientSite.__table__.alias("origin_site")
-    integration = Integration.__table__.alias("origin_integration")
-    return (
-        select(Device.id, Device.hostname, Device.device_type)
-        .outerjoin(site, site.c.id == Device.site_id)
-        .outerjoin(integration, integration.c.id == Device.integration_id)
-        .where(
-            Device.organization_id == organization_id,
-            Device.status.notin_(INACTIVE),
-            or_(site.c.client_id == client_id, integration.c.client_id == client_id),
-            or_(Device.site_id.is_(None), site.c.client_id == client_id),
-            or_(Device.integration_id.is_(None), and_(
-                integration.c.organization_id == organization_id,
-                or_(integration.c.client_id.is_(None), integration.c.client_id == client_id),
-            )),
-        )
-        .order_by(Device.id)
-    )
 
 
 def sync_technology(db, user, model) -> TechnologySyncResult:
@@ -76,7 +53,9 @@ def sync_technology(db, user, model) -> TechnologySyncResult:
 
     client_id, org_id = model.client_id, user.organization_id
     nodes = {}
-    for device_id, hostname, raw_type in db.execute(inventory_devices(client_id, org_id)):
+    for device_id, hostname, raw_type in db.execute(inventory_devices(client_id, org_id).with_only_columns(
+        Device.id, Device.hostname, Device.device_type
+    )):
         kind = (raw_type or "").strip().lower()
         if kind == "server" or kind in NETWORK_TYPES:
             nodes[device_id] = element("devices", device_id, "Node" if kind == "server" else "Device", hostname)
