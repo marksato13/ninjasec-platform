@@ -70,19 +70,28 @@ exit=0
 
 **⏭️ No se ejecutó** el recorrido completo contra un servidor real durante esta prueba local. El CI del PR se consulta por separado.
 
-## ⏳ P2 — Sincronización de la capa tecnológica
+## ✅ P2 — Sincronización de la capa tecnológica
 
 | # | Requisito | Estado | Mapeo |
 |---|-----------|--------|-------|
-| 11 | `POST /architecture/models/{id}/sync-technology` | ⏳ | — |
-| 12 | `Device` tipo `server` → `Node` | ⏳ | |
-| 13 | `Device` red → `Device` + `CommunicationNetwork` | ⏳ | |
-| 14 | `DeviceConnection` → `Association` / `Flow` | ⏳ | |
-| 15 | `ClientSite` → `Location` | ⏳ | |
-| 16 | `Integration` → `SystemSoftware` | ⏳ | |
-| 17 | `Service` → `TechnologyService` | ⏳ | |
-| 18 | Advertencia al editar a mano un elemento sincronizado | ⏳ | |
-| 19 | Re-sincronización sin duplicar elementos | ⏳ | |
+| 11 | `POST /architecture/models/{id}/sync-technology` | ✅ | Acción desde el modelo y en la API. Solo borradores, con escritura en SGSI y lectura de las fuentes para el administrador. |
+| 12 | `Device` tipo `server` → `Node` | ✅ | Usa el identificador del equipo y copia su nombre. |
+| 13 | `Device` red → `Device` + `CommunicationNetwork` | ✅ | Los firewalls, routers y switches generan un Device y un CommunicationNetwork con procedencia diferenciada. |
+| 14 | `DeviceConnection` → `Association` / `Flow` | ✅ | Importa enlaces con ambos extremos incluidos. VPN, túnel, enlace lógico y flujo se representan como Flow. Los otros enlaces usan Association. |
+| 15 | `ClientSite` → `Location` | ✅ | Importa las sedes del cliente del modelo como Location. |
+| 16 | `Integration` → `SystemSoftware` | ✅ | Importa integraciones asignadas al cliente como SystemSoftware, sin copiar configuración ni credenciales. |
+| 17 | `Service` → `TechnologyService` | ✅ | Importa los servicios asignados al cliente como TechnologyService. Varias asignaciones de un mismo servicio se representan una sola vez. |
+| 18 | Advertencia al editar a mano un elemento sincronizado | ✅ | Tecnología muestra un aviso sobre el origen. La API protege los registros sincronizados frente a edición o borrado manual. |
+| 19 | Re-sincronización sin duplicar elementos | ✅ | Conserva IDs, cuenta altas y cambios, y registra auditoría solo cuando cambia algo. |
+
+### Verificación de la sincronización del inventario
+
+El cliente del modelo determina el alcance. Si la sede y la integración atribuyen el equipo a clientes distintos, el equipo queda fuera. La operación conserva el contenido manual y no elimina automáticamente registros que dejen de aparecer en la fuente. Se sincroniza el inventario almacenado, sin consultar dispositivos ni proveedores externos.
+
+- ✅ Sincronización, persistencia, aislamiento y permisos con SQLite temporal. `23 passed, 2 warnings in 14.81s`.
+- ✅ Migración de ida y vuelta con una relación manual existente. `MIGRACION_SQLITE=ok datos_manual_conservados`.
+- ✅ Frontend. `11 tests, 11 pass, 0 fail`. En Chromium, con respuestas simuladas a 1280 y 390 px, pasaron confirmación, cancelación, actualización de la capa, reintento y cambio de cliente.
+- ⏭️ PostgreSQL local no se ejecutó porque Docker no estaba activo. El CI del PR comprueba la cadena de migraciones con PostgreSQL efímero.
 
 ## ⏳ P3 — Editor visual
 

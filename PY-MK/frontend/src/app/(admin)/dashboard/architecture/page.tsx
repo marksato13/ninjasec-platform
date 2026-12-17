@@ -1,11 +1,11 @@
 "use client";
 
-import { useIsFetching, useQuery } from "@tanstack/react-query";
+import { useIsFetching, useMutation, useQuery } from "@tanstack/react-query";
 import { Layers, RefreshCw } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
-import { getArchitectureModels, getClients, getMisMenus } from "@/lib/api";
+import { getArchitectureModels, getClients, getMisMenus, syncArchitectureTechnology } from "@/lib/api";
 import { useMiAcceso } from "@/lib/hooks/use-mi-acceso";
 import { QK } from "@/lib/query-keys";
 import { ApiError } from "@/lib/session-expired";
@@ -24,22 +24,30 @@ export default function ArchitecturePage() {
   );
 
   const { staff, blocked, role } = menus.data;
+  const isBlocked = (path: string) => blocked.some(prefix => path === prefix || path.startsWith(prefix + "/"));
   function canRead(path: string) {
     const level = nivelDeRuta(path);
-    return (level === "read" || level === "write") && staff?.includes(path) === true
-      && !blocked.some(prefix => path === prefix || path.startsWith(prefix + "/"));
+    return (level === "read" || level === "write") && staff?.includes(path) === true && !isBlocked(path);
   }
   if (!["super_admin", "admin", "collaborator"].includes(role) || !canRead("/dashboard/architecture")) {
     return <p className="state-panel" role="alert">Arquitectura empresarial no está disponible para tu perfil.</p>;
   }
 
   const scope = JSON.stringify([role, QK.navMe()]);
-  return <ArchitectureList key={scope} scope={scope} canReadClients={canRead("/dashboard/clients")} />;
+  const sources = ["/dashboard/devices", "/dashboard/clients", "/dashboard/integrations", "/dashboard/services"];
+  const canSync = (role === "admin" || role === "super_admin") && nivelDeRuta("/dashboard/architecture") === "write"
+    && sources.every(path => nivelDeRuta(path) !== "none" && !isBlocked(path));
+  return <ArchitectureList key={scope} scope={scope} canReadClients={canRead("/dashboard/clients")} canSync={canSync} />;
 }
 
-function ArchitectureList({ scope, canReadClients }: { scope: string; canReadClients: boolean }) {
+function ArchitectureList({ scope, canReadClients, canSync }: { scope: string; canReadClients: boolean; canSync: boolean }) {
   const models = useQuery({
     queryKey: [...QK.architectureModels(), scope], queryFn: getArchitectureModels, retry: false,
+  });
+  const sync = useMutation({
+    mutationFn: syncArchitectureTechnology,
+    retry: false,
+    onSuccess: async () => { await models.refetch(); },
   });
   const loadNames = canReadClients && models.isSuccess && models.data.length > 0;
   const clients = useQuery({
@@ -82,7 +90,8 @@ function ArchitectureList({ scope, canReadClients }: { scope: string; canReadCli
               </Button>
             </div>
           )}
-          <ModelBrowser models={models.data} clients={loadNames && clients.isSuccess ? clients.data : []} />
+          <ModelBrowser models={models.data} clients={loadNames && clients.isSuccess ? clients.data : []}
+            sync={canSync ? sync : undefined} />
         </>
       ))}
     </section>
