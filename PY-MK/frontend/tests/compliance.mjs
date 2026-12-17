@@ -116,6 +116,7 @@ const fixtures = {
 };
 const { Declaration } = load(folder + "declaration.tsx", {
   ...fixtures, "./control-editor": load(folder + "control-editor.tsx", fixtures),
+  "./configuration-evidence": load(folder + "configuration-evidence.tsx", fixtures),
   "./device-evidence": load(folder + "device-evidence.tsx", fixtures),
   "./finding-evidence": load(folder + "finding-evidence.tsx", fixtures),
   "./incident-evidence": load(folder + "incident-evidence.tsx", fixtures),
@@ -272,6 +273,93 @@ test("La evidencia diferencia consulta, error, permiso denegado y vacío, y desc
   }
   assert.match(renderEvidence("A.5.9", { isError: true, error: new ApiError(403) }), /No tienes acceso/);
   assert.match(renderEvidence("A.5.12", { data: { ...evidence, total: 0, items: [] } }), /No hay equipos/);
+});
+
+const configurations = {
+  client_id: 7, total_devices: 12, with_configuration: 9, with_valid_latest: 7,
+  comparable: 5, changed: 2, invalid_latest: 2,
+};
+
+function renderConfigurations(result = { data: configurations }) {
+  const { ConfigurationEvidence } = load(folder + "configuration-evidence.tsx", {
+    ...fixtures, "@/lib/query-keys": { QK }, "@/lib/session-expired": { ApiError },
+    "@tanstack/react-query": {
+      useQuery: options => {
+        assert.deepEqual(options.queryKey, QK.configurationEvidence(19, 7));
+        assert.equal(options.gcTime, 0);
+        assert.equal(options.refetchOnMount, "always");
+        return result;
+      },
+    },
+  });
+  return renderToStaticMarkup(React.createElement(ConfigurationEvidence, { viewerId: 19, clientId: 7 }));
+}
+
+test("A.8.9 requiere acceso a Dispositivos y un control aplicable antes de ofrecer configuraciones", () => {
+  const config = { ...control, control_id: 48, code: "A.8.9", category: "Technological" };
+  const data = { ...summary, controls: [control, config] };
+  const html = render({ summary: data, inventoryViewerId: 19 });
+  assert.match(html, /Evidencia de configuraciones de A\.8\.9/);
+  assert.match(html, /Evidencia de inventario de A\.5\.10/);
+  assert.doesNotMatch(html, /Configuraciones de Cisco IOS/);
+  assert.doesNotMatch(render({ summary: data, ticketViewerId: 19 }), /Ver evidencia de configuraciones/);
+  const excluded = { ...data, controls: [{ ...config, applicability: "not_applicable" }] };
+  assert.doesNotMatch(render({ summary: excluded, inventoryViewerId: 19 }), /Ver evidencia de configuraciones/);
+  assert.notDeepEqual(QK.configurationEvidence(19, 7), QK.configurationEvidence(18, 7));
+  assert.notDeepEqual(QK.configurationEvidence(19, 7), QK.configurationEvidence(19, 8));
+  assert.notDeepEqual(QK.configurationEvidence(19, 7), QK.inventoryEvidence(19, 7));
+});
+
+test("La consulta A.8.9 conserva solo los totales, comprueba el cliente y rechaza cifras incoherentes", async () => {
+  const calls = [];
+  let response = { ...configurations, raw_config: "Texto de prueba", parsed_json: "Detalle de prueba" };
+  const api = load("lib/api/compliance.ts", {
+    "./client": { request: async (...args) => { calls.push(args); return response; } },
+  });
+  assert.deepEqual(await api.getConfigurationEvidence(7), configurations);
+  assert.deepEqual(calls, [["/compliance/evidence/configurations?client_id=7"]]);
+  await assert.rejects(api.getConfigurationEvidence(8));
+  for (const invalid of [{ total_devices: 8 }, { with_valid_latest: 8 }, { comparable: 8 }, { changed: 6 },
+    { changed: -1 }, { changed: 1.5 }, { invalid_latest: null }]) {
+    response = { ...configurations, ...invalid };
+    await assert.rejects(api.getConfigurationEvidence(7));
+  }
+});
+
+test("A.8.9 cuenta equipos sin configuración, última versión inválida y cambios solo entre comparables", () => {
+  const html = renderConfigurations();
+  for (const label of ["Equipos activos</dt><dd>12", "Con configuración</dt><dd>9", "Sin configuración</dt><dd>3",
+    "Última versión válida</dt><dd>7", "Última versión inválida</dt><dd>2", "Equipos comparables</dt><dd>5",
+    "Con cambios</dt><dd>2", "Sin cambios</dt><dd>3", "Cisco IOS", "dos últimas configuraciones guardadas",
+    "omite las advertencias", "no modifica el cumplimiento declarado"]) assert.ok(html.includes(label), label);
+  const same = renderConfigurations({ data: { ...configurations, changed: 0 } });
+  assert.match(same, /Sin cambios<\/dt><dd>5/);
+});
+
+test("A.8.9 separa falta de equipos, configuraciones ausentes y versiones que no admiten comparación", () => {
+  const empty = {
+    client_id: 7, total_devices: 0, with_configuration: 0, with_valid_latest: 0, comparable: 0, changed: 0, invalid_latest: 0,
+  };
+  assert.match(renderConfigurations({ data: empty }), /No hay equipos activos/);
+  assert.match(renderConfigurations({ data: { ...empty, total_devices: 1 } }), /No hay configuraciones guardadas/);
+  for (const invalid_latest of [0, 1]) {
+    const data = { ...empty, total_devices: 1, with_configuration: 1, with_valid_latest: 1 - invalid_latest, invalid_latest };
+    const html = renderConfigurations({ data });
+    assert.match(html, /Ningún equipo tiene dos versiones comparables/);
+    assert.doesNotMatch(html, /Sin cambios/);
+    assert.equal(html.includes("se considera inválida"), invalid_latest === 1);
+  }
+});
+
+test("A.8.9 oculta la información anterior al actualizar, cambiar de cliente o perder acceso", () => {
+  assert.match(renderConfigurations({ isPending: true }), /Consultando las configuraciones/);
+  assert.doesNotMatch(renderConfigurations({ data: configurations, isFetching: true }), /Equipos activos/);
+  for (const result of [{ isError: true, data: configurations }, { data: { ...configurations, client_id: 9 } }]) {
+    const html = renderConfigurations(result);
+    assert.match(html, /Reintentar/);
+    assert.doesNotMatch(html, /Equipos activos|No hay equipos/);
+  }
+  assert.match(renderConfigurations({ isError: true, error: new ApiError(403) }), /No tienes acceso/);
 });
 
 const ticket = {

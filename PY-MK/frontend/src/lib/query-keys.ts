@@ -32,6 +32,7 @@ export const QK = {
   // Devices
   deviceRenewal:   (viewerId: number, clientId: number) => ["devices", "renewal", viewerId, clientId] as const,
   inventoryEvidence: (viewerId: number, clientId: number) => ["devices", "compliance-evidence", viewerId, clientId] as const,
+  configurationEvidence: (viewerId: number, clientId: number) => ["devices", "configuration-evidence", viewerId, clientId] as const,
   devices:         (f?: object)               => ["devices", f]                 as const,
   topology:        (clientId: number)          => ["devices", "topology", clientId] as const,
 

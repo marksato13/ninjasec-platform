@@ -5,6 +5,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import type { ControlStatus, SoaSummary } from "@/lib/api/compliance";
 import { applicability, categories, emptyFilters, filterControls, statuses } from "./controls";
 import { ControlEditor } from "./control-editor";
+import { ConfigurationEvidence } from "./configuration-evidence";
 import { DeviceEvidence, isInventoryControl } from "./device-evidence";
 import { FindingEvidence } from "./finding-evidence";
 import { IncidentEvidence } from "./incident-evidence";
@@ -95,9 +96,10 @@ export function Declaration({
             const current = editing?.control_id === control.control_id;
             const excluded = control.applicability === "not_applicable";
             const inventory = !excluded && inventoryViewerId && isInventoryControl(control.code) ? control.code : null;
+            const configurations = !excluded && !!inventoryViewerId && control.code === "A.8.9";
             const incidents = !excluded && !!ticketViewerId && control.code === "A.5.24";
             const findings = !excluded && !!reviewViewerId && control.code === "A.8.8";
-            const source = inventory ? "inventario" : incidents ? "tickets de seguridad" : findings ? "revisiones" : null;
+            const source = inventory ? "inventario" : incidents ? "tickets de seguridad" : findings ? "revisiones" : configurations ? "configuraciones" : null;
             const open = expanded === control.control_id;
             return (
               <li key={control.control_id} className={styles.row} data-editing={current}>
@@ -131,6 +133,9 @@ export function Declaration({
                 )}
                 {open && inventory && inventoryViewerId && (
                   <DeviceEvidence code={inventory} viewerId={inventoryViewerId} clientId={summary.client_id} />
+                )}
+                {open && configurations && inventoryViewerId && (
+                  <ConfigurationEvidence viewerId={inventoryViewerId} clientId={summary.client_id} />
                 )}
                 {open && incidents && ticketViewerId && (
                   <IncidentEvidence viewerId={ticketViewerId} clientId={summary.client_id} />
