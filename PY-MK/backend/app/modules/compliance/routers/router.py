@@ -8,6 +8,7 @@ from app.modules.compliance.schemas import ControlStatusRead, ControlStatusUpdat
 from app.modules.compliance.services.configuration_evidence import ConfigurationEvidence, get_configuration_evidence
 from app.modules.compliance.services.device_evidence import DeviceEvidence, get_device_evidence
 from app.modules.compliance.services.incident_evidence import IncidentEvidence, get_incident_evidence
+from app.modules.compliance.services.portal_access_evidence import PortalAccessEvidence, get_portal_access_evidence
 from app.modules.compliance.services.review_evidence import ReviewEvidence, get_review_evidence
 from app.modules.compliance.services.soa_service import ComplianceService
 
@@ -69,6 +70,15 @@ def read_configuration_evidence(
     db: Session = Depends(get_db),
 ) -> ConfigurationEvidence:
     return get_configuration_evidence(db, current_user, client_id)
+
+
+@router.get("/evidence/portal-access", response_model=PortalAccessEvidence)
+def read_portal_access_evidence(
+    client_id: int,
+    current_user: CurrentUser = Depends(require_roles(*_WRITE_ROLES)),
+    db: Session = Depends(get_db),
+) -> PortalAccessEvidence:
+    return get_portal_access_evidence(db, current_user, client_id)
 
 
 @router.put("/controls/{control_id}", response_model=ControlStatusRead)

@@ -38,18 +38,28 @@ export default function CompliancePage() {
   if ((!isAdminRole(role) && role !== "collaborator") || (level !== "write" && level !== "read")) {
     return <p role="alert">No tienes acceso a los controles del SGSI.</p>;
   }
-  function viewerFor(route: string) {
-    const access = nivelDeRuta(route);
-    return access === "read" || access === "write" ? user?.id : undefined;
+  function viewerFor(...routes: string[]) {
+    const allowed = routes.every(route => {
+      const access = nivelDeRuta(route);
+      return access === "read" || access === "write";
+    });
+    return allowed ? user?.id : undefined;
   }
+  const portalViewerId = isAdminRole(role) ? viewerFor("/dashboard/clients", "/dashboard/users") : undefined;
   return (
     <ClientControls key={user?.id} canEdit={isAdminRole(role) && level === "write"}
       inventoryViewerId={viewerFor("/dashboard/devices")} ticketViewerId={viewerFor("/dashboard/support-tickets")}
-      reviewViewerId={viewerFor("/dashboard/security-reviews")} />
+      reviewViewerId={viewerFor("/dashboard/security-reviews")} portalViewerId={portalViewerId} />
   );
 }
 
-type AccessProps = { canEdit: boolean; inventoryViewerId?: number; ticketViewerId?: number; reviewViewerId?: number };
+type AccessProps = {
+  canEdit: boolean;
+  inventoryViewerId?: number;
+  ticketViewerId?: number;
+  reviewViewerId?: number;
+  portalViewerId?: number;
+};
 
 function ClientControls(access: AccessProps) {
   const [selected, setSelected] = useState<number | null>(null);

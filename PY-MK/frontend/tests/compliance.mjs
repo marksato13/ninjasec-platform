@@ -120,6 +120,7 @@ const { Declaration } = load(folder + "declaration.tsx", {
   "./device-evidence": load(folder + "device-evidence.tsx", fixtures),
   "./finding-evidence": load(folder + "finding-evidence.tsx", fixtures),
   "./incident-evidence": load(folder + "incident-evidence.tsx", fixtures),
+  "./portal-access-evidence": load(folder + "portal-access-evidence.tsx", fixtures),
 });
 
 function render(props = {}) {
@@ -195,6 +196,126 @@ const { QK } = load("lib/query-keys.ts", { "@/lib/auth": {} });
 class ApiError extends Error {
   constructor(status) { super(); this.status = status; }
 }
+
+const portal = {
+  client_id: 7, linked_profiles: 5, enabled_accounts: 3, disabled_accounts: 2, events: { granted: 8, revoked: 3 },
+};
+const portalControls = ["A.5.15", "A.5.16"].map((code, i) => ({ ...control, code, control_id: 60 + i }));
+
+function renderPortal(code, result = { data: portal }) {
+  const { PortalAccessEvidence } = load(folder + "portal-access-evidence.tsx", {
+    ...fixtures, "@/lib/query-keys": { QK }, "@/lib/session-expired": { ApiError },
+    "@tanstack/react-query": {
+      useQuery: options => {
+        assert.deepEqual(options.queryKey, QK.portalAccessEvidence(19, 7));
+        assert.equal(options.gcTime, 0);
+        assert.equal(options.refetchOnMount, "always");
+        return result;
+      },
+    },
+  });
+  return renderToStaticMarkup(React.createElement(PortalAccessEvidence, { code, viewerId: 19, clientId: 7 }));
+}
+
+test("A.5.15 y A.5.16 requieren administración y lectura de SGSI, Clientes y Usuarios", () => {
+  function page(role, denied) {
+    let first = true;
+    const { default: Page } = load(folder + "page.tsx", {
+      ...fixtures, "./declaration": { Declaration },
+      "@/lib/query-keys": { QK: { ...QK, myAccess: () => ["access", 19] } },
+      react: { ...React, useState: initial => {
+        const selectClient = first;
+        first = false;
+        return React.useState(selectClient ? 7 : initial);
+      } },
+      "@/lib/auth": { getStoredUser: () => ({ role, id: 19 }), isAdminRole: r => ["admin", "super_admin"].includes(r) },
+      "@/lib/hooks/use-mi-acceso": { useMiAcceso: () => ({
+        cargado: true, nivelDeRuta: path => path === denied ? "none" : "read",
+      }) },
+      "@tanstack/react-query": {
+        useIsFetching: () => 0, useQueryClient: () => ({}),
+        useQuery: ({ queryKey }) => {
+          if (queryKey[0] === "clients") return { isSuccess: true, data: [{ id: 7, company_name: "Cliente de prueba" }] };
+          assert.deepEqual(queryKey, QK.complianceSoa(7));
+          return { isSuccess: true, data: { ...summary, controls: portalControls } };
+        },
+      },
+    });
+    return renderToStaticMarkup(React.createElement(Page));
+  }
+  for (const role of ["admin", "super_admin"]) {
+    const html = page(role);
+    assert.match(html, /Evidencia de acceso al portal de A\.5\.15/);
+    assert.match(html, /Evidencia de acceso al portal de A\.5\.16/);
+    assert.doesNotMatch(html, /Editar A\.5|Perfiles vinculados/);
+  }
+  for (const route of ["/dashboard/compliance", "/dashboard/clients", "/dashboard/users"]) {
+    assert.doesNotMatch(page("admin", route), /acceso al portal/);
+  }
+  assert.doesNotMatch(page("collaborator"), /acceso al portal/);
+  const controls = portalControls.map(item => ({ ...item, applicability: "not_applicable" }));
+  assert.doesNotMatch(render({ summary: { ...summary, controls }, portalViewerId: 19 }), /acceso al portal/);
+  assert.notDeepEqual(QK.portalAccessEvidence(19, 7), QK.portalAccessEvidence(18, 7));
+  assert.notDeepEqual(QK.portalAccessEvidence(19, 7), QK.portalAccessEvidence(19, 9));
+});
+
+test("El GET del portal descarta datos personales y valida cliente, cuentas y eventos", async () => {
+  const calls = [];
+  let response = { ...portal, names: ["Dato privado"], events: { ...portal.events, author: "Dato privado" } };
+  const api = load("lib/api/compliance.ts", {
+    "./client": { request: async (...args) => { calls.push(args); return response; } },
+  });
+  assert.deepEqual(await api.getPortalAccessEvidence(7), portal);
+  assert.deepEqual(calls, [["/compliance/evidence/portal-access?client_id=7"]]);
+  await assert.rejects(api.getPortalAccessEvidence(8));
+  for (const invalid of [{ linked_profiles: 4 }, { enabled_accounts: 6, disabled_accounts: -1 },
+    { events: { granted: 2.5, revoked: 1 } }, { events: { granted: 2 } }, { events: undefined }]) {
+    response = { ...portal, ...invalid };
+    await assert.rejects(api.getPortalAccessEvidence(7));
+  }
+  response = { ...portal, events: null };
+  assert.deepEqual(await api.getPortalAccessEvidence(7), response);
+});
+
+test("A.5.15 muestra solo la vinculación actual y sus límites sin presentar una matriz ni el historial", () => {
+  const html = renderPortal("A.5.15");
+  assert.match(html, /Perfiles vinculados<\/dt><dd>5/);
+  assert.match(html, /Cuentas habilitadas<\/dt><dd>3/);
+  assert.match(html, /Cuentas deshabilitadas<\/dt><dd>2/);
+  assert.match(html, /matriz interna de roles y permisos/);
+  assert.match(html, /no acredita acceso a funciones/);
+  assert.match(html, /no modifica el cumplimiento declarado/);
+  assert.doesNotMatch(html, /Concesiones|Retiros|Historial/);
+});
+
+test("A.5.16 distingue historial restringido de cero eventos y conserva movimientos sin vínculos vigentes", () => {
+  const limited = renderPortal("A.5.16", { data: { ...portal, events: null } });
+  assert.match(limited, /Sin acceso completo a Auditoría/);
+  assert.match(limited, /Cuentas habilitadas<\/dt><dd>3/);
+  assert.doesNotMatch(limited, /Concesiones<\/dt>|Retiros<\/dt>/);
+  const zero = renderPortal("A.5.16", { data: { ...portal, events: { granted: 0, revoked: 0 } } });
+  assert.match(zero, /Concesiones<\/dt><dd>0/);
+  assert.match(zero, /Retiros<\/dt><dd>0/);
+  assert.doesNotMatch(zero, /Sin acceso completo/);
+  const data = { client_id: 7, linked_profiles: 0, enabled_accounts: 0, disabled_accounts: 0, events: { granted: 2, revoked: 2 } };
+  const history = renderPortal("A.5.16", { data });
+  assert.match(history, /no hay perfiles vinculados/);
+  assert.match(history, /Concesiones<\/dt><dd>2/);
+  assert.match(history, /Retiros<\/dt><dd>2/);
+  assert.match(history, /registros disponibles/);
+  assert.match(history, /altas y bajas globales de cuentas y los cambios de rol/);
+});
+
+test("La evidencia del portal oculta la consulta previa al recargar, perder acceso o cambiar de cliente", () => {
+  assert.match(renderPortal("A.5.15", { isPending: true }), /Consultando/);
+  assert.doesNotMatch(renderPortal("A.5.16", { data: portal, isFetching: true }), /Perfiles vinculados|Retiros/);
+  for (const result of [{ isError: true, data: portal }, { data: { ...portal, client_id: 8 } }]) {
+    const html = renderPortal("A.5.16", result);
+    assert.match(html, /Reintentar/);
+    assert.doesNotMatch(html, /Perfiles vinculados|Retiros|no hay perfiles/);
+  }
+  assert.match(renderPortal("A.5.15", { isError: true, error: new ApiError(403) }), /No tienes permiso/);
+});
 
 function renderEvidence(code, result = { data: evidence }) {
   const { DeviceEvidence } = load(folder + "device-evidence.tsx", {
