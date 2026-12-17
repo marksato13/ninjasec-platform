@@ -44,11 +44,12 @@ export default function CompliancePage() {
   }
   return (
     <ClientControls key={user?.id} canEdit={isAdminRole(role) && level === "write"}
-      inventoryViewerId={viewerFor("/dashboard/devices")} ticketViewerId={viewerFor("/dashboard/support-tickets")} />
+      inventoryViewerId={viewerFor("/dashboard/devices")} ticketViewerId={viewerFor("/dashboard/support-tickets")}
+      reviewViewerId={viewerFor("/dashboard/security-reviews")} />
   );
 }
 
-type AccessProps = { canEdit: boolean; inventoryViewerId?: number; ticketViewerId?: number };
+type AccessProps = { canEdit: boolean; inventoryViewerId?: number; ticketViewerId?: number; reviewViewerId?: number };
 
 function ClientControls(access: AccessProps) {
   const [selected, setSelected] = useState<number | null>(null);

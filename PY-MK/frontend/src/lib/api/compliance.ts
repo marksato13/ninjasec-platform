@@ -107,3 +107,19 @@ export async function getIncidentEvidence(clientId: number) {
   }
   return result;
 }
+
+const findingEvidence = z.object({
+  client_id: z.number().int().positive(),
+  review_count: count,
+  total: count,
+  distribution: z.object({ critical: count, high: count, medium: count, low: count, info: count }),
+});
+
+export async function getFindingEvidence(clientId: number) {
+  const result = findingEvidence.parse(await request(`/compliance/evidence/findings?client_id=${clientId}`));
+  const sum = Object.values(result.distribution).reduce((total, value) => total + value, 0);
+  if (result.client_id !== clientId || result.total !== sum || (!result.review_count && result.total > 0)) {
+    throw new Error("No se pudo confirmar la evidencia de revisiones del cliente.");
+  }
+  return result;
+}

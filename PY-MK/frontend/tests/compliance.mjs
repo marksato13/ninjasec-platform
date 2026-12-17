@@ -117,6 +117,7 @@ const fixtures = {
 const { Declaration } = load(folder + "declaration.tsx", {
   ...fixtures, "./control-editor": load(folder + "control-editor.tsx", fixtures),
   "./device-evidence": load(folder + "device-evidence.tsx", fixtures),
+  "./finding-evidence": load(folder + "finding-evidence.tsx", fixtures),
   "./incident-evidence": load(folder + "incident-evidence.tsx", fixtures),
 });
 
@@ -360,4 +361,85 @@ test("Los tickets de otro cliente o en caché nunca reaparecen durante una recar
   }
   assert.match(renderIncidents({ isError: true, error: new ApiError(403) }), /No tienes acceso/);
   assert.match(renderIncidents({ data: { client_id: 7, total: 0, with_attention: 0, items: [] } }), /No hay tickets/);
+});
+
+const findings = {
+  client_id: 7, review_count: 4, total: 10,
+  distribution: { critical: 2, high: 0, medium: 4, low: 1, info: 3 },
+};
+const noOpen = {
+  ...findings, total: 0, distribution: { critical: 0, high: 0, medium: 0, low: 0, info: 0 },
+};
+
+function renderFindings(result = { data: findings }) {
+  const { FindingEvidence } = load(folder + "finding-evidence.tsx", {
+    ...fixtures, "@/lib/query-keys": { QK }, "@/lib/session-expired": { ApiError },
+    "@tanstack/react-query": {
+      useQuery: options => {
+        assert.deepEqual(options.queryKey, QK.findingEvidence(19, 7));
+        assert.equal(options.gcTime, 0);
+        return result;
+      },
+    },
+  });
+  return renderToStaticMarkup(React.createElement(FindingEvidence, { viewerId: 19, clientId: 7 }));
+}
+
+test("A.8.8 solo ofrece evidencia con acceso a Revisiones y un control aplicable", () => {
+  const review = { ...control, code: "A.8.8", control_id: 46, category: "Technological" };
+  const data = { ...summary, controls: [control, review] };
+  const html = render({ summary: data, reviewViewerId: 19 });
+  assert.match(html, /Evidencia de revisiones de A\.8\.8/);
+  assert.doesNotMatch(html, /Ver evidencia de inventario|Hallazgos abiertos por severidad/);
+  assert.doesNotMatch(render({ summary: data, inventoryViewerId: 19, ticketViewerId: 19 }), /evidencia de revisiones/);
+  const skip = { ...data, controls: [{ ...review, applicability: "not_applicable" }] };
+  assert.doesNotMatch(render({ summary: skip, reviewViewerId: 19 }), /evidencia de revisiones/);
+  assert.notDeepEqual(QK.findingEvidence(19, 7), QK.findingEvidence(18, 7));
+  assert.notDeepEqual(QK.findingEvidence(19, 7), QK.findingEvidence(19, 8));
+});
+
+test("La consulta de hallazgos acepta solo agregados coherentes y del cliente elegido", async () => {
+  const requests = [];
+  let response = { ...findings, items: [{ title: "Detalle privado" }] };
+  const api = load("lib/api/compliance.ts", {
+    "./client": { request: async (...args) => { requests.push(args); return response; } },
+  });
+  assert.deepEqual(await api.getFindingEvidence(7), findings);
+  assert.deepEqual(requests, [["/compliance/evidence/findings?client_id=7"]]);
+  await assert.rejects(api.getFindingEvidence(8));
+  for (const invalid of [{ total: 12 }, { review_count: 0 }, { review_count: -1 }, { distribution: {} },
+    { distribution: { ...findings.distribution, high: -1, low: 2 } }]) {
+    response = { ...findings, ...invalid };
+    await assert.rejects(api.getFindingEvidence(7));
+  }
+  response = { ...noOpen, review_count: 0 };
+  assert.deepEqual(await api.getFindingEvidence(7), response);
+});
+
+test("A.8.8 ordena las cinco severidades, incluye ceros y distingue una revisión sin abiertos de la falta de revisiones", () => {
+  const html = renderFindings();
+  assert.match(html, /Revisiones<\/dt><dd>4/);
+  assert.match(html, /Hallazgos abiertos<\/dt><dd>10/);
+  assert.deepEqual([...html.matchAll(/<dt>([^<]+)<\/dt><dd><span[^>]*><\/span>(\d+)<\/dd>/g)]
+    .map(([, label, count]) => [label, count]),
+  [["Crítica", "2"], ["Alta", "0"], ["Media", "4"], ["Baja", "1"], ["Info", "3"]]);
+  assert.match(html, /estado «Abierto»/);
+  assert.match(html, /no modifica el cumplimiento declarado/);
+  const none = renderFindings({ data: { ...noOpen, review_count: 0 } });
+  assert.match(none, /No hay revisiones de seguridad/);
+  assert.doesNotMatch(none, /no tienen hallazgos abiertos|data-severity/);
+  const reviewed = renderFindings({ data: noOpen });
+  assert.match(reviewed, /no tienen hallazgos abiertos/);
+  assert.doesNotMatch(reviewed, /No hay revisiones|data-severity|NaN/);
+});
+
+test("A.8.8 oculta cifras previas ante recarga, error, denegación o cruce de cliente", () => {
+  assert.match(renderFindings({ isPending: true }), /Consultando las revisiones/);
+  assert.doesNotMatch(renderFindings({ data: findings, isFetching: true }), /data-severity/);
+  for (const result of [{ isError: true, data: findings }, { data: { ...findings, client_id: 12 } }]) {
+    const html = renderFindings(result);
+    assert.match(html, /Reintentar/);
+    assert.doesNotMatch(html, /data-severity|No hay revisiones/);
+  }
+  assert.match(renderFindings({ isError: true, error: new ApiError(403) }), /No tienes acceso/);
 });

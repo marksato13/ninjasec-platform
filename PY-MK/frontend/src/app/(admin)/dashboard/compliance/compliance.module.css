@@ -100,6 +100,8 @@
 .distribution dd { flex: 1; display: grid; grid-template-columns: 1fr 4rem; align-items: center; text-align: right; }
 .distribution span { height: 6px; background: var(--security); }
 .distribution div:last-child span { background: var(--muted); }
+.distribution [data-severity="critical"] span { background: var(--danger); }
+.distribution [data-severity="high"] span { background: var(--warning); }
 .evidenceTable { overflow: auto; max-height: min(40vh, 22rem); margin-top: 12px; }
 .evidenceTable:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .evidenceTable table { width: 100%; table-layout: fixed; text-align: left; }
