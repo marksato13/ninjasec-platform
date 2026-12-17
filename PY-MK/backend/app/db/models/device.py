@@ -4,6 +4,7 @@ from sqlalchemy import Date, DateTime, ForeignKey, Index, String, event, inspect
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
+from app.db.catalog_matching import unique_catalog_device
 
 
 class Device(Base):
@@ -13,12 +14,16 @@ class Device(Base):
         Index("ix_devices_integration", "integration_id"),
         Index("ix_devices_site", "site_id"),
         Index("ix_devices_org", "organization_id"),
+        Index("ix_devices_catalog_device_id", "catalog_device_id"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     organization_id: Mapped[int] = mapped_column(ForeignKey("organizations.id"), nullable=False)
     integration_id: Mapped[int | None] = mapped_column(
         ForeignKey("integrations.id"), nullable=True
+    )
+    catalog_device_id: Mapped[int | None] = mapped_column(
+        ForeignKey("catalog_devices.id", ondelete="RESTRICT"), nullable=True
     )
     hostname: Mapped[str] = mapped_column(String(150), nullable=False)
     vendor: Mapped[str | None] = mapped_column(String(80), nullable=True)
@@ -70,7 +75,8 @@ def _comprobar(conexion, equipo) -> None:
 
 @event.listens_for(Device, "before_insert")
 def _al_crear(_mapper, conexion, equipo) -> None:
-    """Sin organización explícita, la de su integración o la del cliente de su sede."""
+    """Vincular el modelo; deducir la organización cuando todavía no está indicada."""
+    equipo.catalog_device_id = unique_catalog_device(conexion, equipo.vendor, equipo.model)
     if equipo.organization_id is None:
         orgs = _organizaciones(conexion, equipo)
         if len(orgs) == 1:
@@ -82,5 +88,7 @@ def _al_crear(_mapper, conexion, equipo) -> None:
 @event.listens_for(Device, "before_update")
 def _al_cambiar(_mapper, conexion, equipo) -> None:
     attrs = inspect(equipo).attrs
+    if any(attrs[field].history.has_changes() for field in ("vendor", "model")):
+        equipo.catalog_device_id = unique_catalog_device(conexion, equipo.vendor, equipo.model)
     if any(attrs[c].history.has_changes() for c in ("organization_id", "integration_id", "site_id")):
         _comprobar(conexion, equipo)
