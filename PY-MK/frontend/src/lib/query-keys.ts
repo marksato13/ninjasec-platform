@@ -41,6 +41,7 @@ export const QK = {
   integration:     (id: number)               => ["integration", id]            as const,
 
   // Security Reviews
+  findingEvidence: (viewerId: number, clientId: number) => ["reviews", "compliance-evidence", viewerId, clientId] as const,
   reviews:         (f?: object)               => ["reviews", f]                 as const,
   review:          (id: number)               => ["reviews", id]                as const,
 

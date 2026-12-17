@@ -78,7 +78,7 @@ playwright exit=0
 | 17 | Evidencia A.5.15 desde matriz de roles | ⏳ | Control de acceso |
 | 18 | Evidencia A.5.16 desde Usuarios | ⏳ | Gestión de identidades |
 | 19 | Evidencia A.5.24 desde Tickets | ✅ | Incidentes de seguridad y primera atención interna registrada. |
-| 20 | Evidencia A.8.8 desde Revisiones | ⏳ | Vulnerabilidades |
+| 20 | Evidencia A.8.8 desde Revisiones | ✅ | Totales de hallazgos abiertos por severidad, por cliente y con alcance de Revisiones. |
 | 21 | Evidencia A.8.9 desde Topología | ✅ | Cobertura y diferencias de las dos últimas configuraciones Cisco IOS guardadas por equipo visible. |
 | 22 | Evidencia A.8.15 desde Audit Log | ⏳ | Registro de eventos |
 | 23 | Evidencia A.8.16 desde Alertas | ⏳ | Monitoreo |
@@ -107,6 +107,15 @@ Se requieren permisos de lectura en SGSI y Tickets. El detalle presenta hasta 10
 - ⏭️ PostgreSQL y recorrido contra servidor completo omitidos en local. Se verifican en el CI.
 
 
+### Evidencia de Revisiones para A.8.8
+
+El panel agrupa los hallazgos en estado «Abierto» por severidad. Los hallazgos en progreso, resueltos o aceptados quedan fuera de ese conteo. El número de revisiones visibles permite distinguir la ausencia de revisiones de una revisión sin hallazgos abiertos. La consulta se actualiza con los cambios en Revisiones.
+
+El servidor comprueba lectura de SGSI, lectura de Revisiones y alcance del cliente. El colaborador solo aporta sus revisiones asignadas. La respuesta contiene totales y severidades. Consultar la evidencia conserva el cumplimiento declarado.
+
+- Backend con SQLite local. 40 pruebas pasaron, incluidas 11 de A.8.8.
+- Frontend. 20 pruebas pasaron. Chromium verificó estados y permisos con respuestas simuladas a 1280 y 390 píxeles.
+
 ### Evidencia de Topología para A.8.9
 
 SGSI muestra cuántos equipos activos del cliente tienen configuraciones guardadas y análisis interpretables. Compara las dos últimas versiones guardadas de cada equipo, ordenadas por fecha de carga e identificador. Compara interfaces, VLAN y rutas estáticas Cisco IOS. El orden de los registros y las advertencias del parser quedan fuera del cálculo. Una versión inválida o sin elementos reconocidos impide comparar ese par.
@@ -117,6 +126,8 @@ El servidor aplica el alcance de organización, cliente y línea de negocio y ex
 - ✅ Frontend. `tests 21`, `pass 21`, `fail 0`. `ESLint exit 0` y `tsc exit 0`.
 - ✅ Chromium local con respuestas simuladas. `OK A.8.9, 12 equipos, 5 comparables, 2 cambios y 25 % declarado 1280` y el mismo recorrido a 390 píxeles. Incluyó 403, reintento, cambio de cliente y retirada de permiso.
 - ⏭️ Suite global, PostgreSQL y navegador contra servidor completo reservados para el CI.
+
+Validación conjunta de A.8.8 y A.8.9. SQLite temporal: `53 passed, 2 warnings in 18.39s`. Frontend: `tests 25`, `pass 25`, `fail 0`, `ESLint y TypeScript exit 0`.
 
 ## ⏳ P3 — Gap analysis y export
 
