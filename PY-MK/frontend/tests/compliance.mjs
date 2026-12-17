@@ -107,6 +107,7 @@ const fixtures = {
   "@/lib/alerts": {},
   "@/lib/api/compliance": {},
   "@/lib/api/clients": {},
+  "@/lib/labels": load("lib/labels.ts"),
   "@/lib/session-expired": {},
   "@/lib/query-keys": { QK: { myAccess: () => ["access"], clients: () => ["clients"] } },
   "./controls": controls,
@@ -116,6 +117,7 @@ const fixtures = {
 const { Declaration } = load(folder + "declaration.tsx", {
   ...fixtures, "./control-editor": load(folder + "control-editor.tsx", fixtures),
   "./device-evidence": load(folder + "device-evidence.tsx", fixtures),
+  "./incident-evidence": load(folder + "incident-evidence.tsx", fixtures),
 });
 
 function render(props = {}) {
@@ -269,4 +271,93 @@ test("La evidencia diferencia consulta, error, permiso denegado y vacío, y desc
   }
   assert.match(renderEvidence("A.5.9", { isError: true, error: new ApiError(403) }), /No tienes acceso/);
   assert.match(renderEvidence("A.5.12", { data: { ...evidence, total: 0, items: [] } }), /No hay equipos/);
+});
+
+const ticket = {
+  ticket_id: 91, status: "in_progress", opened_at: "2026-12-17T02:00:00Z",
+  first_attention_at: "2026-12-17T02:00:25Z", attention_minutes: 0,
+};
+const incidents = {
+  client_id: 7, total: 2, with_attention: 1,
+  items: [ticket, { ...ticket, ticket_id: 44, status: "open", first_attention_at: null, attention_minutes: null }],
+};
+
+function renderIncidents(result = { data: incidents }) {
+  const { IncidentEvidence } = load(folder + "incident-evidence.tsx", {
+    ...fixtures, "@/lib/query-keys": { QK }, "@/lib/session-expired": { ApiError },
+    "@tanstack/react-query": {
+      useQuery: options => {
+        assert.deepEqual(options.queryKey, QK.incidentEvidence(19, 7));
+        assert.equal(options.gcTime, 0);
+        return result;
+      },
+    },
+  });
+  return renderToStaticMarkup(React.createElement(IncidentEvidence, { viewerId: 19, clientId: 7 }));
+}
+
+test("A.5.24 exige permiso de Tickets independiente de Dispositivos y un control aplicable", () => {
+  const incidentControl = { ...control, code: "A.5.24", control_id: 45 };
+  const data = { ...summary, controls: [control, incidentControl] };
+  const ticketsOnly = render({ summary: data, ticketViewerId: 19 });
+  assert.match(ticketsOnly, /Evidencia de tickets de seguridad de A\.5\.24/);
+  assert.doesNotMatch(ticketsOnly, /Ver evidencia de inventario|Primera atención registrada/);
+  assert.doesNotMatch(render({ summary: data, inventoryViewerId: 19 }), /tickets de seguridad/);
+  const skip = { ...data, controls: [{ ...incidentControl, applicability: "not_applicable" }] };
+  assert.doesNotMatch(render({ summary: skip, ticketViewerId: 19 }), /tickets de seguridad/);
+  assert.notDeepEqual(QK.incidentEvidence(19, 7), QK.incidentEvidence(18, 7));
+  assert.notDeepEqual(QK.incidentEvidence(19, 7), QK.incidentEvidence(19, 8));
+});
+
+test("La consulta de incidentes valida cliente, fechas, minutos, duplicados y totales antes de mostrar datos", async () => {
+  let response = incidents;
+  const requests = [];
+  const api = load("lib/api/compliance.ts", {
+    "./client": { request: async (...args) => { requests.push(args); return response; } },
+  });
+  assert.deepEqual(await api.getIncidentEvidence(7), incidents);
+  assert.deepEqual(requests, [["/compliance/evidence/incidents?client_id=7"]]);
+  await assert.rejects(api.getIncidentEvidence(8));
+  for (const invalid of [{ with_attention: 2 }, { total: 3 }, { items: [ticket, ticket], with_attention: 2 }]) {
+    response = { ...incidents, ...invalid };
+    await assert.rejects(api.getIncidentEvidence(7));
+  }
+  for (const invalid of [{ opened_at: "ayer" }, { first_attention_at: null }, { attention_minutes: null },
+    { attention_minutes: -1 }, { first_attention_at: "2026-12-17T01:59:59Z" }]) {
+    response = { ...incidents, items: [{ ...ticket, ...invalid }, incidents.items[1]] };
+    await assert.rejects(api.getIncidentEvidence(7));
+  }
+  response = { ...incidents, items: [{ ...ticket, opened_at: "2026-12-17T02:00:00" }, incidents.items[1]] };
+  assert.equal((await api.getIncidentEvidence(7)).items[0].opened_at, ticket.opened_at);
+});
+
+test("A.5.24 distingue primera atención registrada de ausencia de registro y muestra hora de Lima", () => {
+  const html = renderIncidents();
+  assert.match(html, /Primera atención registrada/);
+  assert.match(html, /16\/12\/2026.*21:00/);
+  assert.match(html, /#91 · En progreso/);
+  assert.match(html, /Menos de 1 min/);
+  assert.match(html, /#44 · Abierto.*Sin registro/);
+  assert.doesNotMatch(html, /respuesta al cliente|cumplimiento verificado/i);
+  const data = {
+    ...incidents, total: 125, with_attention: 102,
+    items: Array.from({ length: 100 }, (_, i) => ({ ...ticket, ticket_id: 125 - i,
+      first_attention_at: "2026-12-17T02:18:00Z", attention_minutes: 18 })),
+  };
+  const limited = renderIncidents({ data });
+  assert.match(limited, /100 tickets más recientes de un total de 125/);
+  assert.match(limited, /Sin atención registrada<\/dt><dd>23/);
+  assert.match(limited, /18 min/);
+});
+
+test("Los tickets de otro cliente o en caché nunca reaparecen durante una recarga, error o denegación", () => {
+  assert.match(renderIncidents({ isPending: true }), /Consultando tickets/);
+  assert.doesNotMatch(renderIncidents({ isFetching: true, data: incidents }), /#91/);
+  for (const result of [{ isError: true, data: incidents }, { data: { ...incidents, client_id: 12 } }]) {
+    const html = renderIncidents(result);
+    assert.match(html, /Reintentar/);
+    assert.doesNotMatch(html, /#91|No hay tickets/);
+  }
+  assert.match(renderIncidents({ isError: true, error: new ApiError(403) }), /No tienes acceso/);
+  assert.match(renderIncidents({ data: { client_id: 7, total: 0, with_attention: 0, items: [] } }), /No hay tickets/);
 });

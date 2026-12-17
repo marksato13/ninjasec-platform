@@ -76,3 +76,34 @@ export async function getInventoryEvidence(clientId: number): Promise<InventoryE
   }
   return result;
 }
+
+// El backend usa UTC también cuando la fecha ISO llega sin zona horaria.
+const incidentDate = z.iso.datetime({ offset: true, local: true })
+  .transform(value => /Z$|[+-]\d\d:\d\d$/.test(value) ? value : value + "Z");
+const incidentEvidence = z.object({
+  client_id: z.number().int().positive(),
+  total: count,
+  with_attention: count,
+  items: z.array(z.object({
+    ticket_id: z.number().int().positive(),
+    status: z.enum(["open", "in_progress", "pending", "resolved", "closed"]),
+    opened_at: incidentDate,
+    first_attention_at: incidentDate.nullable(),
+    attention_minutes: count.nullable(),
+  }).refine(item => item.first_attention_at === null
+    ? item.attention_minutes === null
+    : item.attention_minutes !== null && Date.parse(item.first_attention_at) >= Date.parse(item.opened_at)
+  )).max(100),
+});
+
+export async function getIncidentEvidence(clientId: number) {
+  const result = incidentEvidence.parse(await request(`/compliance/evidence/incidents?client_id=${clientId}`));
+  const { total, with_attention, items } = result;
+  const shownWithAttention = items.filter(item => item.first_attention_at !== null).length;
+  if (result.client_id !== clientId || items.length !== Math.min(total, 100) ||
+      shownWithAttention > with_attention || items.length - shownWithAttention > total - with_attention ||
+      new Set(items.map(item => item.ticket_id)).size !== items.length) {
+    throw new Error("No se pudo confirmar la evidencia de tickets de seguridad del cliente.");
+  }
+  return result;
+}

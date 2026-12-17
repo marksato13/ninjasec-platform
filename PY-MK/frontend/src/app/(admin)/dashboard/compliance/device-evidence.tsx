@@ -34,7 +34,7 @@ function Distribution({ data }: { data: InventoryEvidence }) {
 
 function Devices({ data, showOwner }: { data: InventoryEvidence; showOwner: boolean }) {
   return (
-    <div className={styles.devices} tabIndex={0} role="region" aria-label="Detalle del inventario">
+    <div className={styles.evidenceTable} tabIndex={0} role="region" aria-label="Detalle del inventario">
       <table>
         <caption>{data.items.length < data.total
           ? `Detalle de los primeros ${data.items.length} equipos. Los totales incluyen los ${data.total} equipos del inventario.`

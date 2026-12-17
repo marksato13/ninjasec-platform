@@ -77,7 +77,7 @@ playwright exit=0
 | 16 | Evidencia A.5.10 / A.5.12 desde `data_classification` | ✅ | Clasificación por equipo y distribución para todo el inventario del cliente. |
 | 17 | Evidencia A.5.15 desde matriz de roles | ⏳ | Control de acceso |
 | 18 | Evidencia A.5.16 desde Usuarios | ⏳ | Gestión de identidades |
-| 19 | Evidencia A.5.24 desde Tickets | ⏳ | Gestión de incidentes |
+| 19 | Evidencia A.5.24 desde Tickets | ✅ | Incidentes de seguridad y primera atención interna registrada. |
 | 20 | Evidencia A.8.8 desde Revisiones | ⏳ | Vulnerabilidades |
 | 21 | Evidencia A.8.9 desde Topología | ⏳ | Configuración — depende de `23-P3` |
 | 22 | Evidencia A.8.15 desde Audit Log | ⏳ | Registro de eventos |
@@ -95,6 +95,17 @@ El servidor exige lectura tanto de SGSI como de Dispositivos y comprueba el alca
 
 - ✅ Verificación conjunta final del backend. 40 pruebas pasaron con SQLite temporal. La verificación local no usó PostgreSQL.
 - ✅ Frontend. 12 pruebas pasaron, junto con ESLint y TypeScript. Chromium verificó 125 equipos con datos ficticios a 1280 y 390 píxeles, incluidos recálculo, cambio de cliente y reintento.
+
+### Evidencia de Tickets para A.5.24
+
+La vista toma incidencias de categoría `incident` del cliente seleccionado. Cuenta como primera atención la transición registrada más temprana de Abierto o Pendiente a En curso, desde la apertura, realizada por personal interno de la organización. Las notas manuales, el cierre y las solicitudes de cambio no acreditan esa atención. Un ticket sin ese evento muestra «Sin atención registrada». El tiempo se muestra en minutos completos.
+
+Se requieren permisos de lectura en SGSI y Tickets. El detalle presenta hasta 100 tickets, con los más recientes primero, y los totales se calculan sobre todos los incidentes visibles. Se muestran identificador, estado y tiempos. Consultar la evidencia conserva el cumplimiento declarado y no mide la respuesta comunicada al cliente.
+
+- ✅ Backend en SQLite temporal. 29 passed, 2 warnings in 17.03s.
+- ✅ Frontend. 16 tests, 16 pass, 0 fail. ESLint y TypeScript pasaron. Chromium usó respuestas simuladas.
+- ⏭️ PostgreSQL y recorrido contra servidor completo omitidos en local. Se verifican en el CI.
+
 
 ## ⏳ P3 — Gap analysis y export
 
