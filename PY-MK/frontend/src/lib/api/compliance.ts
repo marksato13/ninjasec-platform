@@ -77,6 +77,26 @@ export async function getInventoryEvidence(clientId: number): Promise<InventoryE
   return result;
 }
 
+const configurationEvidence = z.object({
+  client_id: z.number().int().positive(),
+  total_devices: count,
+  with_configuration: count,
+  with_valid_latest: count,
+  comparable: count,
+  changed: count,
+  invalid_latest: count,
+});
+
+export async function getConfigurationEvidence(clientId: number) {
+  const data = configurationEvidence.parse(await request(`/compliance/evidence/configurations?client_id=${clientId}`));
+  if (data.client_id !== clientId || data.with_configuration > data.total_devices ||
+      data.with_valid_latest + data.invalid_latest !== data.with_configuration ||
+      data.comparable > data.with_valid_latest || data.changed > data.comparable) {
+    throw new Error("No se pudo confirmar la evidencia de configuraciones del cliente.");
+  }
+  return data;
+}
+
 // El backend usa UTC también cuando la fecha ISO llega sin zona horaria.
 const incidentDate = z.iso.datetime({ offset: true, local: true })
   .transform(value => /Z$|[+-]\d\d:\d\d$/.test(value) ? value : value + "Z");

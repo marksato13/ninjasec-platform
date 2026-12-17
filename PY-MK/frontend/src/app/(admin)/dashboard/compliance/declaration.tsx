@@ -5,6 +5,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import type { ControlStatus, SoaSummary } from "@/lib/api/compliance";
 import { applicability, categories, emptyFilters, filterControls, statuses } from "./controls";
 import { ControlEditor } from "./control-editor";
+import { ConfigurationEvidence } from "./configuration-evidence";
 import { DeviceEvidence, isInventoryControl } from "./device-evidence";
 import { IncidentEvidence } from "./incident-evidence";
 import styles from "./compliance.module.css";
@@ -91,8 +92,9 @@ export function Declaration({ summary, canEdit, inventoryViewerId, ticketViewerI
             const current = editing?.control_id === control.control_id;
             const excluded = control.applicability === "not_applicable";
             const inventory = !excluded && inventoryViewerId && isInventoryControl(control.code) ? control.code : null;
+            const configurations = !excluded && !!inventoryViewerId && control.code === "A.8.9";
             const incidents = !excluded && !!ticketViewerId && control.code === "A.5.24";
-            const source = incidents ? "tickets de seguridad" : "inventario";
+            const source = inventory ? "inventario" : incidents ? "tickets de seguridad" : configurations ? "configuraciones" : null;
             const open = expanded === control.control_id;
             return (
               <li key={control.control_id} className={styles.row} data-editing={current}>
@@ -102,7 +104,7 @@ export function Declaration({ summary, canEdit, inventoryViewerId, ticketViewerI
                     <h4 lang="en">{control.title}</h4>
                     <span>{categories[control.category] ?? control.category}</span>
                     {control.justification && !current && <p className={styles.reason}>{control.justification}</p>}
-                    {(inventory || incidents) && (
+                    {source && (
                       <div>
                         <Button variant="link" aria-expanded={open} aria-label={`Evidencia de ${source} de ${control.code}`}
                           onClick={() => setExpanded(open ? null : control.control_id)}>
@@ -126,6 +128,9 @@ export function Declaration({ summary, canEdit, inventoryViewerId, ticketViewerI
                 )}
                 {open && inventory && inventoryViewerId && (
                   <DeviceEvidence code={inventory} viewerId={inventoryViewerId} clientId={summary.client_id} />
+                )}
+                {open && configurations && inventoryViewerId && (
+                  <ConfigurationEvidence viewerId={inventoryViewerId} clientId={summary.client_id} />
                 )}
                 {open && incidents && ticketViewerId && (
                   <IncidentEvidence viewerId={ticketViewerId} clientId={summary.client_id} />

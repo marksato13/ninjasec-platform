@@ -79,7 +79,7 @@ playwright exit=0
 | 18 | Evidencia A.5.16 desde Usuarios | ⏳ | Gestión de identidades |
 | 19 | Evidencia A.5.24 desde Tickets | ✅ | Incidentes de seguridad y primera atención interna registrada. |
 | 20 | Evidencia A.8.8 desde Revisiones | ⏳ | Vulnerabilidades |
-| 21 | Evidencia A.8.9 desde Topología | ⏳ | Configuración — depende de `23-P3` |
+| 21 | Evidencia A.8.9 desde Topología | ✅ | Cobertura y diferencias de las dos últimas configuraciones Cisco IOS guardadas por equipo visible. |
 | 22 | Evidencia A.8.15 desde Audit Log | ⏳ | Registro de eventos |
 | 23 | Evidencia A.8.16 desde Alertas | ⏳ | Monitoreo |
 | 24 | Marca "no verificado" si `implemented` sin evidencia | ⏳ | 🔴 regla clave |
@@ -106,6 +106,17 @@ Se requieren permisos de lectura en SGSI y Tickets. El detalle presenta hasta 10
 - ✅ Frontend. 16 tests, 16 pass, 0 fail. ESLint y TypeScript pasaron. Chromium usó respuestas simuladas.
 - ⏭️ PostgreSQL y recorrido contra servidor completo omitidos en local. Se verifican en el CI.
 
+
+### Evidencia de Topología para A.8.9
+
+SGSI muestra cuántos equipos activos del cliente tienen configuraciones guardadas y análisis interpretables. Compara las dos últimas versiones guardadas de cada equipo, ordenadas por fecha de carga e identificador. Compara interfaces, VLAN y rutas estáticas Cisco IOS. El orden de los registros y las advertencias del parser quedan fuera del cálculo. Una versión inválida o sin elementos reconocidos impide comparar ese par.
+
+El servidor aplica el alcance de organización, cliente y línea de negocio y exige lectura de SGSI y Dispositivos. El panel muestra conteos agregados. Describe capturas guardadas y deja el cumplimiento declarado a criterio del usuario.
+
+- ✅ Backend SQLite temporal. `19 passed, 2 warnings in 10.81s`, incluidas 9 pruebas nuevas de A.8.9.
+- ✅ Frontend. `tests 21`, `pass 21`, `fail 0`. `ESLint exit 0` y `tsc exit 0`.
+- ✅ Chromium local con respuestas simuladas. `OK A.8.9, 12 equipos, 5 comparables, 2 cambios y 25 % declarado 1280` y el mismo recorrido a 390 píxeles. Incluyó 403, reintento, cambio de cliente y retirada de permiso.
+- ⏭️ Suite global, PostgreSQL y navegador contra servidor completo reservados para el CI.
 
 ## ⏳ P3 — Gap analysis y export
 
@@ -138,7 +149,7 @@ Se requieren permisos de lectura en SGSI y Tickets. El detalle presenta hasta 10
 | 06 Revisiones | ✅ | Evidencia A.8.8 |
 | 07 Tickets | ✅ | Evidencia A.5.24 |
 | 18 Alertas | ✅ | Evidencia A.8.16 |
-| 23 Topología P3 | ✅ | [Análisis de configuraciones](23-MODULO-TOPOLOGIA.md) disponible. Falta derivar la evidencia A.8.9 en 24-P2. |
+| 23 Topología P3 | ✅ | [Análisis de configuraciones](23-MODULO-TOPOLOGIA.md) disponible. Fuente de la evidencia A.8.9 de 24-P2. |
 | 25 Riesgos | 🟡 | Registro disponible. La relación con controles para priorizar brechas depende de [25-P3](25-MODULO-RIESGOS.md). |
 
 ---
