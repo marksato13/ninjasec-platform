@@ -51,6 +51,7 @@ El informe y su exportación distinguen vínculo guardado, coincidencia calculad
 
 - ✅ Regresión de catálogo, renovación, garantía y alertas: `33 passed, 1 skipped, 2 warnings in 14.74s`.
 - ✅ Pruebas nuevas de carga inicial, alcance, colección, cambios de marca y modelo, renombre y borrado restringido: `8 passed, 2 warnings in 10.85s`.
+- El primer CI detectó que una prueba de alcance aún llamaba al conteo con marca y modelo. Se actualizó para comprobar el alcance con el ID de catálogo. La regresión repitió el caso con un resultado de 23 pruebas aprobadas.
 - ⏭️ PostgreSQL local no se ejecutó porque Docker no estaba activo. El CI verifica la cadena de migraciones con PostgreSQL efímero.
 
 ## ✅ P4 — Comparador
