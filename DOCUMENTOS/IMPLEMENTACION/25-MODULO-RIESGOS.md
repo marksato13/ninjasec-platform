@@ -2,11 +2,11 @@
 
 > [Plan y alcance](../PLANIFICACION/25-MODULO-RIESGOS.md) · Creado el 2026-08-05 · Revisado el 2026-12-14 en `5ec0a0f` (33-P-12).
 
-**P1 parcial.** El [registro de riesgos](../../PY-MK/backend/app/modules/risks/service.py) y el [mapa de calor](../../PY-MK/frontend/src/app/%28admin%29/dashboard/risks/page.tsx) están integrados. Falta el umbral de aceptación por cliente. P2 conserva su alcance cerrado. La segunda vista del riesgo residual figura como mejora en la fila 17.
+**P1 completa.** El [registro de riesgos](../../PY-MK/backend/app/modules/risks/service.py) y el [mapa de calor](../../PY-MK/frontend/src/app/%28admin%29/dashboard/risks/page.tsx) están integrados. El umbral configurable por cliente permite comparar los puntajes residuales. P2 conserva su alcance cerrado. La segunda vista del riesgo residual figura como mejora en la fila 17.
 
 ---
 
-## 🟡 P1 — Registro de riesgos
+## ✅ P1 — Registro de riesgos
 
 | # | Requisito | Estado | Notas |
 |---|-----------|--------|-------|
@@ -17,9 +17,18 @@
 | 5 | Cálculo de `business_value` = máx(C,I,A) | ✅ | Recalculado al crear y editar |
 | 6 | `GET/POST/PUT /risks` con guard por organización | ✅ | Incluye detalle y DELETE; acceso ajeno responde 404 |
 | 7 | Validación: residual ≤ inherente | ✅ | Servicio + constraint DB; `tests/test_risks.py` prueba create y update con respuesta 422 |
-| 8 | Umbral de aceptación configurable por cliente | ⏳ | La escala del mapa de calor no permite configurar un umbral por cliente. |
+| 8 | Umbral de aceptación configurable por cliente | ✅ | Entero de 1 a 25, opcional para clientes existentes. El panel distingue los valores que superan el límite, los que quedan dentro y los datos pendientes. |
 | 9 | Página `/dashboard/risks` con tabla filtrable | ✅ | Filtro por cliente; agregado junto con P2 (ver evidencia abajo) — el mapa de calor cumple el rol de "tabla filtrable" visual |
 | 10 | Formulario de alta con selección de activo | ✅ | Formulario de alta de activo y de riesgo (con selección de activo por cliente) en la misma página |
+
+### Evidencia del umbral por cliente
+
+- La consulta y la edición usan `/risks/clients/{id}/threshold`. El servidor comprueba el alcance del cliente y los permisos de Riesgos. La edición se limita al administrador y al superadministrador.
+- La migración `20261222_08` deja sin definir el umbral de los clientes existentes y aplica el rango de 1 a 25. Guardar un cambio registra el valor anterior y el nuevo, sin alterar puntajes, el mapa de calor ni estados de los riesgos.
+- En «Todos los clientes» no se aplica un umbral común. Al escoger un cliente, el valor y las comparaciones corresponden solo a esa selección.
+- ✅ Backend con datos ficticios. Las pruebas nuevas de API arrojaron `20 passed, 2 warnings in 15.80s`. La regresión de Riesgos, Catálogos, menú y accesos arrojó `56 passed, 7 warnings in 42.37s`. La prueba de migración en SQLite temporal arrojó `2 passed, 2 warnings in 2.71s`.
+- ✅ Frontend. Pasaron las 7 pruebas de Node, TypeScript y ESLint. Chromium comprobó el cambio de cliente durante el guardado, la conservación del valor confirmado tras un error y la revocación de acceso. Las pruebas visuales se hicieron con respuestas simuladas, sin solicitudes de red, a 375 y 1260 px.
+- ⏭️ No se ejecutó PostgreSQL local. El daemon local no estaba disponible. La migración se valida también contra el PostgreSQL efímero del CI.
 
 ## ✅ P2 — Catálogos y mapa de calor
 

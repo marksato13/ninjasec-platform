@@ -150,6 +150,7 @@ export const QK = {
   architectureModels: ()                       => ["architecture-models"]         as const,
 
   // Risks
+  riskThreshold: (clientId: number, userId: number) => ["risk-threshold", clientId, userId] as const,
   riskAssets:      (clientId?: number)         => ["risk-assets", clientId]       as const,
   complianceSoa:    (clientId: number)          => ["compliance-soa", clientId]     as const,
   risks:           (clientId?: number)         => ["risks", clientId]             as const,

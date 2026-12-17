@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import json
+
 from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -25,11 +27,30 @@ class RiskService:
         self.current_user = current_user
         self.audit = AuditService(db)
 
-    def _client(self, client_id: int) -> Client:
-        client = self.db.scalar(select(Client).where(Client.id == client_id, Client.id.in_(clientes_visibles(self.current_user))))
+    def _client(self, client_id: int, *, lock: bool = False) -> Client:
+        stmt = select(Client).where(Client.id == client_id, Client.id.in_(clientes_visibles(self.current_user)))
+        client = self.db.scalar(stmt.with_for_update() if lock else stmt)
         if not client:
             raise HTTPException(404, "Cliente no encontrado")
         return client
+
+    def get_threshold(self, client_id: int) -> int | None:
+        return self._client(client_id).risk_threshold
+
+    def set_threshold(self, client_id: int, threshold: int) -> int:
+        client = self._client(client_id, lock=True)
+        previous = client.risk_threshold
+        if previous != threshold:
+            client.risk_threshold = threshold
+            self.audit.record(
+                self.current_user.organization_id,
+                "risk_threshold.updated",
+                "clients",
+                str(client_id),
+                self.current_user.id,
+                metadata_json=json.dumps({"previous": previous, "threshold": threshold}),
+            )
+        return threshold
 
     def _asset(self, asset_id: int) -> RiskAsset:
         asset = self.db.scalar(select(RiskAsset).join(Client).where(RiskAsset.id == asset_id, Client.id.in_(clientes_visibles(self.current_user))))

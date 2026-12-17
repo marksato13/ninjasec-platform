@@ -22,10 +22,12 @@ import {
 import { capsulaActiva } from "@/lib/capsulas";
 import { notifyError, notifySuccess } from "@/lib/alerts";
 import { QK } from "@/lib/query-keys";
+import { Button } from "@/components/ui/button";
 import { ChipPicker } from "@/components/ui/chip-picker";
 import { ScalePicker } from "@/components/ui/scale-picker";
 import { SeverityBadge } from "@/components/ui/severity-badge";
 import { levelTone, riskTone, SEVERITY_LABEL } from "@/components/ui/severity";
+import { RiskThreshold } from "./risk-threshold";
 
 // Las consolas (integrations) y la puntuacion por host son de la capsula de
 // telemetria. Apagada, sus rutas no existen en el backend: no se consultan ni se
@@ -62,9 +64,12 @@ export default function RisksPage() {
 
   const activeClientId = clientFilter === "" ? undefined : clientFilter;
 
-  const { data: clients = [] } = useQuery({ queryKey: QK.clients(), queryFn: getClients });
+  const clientQuery = useQuery({ queryKey: QK.clients(), queryFn: getClients });
+  const clients = clientQuery.isSuccess ? clientQuery.data : [];
+  const selectedClient = clients.find(client => client.id === activeClientId);
   const { data: assets = [] } = useQuery({ queryKey: QK.riskAssets(activeClientId), queryFn: () => getRiskAssets(activeClientId) });
-  const { data: heatmap = [], isLoading: loadingHeatmap } = useQuery({ queryKey: QK.riskHeatmap(activeClientId), queryFn: () => getRiskHeatmap(activeClientId) });
+  const mapQuery = useQuery({ queryKey: QK.riskHeatmap(activeClientId), queryFn: () => getRiskHeatmap(activeClientId) });
+  const heatmap = mapQuery.isSuccess ? mapQuery.data : [];
   const { data: hostScores = [] } = useQuery({
     queryKey: QK.hostScores(activeClientId),
     queryFn: () => getHostScores(activeClientId as number),
@@ -146,10 +151,22 @@ export default function RisksPage() {
           <span className="form-label">Ver riesgos de</span>
           <select className="input" value={clientFilter} onChange={(e) => setClientFilter(e.target.value ? Number(e.target.value) : "")}>
             <option value="">Todos los clientes</option>
+            {activeClientId !== undefined && !selectedClient && <option value={activeClientId}>Cliente no disponible</option>}
             {clients.map((client) => <option key={client.id} value={client.id}>{client.company_name}</option>)}
           </select>
         </label>
       </div>
+
+      {clientQuery.isError ? (
+        <div className="state-panel stack-row" role="alert">
+          No se pudieron cargar los clientes.
+          <Button variant="secondary" onClick={() => void clientQuery.refetch()}>Reintentar</Button>
+        </div>
+      ) : selectedClient ? (
+        <RiskThreshold client={selectedClient} heatmap={mapQuery.isSuccess ? heatmap : undefined} />
+      ) : clients.length > 0 && (
+        <p className="muted-small m-0">Selecciona un cliente para consultar su umbral de aceptación del riesgo residual.</p>
+      )}
 
       <div className="risk-forms">
         <form className="panel form-card" onSubmit={submitAsset}>
@@ -243,9 +260,14 @@ export default function RisksPage() {
       <article className="panel">
         <header className="form-card__head">
           <h3>Mapa de calor del riesgo inherente</h3>
-          <p>{totalRisks === 0 ? "Aún no hay riesgos registrados para esta vista." : `${totalRisks} riesgo${totalRisks === 1 ? "" : "s"}. Cambia probabilidad o impacto desde cada tarjeta para moverlo.`}</p>
+          {mapQuery.isSuccess && <p>{totalRisks === 0 ? "Aún no hay riesgos registrados para esta vista." : `${totalRisks} riesgo${totalRisks === 1 ? "" : "s"}. Cambia probabilidad o impacto desde cada tarjeta para moverlo.`}</p>}
         </header>
-        {loadingHeatmap ? <p className="muted-small">Cargando el mapa…</p> : (
+        {mapQuery.isPending ? <p className="muted-small" role="status">Cargando el mapa…</p> : mapQuery.isError ? (
+          <div className="stack-row" role="alert">
+            No se pudieron cargar los riesgos del mapa ni sus puntajes residuales.
+            <Button variant="secondary" onClick={() => void mapQuery.refetch()}>Reintentar</Button>
+          </div>
+        ) : (
           <div className="heatmap" tabIndex={0} role="table" aria-label="Riesgos por probabilidad e impacto">
             <span className="heatmap__axis heatmap__axis--y" aria-hidden="true">Probabilidad</span>
             <div className="heatmap__grid" role="rowgroup">
