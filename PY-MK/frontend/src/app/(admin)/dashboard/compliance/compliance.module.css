@@ -92,7 +92,7 @@
 .evidence h5 { font-weight: 600; font-size: .9375rem; }
 .evidence p, .coverage { margin-top: 12px; }
 .coverage div, .distribution div { display: flex; align-items: baseline; gap: 8px; }
-.coverage dt, .devices caption { color: var(--muted); }
+.coverage dt, .evidenceTable caption { color: var(--muted); }
 .coverage dd { font-weight: 600; }
 .distribution { margin-top: 12px; max-width: 36rem; }
 .distribution div { align-items: center; padding-block: 4px; }
@@ -100,13 +100,13 @@
 .distribution dd { flex: 1; display: grid; grid-template-columns: 1fr 4rem; align-items: center; text-align: right; }
 .distribution span { height: 6px; background: var(--security); }
 .distribution div:last-child span { background: var(--muted); }
-.devices { overflow: auto; max-height: min(40vh, 22rem); margin-top: 12px; }
-.devices:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
-.devices table { width: 100%; table-layout: fixed; text-align: left; }
-.devices caption { text-align: left; margin-bottom: 6px; }
-.devices :is(th, td) { padding: 8px; border-bottom: 1px solid var(--line); }
-.devices thead th { background: var(--table-head); position: sticky; top: 0; }
-.devices tbody th { font-weight: 500; }
+.evidenceTable { overflow: auto; max-height: min(40vh, 22rem); margin-top: 12px; }
+.evidenceTable:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.evidenceTable table { width: 100%; table-layout: fixed; text-align: left; }
+.evidenceTable caption { text-align: left; margin-bottom: 6px; }
+.evidenceTable :is(th, td) { padding: 8px; border-bottom: 1px solid var(--line); }
+.evidenceTable thead th { background: var(--table-head); position: sticky; top: 0; }
+.evidenceTable tbody th { font-weight: 500; }
 
 @container (max-width: 730px) {
   .summaryProgress { width: 100%; }
@@ -126,10 +126,10 @@
 
 @container (max-width: 520px) {
   .evidence { padding-inline: 10px; }
-  .devices :is(table, caption, tbody, tr, th) { display: block; }
-  .devices thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
-  .devices :is(th, td) { padding: 4px 0; border: 0; }
-  .devices tr { padding-block: 6px; border-bottom: 1px solid var(--line); }
-  .devices td { display: flex; justify-content: space-between; gap: 8px; text-align: right; }
-  .devices td::before { content: attr(data-label); color: var(--muted); }
+  .evidenceTable :is(table, caption, tbody, tr, th) { display: block; }
+  .evidenceTable thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  .evidenceTable :is(th, td) { padding: 4px 0; border: 0; }
+  .evidenceTable tr { padding-block: 6px; border-bottom: 1px solid var(--line); }
+  .evidenceTable td { display: flex; justify-content: space-between; gap: 8px; text-align: right; }
+  .evidenceTable td::before { content: attr(data-label); color: var(--muted); }
 }

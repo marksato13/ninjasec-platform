@@ -6,6 +6,7 @@ from app.common.deps.database import get_db
 from app.db.models.enums import RoleCode
 from app.modules.compliance.schemas import ControlStatusRead, ControlStatusUpdate, SoaSummary
 from app.modules.compliance.services.device_evidence import DeviceEvidence, get_device_evidence
+from app.modules.compliance.services.incident_evidence import IncidentEvidence, get_incident_evidence
 from app.modules.compliance.services.soa_service import ComplianceService
 
 router = APIRouter(prefix="/compliance", tags=["compliance"])
@@ -39,6 +40,15 @@ def read_device_evidence(
     db: Session = Depends(get_db),
 ) -> DeviceEvidence:
     return get_device_evidence(db, current_user, client_id)
+
+
+@router.get("/evidence/incidents", response_model=IncidentEvidence)
+def read_incident_evidence(
+    client_id: int,
+    current_user: CurrentUser = Depends(require_roles(*_READ_ROLES)),
+    db: Session = Depends(get_db),
+) -> IncidentEvidence:
+    return get_incident_evidence(db, current_user, client_id)
 
 
 @router.put("/controls/{control_id}", response_model=ControlStatusRead)

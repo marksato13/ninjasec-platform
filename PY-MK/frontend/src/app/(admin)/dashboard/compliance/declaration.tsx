@@ -6,18 +6,20 @@ import type { ControlStatus, SoaSummary } from "@/lib/api/compliance";
 import { applicability, categories, emptyFilters, filterControls, statuses } from "./controls";
 import { ControlEditor } from "./control-editor";
 import { DeviceEvidence, isInventoryControl } from "./device-evidence";
+import { IncidentEvidence } from "./incident-evidence";
 import styles from "./compliance.module.css";
 
 type DeclarationProps = {
   summary: SoaSummary;
   canEdit: boolean;
   inventoryViewerId?: number;
+  ticketViewerId?: number;
   refreshing: boolean;
   editing: ControlStatus | null;
   setEditing: (control: ControlStatus | null) => void;
 };
 
-export function Declaration({ summary, canEdit, inventoryViewerId, refreshing, editing, setEditing }: DeclarationProps) {
+export function Declaration({ summary, canEdit, inventoryViewerId, ticketViewerId, refreshing, editing, setEditing }: DeclarationProps) {
   const [filters, setFilters] = useState(emptyFilters);
   const [expanded, setExpanded] = useState<number | null>(null);
   const rows = filterControls(summary.controls, filters);
@@ -88,7 +90,9 @@ export function Declaration({ summary, canEdit, inventoryViewerId, refreshing, e
           {rows.map(control => {
             const current = editing?.control_id === control.control_id;
             const excluded = control.applicability === "not_applicable";
-            const evidence = !excluded && inventoryViewerId && isInventoryControl(control.code) ? control.code : null;
+            const inventory = !excluded && inventoryViewerId && isInventoryControl(control.code) ? control.code : null;
+            const incidents = !excluded && !!ticketViewerId && control.code === "A.5.24";
+            const source = incidents ? "tickets de seguridad" : "inventario";
             const open = expanded === control.control_id;
             return (
               <li key={control.control_id} className={styles.row} data-editing={current}>
@@ -98,11 +102,11 @@ export function Declaration({ summary, canEdit, inventoryViewerId, refreshing, e
                     <h4 lang="en">{control.title}</h4>
                     <span>{categories[control.category] ?? control.category}</span>
                     {control.justification && !current && <p className={styles.reason}>{control.justification}</p>}
-                    {evidence && (
+                    {(inventory || incidents) && (
                       <div>
-                        <Button variant="link" aria-expanded={open} aria-label={`Evidencia de inventario de ${control.code}`}
+                        <Button variant="link" aria-expanded={open} aria-label={`Evidencia de ${source} de ${control.code}`}
                           onClick={() => setExpanded(open ? null : control.control_id)}>
-                          {open ? "Ocultar evidencia" : "Ver evidencia de inventario"}
+                          {open ? "Ocultar evidencia" : `Ver evidencia de ${source}`}
                         </Button>
                       </div>
                     )}
@@ -120,8 +124,11 @@ export function Declaration({ summary, canEdit, inventoryViewerId, refreshing, e
                     <Pencil aria-hidden /> Editar
                   </Button>
                 )}
-                {open && evidence && inventoryViewerId && (
-                  <DeviceEvidence code={evidence} viewerId={inventoryViewerId} clientId={summary.client_id} />
+                {open && inventory && inventoryViewerId && (
+                  <DeviceEvidence code={inventory} viewerId={inventoryViewerId} clientId={summary.client_id} />
+                )}
+                {open && incidents && ticketViewerId && (
+                  <IncidentEvidence viewerId={ticketViewerId} clientId={summary.client_id} />
                 )}
                 {current && canEdit && (
                   <ControlEditor clientId={summary.client_id} control={editing} onClose={() => setEditing(null)} />

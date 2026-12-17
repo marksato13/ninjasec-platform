@@ -38,26 +38,31 @@ export default function CompliancePage() {
   if ((!isAdminRole(role) && role !== "collaborator") || (level !== "write" && level !== "read")) {
     return <p role="alert">No tienes acceso a los controles del SGSI.</p>;
   }
-  const devices = nivelDeRuta("/dashboard/devices");
-  const inventoryViewerId = devices === "read" || devices === "write" ? user?.id : undefined;
-  return <ClientControls key={user?.id} canEdit={isAdminRole(role) && level === "write"} inventoryViewerId={inventoryViewerId} />;
+  function viewerFor(route: string) {
+    const access = nivelDeRuta(route);
+    return access === "read" || access === "write" ? user?.id : undefined;
+  }
+  return (
+    <ClientControls key={user?.id} canEdit={isAdminRole(role) && level === "write"}
+      inventoryViewerId={viewerFor("/dashboard/devices")} ticketViewerId={viewerFor("/dashboard/support-tickets")} />
+  );
 }
 
-type AccessProps = { canEdit: boolean; inventoryViewerId?: number };
+type AccessProps = { canEdit: boolean; inventoryViewerId?: number; ticketViewerId?: number };
 
-function ClientControls({ canEdit, inventoryViewerId }: AccessProps) {
+function ClientControls(access: AccessProps) {
   const [selected, setSelected] = useState<number | null>(null);
   const [editing, setEditing] = useState<ControlStatus | null>(null);
   const clients = useQuery({ queryKey: QK.clients(), queryFn: getClients });
   const client = clients.data?.find(item => item.id === selected);
-  const locked = !!client && canEdit && editing !== null;
+  const locked = !!client && access.canEdit && editing !== null;
 
   return (
     <section className="page-stack">
       <header className="section-heading">
         <div>
           <h2>Controles del SGSI</h2>
-          <p className="muted-small">Declaración de aplicabilidad (SoA){!canEdit && " · Solo lectura"}</p>
+          <p className="muted-small">Declaración de aplicabilidad (SoA){!access.canEdit && " · Solo lectura"}</p>
         </div>
         {clients.isSuccess && clients.data.length > 0 && (
           <label className="form-field form-field--inline max-w-full">
@@ -76,13 +81,13 @@ function ClientControls({ canEdit, inventoryViewerId }: AccessProps) {
         : clients.isError ? <Retry message="No se pudieron cargar los clientes." retry={clients.refetch} />
         : !clients.data.length ? <EmptyState icon={Building2} title="Sin clientes disponibles" description="Pide al administrador que revise tu asignación de clientes." />
         : !client ? <EmptyState icon={ClipboardList} title="Elige un cliente para consultar sus controles" description="Verás el estado de cada control del Anexo A y el porcentaje de cumplimiento del cliente." />
-        : <ClientSoa key={client.id} clientId={client.id} canEdit={canEdit} inventoryViewerId={inventoryViewerId}
+        : <ClientSoa key={client.id} clientId={client.id} {...access}
             editing={locked ? editing : null} setEditing={setEditing} />}
     </section>
   );
 }
 
-function ClientSoa({ clientId, canEdit, inventoryViewerId, editing, setEditing }: AccessProps & {
+function ClientSoa({ clientId, editing, setEditing, ...access }: AccessProps & {
   clientId: number;
   editing: ControlStatus | null;
   setEditing: (control: ControlStatus | null) => void;
@@ -104,8 +109,7 @@ function ClientSoa({ clientId, canEdit, inventoryViewerId, editing, setEditing }
   return (
     <Declaration
       summary={query.data}
-      canEdit={canEdit}
-      inventoryViewerId={inventoryViewerId}
+      {...access}
       refreshing={query.isFetching}
       editing={editing}
       setEditing={setEditing}

@@ -44,6 +44,7 @@ export const QK = {
   review:          (id: number)               => ["reviews", id]                as const,
 
   // Support Tickets
+  incidentEvidence: (viewerId: number, clientId: number) => ["tickets", "compliance-evidence", viewerId, clientId] as const,
   tickets:         (f?: object)               => ["tickets", f]                 as const,
   ticket:          (id: number)               => ["tickets", id]                as const,
 
