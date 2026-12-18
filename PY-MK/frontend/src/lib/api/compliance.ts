@@ -50,6 +50,23 @@ export function updateControlStatus(clientId: number, controlId: number, changes
 }
 
 const count = z.number().int().nonnegative();
+
+const portalAccessEvidence = z.object({
+  client_id: z.number().int().positive(),
+  linked_profiles: count,
+  enabled_accounts: count,
+  disabled_accounts: count,
+  events: z.object({ granted: count, revoked: count }).nullable(),
+});
+
+export async function getPortalAccessEvidence(clientId: number) {
+  const data = portalAccessEvidence.parse(await request(`/compliance/evidence/portal-access?client_id=${clientId}`));
+  if (data.client_id !== clientId || data.linked_profiles !== data.enabled_accounts + data.disabled_accounts) {
+    throw new Error("No se pudo confirmar la evidencia de acceso al portal del cliente.");
+  }
+  return data;
+}
+
 const inventoryEvidence = z.object({
   client_id: z.number().int().positive(),
   total: count,

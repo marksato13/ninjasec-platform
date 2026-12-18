@@ -9,6 +9,7 @@ import { ConfigurationEvidence } from "./configuration-evidence";
 import { DeviceEvidence, isInventoryControl } from "./device-evidence";
 import { FindingEvidence } from "./finding-evidence";
 import { IncidentEvidence } from "./incident-evidence";
+import { PortalAccessEvidence } from "./portal-access-evidence";
 import styles from "./compliance.module.css";
 
 type DeclarationProps = {
@@ -17,13 +18,14 @@ type DeclarationProps = {
   inventoryViewerId?: number;
   ticketViewerId?: number;
   reviewViewerId?: number;
+  portalViewerId?: number;
   refreshing: boolean;
   editing: ControlStatus | null;
   setEditing: (control: ControlStatus | null) => void;
 };
 
 export function Declaration({
-  summary, canEdit, inventoryViewerId, ticketViewerId, reviewViewerId, refreshing, editing, setEditing,
+  summary, canEdit, inventoryViewerId, ticketViewerId, reviewViewerId, portalViewerId, refreshing, editing, setEditing,
 }: DeclarationProps) {
   const [filters, setFilters] = useState(emptyFilters);
   const [expanded, setExpanded] = useState<number | null>(null);
@@ -99,7 +101,13 @@ export function Declaration({
             const configurations = !excluded && !!inventoryViewerId && control.code === "A.8.9";
             const incidents = !excluded && !!ticketViewerId && control.code === "A.5.24";
             const findings = !excluded && !!reviewViewerId && control.code === "A.8.8";
-            const source = inventory ? "inventario" : incidents ? "tickets de seguridad" : findings ? "revisiones" : configurations ? "configuraciones" : null;
+            const portal = !excluded && portalViewerId && (control.code === "A.5.15" || control.code === "A.5.16")
+              ? control.code : null;
+            const source = inventory ? "inventario"
+              : incidents ? "tickets de seguridad"
+              : findings ? "revisiones"
+              : configurations ? "configuraciones"
+              : portal ? "acceso al portal" : null;
             const open = expanded === control.control_id;
             return (
               <li key={control.control_id} className={styles.row} data-editing={current}>
@@ -142,6 +150,9 @@ export function Declaration({
                 )}
                 {open && findings && reviewViewerId && (
                   <FindingEvidence viewerId={reviewViewerId} clientId={summary.client_id} />
+                )}
+                {open && portal && portalViewerId && (
+                  <PortalAccessEvidence code={portal} viewerId={portalViewerId} clientId={summary.client_id} />
                 )}
                 {current && canEdit && (
                   <ControlEditor clientId={summary.client_id} control={editing} onClose={() => setEditing(null)} />

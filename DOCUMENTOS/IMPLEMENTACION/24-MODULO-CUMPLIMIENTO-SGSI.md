@@ -75,8 +75,8 @@ playwright exit=0
 | 14 | Motor de evidencia derivada por `source_query` | 🟡 | Consulta derivada y actualizable para Dispositivos. El motor compartido con las demás fuentes sigue pendiente. |
 | 15 | Evidencia A.5.9 desde Dispositivos | ✅ | Inventario activo del cliente, con presencia de propietario y clasificación por equipo. |
 | 16 | Evidencia A.5.10 / A.5.12 desde `data_classification` | ✅ | Clasificación por equipo y distribución para todo el inventario del cliente. |
-| 17 | Evidencia A.5.15 desde matriz de roles | ⏳ | Control de acceso |
-| 18 | Evidencia A.5.16 desde Usuarios | ⏳ | Gestión de identidades |
+| 17 | Evidencia A.5.15 desde matriz de roles | 🟡 | Acceso al portal por cliente disponible. Matriz de roles internos pendiente. |
+| 18 | Evidencia A.5.16 desde Usuarios | 🟡 | Estado de cuentas vinculadas e historial de concesión y retiro del portal disponibles. Ciclo de vida organizacional pendiente. |
 | 19 | Evidencia A.5.24 desde Tickets | ✅ | Incidentes de seguridad y primera atención interna registrada. |
 | 20 | Evidencia A.8.8 desde Revisiones | ✅ | Totales de hallazgos abiertos por severidad, por cliente y con alcance de Revisiones. |
 | 21 | Evidencia A.8.9 desde Topología | ✅ | Cobertura y diferencias de las dos últimas configuraciones Cisco IOS guardadas por equipo visible. |
@@ -128,6 +128,19 @@ El servidor aplica el alcance de organización, cliente y línea de negocio y ex
 - ⏭️ Suite global, PostgreSQL y navegador contra servidor completo reservados para el CI.
 
 Validación conjunta de A.8.8 y A.8.9. SQLite temporal: `53 passed, 2 warnings in 18.39s`. Frontend: `tests 25`, `pass 25`, `fail 0`, `ESLint y TypeScript exit 0`.
+
+### Evidencia de acceso al portal para A.5.15 y A.5.16
+
+Se cuentan los perfiles vinculados al cliente, las cuentas de portal habilitadas y los vínculos cuya cuenta no está habilitada. Cuenta habilitada significa que conserva el rol de cliente, está activa en ambos campos de estado y no está archivada. La lectura se calcula en el momento y exige un rol administrativo, acceso a SGSI, Clientes y Usuarios, y visibilidad del cliente en la organización y las líneas asignadas.
+
+A.5.16 agrega concesiones y retiros del vínculo registrados en Auditoría para ese cliente. Los administradores con alcance restringido reciben los conteos vigentes y un historial no disponible. Los agregados excluyen nombres, correos y metadatos de los registros. Consultar la evidencia conserva el cumplimiento declarado.
+
+El corte cubre únicamente el portal por cliente. La matriz de roles internos, los cambios de rol y las altas y bajas organizacionales siguen pendientes. Una cuenta habilitada acredita el estado del vínculo, sin comprobar inicio de sesión ni uso de funciones.
+
+- ✅ SQLite temporal. `12 passed, 2 warnings in 24.10s`, incluidas siete pruebas nuevas de evidencia.
+- ✅ Frontend. `tests 30`, `pass 30`, `fail 0`, `ESLint exit 0`, `tsc exit 0`.
+- ✅ Chromium local con datos simulados. `OK A.5.15 cuentas, A.5.16 historial, 50 % declarado 1280` y el mismo caso a 390 píxeles. Se verificaron 403, reintento, cambio de cliente y retiro del permiso Usuarios.
+- ⏭️ PostgreSQL y navegador con el servidor completo se verifican en CI.
 
 ## ⏳ P3 — Gap analysis y export
 
