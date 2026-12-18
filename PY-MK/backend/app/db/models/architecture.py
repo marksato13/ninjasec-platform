@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, JSON, String, Text
+from sqlalchemy import DateTime, ForeignKey, JSON, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.time_utils import utcnow
@@ -43,6 +43,9 @@ class ArchitectureElement(Base):
 
 class ArchitectureRelationship(Base):
     __tablename__ = "architecture_relationships"
+    __table_args__ = (UniqueConstraint("model_id", "source_connection_id", name="uq_arch_relationship_connection"),)
+    # Referencia histórica. Una baja en inventario no borra las relaciones del modelo.
+    source_connection_id: Mapped[int | None] = mapped_column(nullable=True)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     model_id: Mapped[int] = mapped_column(ForeignKey("architecture_models.id", ondelete="CASCADE"), nullable=False, index=True)

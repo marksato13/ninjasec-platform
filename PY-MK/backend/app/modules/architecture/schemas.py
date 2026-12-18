@@ -1,6 +1,8 @@
 from datetime import datetime
 from typing import Literal
 
+from pydantic import BaseModel
+
 from app.common.schemas.base import ORMModel
 
 Layer = Literal["motivation", "business", "application", "technology", "implementation"]
@@ -46,6 +48,7 @@ class RelationshipUpdate(ORMModel):
 
 
 class RelationshipRead(RelationshipCreate):
+    source_connection_id: int | None = None
     id: int
     model_id: int
 
@@ -74,3 +77,9 @@ class ModelRead(ModelCreate):
     updated_at: datetime | None = None
     elements: list[ElementRead] = []
     relationships: list[RelationshipRead] = []
+
+
+class TechnologySyncResult(BaseModel):
+    created: int = 0
+    updated: int = 0
+    unchanged: int = 0

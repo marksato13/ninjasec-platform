@@ -25,7 +25,11 @@ const button = load("components/ui/button.tsx");
 const emptyState = load("components/ui/empty-state.tsx", {
   "./button": button, "./icon-container": load("components/ui/icon-container.tsx"),
 });
+class ApiError extends Error {
+  constructor(status) { super(); this.status = status; }
+}
 const modelBrowser = load(base + "model-browser.tsx", {
+  "@/components/ui/button": button, "@/lib/alerts": {}, "@/lib/session-expired": { ApiError },
   "@/components/ui/empty-state": emptyState, "./architecture.module.css": { default: {} },
 });
 const path = "/dashboard/architecture";
@@ -38,11 +42,9 @@ const model = { id: 1, client_id: 4, name: "Distribución", state: "baseline", v
 const second = { ...model, id: 2, client_id: 9, name: "Atención", state: "target",
   elements: [{ ...item, id: 11, model_id: 2, layer: "application", name: "Pedidos" }] };
 
-class ApiError extends Error {
-  constructor(status) { super(); this.status = status; }
-}
 function render({
   role = "collaborator", staff = [path, directory], blocked = [], level = "read", ready = true, checking = 0,
+  sync = {}, levels = {},
   models = { isSuccess: true, data: [model, second] }, names = { isSuccess: true, data: clients },
 } = {}) {
   const calls = [];
@@ -52,10 +54,11 @@ function render({
     "@/components/ui/empty-state": emptyState,
     "@/lib/api": {},
     "@/lib/session-expired": { ApiError },
-    "@/lib/hooks/use-mi-acceso": { useMiAcceso: () => ({ cargado: ready, nivelDeRuta: () => level }) },
+    "@/lib/hooks/use-mi-acceso": { useMiAcceso: () => ({ cargado: ready, nivelDeRuta: route => levels[route] ?? level }) },
     "@/lib/query-keys": { QK: new Proxy({}, { get: (_, name) => () => [name] }) },
     "@tanstack/react-query": {
       useIsFetching: () => checking,
+      useMutation: () => sync,
       useQuery: ({ queryKey: [key], enabled = true }) => {
         if (enabled) calls.push(key);
         if (key === "navMe") return { data: { role, staff, blocked } };
@@ -130,5 +133,80 @@ test("Sin permiso de Clientes o al fallar esa consulta usa identificadores, incl
     assert.doesNotMatch(html, /Planta Sur|Planta Norte/);
     assert.match(html, /Cliente #4/);
     assert.match(html, /Almacén/);
+  }
+});
+
+test("la sincronización usa el identificador del modelo y un POST sin cuerpo", async () => {
+  const calls = [];
+  const result = { created: 2, updated: 0, unchanged: 1 };
+  const { syncArchitectureTechnology } = load("lib/api/architecture.ts", {
+    "./client": { request: (...args) => { calls.push(args); return result; } },
+  });
+  assert.equal(await syncArchitectureTechnology(17), result);
+  assert.deepEqual(calls, [["/architecture/models/17/sync-technology", { method: "POST" }]]);
+});
+
+const editable = {
+  role: "admin", level: "write", models: { isSuccess: true, data: [{ ...model, status: "draft", elements: [] }] },
+};
+
+test("solo los administradores con escritura pueden sincronizar un borrador, incluso vacío", () => {
+  for (const role of ["admin", "super_admin"]) {
+    const { html } = render({ ...editable, role });
+    assert.match(html, /Sincronizar capa tecnológica/);
+    assert.match(html, /Sincroniza el inventario/);
+  }
+  for (const props of [{ role: "collaborator" }, { level: "read" }, { blocked: [path] },
+    { models: { isSuccess: true, data: [model] } },
+    { models: { isSuccess: true, data: [{ ...model, status: "superseded" }] } },
+  ]) {
+    assert.doesNotMatch(render({ ...editable, ...props }).html, /Sincronizar capa tecnológica/);
+  }
+});
+
+test("la espera bloquea un segundo envío y el resultado pertenece solo al modelo enviado", () => {
+  const pending = render({ ...editable, sync: { variables: 1, isPending: true } });
+  assert.match(pending.html, /<button[^>]*disabled=""[^>]*aria-busy="true"/);
+  assert.match(pending.html, /Sincronizando…/);
+  const sync = { variables: 1, isSuccess: true, data: { created: 2, updated: 0, unchanged: 4 } };
+  const { html } = render({ ...editable, sync });
+  assert.match(html, /Creados<\/dt><dd>2/);
+  assert.match(html, /Actualizados<\/dt><dd>0/);
+  assert.match(html, /Sin cambios<\/dt><dd>4/);
+  const other = render({ ...editable, sync: { ...sync, variables: 2 } });
+  assert.doesNotMatch(other.html, /Resultado de la sincronización/);
+});
+
+test("una denegación explícita de cualquiera de los cuatro orígenes oculta la sincronización", () => {
+  for (const source of ["devices", "clients", "integrations", "services"]) {
+    const route = "/dashboard/" + source;
+    for (const props of [{ levels: { [route]: "none" } }, { blocked: [route] }]) {
+      const { html } = render({ ...editable, ...props });
+      assert.match(html, /Distribución/);
+      assert.doesNotMatch(html, /Sincronizar capa tecnológica/);
+    }
+    assert.match(render({ ...editable, levels: { [route]: "read" } }).html, /Sincronizar capa tecnológica/);
+  }
+});
+
+test("el aviso de edición en origen solo identifica los elementos tecnológicos marcados por el inventario", () => {
+  function elementHtml(layer, flag) {
+    const elements = [{ ...item, layer, properties_json: { inventory_sync: flag } }];
+    return render({ models: { isSuccess: true, data: [{ ...model, elements }] } }).html;
+  }
+  assert.match(elementHtml("technology", true), /Sincronizado. Los cambios se hacen en el módulo de origen/);
+  for (const flag of [false, undefined, "true"]) assert.doesNotMatch(elementHtml("technology", flag), /Sincronizado/);
+  assert.doesNotMatch(elementHtml("business", true), /Sincronizado/);
+});
+
+test("un rechazo al sincronizar no se confunde con éxito ni se arrastra a otros modelos", () => {
+  for (const [status, message] of [[403, /No tienes permiso/], [404, /ya no está disponible/],
+    [409, /ya no admite/], [500, /No se pudo confirmar/]]) {
+    const sync = { variables: 1, isError: true, error: new ApiError(status) };
+    const { html } = render({ ...editable, sync });
+    assert.match(html, /role="alert"/);
+    assert.match(html, message);
+    assert.doesNotMatch(html, /Resultado de la sincronización/);
+    assert.doesNotMatch(render({ ...editable, sync: { ...sync, variables: 2 } }).html, message);
   }
 });

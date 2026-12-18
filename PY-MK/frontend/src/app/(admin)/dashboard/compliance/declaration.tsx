@@ -5,18 +5,30 @@ import { EmptyState } from "@/components/ui/empty-state";
 import type { ControlStatus, SoaSummary } from "@/lib/api/compliance";
 import { applicability, categories, emptyFilters, filterControls, statuses } from "./controls";
 import { ControlEditor } from "./control-editor";
+import { ConfigurationEvidence } from "./configuration-evidence";
+import { DeviceEvidence, isInventoryControl } from "./device-evidence";
+import { FindingEvidence } from "./finding-evidence";
+import { IncidentEvidence } from "./incident-evidence";
+import { PortalAccessEvidence } from "./portal-access-evidence";
 import styles from "./compliance.module.css";
 
 type DeclarationProps = {
   summary: SoaSummary;
   canEdit: boolean;
+  inventoryViewerId?: number;
+  ticketViewerId?: number;
+  reviewViewerId?: number;
+  portalViewerId?: number;
   refreshing: boolean;
   editing: ControlStatus | null;
   setEditing: (control: ControlStatus | null) => void;
 };
 
-export function Declaration({ summary, canEdit, refreshing, editing, setEditing }: DeclarationProps) {
+export function Declaration({
+  summary, canEdit, inventoryViewerId, ticketViewerId, reviewViewerId, portalViewerId, refreshing, editing, setEditing,
+}: DeclarationProps) {
   const [filters, setFilters] = useState(emptyFilters);
+  const [expanded, setExpanded] = useState<number | null>(null);
   const rows = filterControls(summary.controls, filters);
   const { total_controls: total, applicable_controls: applicable, implemented_controls: implemented } = summary;
   const excluded = total - applicable;
@@ -85,6 +97,18 @@ export function Declaration({ summary, canEdit, refreshing, editing, setEditing 
           {rows.map(control => {
             const current = editing?.control_id === control.control_id;
             const excluded = control.applicability === "not_applicable";
+            const inventory = !excluded && inventoryViewerId && isInventoryControl(control.code) ? control.code : null;
+            const configurations = !excluded && !!inventoryViewerId && control.code === "A.8.9";
+            const incidents = !excluded && !!ticketViewerId && control.code === "A.5.24";
+            const findings = !excluded && !!reviewViewerId && control.code === "A.8.8";
+            const portal = !excluded && portalViewerId && (control.code === "A.5.15" || control.code === "A.5.16")
+              ? control.code : null;
+            const source = inventory ? "inventario"
+              : incidents ? "tickets de seguridad"
+              : findings ? "revisiones"
+              : configurations ? "configuraciones"
+              : portal ? "acceso al portal" : null;
+            const open = expanded === control.control_id;
             return (
               <li key={control.control_id} className={styles.row} data-editing={current}>
                 <div className={styles.identity}>
@@ -93,6 +117,14 @@ export function Declaration({ summary, canEdit, refreshing, editing, setEditing 
                     <h4 lang="en">{control.title}</h4>
                     <span>{categories[control.category] ?? control.category}</span>
                     {control.justification && !current && <p className={styles.reason}>{control.justification}</p>}
+                    {source && (
+                      <div>
+                        <Button variant="link" aria-expanded={open} aria-label={`Evidencia de ${source} de ${control.code}`}
+                          onClick={() => setExpanded(open ? null : control.control_id)}>
+                          {open ? "Ocultar evidencia" : `Ver evidencia de ${source}`}
+                        </Button>
+                      </div>
+                    )}
                   </div>
                 </div>
                 <span className={styles.state} data-state={excluded ? "not_applicable" : control.implementation_status}>
@@ -106,6 +138,21 @@ export function Declaration({ summary, canEdit, refreshing, editing, setEditing 
                     disabled={!!editing || refreshing} onClick={() => setEditing(control)}>
                     <Pencil aria-hidden /> Editar
                   </Button>
+                )}
+                {open && inventory && inventoryViewerId && (
+                  <DeviceEvidence code={inventory} viewerId={inventoryViewerId} clientId={summary.client_id} />
+                )}
+                {open && configurations && inventoryViewerId && (
+                  <ConfigurationEvidence viewerId={inventoryViewerId} clientId={summary.client_id} />
+                )}
+                {open && incidents && ticketViewerId && (
+                  <IncidentEvidence viewerId={ticketViewerId} clientId={summary.client_id} />
+                )}
+                {open && findings && reviewViewerId && (
+                  <FindingEvidence viewerId={reviewViewerId} clientId={summary.client_id} />
+                )}
+                {open && portal && portalViewerId && (
+                  <PortalAccessEvidence code={portal} viewerId={portalViewerId} clientId={summary.client_id} />
                 )}
                 {current && canEdit && (
                   <ControlEditor clientId={summary.client_id} control={editing} onClose={() => setEditing(null)} />

@@ -1,4 +1,29 @@
+import { z } from "zod";
 import { request } from "./client";
+
+const thresholdMessage = "Ingresa un número entero de 1 a 25.";
+const thresholdValue = z.number({ error: thresholdMessage }).int(thresholdMessage).min(1, thresholdMessage).max(25, thresholdMessage);
+export const riskThresholdSchema = z.object({ threshold: thresholdValue });
+export type RiskThresholdInput = z.infer<typeof riskThresholdSchema>;
+
+function thresholdResponse(clientId: number) {
+  return z.object({ client_id: z.literal(clientId), threshold: thresholdValue.nullable() });
+}
+
+export async function getRiskThreshold(clientId: number) {
+  const data = await request<unknown>(`/risks/clients/${clientId}/threshold`);
+  return thresholdResponse(clientId).parse(data);
+}
+
+export async function updateRiskThreshold(clientId: number, input: RiskThresholdInput) {
+  const data = await request<unknown>(`/risks/clients/${clientId}/threshold`, {
+    method: "PUT",
+    body: JSON.stringify(riskThresholdSchema.parse(input)),
+  });
+  const saved = thresholdResponse(clientId).parse(data);
+  if (saved.threshold !== input.threshold) throw new Error("El servidor no confirmó el umbral.");
+  return saved;
+}
 
 export type RiskCatalogItem = {
   id: number;

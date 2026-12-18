@@ -8,6 +8,7 @@ export type RenewalDevice = {
   brand: string | null;
   model: string | null;
   catalog_id: number | null;
+  link_source?: "linked" | "match" | null;
   eol_date: string | null;
   notice_url: string | null;
   status: RenewalStatus;

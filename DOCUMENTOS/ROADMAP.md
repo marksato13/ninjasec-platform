@@ -2,30 +2,32 @@
 
 [Avance y pendientes por módulo](IMPLEMENTACION/00-BACKLOG-GLOBAL.md) · [Requisitos](PLANIFICACION/README.md) · [Entrega segura](FLUJOS/FLUJO-ENTREGA-SEGURA.md)
 
-**Corte del 16 de diciembre de 2026** · [develop en 982cc83](https://github.com/marksato13/py-00/commit/982cc83d0627b60730547bf786a9870b2b055783). El tablero registra **53 compromisos abiertos de 275**. Hay seis en operación y portal, 36 en los módulos por fases, seis en entrega y cinco en líneas de negocio y órdenes. Los borradores se revisan por separado. La publicación requiere evidencia propia.
+**Corte del 16 de diciembre de 2026.** Hay **48 compromisos abiertos de 279**. El release #481 sincronizó el contenido de `main` y `develop`. Oracle confirmó el despliegue de `ad517c1`. [Publicación #481](https://github.com/marksato13/py-00/pull/481) · [CI posterior](https://github.com/marksato13/py-00/actions/runs/49922251818).
 
-## 1. Revisar los tres borradores
+## 1. Continuar desde la versión publicada
 
-| Revisión propuesta | Qué comprobar antes de integrar | Qué queda abierto |
-| --- | --- | --- |
-| [#468 · Tareas de GitHub](https://github.com/marksato13/py-00/pull/468) | Repetir una tarea entre páginas y simular una lectura incompleta. Contar cada tarea una sola vez y conservar el último avance válido. | En [Proyectos](IMPLEMENTACION/12-MODULO-PROYECTOS.md) ya se protegen los recuentos inválidos en [#463](https://github.com/marksato13/py-00/pull/463) y se distingue un equipo no disponible de un proyecto sin asignación en [#464](https://github.com/marksato13/py-00/pull/464). Verificar ambos casos al revisar la paginación. |
-| [#466 · Incidencias del Excel](https://github.com/marksato13/py-00/pull/466) | Probar con filas ficticias válidas, repetidas y rechazadas. Poder corregir cada fila sin exponer datos del cliente. | [36-P-07](IMPLEMENTACION/36-MODULO-ORDENES-DE-TRABAJO.md) sigue parcial. [#457](https://github.com/marksato13/py-00/pull/457) prueba conciliación y repetición. Falta cotejar el libro definitivo con la vista previa y autorizar la carga real. |
-| [#467 · Tema por línea y alto contraste](https://github.com/marksato13/py-00/pull/467) | Cambiar de línea, recargar y comprobar el contraste. Verificar que un colaborador conserve el acceso a sus proyectos con una sola familia. | [34-P-03](IMPLEMENTACION/34-MODOS-NINJA-SEC-Y-NINJA-DEV.md) exige comprobar también el modo inicial del colaborador antes de cerrar el punto. |
+| Integrado | Trabajo siguiente |
+| --- | --- |
+| [#466 · Incidencias del Excel](https://github.com/marksato13/py-00/pull/466) | En [36-P-07](IMPLEMENTACION/36-MODULO-ORDENES-DE-TRABAJO.md) queda cotejar el libro definitivo con la vista previa y autorizar la carga real. |
+| [#467 · Tema por línea](https://github.com/marksato13/py-00/pull/467) | En [34-P-03](IMPLEMENTACION/34-MODOS-NINJA-SEC-Y-NINJA-DEV.md) queda decidir el modo inicial del colaborador. Conservar la visibilidad de sus proyectos asignados. |
+| [#468 · Tareas de GitHub](https://github.com/marksato13/py-00/pull/468) | Mantener los casos de regresión de paginación, duplicados y lectura parcial para conservar el último avance válido. |
+| [#476 · Auditorías](https://github.com/marksato13/py-00/pull/476), [#477 · SGSI](https://github.com/marksato13/py-00/pull/477) y [#479 · Arquitectura](https://github.com/marksato13/py-00/pull/479) | Conservar las pruebas de permisos de las tres rutas. Los siguientes incrementos son programa de auditoría, evidencias SGSI y sincronización de la capa tecnológica, según sus fichas. |
+| [#478 · Renovación de equipos](https://github.com/marksato13/py-00/pull/478) | En [29-P3](IMPLEMENTACION/29-MODULO-CATALOGO-EQUIPOS.md) queda la vinculación persistente del dispositivo con el catálogo. El informe y las alertas de fin de vida ya están disponibles. |
 
 ## 2. Resolver las decisiones que condicionan el trabajo
 
 | Decisión | Próximo paso |
 | --- | --- |
 | Representante del piloto | Confirmar con el cliente a quién se designa. [12-P-10](IMPLEMENTACION/12-MODULO-PROYECTOS.md) acredita que [#321](https://github.com/marksato13/py-00/pull/321) resolvió el control por etapa de [#317](https://github.com/marksato13/py-00/issues/317). El piloto requiere esa designación. |
-| Avisos por correo | [#465](https://github.com/marksato13/py-00/pull/465) permite preparar y copiar un resumen manual por línea. Para [18-P-06](IMPLEMENTACION/18-MODULO-ALERTAS.md) y [15-P-04](IMPLEMENTACION/15-MODULO-POSTULACIONES.md), definir por separado los destinatarios y cuándo se autoriza el envío. Probar reintentos sin duplicados con datos ficticios. |
+| Avisos por correo | [#465](https://github.com/marksato13/py-00/pull/465) permite preparar y copiar un resumen manual por línea. Para [18-P-06](IMPLEMENTACION/18-MODULO-ALERTAS.md), quedan destinatarios, autorización de envío y reintentos sin duplicados. Postulaciones ya permite elegir si se notifica al cambiar el estado. [#472](https://github.com/marksato13/py-00/pull/472). |
 | Indicadores de Inicio | Para [34-P-04](IMPLEMENTACION/34-MODOS-NINJA-SEC-Y-NINJA-DEV.md), acordar qué se cuenta como vulnerabilidad y hasta cuándo es vigente. Luego cotejar el total con el detalle por cliente. Evaluar [Cloud e Infra](PLANIFICACION/LINEAS-CLOUD-INFRA.md) con las líneas existentes y permisos por línea. |
 | Costos y servicio | [35-P-04 y 35-P-07](IMPLEMENTACION/35-NINJA-DEV-OPERACION-Y-CLIENTES.md) requieren tarifas aprobadas para estimar costos y planes que definan horas, incidencias, cambios, tiempos de respuesta y excedentes para ofrecer mantenimiento. |
 | Compatibilidad y auditoría | Acordar el tratamiento del [rol técnico](IMPLEMENTACION/10-MODULO-COLABORADORES.md) y los [catálogos globales](IMPLEMENTACION/20-MODULO-CONFIGURACION.md) antes de modificar contratos o datos. Definir el alcance del registro de IP y navegador y la verificación del sello de integridad en [16-P-06 y 16-P-05](IMPLEMENTACION/16-MODULO-AUDITORIA.md). |
 
 ## 3. Completar las primeras fases
 
-1. Habilitar la consulta y edición de controles en [24-P1](IMPLEMENTACION/24-MODULO-CUMPLIMIENTO-SGSI.md), el umbral de riesgo por cliente en [25-P1](IMPLEMENTACION/25-MODULO-RIESGOS.md) y la lista y alta de encargos en [26-P1](IMPLEMENTACION/26-MODULO-AUDITORIAS-COBIT.md). Para [27-P1](IMPLEMENTACION/27-MODULO-ARQUITECTURA-EMPRESARIAL.md), recuperar la lista de modelos y su vista por capa.
-2. Aprovechar [Topología](IMPLEMENTACION/23-MODULO-TOPOLOGIA.md) para el cruce con inventario de [29-P3](IMPLEMENTACION/29-MODULO-CATALOGO-EQUIPOS.md). En [Integraciones](IMPLEMENTACION/30-MODULO-INTEGRACIONES-OPENSOURCE.md) completar el esquema común con datos simulados antes de normalizar y correlacionar eventos. La reputación ya está integrada.
+1. Completar el umbral de aceptación por cliente en [25-P1](IMPLEMENTACION/25-MODULO-RIESGOS.md). La vista debe distinguir el umbral de la aceptación formal de un riesgo. Verificar el límite exacto, clientes sin configuración, acceso de lectura y escritura por perfil y aislamiento entre clientes.
+2. Completar la vinculación persistente de [29-P3](IMPLEMENTACION/29-MODULO-CATALOGO-EQUIPOS.md) y comprobar que el informe existente conserva los casos sin coincidencia o con modelos ambiguos. En [Integraciones](IMPLEMENTACION/30-MODULO-INTEGRACIONES-OPENSOURCE.md), completar el esquema común con datos simulados antes de normalizar y correlacionar eventos.
 3. Mantener [28-P3](IMPLEMENTACION/28-MODULO-NETDOCTOR.md) y `30-P6` bloqueados por sus puertas de seguridad. El tablero no autoriza acciones sobre infraestructura de clientes.
 
 ## Controles antes de promover una versión

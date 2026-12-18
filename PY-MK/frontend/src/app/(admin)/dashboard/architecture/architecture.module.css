@@ -59,6 +59,20 @@
   container-type: inline-size;
 }
 
+.sync {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-bottom: 16px;
+}
+
+.sync dl { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 0; }
+.sync dl div { display: flex; align-items: baseline; gap: 6px; }
+.sync dt { font-size: 0.8125rem; color: var(--muted); }
+.sync dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.sync [role="alert"] { margin: 0; color: var(--danger); }
+
 .layers {
   display: flex;
   flex-wrap: wrap;

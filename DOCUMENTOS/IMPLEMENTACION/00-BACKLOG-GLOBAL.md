@@ -4,12 +4,12 @@
 
 <!-- avance:inicio -->
 
-**Falta el 17,2 %** · 48 de 279 compromisos abiertos. Hay 231 cerrados (82,8 %).
+**Falta el 16,1 %** · 45 de 279 compromisos abiertos. Hay 234 cerrados (83,9 %).
 
 | Bloque | Total | Cerrados | Abiertos | Falta |
 | --- | ---: | ---: | ---: | ---: |
 | 01–22 · Operación y portal | 189 | 184 | 5 | 2,6 % |
-| 23–32 · Módulos por fases | 46 | 14 | 32 | 69,6 % |
+| 23–32 · Módulos por fases | 46 | 17 | 29 | 63,0 % |
 | 33 · Entrega y automatización | 11 | 5 | 6 | 54,5 % |
 | 34–37 · Líneas de negocio, órdenes y permisos | 33 | 28 | 5 | 15,2 % |
 
@@ -43,11 +43,11 @@ El nombre abre el checklist y la última columna abre los requisitos. La columna
 | [22 · Tareas del equipo y del cliente](22-MODULO-TAREAS-PORTAL.md) | 7/7 | 0,0 % | — | [Plan 22](../PLANIFICACION/22-MODULO-TAREAS-PORTAL.md) |
 | [23 · Topología de Red y Config Visualizer](23-MODULO-TOPOLOGIA.md) | 4/4 | 0,0 % | — | [Plan 23](../PLANIFICACION/23-MODULO-TOPOLOGIA.md) |
 | [24 · Cumplimiento y SGSI (ISO 27001)](24-MODULO-CUMPLIMIENTO-SGSI.md) | 1/4 | 75,0 % | P2, P3, P4 | [Plan 24](../PLANIFICACION/24-MODULO-CUMPLIMIENTO-SGSI.md) |
-| [25 · Gestión de Riesgos (ISO 27005)](25-MODULO-RIESGOS.md) | 1/5 | 80,0 % | P1, P3, P4, P5 | [Plan 25](../PLANIFICACION/25-MODULO-RIESGOS.md) |
+| [25 · Gestión de Riesgos (ISO 27005)](25-MODULO-RIESGOS.md) | 2/5 | 60,0 % | P3, P4, P5 | [Plan 25](../PLANIFICACION/25-MODULO-RIESGOS.md) |
 | [26 · Auditorías de Sistemas (COBIT 2019 / ISO 19011)](26-MODULO-AUDITORIAS-COBIT.md) | 1/6 | 83,3 % | P2, P3, P4, P5, P6 | [Plan 26](../PLANIFICACION/26-MODULO-AUDITORIAS-COBIT.md) |
-| [27 · Arquitectura Empresarial (TOGAF / ArchiMate)](27-MODULO-ARQUITECTURA-EMPRESARIAL.md) | 1/5 | 80,0 % | P2, P3, P4, P5 | [Plan 27](../PLANIFICACION/27-MODULO-ARQUITECTURA-EMPRESARIAL.md) |
+| [27 · Arquitectura Empresarial (TOGAF / ArchiMate)](27-MODULO-ARQUITECTURA-EMPRESARIAL.md) | 2/5 | 60,0 % | P3, P4, P5 | [Plan 27](../PLANIFICACION/27-MODULO-ARQUITECTURA-EMPRESARIAL.md) |
 | [28 · NetDoctor — Diagnóstico Multi-Vendor](28-MODULO-NETDOCTOR.md) | 0/6 | 100,0 % | P1, P2, P3, P4, P5, P6 | [Plan 28](../PLANIFICACION/28-MODULO-NETDOCTOR.md) |
-| [29 · Catálogo de Equipos de Red](29-MODULO-CATALOGO-EQUIPOS.md) | 3/6 | 50,0 % | P3, P5, P6 | [Plan 29](../PLANIFICACION/29-MODULO-CATALOGO-EQUIPOS.md) |
+| [29 · Catálogo de Equipos de Red](29-MODULO-CATALOGO-EQUIPOS.md) | 4/6 | 33,3 % | P5, P6 | [Plan 29](../PLANIFICACION/29-MODULO-CATALOGO-EQUIPOS.md) |
 | [30 · Integraciones Open Source y Mini-SOAR](30-MODULO-INTEGRACIONES-OPENSOURCE.md) | 1/7 | 85,7 % | P1, P2, P3, P5, P6, P7 | [Plan 30](../PLANIFICACION/30-MODULO-INTEGRACIONES-OPENSOURCE.md) |
 | [31 · Hardening Técnico Automatizado](31-MODULO-HARDENING-TECNICO.md) | 1/1 | 0,0 % | — | [Plan 31](../PLANIFICACION/31-MODULO-HARDENING-TECNICO.md) |
 | [32 · Inventario de Vulnerabilidades](32-MODULO-INVENTARIO-VULNERABILIDADES.md) | 1/2 | 50,0 % | P2 | [Plan 32](../PLANIFICACION/32-MODULO-INVENTARIO-VULNERABILIDADES.md) |

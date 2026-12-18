@@ -143,3 +143,28 @@ test("el informe conserva las fechas, cita el aviso y escapa el contenido del in
   assert.match(html, /Equipo #99/);
   assert.doesNotMatch(html, /192\.0\.2|javascript:|<script>/);
 });
+
+test("el informe muestra cómo se identificó cada modelo sin cambiar el estado ni añadir enlaces", () => {
+  const items = [
+    { ...item, device_id: 1, hostname: "Equipo A", link_source: "linked" },
+    { ...item, device_id: 2, hostname: "Equipo B", link_source: "match", status: "unverified", notice_url: null },
+    { ...item, device_id: 3, hostname: "Equipo C", link_source: null, status: "ambiguous", catalog_id: null },
+    { ...item, device_id: 4, hostname: "Equipo D", link_source: "linked", status: "unmatched", catalog_id: null },
+  ];
+  const { html } = render({ result: { data: { ...report, items } } });
+  const article = html.match(/<article\b[^>]*>[\s\S]*?<\/article>/)[0];
+  const rows = article.match(/<tr>[\s\S]*?<\/tr>/g).slice(1);
+  assert.match(rows[0], /Equipo A.*Vinculado al catálogo.*Próximos 6 meses/);
+  assert.match(rows[1], /Equipo B.*Coincidencia por marca y modelo.*Sin fecha o aviso válido/);
+  assert.match(rows[2], /Equipo C.*Modelo sin identificar.*Varios modelos posibles/);
+  assert.match(rows[3], /Equipo D.*Modelo sin identificar.*Sin coincidencia/);
+  assert.equal(article.match(/<a /g).length, 1);
+});
+
+test("si la API omite el método no se deduce un vínculo a partir del identificador de catálogo", () => {
+  const { rows } = renewalSummary([item, { ...item, device_id: 18, link_source: null }]);
+  for (const row of rows) {
+    assert.equal(row.identification, "Método de identificación no informado");
+    assert.equal(row.status, "upcoming");
+  }
+});

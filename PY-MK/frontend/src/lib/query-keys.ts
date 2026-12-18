@@ -22,6 +22,8 @@ export const QK = {
   clientContacts:  (clientId: number)          => ["clients", clientId, "contacts"]   as const,
   clientServices:  (clientId: number)          => ["clients", clientId, "services"]   as const,
   clientAccess:    (clientId: number)          => ["clients", clientId, "access"]     as const,
+  portalAccessEvidence: (viewerId: number, clientId: number) =>
+    ["clients", clientId, "access", "compliance-evidence", viewerId] as const,
   // Prefijo propio: quien entra o sale de una empresa cambia la lista de todas.
   clientAccessCandidatesAll: ()                => ["client-access-candidates"]  as const,
   clientAccessCandidates: (clientId: number)   => ["client-access-candidates", clientId] as const,
@@ -31,6 +33,8 @@ export const QK = {
 
   // Devices
   deviceRenewal:   (viewerId: number, clientId: number) => ["devices", "renewal", viewerId, clientId] as const,
+  inventoryEvidence: (viewerId: number, clientId: number) => ["devices", "compliance-evidence", viewerId, clientId] as const,
+  configurationEvidence: (viewerId: number, clientId: number) => ["devices", "configuration-evidence", viewerId, clientId] as const,
   devices:         (f?: object)               => ["devices", f]                 as const,
   topology:        (clientId: number)          => ["devices", "topology", clientId] as const,
 
@@ -39,10 +43,12 @@ export const QK = {
   integration:     (id: number)               => ["integration", id]            as const,
 
   // Security Reviews
+  findingEvidence: (viewerId: number, clientId: number) => ["reviews", "compliance-evidence", viewerId, clientId] as const,
   reviews:         (f?: object)               => ["reviews", f]                 as const,
   review:          (id: number)               => ["reviews", id]                as const,
 
   // Support Tickets
+  incidentEvidence: (viewerId: number, clientId: number) => ["tickets", "compliance-evidence", viewerId, clientId] as const,
   tickets:         (f?: object)               => ["tickets", f]                 as const,
   ticket:          (id: number)               => ["tickets", id]                as const,
 
@@ -150,6 +156,7 @@ export const QK = {
   architectureModels: ()                       => ["architecture-models"]         as const,
 
   // Risks
+  riskThreshold: (clientId: number, userId: number) => ["risk-threshold", clientId, userId] as const,
   riskAssets:      (clientId?: number)         => ["risk-assets", clientId]       as const,
   complianceSoa:    (clientId: number)          => ["compliance-soa", clientId]     as const,
   risks:           (clientId?: number)         => ["risks", clientId]             as const,

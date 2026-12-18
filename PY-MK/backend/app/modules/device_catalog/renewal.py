@@ -8,7 +8,9 @@ from urllib.parse import urlsplit
 
 from fastapi import HTTPException
 from pydantic import BaseModel
-from sqlalchemy import and_, func, or_, select
+from sqlalchemy import Integer, and_, func, or_, select
+
+from app.db.catalog_matching import grouped_catalog, matching_identity
 from sqlalchemy.orm import Session
 
 from app.common.alcance import clientes_visibles, condicion_equipos
@@ -30,6 +32,7 @@ class RenewalItem(BaseModel):
     brand: str | None
     model: str | None
     catalog_id: int | None
+    link_source: Literal["linked", "match"] | None = None
     eol_date: date | None
     notice_url: str | None
     status: RenewalStatus
@@ -88,23 +91,22 @@ def renewal_items(
     db: Session, user, client_id: int | None, today: date, *, alerts_only: bool = False,
 ) -> list[RenewalItem]:
     horizon = six_months_after(today)
-    brand = func.lower(func.trim(CatalogDevice.brand))
-    model = func.lower(func.trim(CatalogDevice.model))
-    # Agrupar antes del cruce evita falsear el total de equipos si hay modelos homónimos.
-    catalog = (
-        select(brand.label("brand"), model.label("model"), func.count().label("matches"),
-               func.min(CatalogDevice.id).label("ref"), func.min(CatalogDevice.eol_date).label("eol"))
-        .where(brand != "", model != "")
-        .group_by(brand, model).subquery()
-    )
-    matches, ref, eol = catalog.c.matches, catalog.c.ref, catalog.c.eol
+    catalog = grouped_catalog()
+    linked = CatalogDevice.id.is_not(None)
+    matches = func.coalesce(catalog.c.matches, 0) + linked.cast(Integer)
+    ref = func.coalesce(CatalogDevice.id, catalog.c.ref)
+    eol = func.coalesce(CatalogDevice.eol_date, catalog.c.eol)
     stmt = (
-        select(Device.id, Device.hostname, Device.vendor, Device.model, matches, ref, eol)
+        select(Device.id, Device.hostname, Device.vendor, Device.model,
+               matches.label("matches"), ref.label("ref"), eol.label("eol"), linked.label("linked"))
         .select_from(Device)
         .outerjoin(Integration, Device.integration_id == Integration.id)
         .outerjoin(ClientSite, Device.site_id == ClientSite.id)
-        .outerjoin(catalog, and_(func.lower(func.trim(Device.vendor)) == catalog.c.brand,
-                                 func.lower(func.trim(Device.model)) == catalog.c.model))
+        .outerjoin(CatalogDevice, Device.catalog_device_id == CatalogDevice.id)
+        .outerjoin(catalog, and_(
+            Device.catalog_device_id.is_(None),
+            matching_identity(Device.vendor, Device.model, catalog.c.brand, catalog.c.model),
+        ))
         .where(condicion_equipos(user), Device.status.notin_(INACTIVE))
     )
     if client_id is not None:
@@ -119,7 +121,7 @@ def renewal_items(
     rows = db.execute(stmt.order_by(Device.id)).all()
     sources = _notices(db, {row.ref for row in rows if row.matches == 1})
     items = []
-    for device_id, name, vendor, model_name, count, key, end in rows:
+    for device_id, name, vendor, model_name, count, key, end, has_link in rows:
         status: RenewalStatus
         if not count:
             status = "unmatched"
@@ -138,6 +140,7 @@ def renewal_items(
         items.append(RenewalItem(
             device_id=device_id, hostname=name, brand=vendor, model=model_name,
             catalog_id=key if count == 1 else None,
+            link_source=("linked" if has_link else "match") if count == 1 else None,
             eol_date=end if count == 1 else None,
             notice_url=sources.get(key) if count == 1 else None, status=status,
         ))

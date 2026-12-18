@@ -27,7 +27,8 @@ export default function CompliancePage() {
   const { nivelDeRuta, cargado } = useMiAcceso();
   const fetchingAccess = useIsFetching({ queryKey: QK.myAccess() });
   const queryClient = useQueryClient();
-  const role = getStoredUser()?.role ?? "";
+  const user = getStoredUser();
+  const role = user?.role ?? "";
   const level = nivelDeRuta("/dashboard/compliance");
   if (!cargado) {
     return fetchingAccess
@@ -37,22 +38,42 @@ export default function CompliancePage() {
   if ((!isAdminRole(role) && role !== "collaborator") || (level !== "write" && level !== "read")) {
     return <p role="alert">No tienes acceso a los controles del SGSI.</p>;
   }
-  return <ClientControls canEdit={isAdminRole(role) && level === "write"} />;
+  function viewerFor(...routes: string[]) {
+    const allowed = routes.every(route => {
+      const access = nivelDeRuta(route);
+      return access === "read" || access === "write";
+    });
+    return allowed ? user?.id : undefined;
+  }
+  const portalViewerId = isAdminRole(role) ? viewerFor("/dashboard/clients", "/dashboard/users") : undefined;
+  return (
+    <ClientControls key={user?.id} canEdit={isAdminRole(role) && level === "write"}
+      inventoryViewerId={viewerFor("/dashboard/devices")} ticketViewerId={viewerFor("/dashboard/support-tickets")}
+      reviewViewerId={viewerFor("/dashboard/security-reviews")} portalViewerId={portalViewerId} />
+  );
 }
 
-function ClientControls({ canEdit }: { canEdit: boolean }) {
+type AccessProps = {
+  canEdit: boolean;
+  inventoryViewerId?: number;
+  ticketViewerId?: number;
+  reviewViewerId?: number;
+  portalViewerId?: number;
+};
+
+function ClientControls(access: AccessProps) {
   const [selected, setSelected] = useState<number | null>(null);
   const [editing, setEditing] = useState<ControlStatus | null>(null);
   const clients = useQuery({ queryKey: QK.clients(), queryFn: getClients });
   const client = clients.data?.find(item => item.id === selected);
-  const locked = !!client && canEdit && editing !== null;
+  const locked = !!client && access.canEdit && editing !== null;
 
   return (
     <section className="page-stack">
       <header className="section-heading">
         <div>
           <h2>Controles del SGSI</h2>
-          <p className="muted-small">Declaración de aplicabilidad (SoA){!canEdit && " · Solo lectura"}</p>
+          <p className="muted-small">Declaración de aplicabilidad (SoA){!access.canEdit && " · Solo lectura"}</p>
         </div>
         {clients.isSuccess && clients.data.length > 0 && (
           <label className="form-field form-field--inline max-w-full">
@@ -71,14 +92,14 @@ function ClientControls({ canEdit }: { canEdit: boolean }) {
         : clients.isError ? <Retry message="No se pudieron cargar los clientes." retry={clients.refetch} />
         : !clients.data.length ? <EmptyState icon={Building2} title="Sin clientes disponibles" description="Pide al administrador que revise tu asignación de clientes." />
         : !client ? <EmptyState icon={ClipboardList} title="Elige un cliente para consultar sus controles" description="Verás el estado de cada control del Anexo A y el porcentaje de cumplimiento del cliente." />
-        : <ClientSoa key={client.id} clientId={client.id} canEdit={canEdit} editing={locked ? editing : null} setEditing={setEditing} />}
+        : <ClientSoa key={client.id} clientId={client.id} {...access}
+            editing={locked ? editing : null} setEditing={setEditing} />}
     </section>
   );
 }
 
-function ClientSoa({ clientId, canEdit, editing, setEditing }: {
+function ClientSoa({ clientId, editing, setEditing, ...access }: AccessProps & {
   clientId: number;
-  canEdit: boolean;
   editing: ControlStatus | null;
   setEditing: (control: ControlStatus | null) => void;
 }) {
@@ -99,7 +120,7 @@ function ClientSoa({ clientId, canEdit, editing, setEditing }: {
   return (
     <Declaration
       summary={query.data}
-      canEdit={canEdit}
+      {...access}
       refreshing={query.isFetching}
       editing={editing}
       setEditing={setEditing}

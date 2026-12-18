@@ -1,13 +1,22 @@
 from datetime import date, datetime
 from typing import Literal
 
-from pydantic import Field
+from pydantic import BaseModel, Field
 
 from app.common.schemas.base import ORMModel
 
 AssetType = Literal["hardware", "software", "information", "service", "people", "facility"]
 Treatment = Literal["mitigate", "transfer", "avoid", "accept"]
 RiskStatus = Literal["identified", "assessed", "treated", "accepted", "closed"]
+
+
+class RiskThresholdWrite(BaseModel):
+    threshold: int = Field(strict=True, ge=1, le=25)
+
+
+class RiskThresholdRead(BaseModel):
+    client_id: int
+    threshold: int | None
 
 
 class RiskAssetBase(ORMModel):

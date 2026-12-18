@@ -15,6 +15,8 @@ from app.modules.risks.schemas import (
     RiskAssociationsUpdate,
     RiskCreate,
     RiskRead,
+    RiskThresholdRead,
+    RiskThresholdWrite,
     RiskUpdate,
 )
 from app.modules.risks.service import RiskService
@@ -62,6 +64,22 @@ def list_vulnerabilities(user: CurrentUser = Depends(require_roles(*ROLES)), db:
 @router.post("/vulnerabilities", response_model=CatalogEntryRead, status_code=status.HTTP_201_CREATED)
 def create_vulnerability(payload: CatalogEntryCreate, user: CurrentUser = Depends(require_roles(*ROLES)), db: Session = Depends(get_db)):
     return RiskService(db, user).create_catalog_entry(Vulnerability, payload)
+
+
+@router.get("/clients/{client_id}/threshold", response_model=RiskThresholdRead)
+def get_threshold(client_id: int, user: CurrentUser = Depends(require_roles(*ROLES)), db: Session = Depends(get_db)):
+    return RiskThresholdRead(client_id=client_id, threshold=RiskService(db, user).get_threshold(client_id))
+
+
+@router.put("/clients/{client_id}/threshold", response_model=RiskThresholdRead)
+def set_threshold(
+    client_id: int,
+    payload: RiskThresholdWrite,
+    user: CurrentUser = Depends(require_roles(RoleCode.SUPER_ADMIN.value, RoleCode.ADMIN.value)),
+    db: Session = Depends(get_db),
+):
+    value = RiskService(db, user).set_threshold(client_id, payload.threshold)
+    return RiskThresholdRead(client_id=client_id, threshold=value)
 
 
 @router.get("/heatmap", response_model=list[HeatmapCell])

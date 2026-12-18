@@ -2,7 +2,7 @@
 
 > [Plan y alcance](../PLANIFICACION/29-MODULO-CATALOGO-EQUIPOS.md) · Creado el 2026-08-05 · Revisado el 2026-12-14 en `5ec0a0f` (33-P-12).
 
-**P1 y P2 integradas (#85).** Las mejoras de búsqueda y recuento por filtro se detallan en las filas 8 y 9. **P3 parcial.** La [ficha del modelo](../../PY-MK/frontend/src/app/%28admin%29/dashboard/catalog-devices/%5Bid%5D/page.tsx) muestra las coincidencias con el inventario. El informe y las alertas ya están disponibles. Falta la vinculación persistente.
+**P1 y P2 integradas (#85).** Las mejoras de búsqueda y recuento por filtro se detallan en las filas 8 y 9. **P3 completa.** La [ficha del modelo](../../PY-MK/frontend/src/app/%28admin%29/dashboard/catalog-devices/%5Bid%5D/page.tsx) muestra las coincidencias con el inventario. El informe y las alertas usan el vínculo persistente cuando existe.
 
 ---
 
@@ -34,16 +34,25 @@ Validado con `tests/test_catalog_devices.py`: filtros combinados, filtro por `li
 | 15 | **Verificar que NO se alojan PDFs de fabricantes** | ✅ 🔴 | `CatalogDeviceLinkCreate` solo acepta `url`/`archive_url` (texto), no hay ningún endpoint de subida de archivos en este módulo — estructuralmente imposible rehospedar un PDF aquí |
 | 16 | Cita de la fuente en cada resumen | ✅ 🔴 | Campo `source_note`, con placeholder en el formulario del frontend recordándolo |
 
-## 🟡 P3 — Cruce con inventario
+## ✅ P3 — Cruce con inventario
 
 | # | Requisito | Estado | Notas |
 |---|-----------|--------|-------|
-| 17 | Campo `catalog_device_id` en `devices` (nullable) | ⏳ | El cruce actual (#85) es por texto vendor/model, no por FK — más frágil (dos formas de escribir el mismo modelo no matchean) pero cero fricción de datos. Migrar a FK es la mejora real de P3. |
-| 18 | Vinculación automática por marca + modelo | 🟡 **Parcial** | El conteo (`instance_count`) ya hace este match por texto (case-insensitive) desde #85; falta la vinculación persistente (escribir el `catalog_device_id` en cada `Device`) |
-| 19 | Número de instancias en la ficha del modelo | ✅ | La [API del catálogo](../../PY-MK/backend/app/modules/device_catalog/routers/router.py) devuelve `instance_count` para la organización, por coincidencia de marca y modelo (#85). |
-| 20 | ~~**Alerta de EOL sobre el inventario del cliente**~~ | ✅ | Las alertas requieren una coincidencia única por marca y modelo, una fecha de fin de vida y un enlace web válido de tipo `eol_notice`. Requieren acceso a Dispositivos y Catálogo. |
+| 17 | Campo `catalog_device_id` en `devices` (nullable) | ✅ | La migración `20261222_09` agrega una clave foránea opcional e indexada. PostgreSQL impide borrar modelos referenciados. |
+| 18 | Vinculación automática por marca + modelo | ✅ | La carga inicial y las altas o cambios de marca y modelo vinculan solo coincidencias completas y únicas. Se ignoran mayúsculas y espacios al inicio y al final. |
+| 19 | Número de instancias en la ficha del modelo | ✅ | La ficha cuenta equipos dentro del alcance autorizado. Usa primero el vínculo guardado y, si falta, una coincidencia única por marca y modelo. |
+| 20 | ~~**Alerta de EOL sobre el inventario del cliente**~~ | ✅ | Las alertas requieren un vínculo guardado o una coincidencia única, una fecha de fin de vida y un enlace válido `eol_notice`. Requieren acceso a Dispositivos y Catálogo. |
 | 21 | ~~Alerta anticipada 6 meses antes del EOL~~ | ✅ | El corte es la fecha de Lima y el horizonte incluye el último día del sexto mes si ese mes es más corto. |
 | 22 | ~~Informe de renovación por cliente~~ | ✅ | Dispositivos → Inventario. El informe por cliente se puede guardar en HTML e imprimir. Separa los casos vencidos, próximos, posteriores, sin evidencia, ambiguos y sin coincidencia. |
+
+### Evidencia del vínculo persistente
+
+El informe y su exportación distinguen vínculo guardado, coincidencia calculada y modelo sin identificar. Un modelo renombrado conserva la relación por ID. Si dos modelos coinciden y el equipo no tiene vínculo, queda sin asignar y no genera alerta por ese cruce. El recorrido es de solo lectura y no consulta equipos ni fabricantes.
+
+- ✅ Regresión de catálogo, renovación, garantía y alertas: `33 passed, 1 skipped, 2 warnings in 14.74s`.
+- ✅ Pruebas nuevas de carga inicial, alcance, colección, cambios de marca y modelo, renombre y borrado restringido: `8 passed, 2 warnings in 10.85s`.
+- El primer CI detectó que una prueba de alcance aún llamaba al conteo con marca y modelo. Se actualizó para comprobar el alcance con el ID de catálogo. La regresión repitió el caso con un resultado de 23 pruebas aprobadas.
+- ⏭️ PostgreSQL local no se ejecutó porque Docker no estaba activo. El CI verifica la cadena de migraciones con PostgreSQL efímero.
 
 ## ✅ P4 — Comparador
 
