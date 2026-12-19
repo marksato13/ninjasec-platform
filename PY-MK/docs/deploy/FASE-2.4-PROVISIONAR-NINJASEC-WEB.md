@@ -441,10 +441,10 @@ sudo -u ninjadeploy docker compose -f /opt/ninjasec/infra/docker-compose.prod.ym
   --env-file /opt/ninjasec/infra/.env config | grep DATABASE_URL
 ```
 
-Esperás (con tu password real):
+Esperás, con tu password real donde aquí dice `REEMPLAZAR_PASSWORD_DB`:
 
 ```
-DATABASE_URL: postgresql+psycopg://ninjasec_app:rHmqYW443IySi7F9Ep2NxkZX@192.168.30.100:5432/ninjasec
+DATABASE_URL: postgresql+psycopg://ninjasec_app:REEMPLAZAR_PASSWORD_DB@192.168.30.100:5432/ninjasec
 ```
 
 Sin `<>`, sin `REEMPLAZAR_*`, sin espacios raros.
