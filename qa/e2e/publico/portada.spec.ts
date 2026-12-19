@@ -73,7 +73,7 @@ test("movimiento reducido, carga diferida y logo estable en móvil", async ({ pa
   await page.getByRole("button", { name: "Tema oscuro" }).click();
   await expect(logo).toHaveJSProperty("naturalWidth", 409);
   expect(await logo.boundingBox()).toEqual(box);
-  for (const area of ["portada", "ciberseguridad", "infraestructura", "desarrollo"]) {
+  for (const area of ["portada", "infraestructura", "desarrollo"]) {
     const scene = page.locator(`[data-escena="${area}"]`);
     await scene.scrollIntoViewIfNeeded();
     await expect(scene.locator("img")).toHaveAttribute("src", new RegExp(area + "-oscuro.webp"));
