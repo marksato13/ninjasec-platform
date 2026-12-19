@@ -9,7 +9,7 @@ import "./home.css";
 export const metadata = {
   title: {
     absolute:
-      "Ninja Tech · Ciberseguridad, infraestructura y desarrollo de software",
+      "Ninja Tech · Infraestructura y desarrollo de software",
   },
   description:
     "Protegemos tus redes, mantenemos tu infraestructura en pie y construimos el software que tu empresa usa a diario.",
@@ -31,7 +31,6 @@ export default function HomePage() {
                 Ninja Tech
               </h1>
               <ul className="lineas" aria-label="Áreas de trabajo">
-                <li>Ciberseguridad</li>
                 <li>Infraestructura</li>
                 <li>Desarrollo de software</li>
               </ul>
@@ -61,37 +60,13 @@ export default function HomePage() {
         <section className="bloque" id="areas" aria-labelledby="areas-titulo">
           <div className="envoltura">
             <div className="cabeza">
-              <h2 id="areas-titulo">Tres áreas, un mismo equipo.</h2>
+              <h2 id="areas-titulo">Dos áreas, un mismo equipo.</h2>
               <p>
                 Empezamos entendiendo qué tienes, y solo entonces proponemos qué
                 hacer. Cada servicio termina en un entregable que se entiende.
               </p>
             </div>
             <div className="areas">
-              <article className="area" aria-labelledby="a1">
-                <HomeScene name="ciberseguridad" />
-                <h3 id="a1">Ciberseguridad</h3>
-                <p>
-                  Revisamos dónde estás expuesto y corregimos primero lo que más
-                  importa.
-                </p>
-                <ul className="servicios">
-                  <li>
-                    <b>Auditoría ISO/IEC 27002</b>
-                    <span>
-                      Hallazgos clasificados por riesgo y un plan de corrección
-                      priorizado.
-                    </span>
-                  </li>
-                  <li>
-                    <b>Vulnerabilidades priorizadas</b>
-                    <span>
-                      No te damos 400 fallos: te decimos cuáles pueden
-                      explotarse de verdad.
-                    </span>
-                  </li>
-                </ul>
-              </article>
               <article className="area" aria-labelledby="a2">
                 <HomeScene name="infraestructura" />
                 <h3 id="a2">Infraestructura</h3>
@@ -182,7 +157,7 @@ export default function HomePage() {
               <li>
                 <h3>Revisa</h3>
                 <p>
-                  Evaluamos tu red, tus sistemas y tus controles de seguridad.
+                  Evaluamos tu red y tus sistemas.
                 </p>
               </li>
               <li>
@@ -222,10 +197,9 @@ export default function HomePage() {
                 Consultoría técnica con dirección experta y casos reales.
               </h2>
               <p className="lead">
-                Dirección técnica con experiencia en redes y seguridad, y un
-                equipo de estudiantes y profesionales de infraestructura,
-                desarrollo y ciberseguridad que trabaja en casos reales, con
-                seguimiento.
+                Dirección técnica con experiencia en redes e infraestructura, y
+                un equipo de estudiantes y profesionales de infraestructura y
+                desarrollo que trabaja en casos reales, con seguimiento.
               </p>
               <p className="seguir-amplio">
                 <Link className="enlace" href="/nosotros">
@@ -247,8 +221,7 @@ export default function HomePage() {
                 <dt>Visión</dt>
                 <dd>
                   Ser la consultora tecnológica de confianza de las empresas,
-                  conectando infraestructura, seguridad y desarrollo en un solo
-                  equipo.
+                  conectando infraestructura y desarrollo en un solo equipo.
                 </dd>
               </div>
               <div>
@@ -272,8 +245,8 @@ export default function HomePage() {
               <div>
                 <h2 id="contacto-titulo">Cuéntanos qué necesitas.</h2>
                 <p>
-                  Si necesitas una revisión de seguridad, soporte de
-                  infraestructura o un sistema a medida, definimos contigo el
+                  Si necesitas soporte de infraestructura o un sistema a
+                  medida, definimos contigo el
                   alcance, los tiempos y los entregables.
                 </p>
                 <ul className="despues">
